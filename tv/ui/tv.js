@@ -62,6 +62,7 @@ function element(tag, className, text) {
 
 /// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 function drmMark(c) { return c.drm ? element('span', 'drm ' + c.drm, c.drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+function vpnMark(c) { const e = c && c.vpn ? element('span', 'drm vpn', 'VPN') : ''; if (e) e.setAttribute('aria-label', T('goes through the VPN ', 'passa dalla VPN ') + c.vpn); return e; }
 
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
 /// instead. In a 24 square; `true` = filled.
@@ -270,6 +271,8 @@ function openGuideOfAll() {
 
 /// Which entry of the group list this is, even with two equal names.
 const entryKey = (g) => g.key || g.name;
+/// A group of the playlists, not "All channels" nor a page.
+const isGroup = (g) => !!g && !!g.key && g.key.startsWith('g:') && g.list.length > 0;
 
 function openGroup(index, id) {
   group = index;
@@ -311,7 +314,7 @@ function render() {
     const g = groups[i];
     const e = element('div', 'row');
     e.dataset.key = entryKey(g);
-    e.append(element('span', 'name', g.name), element('span', 'count', g.open ? '' : g.list.length));
+    e.append(element('span', 'name', g.name), isGroup(g) && g.list.every((c) => c.vpn && c.vpn === g.list[0].vpn) ? vpnMark(g.list[0]) : '', element('span', 'count', g.open ? '' : g.list.length));
     return e;
   });
   const [from, to] = drawList($('channels'), shown.length, selected, (i, old) => {
@@ -322,7 +325,7 @@ function render() {
       e.dataset.key = c.id;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      name.append(element('span', '', c.name), drmMark(c));
+      name.append(element('span', '', c.name), drmMark(c), vpnMark(c));
       text.append(name, element('div', 'now'));
       const progress = element('div', 'progress');
       progress.append(element('span'));
@@ -339,7 +342,7 @@ function render() {
   });
   write($('hints'), column === 'groups'
     ? (groups[group].order && groups[group].order !== 'lcn' ? T('TV order (LCN): ', 'Ordine della TV (LCN): ') + (host ? T('“Manage”, the playlist, then the country', '«Gestisci», la playlist, poi il Paese') : T('choose the country from the server\'s page', 'scegli il Paese dalla pagina del server')) + ' · ' : '')
-      + T('↑ ↓ group · OK or → channels · Back ', '↑ ↓ gruppo · OK o → canali · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
+      + T('↑ ↓ group · OK or → channels · ', '↑ ↓ gruppo · OK o → canali · ') + (extra && extra.vpnHere() && isGroup(groups[group]) ? T('yellow its VPN · ', 'giallo la sua VPN · ') : '') + T('Back ', 'Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
     : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (extra && extra.active() ? T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV') : T('TV guide, link', 'guida TV, link')) + (extra && extra.vpn ? T(' · yellow VPN', ' · giallo VPN') : '') + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
   $(column).focus();
   askProgrammes(shown.slice(from, to));

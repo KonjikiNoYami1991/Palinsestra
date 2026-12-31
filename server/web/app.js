@@ -24,7 +24,7 @@ const ICONS = {
   play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
-  star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5',
+  star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
   const at = 'http://www.w3.org/2000/svg', e = document.createElementNS(at, 'svg'), p = document.createElementNS(at, 'path'), d = ICONS[name];
@@ -272,8 +272,10 @@ function pickGroup(key) {
   $('channels').scrollTop = 0;
   drawRows();
 }
+/// The mark on a group, only if all its channels go through the same VPN.
+const groupVpn = (g) => (g.key.startsWith('g:') && g.list.length && g.list.every((c) => c.vpn && c.vpn === g.list[0].vpn) ? vpnMark(g.list[0]) : '');
 function drawGroups() {
-  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString(T('en-GB', 'it-IT'))))));
+  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key), oncontextmenu: features.vpn && g.key.startsWith('g:') && g.list.length ? (x) => { x.preventDefault(); vpnCard(g.list[0], g); } : null }, make('span', null, g.name, groupVpn(g)), make('span', null, g.list.length.toLocaleString(T('en-GB', 'it-IT'))))));
   const i = groups.findIndex((g) => g.key === group);
   $('groups').setAttribute('aria-activedescendant', 'g' + i);
   if ($('groups').children[i]) $('groups').children[i].scrollIntoView({ block: 'nearest' });
@@ -301,6 +303,8 @@ const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): n
 const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
 const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
 
+const vpnMark = (c) => (c.vpn ? make('span', { class: 'drm vpn', role: 'img', 'aria-label': T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn, title: T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn }, 'VPN') : '');
+
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
 
 // Only the visible rows: a list can have tens of thousands of channels.
@@ -313,10 +317,11 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
+      if (features.vpn) e.oncontextmenu = (x) => { x.preventDefault(); vpnCard(c); };
     }
     const p = (now.get(c.id) || {}).now;
     e.style.top = i * ROW + 'px';
@@ -514,7 +519,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
-  if (c) $('about-name').append(drmMark(c));
+  if (c) $('about-name').append(drmMark(c), vpnMark(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
@@ -527,6 +532,7 @@ function drawAbout() {
     ...(p.now && c.replayDays ? [button([icon('back'), T('From the start', 'Dall\'inizio')], () => library.replay(c, p.now))] : []),
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     button([icon('link'), 'Link'], () => showLink(c)),
+    ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
 }
 
@@ -544,6 +550,73 @@ function drawFacts() {
 }
 $('facts').ontoggle = drawFacts;
 setInterval(drawFacts, 2000);
+
+// ---------------------------------------------------------------------- VPN
+
+const VPN_WHAT = { channel: (n) => T('this channel', 'questo canale'), group: (n) => T('the whole group “', 'tutto il gruppo «') + n + T('”', '»'), playlist: (n) => T('the whole playlist “', 'tutta la playlist «') + n + T('”', '»') };
+
+/// Which way a channel goes, why, and how to change it in one step. With [g] it starts from a
+/// group, of which [c] is a channel.
+function vpnCard(c, g) {
+  const path = (x, of) => 'tv/vpn?channel=' + encodeURIComponent(x.id) + '&of=' + of;
+  let from = null;
+  /// Once chosen: marks up to date, and whoever is watching starts again from the new route.
+  const changed = async (text) => {
+    const was = player.item && player.item.channel, before = was && was.vpn;
+    await loadChannels();
+    say(text);
+    const now = was && byId.get(was.id);
+    if (now && now.vpn !== before) play(now); else if (now) player.item.channel = now;
+    drawAbout();
+  };
+  const draw = () => attempt(async () => {
+    const v = await read(path(c, 'channel')), name = (id) => (v.profiles.find((p) => p.id === id) || {}).name, scopes = v.scopes.filter((s) => !g || s.of !== 'channel');
+    // Seen from the group, its own choice counts and not the one of the channel used to ask.
+    const at = g ? await read(path(c, 'group')).catch(() => v) : v, current = at.vpn;
+    from = from || current || v.profiles[0].id;
+    const put = (of, body, text) => { closeCard(); return attempt(async () => { await api('PUT', path(c, of), body); await changed(text); }); };
+    const wide = scopes.filter((s) => s.vpn && s !== scopes[0]), whom = VPN_WHAT[scopes[0].of](scopes[0].label);
+    const cause = scopes.find((s) => s.own);
+    // Where a level already goes, counting the wider choices.
+    const goes = (i) => { const r = scopes.slice(i).find((s) => s.own); return r ? r.vpn : null; };
+    const why = g ? cause && cause.vpn === current ? T(', chosen for ', ', scelta per ') + VPN_WHAT[cause.of](cause.label) : '' : v.why ? T(', chosen for ', ', scelta per ') + (v.why.channel ? VPN_WHAT.channel() : '«' + v.why.label + '»') : '';
+    const every = current && !cause && (g || !v.why);
+    openCard(g ? T('VPN for the group ', 'VPN per il gruppo ') + g.name : T('VPN for ', 'VPN per ') + c.name,
+      make('p', null, current ? T('Now it goes through ', 'Adesso passa da ') + name(current) + (every ? T(', because everything goes through it: whoever manages the server changes that in Administration, VPN.', ', perché ci passa tutto: si cambia in Amministrazione, VPN.') : why + '.') : T('Now it uses the normal network', 'Adesso usa la rete normale') + why + '.'),
+      !v.enabled && make('p', { class: 'note' }, T('The VPNs are off: the choice applies when they are turned on again in Administration.', 'Le VPN sono spente: la scelta vale quando si riaccendono in Amministrazione.')),
+      v.profiles.length > 1 && [make('label', { for: 'vpn-from' }, T('Which VPN', 'Quale VPN')), make('select', { id: 'vpn-from', onchange: (e) => { from = e.target.value; draw(); } }, ...v.profiles.map((p) => new Option(p.name, p.id, false, p.id === from)))],
+      make('h3', null, T('Send through ', 'Fai passare da ') + name(from)),
+      make('div', { class: 'steps' },
+        scopes.map((s, i) => goes(i) !== from && button(cap(VPN_WHAT[s.of](s.label)), () => put(s.of, { vpn: from }, T('Done: ', 'Fatto: ') + VPN_WHAT[s.of](s.label) + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain')),
+        wide.length > 0 && button(T('Only ', 'Solo ') + whom + T(', and no longer ', ', e non più ') + wide.map((s) => VPN_WHAT[s.of](s.label)).join(T(' and ', ' e ')), () => put(scopes[0].of, { vpn: from, only: true }, T('Done: only ', 'Fatto: solo ') + whom + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain'),
+        button(T('Several channels…', 'Più canali…'), () => vpnMany(g || groups.find((x) => x.key === 'g:' + c.groupName) || { name: c.groupName, list: [c] }, from, name(from), changed), 'plain')),
+      (current || scopes.some((s) => s.own)) && [make('h3', null, T('Do not use the VPN', 'Non usare la VPN')), make('div', { class: 'steps' },
+        current && button(cap(whom) + T(': normal network', ': rete normale'), () => put(scopes[0].of, { vpn: null, only: true }, cap(whom) + T(' uses the normal network.', ' usa la rete normale.')), 'plain'),
+        wide.map((s) => button(T('Remove the VPN from ', 'Togli la VPN a ') + VPN_WHAT[s.of](s.label), () => put(s.of, { vpn: null, only: true }, T('Done.', 'Fatto.')), 'plain')),
+        !current && scopes[0].own && button(T('Follow the group and the playlist again', 'Segui di nuovo il gruppo e la playlist'), () => put(scopes[0].of, { inherit: true }, T('Done.', 'Fatto.')), 'plain'))]);
+  });
+  draw();
+}
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+
+/// Several channels of a group in one go: ticked = through the VPN.
+function vpnMany(g, id, vpn, changed) {
+  const find = make('input', { type: 'search', 'aria-label': T('Search in the group', 'Cerca nel gruppo'), placeholder: T('Search in the group', 'Cerca nel gruppo') }), box = make('div', { class: 'ticks' }), want = new Map();
+  const on = (c) => (want.has(c.id) ? want.get(c.id) : c.vpn === vpn);
+  const draw = () => {
+    const words = plain(find.value).split(/\s+/).filter(Boolean), found = g.list.filter((c) => words.every((w) => c.find.includes(w)));
+    box.replaceChildren(...found.slice(0, 200).map((c) => make('label', { class: 'check' }, make('input', { type: 'checkbox', checked: on(c), onchange: (e) => want.set(c.id, e.target.checked) }), make('span', null, c.name), c.vpn && c.vpn !== vpn ? vpnMark(c) : '')),
+      found.length > 200 ? make('p', { class: 'note' }, T('There are more: search to narrow them down.', 'Ce ne sono altri: cerca per restringere.')) : '');
+  };
+  find.oninput = draw;
+  openCard(T('Which channels go through ', 'Quali canali passano da ') + vpn, make('p', { class: 'note' }, T('Group: ', 'Gruppo: ') + g.name), find, box, make('div', { class: 'actions' }, button(T('Save', 'Salva'), () => attempt(async () => {
+    const changes = g.list.filter((c) => want.has(c.id) && want.get(c.id) !== (c.vpn === vpn));
+    for (const c of changes) await api('PUT', 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=channel', { vpn: want.get(c.id) ? id : null, only: !want.get(c.id) });
+    closeCard();
+    await changed(changes.length ? T('Done: ', 'Fatto: ') + changes.length + (changes.length === 1 ? T(' channel changed.', ' canale cambiato.') : T(' channels changed.', ' canali cambiati.')) : T('Nothing has changed.', 'Non è cambiato nulla.'));
+  }), 'main')));
+  draw();
+}
 
 // A channel: the server's link, and the provider's only for those allowed.
 function showLink(c) {

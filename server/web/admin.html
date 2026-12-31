@@ -308,22 +308,30 @@
     <h2 id="h-vpn">VPN</h2>
     <p>Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file <code>.ovpn</code> o <code>.conf</code> del tuo servizio.</p>
     <p id="vpn-problem" class="bad" hidden></p>
+    <p id="vpn-now" role="status"></p>
+    <div id="vpn-all" class="warning" hidden><p></p><button type="button">Solo per ciò che scelgo io</button></div>
     <ul id="vpns"></ul>
-    <h3>Che cosa ci passa</h3>
-    <label for="vpn-everything">Tutto il resto passa da</label>
-    <select id="vpn-everything"></select>
+    <h3>Che cosa passa da una VPN</h3>
+    <p>Solo ciò che vedi qui sotto. Tutto il resto usa la rete normale.</p>
     <ul id="vpn-rules"></ul>
     <form id="add-vpn-rule">
-      <label for="vpn-target">Canale, gruppo o playlist</label>
-      <input id="vpn-target" list="vpn-targets" required autocomplete="off">
-      <datalist id="vpn-targets"></datalist>
-      <label for="vpn-via">Passa da</label>
+      <h4>Scegli canali, gruppi o playlist</h4>
+      <label for="vpn-find">Cerca un canale, un gruppo o una playlist</label>
+      <input id="vpn-find" type="search" autocomplete="off">
+      <fieldset id="vpn-picks" aria-describedby="vpn-count"><legend>Spunta tutto ciò che vuoi, anche con più ricerche</legend></fieldset>
+      <p id="vpn-count" role="status"></p>
+      <label for="vpn-via">Ciò che hai spuntato passa da</label>
       <select id="vpn-via"></select>
       <button>Salva la scelta</button>
     </form>
     <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
     <label class="check"><input type="checkbox" id="vpn-auto" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, trova da sola la VPN giusta</label>
     <p id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
+    <details class="more"><summary>Avanzate: far passare tutto da una VPN</summary>
+      <label for="vpn-everything">Tutto il resto passa da</label>
+      <select id="vpn-everything" aria-describedby="vpn-everything-note"></select>
+      <p id="vpn-everything-note">Con una VPN qui, ci passano tutti i canali e resta collegata finché guardi qualcosa. Di solito va lasciata la rete normale.</p>
+    </details>
     <details class="add"><summary>Aggiungi una VPN</summary><form id="add-vpn">
       <label for="vpn-file">File .ovpn o .conf</label>
       <input id="vpn-file" type="file" required>

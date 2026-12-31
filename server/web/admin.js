@@ -127,9 +127,15 @@ if (T(true, false)) {
     'Backup automatico ogni quante ore (0 = mai)': 'Automatic backup every how many hours (0 = never)',
     'Copie di backup da tenere': 'Backup copies to keep', 'Salva impostazioni': 'Save settings',
     'Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file': 'The server can send through a VPN only what you choose: it applies to all linked devices, TVs included. You need the',
-    'del tuo servizio.': 'file of your service.', 'Che cosa ci passa': 'What goes through it',
-    'Tutto il resto passa da': 'Everything else goes through', 'Canale, gruppo o playlist': 'Channel, group or playlist',
-    'Passa da': 'Goes through', 'Salva la scelta': 'Save the choice', 'VPN accese': 'VPNs on',
+    'del tuo servizio.': 'file of your service.', 'Che cosa passa da una VPN': 'What goes through a VPN',
+    'Solo ciò che vedi qui sotto. Tutto il resto usa la rete normale.': 'Only what you see below. Everything else uses the normal network.',
+    'Solo per ciò che scelgo io': 'Only for what I choose', 'Scegli canali, gruppi o playlist': 'Choose channels, groups or playlists',
+    'Cerca un canale, un gruppo o una playlist': 'Search a channel, a group or a playlist',
+    'Spunta tutto ciò che vuoi, anche con più ricerche': 'Tick everything you want, even across several searches',
+    'Ciò che hai spuntato passa da': 'What you ticked goes through',
+    'Avanzate: far passare tutto da una VPN': 'Advanced: send everything through a VPN',
+    'Con una VPN qui, ci passano tutti i canali e resta collegata finché guardi qualcosa. Di solito va lasciata la rete normale.': 'With a VPN here, all channels go through it and it stays connected as long as you watch something. Usually it is best left on the normal network.',
+    'Tutto il resto passa da': 'Everything else goes through', 'Salva la scelta': 'Save the choice', 'VPN accese': 'VPNs on',
     'Se un canale non è disponibile da qui, trova da sola la VPN giusta': 'If a channel is not available from here, find the right VPN by itself',
     'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.': 'Use it only for channels you have the right to watch from here too, for example with your subscription while you are travelling.',
     'Aggiungi una VPN': 'Add a VPN', 'File .ovpn o .conf': '.ovpn or .conf file',
@@ -714,11 +720,37 @@ function showSettings(s) {
   }
 }
 
-const vpnStates = { off: T('Nothing goes through it yet', 'Non ci passa ancora nulla'), idle: T('Ready: it connects when needed', 'Pronta: si collega quando serve'), up: T('Connected', 'Collegata'), connecting: T('Connecting…', 'Si collega…'), down: T('The server does not answer', 'Il server non risponde'), failed: T('Not working', 'Non funziona') };
+const vpnStates = { off: T('Nothing goes through it yet', 'Non ci passa ancora nulla'), idle: T('Disconnected: it connects by itself when needed', 'Scollegata: si collega da sola quando serve'), up: T('Connected', 'Collegata'), connecting: T('Connecting…', 'Si collega…'), down: T('The server does not answer', 'Il server non risponde'), failed: T('Not working', 'Non funziona') };
 let vpnTargets = [];
+/// What is ticked in the picker, also when another search hides it, by its key.
+const vpnPicked = new Map();
+
+/// First [some], then how many more there are.
+const few = (some, max = 6) => some.slice(0, max).join(', ') + (some.length > max ? T(' and ', ' e ') + (some.length - max) + T(' more', ' altri') : '');
+
+const ruleName = (r) => (r.target.startsWith('g:') ? T('Group ', 'Gruppo ') + r.label : r.target.startsWith('s:') && !/^playlist /i.test(r.label) ? 'Playlist ' + r.label : r.label);
+
+function vpnApplies(v, p) {
+  const own = v.rules.filter((r) => r.vpn === p.id).map(ruleName);
+  if (v.everything === p.id) return T('It applies to everything, except what you chose otherwise', 'Vale per tutto, tranne ciò per cui hai scelto altro');
+  return own.length ? T('Only for: ', 'Solo per: ') + few(own) : T('For nothing yet: choose channels, groups or playlists below', 'Per ora per nulla: scegli qui sotto canali, gruppi o playlist');
+}
+
+/// The sentence at the top: which VPN is connected now, and for whom.
+function vpnNow(v) {
+  if (!v.enabled) return T('The VPNs are off: everything uses the normal network.', 'Le VPN sono spente: tutto usa la rete normale.');
+  const up = v.profiles.filter((p) => p.state === 'up' || p.state === 'connecting');
+  if (!up.length) return T('No VPN is connected now.', 'Adesso nessuna VPN è collegata.');
+  return up.map((p) => p.name + (p.using.length ? T(' is connected for ', ' è collegata per ') + few(p.using) + '.' : T(' is connected, but nobody is watching through it: it disconnects by itself in less than a minute.', ' è collegata, ma nessuno ci sta guardando nulla: si scollega da sola in meno di un minuto.'))).join(' ');
+}
 
 function showVpn(v) {
   const names = Object.fromEntries(v.profiles.map((p) => [p.id, p.name]));
+  $('vpn-now').hidden = $('add-vpn-rule').hidden = !v.profiles.length;
+  if (v.profiles.length && !vpnTargets.length && !$('vpn').hidden) loadVpnTargets().catch(() => {});
+  if ($('vpn-now').textContent !== vpnNow(v)) $('vpn-now').textContent = vpnNow(v);
+  $('vpn-all').hidden = !names[v.everything];
+  $('vpn-all').firstElementChild.textContent = names[v.everything] ? T('All channels go through ', 'Tutti i canali passano da ') + names[v.everything] + T(', so it stays connected whatever you watch. If you need it only for some, choose them below and press here: your choices stay as they are.', ', quindi resta collegata qualunque cosa guardi. Se ti serve solo per alcuni, sceglili qui sotto e premi qui: le scelte già fatte restano come sono.') : '';
   $('vpn-problem').hidden = v.available && !v.problem;
   $('vpn-problem').textContent = v.available ? v.problem || '' : T('The VPN component is missing: run the server\'s installation script again.', 'Manca il componente della VPN: rilancia lo script d\'installazione del server.');
   list('vpns', v.profiles.map((p) => ({
@@ -726,8 +758,10 @@ function showVpn(v) {
     lines: [
       [p.kindName + ' · ' + p.endpoint + (p.country ? T(' · Country: ', ' · Paese: ') + p.country.toUpperCase() : T(' · Country unknown', ' · Paese non noto'))],
       [(p.problem || (v.enabled ? vpnStates[p.state] : T('Off', 'Spenta'))) + (p.block ? T(' · if it drops, block', ' · se cade, blocca') : T(' · if it drops, use the normal network', ' · se cade, usa la rete normale')), v.enabled && (p.state === 'down' || p.state === 'failed')],
+      [vpnApplies(v, p), v.everything === p.id],
     ],
     actions: [
+      ...(p.state === 'up' || p.state === 'connecting' ? [[T('Disconnect now', 'Scollega subito'), () => api('POST', 'vpn/' + p.id + '/disconnect').then(() => p.name + (p.using.length ? T(' disconnected. What is being watched through it will connect it again: to stop that, remove it from the list below or turn the VPNs off.', ' scollegata. Ciò che si sta guardando da lì la ricollegherà: per evitarlo, toglilo dall\'elenco qui sotto o spegni le VPN.') : T(' disconnected.', ' scollegata.')))]] : []),
       [T('Test', 'Prova'), () => api('POST', 'vpn/' + p.id + '/test').then((r) => { if (r.problem) throw new Error(p.name + ': ' + r.problem); return p.name + T(' works.', ' funziona.'); })],
       [p.block ? T('Do not block', 'Non bloccare') : T('If it drops, block', 'Se cade, blocca'), () => api('PATCH', 'vpn/' + p.id, { block: !p.block }).then(() => T('Done.', 'Fatto.'))],
       [T('Country', 'Paese'), async () => { const c = prompt(T('Which country does it come out from: ', 'Da che Paese esce ') + p.name + T('? Two letters, such as it or ch', '? Due lettere, come it o ch'), p.country); if (c === null) return T('Nothing has changed.', 'Non è cambiato nulla.'); await api('PATCH', 'vpn/' + p.id, { country: c }); return T('Country saved.', 'Paese salvato.'); }],
@@ -735,13 +769,16 @@ function showVpn(v) {
     ],
   })), T('No VPNs: add the first one below.', 'Nessuna VPN: aggiungi la prima qui sotto.'));
   list('vpn-rules', v.rules.map((r) => ({
-    title: r.label,
+    title: ruleName(r),
     lines: [[(r.vpn ? T('Goes through ', 'Passa da ') + names[r.vpn] : T('Always from the normal network', 'Sempre dalla rete normale')) + (r.auto ? T(' · found by itself', ' · trovata da sola') : '')]],
     actions: [[T('Remove', 'Togli'), () => api('DELETE', 'vpn/rules?target=' + encodeURIComponent(r.target)).then(() => T('Choice removed.', 'Scelta tolta.'))]],
-  })), T('No choices.', 'Nessuna scelta.'));
-  for (const [id, first, value] of [['vpn-everything', T('Normal network', 'Rete normale'), v.everything], ['vpn-via', T('Always from the normal network', 'Sempre dalla rete normale'), $('vpn-via').value]]) {
+  })), T('Nothing: every channel uses the normal network.', 'Nulla: ogni canale usa la rete normale.'));
+  const vpns = v.profiles.map((p) => [p.name, p.id]);
+  // The picker starts from a VPN: that is what one comes here for.
+  const via = $('vpn-via').options.length > 1 ? $('vpn-via').value : null;
+  for (const [id, all, value] of [['vpn-everything', [[T('Normal network', 'Rete normale'), ''], ...vpns], v.everything || ''], ['vpn-via', [...vpns, [T('Always the normal network', 'Sempre la rete normale'), '']], via === null || (via && !names[via]) ? (vpns[0] || ['', ''])[1] : via]]) {
     if (document.activeElement === $(id)) continue;
-    $(id).replaceChildren(new Option(first, ''), ...v.profiles.map((p) => new Option(p.name, p.id)));
+    $(id).replaceChildren(...all.map(([text, key]) => new Option(text, key)));
     $(id).value = value && names[value] ? value : '';
   }
   $('vpn-enabled').checked = v.enabled;
@@ -857,8 +894,31 @@ const loadDevices = () => api('GET', 'devices').then(showDevices).catch(() => {}
 
 async function loadVpnTargets() {
   if (!channels.length) await loadChannels();
-  vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ label: t.label, body: { target: t.target } })), ...channels.map((c) => ({ label: c.label, body: { channel: c.id } }))];
-  $('vpn-targets').replaceChildren(...vpnTargets.map((t) => { const o = document.createElement('option'); o.value = t.label; return o; }));
+  vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ key: t.target, label: t.target.startsWith('g:') ? T('Group ', 'Gruppo ') + t.label : t.label, body: { target: t.target } })), ...channels.map((c) => ({ key: c.id, label: c.label, body: { channel: c.id } }))];
+  showVpnPicks();
+}
+
+/// The picker: at most 100 rows at a time, the ticked ones always first.
+function showVpnPicks() {
+  const words = $('vpn-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = vpnTargets.filter((t) => !vpnPicked.has(t.key) && words.every((w) => t.label.toLowerCase().includes(w)));
+  const rows = [...vpnPicked.values(), ...found.slice(0, 100)];
+  for (const old of $('vpn-picks').querySelectorAll('label')) old.remove();
+  $('vpn-picks').append(...rows.map((t) => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    l.className = 'check';
+    c.type = 'checkbox';
+    c.checked = vpnPicked.has(t.key);
+    // The row does not move under the finger: the ticked ones go first at the next search.
+    c.onchange = () => { if (c.checked) vpnPicked.set(t.key, t); else vpnPicked.delete(t.key); countVpnPicks(found.length); };
+    l.append(c, t.label);
+    return l;
+  }));
+  countVpnPicks(found.length);
+}
+
+function countVpnPicks(found) {
+  $('vpn-count').textContent = vpnPicked.size + (vpnPicked.size === 1 ? T(' ticked', ' spuntato') : T(' ticked', ' spuntati')) + (found > 100 ? T(' · there are more: search to narrow them down', ' · ce ne sono altri: cerca per restringere') : found ? '' : T(' · nothing else found', ' · non trovo altro'));
 }
 
 function showSources(sources) {
@@ -1116,19 +1176,26 @@ $('settings').onsubmit = (e) => {
     return T('Settings saved.', 'Impostazioni salvate.');
   });
 };
-$('vpn-target').onfocus = () => loadVpnTargets().catch(() => {});
+$('vpn-find').oninput = showVpnPicks;
 for (const [id, key] of [['vpn-enabled', 'enabled'], ['vpn-auto', 'auto']]) $(id).onchange = (e) => run(e.target, () => api('PATCH', 'vpn', { [key]: e.target.checked }).then(() => T('Done.', 'Fatto.')));
-$('vpn-everything').onchange = (e) => { e.target.blur(); run(e.target, () => api('PATCH', 'vpn', { everything: e.target.value || null }).then(() => T('Done.', 'Fatto.'))); };
+$('vpn-everything').onchange = (e) => {
+  const { value, selectedOptions: [chosen] } = e.target;
+  e.target.blur();
+  run(e.target, async () => {
+    if (value && !confirm(T('All channels will go through ', 'Tutti i canali passeranno da ') + chosen.text + T(', also those that do not need it. Go on?', ', anche quelli che non ne hanno bisogno. Vado avanti?'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+    await api('PATCH', 'vpn', { everything: value || null });
+  });
+};
+$('vpn-all').lastElementChild.onclick = (e) => run(e.target, () => api('PATCH', 'vpn', { everything: null }).then(() => T('Done: only what is in the list goes through a VPN, the rest uses the normal network.', 'Fatto: passa da una VPN solo ciò che è nell\'elenco, il resto usa la rete normale.')));
 $('add-vpn-rule').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const text = $('vpn-target').value.trim().toLowerCase();
-    if (!vpnTargets.length) await loadVpnTargets();
-    const t = vpnTargets.find((t) => t.label.toLowerCase() === text);
-    if (!t) throw new Error(T('Not found: choose it from the list.', 'Non trovato: sceglilo dall\'elenco.'));
-    await api('PUT', 'vpn/rules', { ...t.body, vpn: $('vpn-via').value || null });
-    $('vpn-target').value = '';
-    return T('Choice saved: it applies right away.', 'Scelta salvata: vale da subito.');
+    if (!vpnPicked.size) throw new Error(T('Tick at least one channel, group or playlist.', 'Spunta almeno un canale, un gruppo o una playlist.'));
+    await api('PUT', 'vpn/rules', { items: [...vpnPicked.values()].map((t) => t.body), vpn: $('vpn-via').value || null });
+    vpnPicked.clear();
+    $('vpn-find').value = '';
+    showVpnPicks();
+    return T('Choice saved: it applies right away; if one of these channels is already open, open it again.', 'Scelta salvata: vale da subito; se uno di questi canali è già aperto, riaprilo.');
   });
 };
 $('add-vpn').onsubmit = (e) => {
@@ -1224,6 +1291,7 @@ function showSection() {
   const now = pages.find((s) => '#' + s.id === location.hash) || pages[0];
   for (const s of pages) s.hidden = s !== now;
   for (const a of $('menu').querySelectorAll('a')) if (a.hash === '#' + now.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (now.id === 'vpn' && !$('panel').hidden) loadVpnTargets().catch(() => {});
   scrollTo(0, 0);
 }
 $('menu').replaceChildren(...pages.flatMap((s) => {

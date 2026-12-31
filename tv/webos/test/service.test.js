@@ -566,6 +566,20 @@ test('VPN: choices, blocking, file from the phone and channels blocked by countr
     // The channel wins over the group, also to say "normal network".
     let choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn: null });
     assert.deepStrictEqual([choice.own, choice.vpn, choice.inherited, choice.levels], [true, null, vpn, ['channel', 'group', 'playlist']]);
+    assert.deepStrictEqual(choice.scopes.map((x) => [x.of, x.own, x.vpn]), [['channel', true, null], ['group', true, vpn], ['playlist', false, null]]);
+    // The marks on the list follow the choices, without loading it again.
+    const marked = async () => (await tv('GET', 'tv/channels')).channels.map((c) => [c.name, c.vpn]);
+    assert.strictEqual(new Map(await marked()).get('Uno'), undefined);
+    // "Only this one": the group no longer goes through it.
+    choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn, only: true });
+    assert.deepStrictEqual([choice.scopes.map((x) => x.vpn), choice.why.channel], [[vpn, null, null], true]);
+    assert.deepStrictEqual((await marked()).filter(([, v]) => v).length, 1);
+    // Out of the VPN: nothing is left behind if no wider choice wants it.
+    choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn: null, only: true });
+    assert.deepStrictEqual([choice.own, choice.vpn, s.vpn.data.rules], [false, null, []]);
+    await s.changeVpn({ do: 'rule', of: 'group', id, key: 'G', vpn });
+    choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { vpn: null, only: true });
+    assert.deepStrictEqual([choice.own, choice.vpn, choice.inherited], [true, null, vpn]);
     assert.strictEqual((await tv('GET', base)).vpn, null);
     choice = await tv('PUT', 'tv/vpn?channel=' + uno.id, { inherit: true });
     assert.deepStrictEqual([choice.own, choice.vpn], [false, vpn]);

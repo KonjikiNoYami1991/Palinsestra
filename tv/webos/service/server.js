@@ -274,7 +274,7 @@ class LocalServer {
       const d = this.data.get(l.id), rules = JSON.stringify(l.rules);
       if (d.raw && d.rules !== rules) { d.entries = ruled(d.raw, l.rules); d.rules = rules; }
     }
-    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.vpn.data.profiles.length]);
+    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
     if (this.answer && shown === this.shown) return;
     const byId = new Map(), heads = new Map(), errors = [];
     let found = [];
@@ -298,6 +298,8 @@ class LocalServer {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
       const c = Object.assign({ id: e.id, name: clean(e.name), group: e.group ? [e.group] : [], logo: e.logo ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: e.drm, geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
+      if (vpn) c.vpn = vpn.name;
       if (versions.length > 1) {
         // If one drops it switches to another by itself only if it is certainly the same channel;
         // the others are chosen by hand.
@@ -727,6 +729,7 @@ class LocalServer {
         await this.saveVpn(cleanVpn(Object.assign({}, v.data, next)));
         return;
       }
+      case 'disconnect': v.disconnect(id); return;
       case 'test': await v.through(id, () => {}); return;
       case 'drop': await this.saveVpn(v.ruled(String(data.target), '', undefined)); return;
       case 'rule': {
@@ -751,9 +754,11 @@ class LocalServer {
     const levels = { channel: [0, clean(e.name)], group: [route.length - 2, e.group || noGroup()], playlist: [route.length - 1, list ? list.name : ''] };
     if (!Object.prototype.hasOwnProperty.call(levels, of)) throw new UserError(T('Invalid data', 'Dati non validi'));
     const [at, label] = levels[of], v = this.vpn, target = route[at];
-    if (change) await this.saveVpn(v.ruled(target, label, change.inherit ? undefined : change.vpn || null));
+    if (change) await this.saveVpn(change.inherit ? v.ruled(target, label, undefined) : v.picked(route, at, label, change.vpn || null, change.only === true));
     const idOf = (r) => { const p = v.chosen(r); return p ? p.id : null; };
+    const why = v.reason(route), scopes = Object.keys(levels).map((k) => { const r = v.rule(route[levels[k][0]]); return { of: k, label: levels[k][1], own: !!r, vpn: r ? r.vpn : null }; });
     return {
+      scopes, why: why ? { label: why.label, channel: why.target === route[0] } : null,
       enabled: v.data.on, editable: true, levels: Object.keys(levels), label, own: !!v.rule(target), vpn: idOf(route.slice(at)), inherited: idOf(route.slice(at + 1)),
       profiles: v.data.profiles.map((p) => ({ id: p.id, name: p.name, state: v.stateOf(p.id).state })),
     };

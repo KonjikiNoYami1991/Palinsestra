@@ -521,6 +521,34 @@ class VpnService {
     await _changed();
   }
 
+  /// The choice for [route] from its level [at] on, which is called [label].
+  ///
+  /// With [only] it means "just this one": with a VPN, the wider choices
+  /// (group, playlist) that use one are dropped; without, the choice made here
+  /// is removed, and the normal network is imposed only if a wider one would
+  /// still send it through a VPN.
+  Future<void> choose(
+    List<String> route,
+    int at,
+    String label,
+    String? vpn, {
+    bool only = false,
+  }) async {
+    final target = route[at], wider = route.sublist(at + 1);
+    if (only && vpn != null) {
+      wider
+          .where((t) => _rules[t]?.vpn != null)
+          .toList()
+          .forEach(_rules.remove);
+    }
+    if (only && vpn == null && profileOf(wider) == null) {
+      _rules.remove(target);
+    } else {
+      _put(VpnRule(target: target, label: label, vpn: vpn));
+    }
+    await _changed();
+  }
+
   void _put(VpnRule rule) {
     // Choosing a group or a playlist cancels what had been found by itself for
     // their channels.

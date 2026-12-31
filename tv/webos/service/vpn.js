@@ -84,8 +84,8 @@ class Vpn {
 
   /** VPN chosen for a route, even if they are off now (`null` = normal network). */
   chosen(route) {
-    for (const t of route) { const r = this.rule(t); if (r) return this.profile(r.vpn); }
-    return this.profile(this.data.everything);
+    const r = this.reason(route);
+    return this.profile(r ? r.vpn : this.data.everything);
   }
 
   // ------------------------------------------------------------- programs
@@ -239,6 +239,31 @@ class Vpn {
     const rules = this.data.rules.filter((r) => r.target !== target && (auto || !r.auto || !r.auto.includes(target)));
     if (vpn !== undefined) rules.push(Object.assign({ target, label, vpn }, auto ? { auto } : {}));
     return Object.assign({}, this.data, { rules });
+  }
+
+  /**
+   * The choice for `route` from its level `at` on. With `only` it means "just this one": with a
+   * VPN, the wider choices that use one are dropped; without, the choice made here is removed, and
+   * the normal network is imposed only if a wider one would still send it through a VPN.
+   */
+  picked(route, at, label, vpn, only) {
+    const wider = route.slice(at + 1);
+    if (only && !vpn && !this.chosen(wider)) return this.ruled(route[at], label, undefined);
+    const next = this.ruled(route[at], label, vpn);
+    if (only && vpn) next.rules = next.rules.filter((r) => !r.vpn || !wider.includes(r.target));
+    return next;
+  }
+
+  /** The choice that decides which way a route goes (`null` = the general one). */
+  reason(route) {
+    for (const t of route) { const r = this.rule(t); if (r) return r; }
+    return null;
+  }
+
+  /** Closes the connection now: it comes back at the next request. */
+  disconnect(id) {
+    const r = this.runners.get(id);
+    if (r && r.child && r.proxy) r.child.stdin.write('{"connect":false}\n');
   }
 
   // --------------------------------------------------------------- to show

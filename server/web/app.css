@@ -75,6 +75,7 @@ body[data-view=live] #live { display: grid }
 .row .name, .row .now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .row .name { font-weight: 600; display: flex; align-items: center } .row .name > span:first-child { overflow: hidden; text-overflow: ellipsis }
 .drm { flex: none; display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--soft); border-radius: 4px; color: var(--soft); font-size: .72rem; font-weight: 700; line-height: 1.35; vertical-align: middle }
+.drm.vpn { border-color: var(--accent); color: var(--ink) } .steps { display: grid; gap: 8px } .steps button { text-align: start; height: auto; padding-block: 8px; overflow-wrap: anywhere } .ticks { max-height: 45dvh; overflow-y: auto; display: grid }
 .drm.yes { background: var(--soft); color: var(--bg) }
  .row .now { color: var(--soft); font-size: .875rem }
 .row .progress { margin-top: 4px; height: 3px }

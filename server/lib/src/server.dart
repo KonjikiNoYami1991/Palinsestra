@@ -1152,8 +1152,12 @@ final class PalinsestraServer {
       if (_typed<bool>(body, 'inherit') ?? false) {
         await vpn.clearRule(target);
       } else {
-        await vpn.setRule(
-          VpnRule(target: target, label: label, vpn: _vpnChoice(body, 'vpn')),
+        await vpn.choose(
+          route,
+          index,
+          label,
+          _vpnChoice(body, 'vpn'),
+          only: _typed<bool>(body, 'only') ?? false,
         );
       }
     }
@@ -1174,6 +1178,7 @@ final class PalinsestraServer {
             'of': key,
             'label': value.$2,
             'own': vpn.rule(route[value.$1]) != null,
+            'vpn': vpn.rule(route[value.$1])?.vpn,
           },
       ],
       'why': switch (vpn.reasonOf(route)) {

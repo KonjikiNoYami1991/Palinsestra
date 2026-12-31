@@ -187,6 +187,7 @@ body[data-view=live] #live { display: grid }
 .row .name, .row .now { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .row .name { font-weight: 600; display: flex; align-items: center } .row .name > span:first-child { overflow: hidden; text-overflow: ellipsis }
 .drm { flex: none; display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--soft); border-radius: 4px; color: var(--soft); font-size: .72rem; font-weight: 700; line-height: 1.35; vertical-align: middle }
+.drm.vpn { border-color: var(--accent); color: var(--ink) } .steps { display: grid; gap: 8px } .steps button { text-align: start; height: auto; padding-block: 8px; overflow-wrap: anywhere } .ticks { max-height: 45dvh; overflow-y: auto; display: grid }
 .drm.yes { background: var(--soft); color: var(--bg) }
  .row .now { color: var(--soft); font-size: .875rem }
 .row .progress { margin-top: 4px; height: 3px }
@@ -335,7 +336,7 @@ const ICONS = {
   play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
-  star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5',
+  star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
   const at = 'http://www.w3.org/2000/svg', e = document.createElementNS(at, 'svg'), p = document.createElementNS(at, 'path'), d = ICONS[name];
@@ -583,8 +584,10 @@ function pickGroup(key) {
   $('channels').scrollTop = 0;
   drawRows();
 }
+/// The mark on a group, only if all its channels go through the same VPN.
+const groupVpn = (g) => (g.key.startsWith('g:') && g.list.length && g.list.every((c) => c.vpn && c.vpn === g.list[0].vpn) ? vpnMark(g.list[0]) : '');
 function drawGroups() {
-  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key) }, make('span', null, g.name), make('span', null, g.list.length.toLocaleString(T('en-GB', 'it-IT'))))));
+  $('groups').replaceChildren(...groups.map((g, i) => make('div', { class: 'group', role: 'option', id: 'g' + i, 'aria-selected': String(g.key === group), onclick: () => pickGroup(g.key), oncontextmenu: features.vpn && g.key.startsWith('g:') && g.list.length ? (x) => { x.preventDefault(); vpnCard(g.list[0], g); } : null }, make('span', null, g.name, groupVpn(g)), make('span', null, g.list.length.toLocaleString(T('en-GB', 'it-IT'))))));
   const i = groups.findIndex((g) => g.key === group);
   $('groups').setAttribute('aria-activedescendant', 'g' + i);
   if ($('groups').children[i]) $('groups').children[i].scrollIntoView({ block: 'nearest' });
@@ -612,6 +615,8 @@ const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): n
 const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
 const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
 
+const vpnMark = (c) => (c.vpn ? make('span', { class: 'drm vpn', role: 'img', 'aria-label': T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn, title: T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn }, 'VPN') : '');
+
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
 
 // Only the visible rows: a list can have tens of thousands of channels.
@@ -624,10 +629,11 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
+      if (features.vpn) e.oncontextmenu = (x) => { x.preventDefault(); vpnCard(c); };
     }
     const p = (now.get(c.id) || {}).now;
     e.style.top = i * ROW + 'px';
@@ -825,7 +831,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
-  if (c) $('about-name').append(drmMark(c));
+  if (c) $('about-name').append(drmMark(c), vpnMark(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
@@ -838,6 +844,7 @@ function drawAbout() {
     ...(p.now && c.replayDays ? [button([icon('back'), T('From the start', 'Dall\'inizio')], () => library.replay(c, p.now))] : []),
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     button([icon('link'), 'Link'], () => showLink(c)),
+    ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
 }
 
@@ -855,6 +862,73 @@ function drawFacts() {
 }
 $('facts').ontoggle = drawFacts;
 setInterval(drawFacts, 2000);
+
+// ---------------------------------------------------------------------- VPN
+
+const VPN_WHAT = { channel: (n) => T('this channel', 'questo canale'), group: (n) => T('the whole group “', 'tutto il gruppo «') + n + T('”', '»'), playlist: (n) => T('the whole playlist “', 'tutta la playlist «') + n + T('”', '»') };
+
+/// Which way a channel goes, why, and how to change it in one step. With [g] it starts from a
+/// group, of which [c] is a channel.
+function vpnCard(c, g) {
+  const path = (x, of) => 'tv/vpn?channel=' + encodeURIComponent(x.id) + '&of=' + of;
+  let from = null;
+  /// Once chosen: marks up to date, and whoever is watching starts again from the new route.
+  const changed = async (text) => {
+    const was = player.item && player.item.channel, before = was && was.vpn;
+    await loadChannels();
+    say(text);
+    const now = was && byId.get(was.id);
+    if (now && now.vpn !== before) play(now); else if (now) player.item.channel = now;
+    drawAbout();
+  };
+  const draw = () => attempt(async () => {
+    const v = await read(path(c, 'channel')), name = (id) => (v.profiles.find((p) => p.id === id) || {}).name, scopes = v.scopes.filter((s) => !g || s.of !== 'channel');
+    // Seen from the group, its own choice counts and not the one of the channel used to ask.
+    const at = g ? await read(path(c, 'group')).catch(() => v) : v, current = at.vpn;
+    from = from || current || v.profiles[0].id;
+    const put = (of, body, text) => { closeCard(); return attempt(async () => { await api('PUT', path(c, of), body); await changed(text); }); };
+    const wide = scopes.filter((s) => s.vpn && s !== scopes[0]), whom = VPN_WHAT[scopes[0].of](scopes[0].label);
+    const cause = scopes.find((s) => s.own);
+    // Where a level already goes, counting the wider choices.
+    const goes = (i) => { const r = scopes.slice(i).find((s) => s.own); return r ? r.vpn : null; };
+    const why = g ? cause && cause.vpn === current ? T(', chosen for ', ', scelta per ') + VPN_WHAT[cause.of](cause.label) : '' : v.why ? T(', chosen for ', ', scelta per ') + (v.why.channel ? VPN_WHAT.channel() : '«' + v.why.label + '»') : '';
+    const every = current && !cause && (g || !v.why);
+    openCard(g ? T('VPN for the group ', 'VPN per il gruppo ') + g.name : T('VPN for ', 'VPN per ') + c.name,
+      make('p', null, current ? T('Now it goes through ', 'Adesso passa da ') + name(current) + (every ? T(', because everything goes through it: whoever manages the server changes that in Administration, VPN.', ', perché ci passa tutto: si cambia in Amministrazione, VPN.') : why + '.') : T('Now it uses the normal network', 'Adesso usa la rete normale') + why + '.'),
+      !v.enabled && make('p', { class: 'note' }, T('The VPNs are off: the choice applies when they are turned on again in Administration.', 'Le VPN sono spente: la scelta vale quando si riaccendono in Amministrazione.')),
+      v.profiles.length > 1 && [make('label', { for: 'vpn-from' }, T('Which VPN', 'Quale VPN')), make('select', { id: 'vpn-from', onchange: (e) => { from = e.target.value; draw(); } }, ...v.profiles.map((p) => new Option(p.name, p.id, false, p.id === from)))],
+      make('h3', null, T('Send through ', 'Fai passare da ') + name(from)),
+      make('div', { class: 'steps' },
+        scopes.map((s, i) => goes(i) !== from && button(cap(VPN_WHAT[s.of](s.label)), () => put(s.of, { vpn: from }, T('Done: ', 'Fatto: ') + VPN_WHAT[s.of](s.label) + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain')),
+        wide.length > 0 && button(T('Only ', 'Solo ') + whom + T(', and no longer ', ', e non più ') + wide.map((s) => VPN_WHAT[s.of](s.label)).join(T(' and ', ' e ')), () => put(scopes[0].of, { vpn: from, only: true }, T('Done: only ', 'Fatto: solo ') + whom + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain'),
+        button(T('Several channels…', 'Più canali…'), () => vpnMany(g || groups.find((x) => x.key === 'g:' + c.groupName) || { name: c.groupName, list: [c] }, from, name(from), changed), 'plain')),
+      (current || scopes.some((s) => s.own)) && [make('h3', null, T('Do not use the VPN', 'Non usare la VPN')), make('div', { class: 'steps' },
+        current && button(cap(whom) + T(': normal network', ': rete normale'), () => put(scopes[0].of, { vpn: null, only: true }, cap(whom) + T(' uses the normal network.', ' usa la rete normale.')), 'plain'),
+        wide.map((s) => button(T('Remove the VPN from ', 'Togli la VPN a ') + VPN_WHAT[s.of](s.label), () => put(s.of, { vpn: null, only: true }, T('Done.', 'Fatto.')), 'plain')),
+        !current && scopes[0].own && button(T('Follow the group and the playlist again', 'Segui di nuovo il gruppo e la playlist'), () => put(scopes[0].of, { inherit: true }, T('Done.', 'Fatto.')), 'plain'))]);
+  });
+  draw();
+}
+const cap = (t) => t[0].toUpperCase() + t.slice(1);
+
+/// Several channels of a group in one go: ticked = through the VPN.
+function vpnMany(g, id, vpn, changed) {
+  const find = make('input', { type: 'search', 'aria-label': T('Search in the group', 'Cerca nel gruppo'), placeholder: T('Search in the group', 'Cerca nel gruppo') }), box = make('div', { class: 'ticks' }), want = new Map();
+  const on = (c) => (want.has(c.id) ? want.get(c.id) : c.vpn === vpn);
+  const draw = () => {
+    const words = plain(find.value).split(/\s+/).filter(Boolean), found = g.list.filter((c) => words.every((w) => c.find.includes(w)));
+    box.replaceChildren(...found.slice(0, 200).map((c) => make('label', { class: 'check' }, make('input', { type: 'checkbox', checked: on(c), onchange: (e) => want.set(c.id, e.target.checked) }), make('span', null, c.name), c.vpn && c.vpn !== vpn ? vpnMark(c) : '')),
+      found.length > 200 ? make('p', { class: 'note' }, T('There are more: search to narrow them down.', 'Ce ne sono altri: cerca per restringere.')) : '');
+  };
+  find.oninput = draw;
+  openCard(T('Which channels go through ', 'Quali canali passano da ') + vpn, make('p', { class: 'note' }, T('Group: ', 'Gruppo: ') + g.name), find, box, make('div', { class: 'actions' }, button(T('Save', 'Salva'), () => attempt(async () => {
+    const changes = g.list.filter((c) => want.has(c.id) && want.get(c.id) !== (c.vpn === vpn));
+    for (const c of changes) await api('PUT', 'tv/vpn?channel=' + encodeURIComponent(c.id) + '&of=channel', { vpn: want.get(c.id) ? id : null, only: !want.get(c.id) });
+    closeCard();
+    await changed(changes.length ? T('Done: ', 'Fatto: ') + changes.length + (changes.length === 1 ? T(' channel changed.', ' canale cambiato.') : T(' channels changed.', ' canali cambiati.')) : T('Nothing has changed.', 'Non è cambiato nulla.'));
+  }), 'main')));
+  draw();
+}
 
 // A channel: the server's link, and the provider's only for those allowed.
 function showLink(c) {
@@ -1985,22 +2059,30 @@ const adminHtml = r'''
     <h2 id="h-vpn">VPN</h2>
     <p>Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file <code>.ovpn</code> o <code>.conf</code> del tuo servizio.</p>
     <p id="vpn-problem" class="bad" hidden></p>
+    <p id="vpn-now" role="status"></p>
+    <div id="vpn-all" class="warning" hidden><p></p><button type="button">Solo per ciò che scelgo io</button></div>
     <ul id="vpns"></ul>
-    <h3>Che cosa ci passa</h3>
-    <label for="vpn-everything">Tutto il resto passa da</label>
-    <select id="vpn-everything"></select>
+    <h3>Che cosa passa da una VPN</h3>
+    <p>Solo ciò che vedi qui sotto. Tutto il resto usa la rete normale.</p>
     <ul id="vpn-rules"></ul>
     <form id="add-vpn-rule">
-      <label for="vpn-target">Canale, gruppo o playlist</label>
-      <input id="vpn-target" list="vpn-targets" required autocomplete="off">
-      <datalist id="vpn-targets"></datalist>
-      <label for="vpn-via">Passa da</label>
+      <h4>Scegli canali, gruppi o playlist</h4>
+      <label for="vpn-find">Cerca un canale, un gruppo o una playlist</label>
+      <input id="vpn-find" type="search" autocomplete="off">
+      <fieldset id="vpn-picks" aria-describedby="vpn-count"><legend>Spunta tutto ciò che vuoi, anche con più ricerche</legend></fieldset>
+      <p id="vpn-count" role="status"></p>
+      <label for="vpn-via">Ciò che hai spuntato passa da</label>
       <select id="vpn-via"></select>
       <button>Salva la scelta</button>
     </form>
     <label class="check"><input type="checkbox" id="vpn-enabled"> VPN accese</label>
     <label class="check"><input type="checkbox" id="vpn-auto" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, trova da sola la VPN giusta</label>
     <p id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
+    <details class="more"><summary>Avanzate: far passare tutto da una VPN</summary>
+      <label for="vpn-everything">Tutto il resto passa da</label>
+      <select id="vpn-everything" aria-describedby="vpn-everything-note"></select>
+      <p id="vpn-everything-note">Con una VPN qui, ci passano tutti i canali e resta collegata finché guardi qualcosa. Di solito va lasciata la rete normale.</p>
+    </details>
     <details class="add"><summary>Aggiungi una VPN</summary><form id="add-vpn">
       <label for="vpn-file">File .ovpn o .conf</label>
       <input id="vpn-file" type="file" required>
@@ -2072,6 +2154,7 @@ ol { padding-inline-start: 1.4rem; } ol li { display: list-item; border: 0; padd
 .add { margin-top: 1.25rem; border: 1px solid var(--line); border-radius: .75rem; } .add > :not(summary) { margin-inline: 1.1rem; } .add > :last-child:not(summary) { margin-bottom: 1.1rem; }
 summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight: 650; } summary:hover { background: var(--hover); border-radius: .75rem; }
 #overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 1rem 1.5rem; margin: 1.25rem 0; } #overview dt { color: var(--soft); font-size: .9rem; } #overview dd { margin: 0; font-size: 1.15rem; font-weight: 650; }
+#vpn-picks { max-height: 20rem; overflow-y: auto; } #vpn-now { color: var(--text); font-weight: 650; } .warning { background: light-dark(#fff1cc, #3a2f12); border-radius: .75rem; padding: .85rem 1.1rem; margin: .75rem 0; } .warning p { margin: 0; color: var(--text); }
 #alerts li { background: light-dark(#fff1cc, #3a2f12); border: 0; border-radius: .75rem; padding: .85rem 1.1rem; margin-bottom: .5rem; }
 .links { flex: 1 1 100%; padding: .25rem 0 .5rem; } .links p { margin: .75rem 0 .25rem; } .links code { display: block; padding: .5rem .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; overflow-wrap: anywhere; user-select: all; }
 .links button { margin: .5rem .5rem 0 0; }
@@ -2219,9 +2302,15 @@ if (T(true, false)) {
     'Backup automatico ogni quante ore (0 = mai)': 'Automatic backup every how many hours (0 = never)',
     'Copie di backup da tenere': 'Backup copies to keep', 'Salva impostazioni': 'Save settings',
     'Il server può far passare da una VPN solo ciò che scegli: vale per tutti i dispositivi collegati, TV comprese. Serve il file': 'The server can send through a VPN only what you choose: it applies to all linked devices, TVs included. You need the',
-    'del tuo servizio.': 'file of your service.', 'Che cosa ci passa': 'What goes through it',
-    'Tutto il resto passa da': 'Everything else goes through', 'Canale, gruppo o playlist': 'Channel, group or playlist',
-    'Passa da': 'Goes through', 'Salva la scelta': 'Save the choice', 'VPN accese': 'VPNs on',
+    'del tuo servizio.': 'file of your service.', 'Che cosa passa da una VPN': 'What goes through a VPN',
+    'Solo ciò che vedi qui sotto. Tutto il resto usa la rete normale.': 'Only what you see below. Everything else uses the normal network.',
+    'Solo per ciò che scelgo io': 'Only for what I choose', 'Scegli canali, gruppi o playlist': 'Choose channels, groups or playlists',
+    'Cerca un canale, un gruppo o una playlist': 'Search a channel, a group or a playlist',
+    'Spunta tutto ciò che vuoi, anche con più ricerche': 'Tick everything you want, even across several searches',
+    'Ciò che hai spuntato passa da': 'What you ticked goes through',
+    'Avanzate: far passare tutto da una VPN': 'Advanced: send everything through a VPN',
+    'Con una VPN qui, ci passano tutti i canali e resta collegata finché guardi qualcosa. Di solito va lasciata la rete normale.': 'With a VPN here, all channels go through it and it stays connected as long as you watch something. Usually it is best left on the normal network.',
+    'Tutto il resto passa da': 'Everything else goes through', 'Salva la scelta': 'Save the choice', 'VPN accese': 'VPNs on',
     'Se un canale non è disponibile da qui, trova da sola la VPN giusta': 'If a channel is not available from here, find the right VPN by itself',
     'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.': 'Use it only for channels you have the right to watch from here too, for example with your subscription while you are travelling.',
     'Aggiungi una VPN': 'Add a VPN', 'File .ovpn o .conf': '.ovpn or .conf file',
@@ -2806,11 +2895,37 @@ function showSettings(s) {
   }
 }
 
-const vpnStates = { off: T('Nothing goes through it yet', 'Non ci passa ancora nulla'), idle: T('Ready: it connects when needed', 'Pronta: si collega quando serve'), up: T('Connected', 'Collegata'), connecting: T('Connecting…', 'Si collega…'), down: T('The server does not answer', 'Il server non risponde'), failed: T('Not working', 'Non funziona') };
+const vpnStates = { off: T('Nothing goes through it yet', 'Non ci passa ancora nulla'), idle: T('Disconnected: it connects by itself when needed', 'Scollegata: si collega da sola quando serve'), up: T('Connected', 'Collegata'), connecting: T('Connecting…', 'Si collega…'), down: T('The server does not answer', 'Il server non risponde'), failed: T('Not working', 'Non funziona') };
 let vpnTargets = [];
+/// What is ticked in the picker, also when another search hides it, by its key.
+const vpnPicked = new Map();
+
+/// First [some], then how many more there are.
+const few = (some, max = 6) => some.slice(0, max).join(', ') + (some.length > max ? T(' and ', ' e ') + (some.length - max) + T(' more', ' altri') : '');
+
+const ruleName = (r) => (r.target.startsWith('g:') ? T('Group ', 'Gruppo ') + r.label : r.target.startsWith('s:') && !/^playlist /i.test(r.label) ? 'Playlist ' + r.label : r.label);
+
+function vpnApplies(v, p) {
+  const own = v.rules.filter((r) => r.vpn === p.id).map(ruleName);
+  if (v.everything === p.id) return T('It applies to everything, except what you chose otherwise', 'Vale per tutto, tranne ciò per cui hai scelto altro');
+  return own.length ? T('Only for: ', 'Solo per: ') + few(own) : T('For nothing yet: choose channels, groups or playlists below', 'Per ora per nulla: scegli qui sotto canali, gruppi o playlist');
+}
+
+/// The sentence at the top: which VPN is connected now, and for whom.
+function vpnNow(v) {
+  if (!v.enabled) return T('The VPNs are off: everything uses the normal network.', 'Le VPN sono spente: tutto usa la rete normale.');
+  const up = v.profiles.filter((p) => p.state === 'up' || p.state === 'connecting');
+  if (!up.length) return T('No VPN is connected now.', 'Adesso nessuna VPN è collegata.');
+  return up.map((p) => p.name + (p.using.length ? T(' is connected for ', ' è collegata per ') + few(p.using) + '.' : T(' is connected, but nobody is watching through it: it disconnects by itself in less than a minute.', ' è collegata, ma nessuno ci sta guardando nulla: si scollega da sola in meno di un minuto.'))).join(' ');
+}
 
 function showVpn(v) {
   const names = Object.fromEntries(v.profiles.map((p) => [p.id, p.name]));
+  $('vpn-now').hidden = $('add-vpn-rule').hidden = !v.profiles.length;
+  if (v.profiles.length && !vpnTargets.length && !$('vpn').hidden) loadVpnTargets().catch(() => {});
+  if ($('vpn-now').textContent !== vpnNow(v)) $('vpn-now').textContent = vpnNow(v);
+  $('vpn-all').hidden = !names[v.everything];
+  $('vpn-all').firstElementChild.textContent = names[v.everything] ? T('All channels go through ', 'Tutti i canali passano da ') + names[v.everything] + T(', so it stays connected whatever you watch. If you need it only for some, choose them below and press here: your choices stay as they are.', ', quindi resta collegata qualunque cosa guardi. Se ti serve solo per alcuni, sceglili qui sotto e premi qui: le scelte già fatte restano come sono.') : '';
   $('vpn-problem').hidden = v.available && !v.problem;
   $('vpn-problem').textContent = v.available ? v.problem || '' : T('The VPN component is missing: run the server\'s installation script again.', 'Manca il componente della VPN: rilancia lo script d\'installazione del server.');
   list('vpns', v.profiles.map((p) => ({
@@ -2818,8 +2933,10 @@ function showVpn(v) {
     lines: [
       [p.kindName + ' · ' + p.endpoint + (p.country ? T(' · Country: ', ' · Paese: ') + p.country.toUpperCase() : T(' · Country unknown', ' · Paese non noto'))],
       [(p.problem || (v.enabled ? vpnStates[p.state] : T('Off', 'Spenta'))) + (p.block ? T(' · if it drops, block', ' · se cade, blocca') : T(' · if it drops, use the normal network', ' · se cade, usa la rete normale')), v.enabled && (p.state === 'down' || p.state === 'failed')],
+      [vpnApplies(v, p), v.everything === p.id],
     ],
     actions: [
+      ...(p.state === 'up' || p.state === 'connecting' ? [[T('Disconnect now', 'Scollega subito'), () => api('POST', 'vpn/' + p.id + '/disconnect').then(() => p.name + (p.using.length ? T(' disconnected. What is being watched through it will connect it again: to stop that, remove it from the list below or turn the VPNs off.', ' scollegata. Ciò che si sta guardando da lì la ricollegherà: per evitarlo, toglilo dall\'elenco qui sotto o spegni le VPN.') : T(' disconnected.', ' scollegata.')))]] : []),
       [T('Test', 'Prova'), () => api('POST', 'vpn/' + p.id + '/test').then((r) => { if (r.problem) throw new Error(p.name + ': ' + r.problem); return p.name + T(' works.', ' funziona.'); })],
       [p.block ? T('Do not block', 'Non bloccare') : T('If it drops, block', 'Se cade, blocca'), () => api('PATCH', 'vpn/' + p.id, { block: !p.block }).then(() => T('Done.', 'Fatto.'))],
       [T('Country', 'Paese'), async () => { const c = prompt(T('Which country does it come out from: ', 'Da che Paese esce ') + p.name + T('? Two letters, such as it or ch', '? Due lettere, come it o ch'), p.country); if (c === null) return T('Nothing has changed.', 'Non è cambiato nulla.'); await api('PATCH', 'vpn/' + p.id, { country: c }); return T('Country saved.', 'Paese salvato.'); }],
@@ -2827,13 +2944,16 @@ function showVpn(v) {
     ],
   })), T('No VPNs: add the first one below.', 'Nessuna VPN: aggiungi la prima qui sotto.'));
   list('vpn-rules', v.rules.map((r) => ({
-    title: r.label,
+    title: ruleName(r),
     lines: [[(r.vpn ? T('Goes through ', 'Passa da ') + names[r.vpn] : T('Always from the normal network', 'Sempre dalla rete normale')) + (r.auto ? T(' · found by itself', ' · trovata da sola') : '')]],
     actions: [[T('Remove', 'Togli'), () => api('DELETE', 'vpn/rules?target=' + encodeURIComponent(r.target)).then(() => T('Choice removed.', 'Scelta tolta.'))]],
-  })), T('No choices.', 'Nessuna scelta.'));
-  for (const [id, first, value] of [['vpn-everything', T('Normal network', 'Rete normale'), v.everything], ['vpn-via', T('Always from the normal network', 'Sempre dalla rete normale'), $('vpn-via').value]]) {
+  })), T('Nothing: every channel uses the normal network.', 'Nulla: ogni canale usa la rete normale.'));
+  const vpns = v.profiles.map((p) => [p.name, p.id]);
+  // The picker starts from a VPN: that is what one comes here for.
+  const via = $('vpn-via').options.length > 1 ? $('vpn-via').value : null;
+  for (const [id, all, value] of [['vpn-everything', [[T('Normal network', 'Rete normale'), ''], ...vpns], v.everything || ''], ['vpn-via', [...vpns, [T('Always the normal network', 'Sempre la rete normale'), '']], via === null || (via && !names[via]) ? (vpns[0] || ['', ''])[1] : via]]) {
     if (document.activeElement === $(id)) continue;
-    $(id).replaceChildren(new Option(first, ''), ...v.profiles.map((p) => new Option(p.name, p.id)));
+    $(id).replaceChildren(...all.map(([text, key]) => new Option(text, key)));
     $(id).value = value && names[value] ? value : '';
   }
   $('vpn-enabled').checked = v.enabled;
@@ -2949,8 +3069,31 @@ const loadDevices = () => api('GET', 'devices').then(showDevices).catch(() => {}
 
 async function loadVpnTargets() {
   if (!channels.length) await loadChannels();
-  vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ label: t.label, body: { target: t.target } })), ...channels.map((c) => ({ label: c.label, body: { channel: c.id } }))];
-  $('vpn-targets').replaceChildren(...vpnTargets.map((t) => { const o = document.createElement('option'); o.value = t.label; return o; }));
+  vpnTargets = [...(await api('GET', 'vpn/targets')).map((t) => ({ key: t.target, label: t.target.startsWith('g:') ? T('Group ', 'Gruppo ') + t.label : t.label, body: { target: t.target } })), ...channels.map((c) => ({ key: c.id, label: c.label, body: { channel: c.id } }))];
+  showVpnPicks();
+}
+
+/// The picker: at most 100 rows at a time, the ticked ones always first.
+function showVpnPicks() {
+  const words = $('vpn-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = vpnTargets.filter((t) => !vpnPicked.has(t.key) && words.every((w) => t.label.toLowerCase().includes(w)));
+  const rows = [...vpnPicked.values(), ...found.slice(0, 100)];
+  for (const old of $('vpn-picks').querySelectorAll('label')) old.remove();
+  $('vpn-picks').append(...rows.map((t) => {
+    const l = document.createElement('label'), c = document.createElement('input');
+    l.className = 'check';
+    c.type = 'checkbox';
+    c.checked = vpnPicked.has(t.key);
+    // The row does not move under the finger: the ticked ones go first at the next search.
+    c.onchange = () => { if (c.checked) vpnPicked.set(t.key, t); else vpnPicked.delete(t.key); countVpnPicks(found.length); };
+    l.append(c, t.label);
+    return l;
+  }));
+  countVpnPicks(found.length);
+}
+
+function countVpnPicks(found) {
+  $('vpn-count').textContent = vpnPicked.size + (vpnPicked.size === 1 ? T(' ticked', ' spuntato') : T(' ticked', ' spuntati')) + (found > 100 ? T(' · there are more: search to narrow them down', ' · ce ne sono altri: cerca per restringere') : found ? '' : T(' · nothing else found', ' · non trovo altro'));
 }
 
 function showSources(sources) {
@@ -3208,19 +3351,26 @@ $('settings').onsubmit = (e) => {
     return T('Settings saved.', 'Impostazioni salvate.');
   });
 };
-$('vpn-target').onfocus = () => loadVpnTargets().catch(() => {});
+$('vpn-find').oninput = showVpnPicks;
 for (const [id, key] of [['vpn-enabled', 'enabled'], ['vpn-auto', 'auto']]) $(id).onchange = (e) => run(e.target, () => api('PATCH', 'vpn', { [key]: e.target.checked }).then(() => T('Done.', 'Fatto.')));
-$('vpn-everything').onchange = (e) => { e.target.blur(); run(e.target, () => api('PATCH', 'vpn', { everything: e.target.value || null }).then(() => T('Done.', 'Fatto.'))); };
+$('vpn-everything').onchange = (e) => {
+  const { value, selectedOptions: [chosen] } = e.target;
+  e.target.blur();
+  run(e.target, async () => {
+    if (value && !confirm(T('All channels will go through ', 'Tutti i canali passeranno da ') + chosen.text + T(', also those that do not need it. Go on?', ', anche quelli che non ne hanno bisogno. Vado avanti?'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+    await api('PATCH', 'vpn', { everything: value || null });
+  });
+};
+$('vpn-all').lastElementChild.onclick = (e) => run(e.target, () => api('PATCH', 'vpn', { everything: null }).then(() => T('Done: only what is in the list goes through a VPN, the rest uses the normal network.', 'Fatto: passa da una VPN solo ciò che è nell\'elenco, il resto usa la rete normale.')));
 $('add-vpn-rule').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    const text = $('vpn-target').value.trim().toLowerCase();
-    if (!vpnTargets.length) await loadVpnTargets();
-    const t = vpnTargets.find((t) => t.label.toLowerCase() === text);
-    if (!t) throw new Error(T('Not found: choose it from the list.', 'Non trovato: sceglilo dall\'elenco.'));
-    await api('PUT', 'vpn/rules', { ...t.body, vpn: $('vpn-via').value || null });
-    $('vpn-target').value = '';
-    return T('Choice saved: it applies right away.', 'Scelta salvata: vale da subito.');
+    if (!vpnPicked.size) throw new Error(T('Tick at least one channel, group or playlist.', 'Spunta almeno un canale, un gruppo o una playlist.'));
+    await api('PUT', 'vpn/rules', { items: [...vpnPicked.values()].map((t) => t.body), vpn: $('vpn-via').value || null });
+    vpnPicked.clear();
+    $('vpn-find').value = '';
+    showVpnPicks();
+    return T('Choice saved: it applies right away; if one of these channels is already open, open it again.', 'Scelta salvata: vale da subito; se uno di questi canali è già aperto, riaprilo.');
   });
 };
 $('add-vpn').onsubmit = (e) => {
@@ -3316,6 +3466,7 @@ function showSection() {
   const now = pages.find((s) => '#' + s.id === location.hash) || pages[0];
   for (const s of pages) s.hidden = s !== now;
   for (const a of $('menu').querySelectorAll('a')) if (a.hash === '#' + now.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (now.id === 'vpn' && !$('panel').hidden) loadVpnTargets().catch(() => {});
   scrollTo(0, 0);
 }
 $('menu').replaceChildren(...pages.flatMap((s) => {

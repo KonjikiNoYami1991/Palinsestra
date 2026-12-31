@@ -990,9 +990,9 @@ $b/page
         'vpn': null,
         'inherited': null,
         'scopes': [
-          {'of': 'channel', 'label': 'RSI', 'own': false},
-          {'of': 'group', 'label': 'G', 'own': false},
-          {'of': 'playlist', 'label': 'Prova', 'own': false},
+          {'of': 'channel', 'label': 'RSI', 'own': false, 'vpn': null},
+          {'of': 'group', 'label': 'G', 'own': false, 'vpn': null},
+          {'of': 'playlist', 'label': 'Prova', 'own': false, 'vpn': null},
         ],
         'why': null,
         'profiles': [
@@ -1001,6 +1001,15 @@ $b/page
       });
       expect((await ask('PUT', {'vpn': id}))['vpn'], id);
       expect(await text(await send('GET', rsi)), 'SVIZ');
+      // "Only this": the wider choices that use a VPN go.
+      await send('PUT', '$path&of=group', token: player, body: {'vpn': id});
+      final only = await ask('PUT', {'vpn': id, 'only': true});
+      expect(
+        [for (final s in only['scopes'] as List) (s as Map)['vpn']],
+        [id, null, null],
+      );
+      // Out of the VPN, without leaving a choice behind.
+      expect((await ask('PUT', {'vpn': null, 'only': true}))['own'], false);
       expect((await ask('PUT', {'inherit': true}))['own'], false);
       final byGroup = await send(
         'PUT',

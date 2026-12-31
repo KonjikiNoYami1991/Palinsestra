@@ -43,6 +43,7 @@ ol { padding-inline-start: 1.4rem; } ol li { display: list-item; border: 0; padd
 .add { margin-top: 1.25rem; border: 1px solid var(--line); border-radius: .75rem; } .add > :not(summary) { margin-inline: 1.1rem; } .add > :last-child:not(summary) { margin-bottom: 1.1rem; }
 summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight: 650; } summary:hover { background: var(--hover); border-radius: .75rem; }
 #overview { display: grid; grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); gap: 1rem 1.5rem; margin: 1.25rem 0; } #overview dt { color: var(--soft); font-size: .9rem; } #overview dd { margin: 0; font-size: 1.15rem; font-weight: 650; }
+#vpn-picks { max-height: 20rem; overflow-y: auto; } #vpn-now { color: var(--text); font-weight: 650; } .warning { background: light-dark(#fff1cc, #3a2f12); border-radius: .75rem; padding: .85rem 1.1rem; margin: .75rem 0; } .warning p { margin: 0; color: var(--text); }
 #alerts li { background: light-dark(#fff1cc, #3a2f12); border: 0; border-radius: .75rem; padding: .85rem 1.1rem; margin-bottom: .5rem; }
 .links { flex: 1 1 100%; padding: .25rem 0 .5rem; } .links p { margin: .75rem 0 .25rem; } .links code { display: block; padding: .5rem .75rem; background: var(--bg); border: 1px solid var(--line); border-radius: .5rem; overflow-wrap: anywhere; user-select: all; }
 .links button { margin: .5rem .5rem 0 0; }
