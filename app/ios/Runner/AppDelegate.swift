@@ -4,7 +4,7 @@
 import Flutter
 import UIKit
 
-/// Stesso canale dei runner desktop: schermo acceso, luminosità e cartelle dell'app.
+/// Same channel as the desktop runners: screen kept on, brightness and the app's folders.
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(

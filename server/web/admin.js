@@ -378,7 +378,7 @@ function showRecordings(all) {
 async function loadChannels() {
   channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
-  // Per le regole: anche i gruppi, con i loro sottogruppi.
+  // For the rules: the groups too, with their subgroups.
   groupPlaces = new Map();
   for (const c of channels) for (let i = 1; i <= c.path.length; i++) groupPlaces.set(T('Group: ', 'Gruppo: ') + c.path.slice(0, i).join(' › '), c.path.slice(0, i));
   $('rule-places').replaceChildren(...[...groupPlaces.keys(), ...channels.map((c) => c.label)].map((v) => { const o = document.createElement('option'); o.value = v; return o; }));
@@ -546,7 +546,7 @@ function showRuleWhere() {
   }));
 }
 
-// Aggiunge ciò che è scritto nella casella: un gruppo o un canale dell'elenco.
+// Adds what is written in the box: a group or a channel of the list.
 function addRulePlace() {
   const text = $('rule-channel').value.trim();
   if (!text) return;

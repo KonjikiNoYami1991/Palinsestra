@@ -41,7 +41,7 @@ jobs:
             push) base="$BEFORE" ;;
             *) base="" ;;
           esac
-          # Primo push del branch o base sconosciuta: controlla tutto.
+          # First push of the branch or unknown base: check everything.
           if [ -z "$base" ] || [ "$base" = "0000000000000000000000000000000000000000" ] \
              || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
             list="$all"
