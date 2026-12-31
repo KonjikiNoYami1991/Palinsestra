@@ -9,6 +9,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'access.dart';
 import 'backup.dart';
@@ -76,7 +77,12 @@ final class PalinsestraServer {
       Directory(config.playlistDir).createSync(recursive: true);
     } on FileSystemException {
       // A disconnected or read-only disk must not prevent the start.
-      log('La cartella delle playlist non è raggiungibile');
+      log(
+        tr(
+          'The playlist folder cannot be reached',
+          'La cartella delle playlist non è raggiungibile',
+        ),
+      );
     }
     final root = config.dataDir.root;
     final settings = ServerSettings.load(
@@ -118,7 +124,7 @@ final class PalinsestraServer {
     server._updates = backend.libraryUpdates.listen(server._apply);
     server._http.listen(
       (r) => unawaited(server._handle(r)),
-      onError: (Object e) => log('Errore di rete: $e'),
+      onError: (Object e) => log(tr('Network error: $e', 'Errore di rete: $e')),
     );
     server.ready = server._load();
     unawaited(server.ready.then((_) => server.devices.start()));
@@ -268,9 +274,19 @@ final class PalinsestraServer {
       // Before any download: everyone must know which way to go.
       await vpn.start();
       _apply(await backend.start());
-      _log('Libreria pronta: ${_index?.channels.length ?? 0} canali');
+      _log(
+        tr(
+          'Library ready: ${_index?.channels.length ?? 0} channels',
+          'Libreria pronta: ${_index?.channels.length ?? 0} canali',
+        ),
+      );
     } on Object catch (e) {
-      _log('Caricamento della libreria non riuscito: $e');
+      _log(
+        tr(
+          'Loading the library failed: $e',
+          'Caricamento della libreria non riuscito: $e',
+        ),
+      );
     }
   }
 
@@ -305,7 +321,14 @@ final class PalinsestraServer {
   void _checkFilms({String? force}) => unawaited(
     films
         .check(force: force)
-        .onError<Object>((e, _) => _log('Film e serie: ${e.runtimeType}')),
+        .onError<Object>(
+          (e, _) => _log(
+            tr(
+              'Films and series: ${e.runtimeType}',
+              'Film e serie: ${e.runtimeType}',
+            ),
+          ),
+        ),
   );
 
   Future<void> close() async {
@@ -361,8 +384,18 @@ final class PalinsestraServer {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
       // Only the type: the text could contain addresses.
-      _log('Errore interno su ${req.method}: ${e.runtimeType}');
-      await _error(res, 500, 'internal', 'Errore interno del server');
+      _log(
+        tr(
+          'Internal error on ${req.method}: ${e.runtimeType}',
+          'Errore interno su ${req.method}: ${e.runtimeType}',
+        ),
+      );
+      await _error(
+        res,
+        500,
+        'internal',
+        tr('Internal server error', 'Errore interno del server'),
+      );
     }
   }
 
@@ -406,17 +439,24 @@ final class PalinsestraServer {
   Future<void> _route(HttpRequest req) async {
     final from = req.connectionInfo?.remoteAddress;
     if (!config.allowRemote && (from == null || !isLocalNetwork(from))) {
-      throw const ApiError(
+      throw ApiError(
         HttpStatus.forbidden,
         'not_local',
-        'Il server accetta solo la rete locale',
+        tr(
+          'The server accepts only the local network',
+          'Il server accetta solo la rete locale',
+        ),
       );
     }
     final List<String> path;
     try {
       path = req.uri.pathSegments.where((s) => s.isNotEmpty).toList();
     } on FormatException {
-      throw const ApiError(400, 'invalid', 'Indirizzo non valido');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('Invalid address', 'Indirizzo non valido'),
+      );
     }
     switch (path) {
       case []:
@@ -593,11 +633,15 @@ final class PalinsestraServer {
       case ['remote.js']:
         return _asset(req, 'text/javascript', remoteJs);
       case ['login']:
-        throw const ApiError(
+        throw ApiError(
           400,
           'login',
-          'Qui non serve un codice: torna alla pagina del server e apri di '
-              'nuovo «Gruppi e ordine»',
+          tr(
+            'No code is needed here: go back to the server\'s page and open '
+                '“Groups and order” again',
+            'Qui non serve un codice: torna alla pagina del server e apri di '
+                'nuovo «Gruppi e ordine»',
+          ),
         );
       case ['api', final name]:
         final token = _headerToken(req);
@@ -631,7 +675,9 @@ final class PalinsestraServer {
       final body = await _body(req, max: 1024 * 1024);
       final rev = _typed<int>(body, 'rev') ?? 0;
       final state = _typed<Map<String, Object?>>(body, 'state');
-      if (state == null) throw const ApiError(400, 'invalid', 'state: manca');
+      if (state == null) {
+        throw ApiError(400, 'invalid', tr('state: missing', 'state: manca'));
+      }
       if (!shared.save(owner, rev, SyncState.fromJson(state))) {
         // Another device got there first: it receives the current state.
         req.response.statusCode = HttpStatus.conflict;
@@ -640,12 +686,17 @@ final class PalinsestraServer {
     return _json(req.response, shared.read(owner));
   }
 
-  static const _notFound = ApiError(404, 'not_found', 'Non trovato');
+  static ApiError get _notFound =>
+      ApiError(404, 'not_found', tr('Not found', 'Non trovato'));
 
   void _allow(HttpRequest req, Set<String> methods) {
     if (methods.contains(req.method)) return;
     req.response.headers.set(HttpHeaders.allowHeader, methods.join(', '));
-    throw const ApiError(405, 'method', 'Metodo non ammesso');
+    throw ApiError(
+      405,
+      'method',
+      tr('Method not allowed', 'Metodo non ammesso'),
+    );
   }
 
   /// Token from the header; in the address only for what players open, so the
@@ -654,10 +705,10 @@ final class PalinsestraServer {
     if (tokens.levelOf(_headerToken(req)) != AccessLevel.admin) throw _denied;
   }
 
-  static const _denied = ApiError(
+  static ApiError get _denied => ApiError(
     HttpStatus.unauthorized,
     'unauthorized',
-    'Token mancante o non valido',
+    tr('Token missing or not valid', 'Token mancante o non valido'),
   );
 
   /// Who is watching: a user, or "everyone" with the players' common token.
@@ -755,10 +806,13 @@ final class PalinsestraServer {
 
   ChannelIndex get _library =>
       _index ??
-      (throw const ApiError(
+      (throw ApiError(
         HttpStatus.serviceUnavailable,
         'loading',
-        'La libreria si sta ancora caricando',
+        tr(
+          'The library is still loading',
+          'La libreria si sta ancora caricando',
+        ),
       ));
 
   String _base(HttpRequest req) =>
@@ -783,9 +837,13 @@ final class PalinsestraServer {
       final length = r.to.difference(r.from).inSeconds;
       final day = r.start.toLocal().toIso8601String().substring(0, 16);
       text.write(
-        '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
-        '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})\n'
-        '$base/recordings/${r.id}?token=${viewer.token}\n',
+        tr(
+          '#EXTINF:${length < 1 ? 1 : length} group-title="Recordings",${r.title} '
+              '(${r.channel}, ${day.replaceFirst('T', ' ')})\n$base/recordings/${r.id}?token=${viewer.token}\n',
+          '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
+              '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})\n'
+              '$base/recordings/${r.id}?token=${viewer.token}\n',
+        ),
       );
     }
     final bytes = utf8.encode('$text');
@@ -818,10 +876,13 @@ final class PalinsestraServer {
     // An empty guide would look fine: players would keep it for hours.
     final guides = await backend.guides();
     if (guides.isNotEmpty && guides.every((g) => g.importedAt == null)) {
-      throw const ApiError(
+      throw ApiError(
         HttpStatus.serviceUnavailable,
         'loading',
-        'La guida si sta ancora scaricando',
+        tr(
+          'The guide is still downloading',
+          'La guida si sta ancora scaricando',
+        ),
       );
     }
     final res = req.response
@@ -928,7 +989,14 @@ final class PalinsestraServer {
   Future<void> _addVpn(Map<String, Object?> body) async {
     final config = _typed<String>(body, 'config');
     if (config == null || config.trim().isEmpty) {
-      throw const ApiError(400, 'invalid', 'config: manca il file della VPN');
+      throw ApiError(
+        400,
+        'invalid',
+        tr(
+          'config: the VPN file is missing',
+          'config: manca il file della VPN',
+        ),
+      );
     }
     try {
       await vpn.add(
@@ -948,7 +1016,11 @@ final class PalinsestraServer {
     _vpnProfile(id);
     final country = _typed<String>(body, 'country')?.trim().toLowerCase();
     if (country != null && !RegExp(r'^([a-z]{2})?$').hasMatch(country)) {
-      throw const ApiError(400, 'invalid', 'country: due lettere, come ch');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('country: two letters, such as ch', 'country: due lettere, come ch'),
+      );
     }
     final block = _typed<bool>(body, 'block');
     final user = _typed<String>(body, 'username');
@@ -1036,10 +1108,13 @@ final class PalinsestraServer {
     final target = route[index];
     if (req.method == 'PUT') {
       if (viewer.user != null) {
-        throw const ApiError(
+        throw ApiError(
           HttpStatus.forbidden,
           'user',
-          'La VPN la sceglie chi amministra il server',
+          tr(
+            'Whoever manages the server chooses the VPN',
+            'La VPN la sceglie chi amministra il server',
+          ),
         );
       }
       final body = await _body(req);
@@ -1101,7 +1176,11 @@ final class PalinsestraServer {
       end = a == null || b == null ? size : (b + 1).clamp(0, size);
       if (start >= size || end <= start) {
         res.headers.set(HttpHeaders.contentRangeHeader, 'bytes */$size');
-        throw const ApiError(416, 'range', 'Intervallo non valido');
+        throw ApiError(
+          416,
+          'range',
+          tr('Invalid interval', 'Intervallo non valido'),
+        );
       }
       res
         ..statusCode = HttpStatus.partialContent
@@ -1174,7 +1253,11 @@ final class PalinsestraServer {
     final at = (_typed<num>(body, 'at') ?? 0).toDouble();
     final caps = _typed<List<Object?>>(body, 'caps') ?? const [];
     if (!at.isFinite || at < 0 || at > 1e6 || caps.length > 20) {
-      throw const ApiError(400, 'invalid', 'at, caps: valori non validi');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('at, caps: invalid values', 'at, caps: valori non validi'),
+      );
     }
     final kind = _text(body, 'kind');
     final String path;
@@ -1201,7 +1284,11 @@ final class PalinsestraServer {
         if (r == null || !_seesRecording(viewer, r)) throw _notFound;
         path = 'recordings/${r.id}';
       default:
-        throw const ApiError(400, 'invalid', 'kind: valore sconosciuto');
+        throw ApiError(
+          400,
+          'invalid',
+          tr('kind: unknown value', 'kind: valore sconosciuto'),
+        );
     }
     return converter.open(
       path,
@@ -1225,16 +1312,23 @@ final class PalinsestraServer {
     final a = int.tryParse(req.uri.queryParameters['start'] ?? '');
     final b = int.tryParse(req.uri.queryParameters['end'] ?? '');
     if (a == null || b == null || a < 0 || b <= a || b - a > 86400) {
-      throw const ApiError(400, 'invalid', 'start, end: orari non validi');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('start, end: invalid times', 'start, end: orari non validi'),
+      );
     }
     DateTime time(int s) =>
         DateTime.fromMillisecondsSinceEpoch(s * 1000, isUtc: true);
     final now = DateTime.now();
     if (!canReplay(info, time(a), now: now)) {
-      throw const ApiError(
+      throw ApiError(
         404,
         'archive',
-        'Non è più (o non ancora) in archivio',
+        tr(
+          'No longer (or not yet) in the archive',
+          'Non è più (o non ancora) in archivio',
+        ),
       );
     }
     final url = catchupUrl(
@@ -1517,10 +1611,13 @@ final class PalinsestraServer {
         final token = _text(await _body(req), 'token');
         final control = _controlFor(token);
         if (control == null) {
-          throw const ApiError(
+          throw ApiError(
             403,
             'control',
-            'Chi usa questo indirizzo non può registrare',
+            tr(
+              'This address is not allowed to record',
+              'Chi usa questo indirizzo non può registrare',
+            ),
           );
         }
         return _json(res, {'control': control});
@@ -1570,7 +1667,11 @@ final class PalinsestraServer {
     final service = devices.service, sync = devices.sync;
     ManagedDevice device(String id) => devices[id] ?? (throw _notFound);
     void later(Future<void> work) => unawaited(
-      work.onError<Object>((e, _) => _log('Dispositivi: ${e.runtimeType}')),
+      work.onError<Object>(
+        (e, _) => _log(
+          tr('Devices: ${e.runtimeType}', 'Dispositivi: ${e.runtimeType}'),
+        ),
+      ),
     );
     switch ((req.method, path)) {
       case ('GET', []):
@@ -1586,10 +1687,13 @@ final class PalinsestraServer {
         final body = await _body(req);
         final address = service.parse(_text(body, 'address') ?? '');
         if (address == null) {
-          throw const ApiError(
+          throw ApiError(
             400,
             'invalid',
-            'Indirizzo non valido: scrivilo come 192.168.1.50',
+            tr(
+              'Invalid address: type it like 192.168.1.50',
+              'Indirizzo non valido: scrivilo come 192.168.1.50',
+            ),
           );
         }
         final on = _typed<bool>(body, 'sync') ?? false;
@@ -1652,7 +1756,11 @@ final class PalinsestraServer {
   /// "Install on a TV": the page follows the state while [TvInstaller] works.
   Future<void> _installer(HttpRequest req, List<String> path) async {
     void later(Future<void> work) => unawaited(
-      work.onError<Object>((e, _) => _log('Installatore: ${e.runtimeType}')),
+      work.onError<Object>(
+        (e, _) => _log(
+          tr('Installer: ${e.runtimeType}', 'Installatore: ${e.runtimeType}'),
+        ),
+      ),
     );
     InstallTarget target(Map<String, Object?> body) {
       final address = InternetAddress.tryParse(_text(body, 'address') ?? '');
@@ -1660,10 +1768,13 @@ final class PalinsestraServer {
       if (address == null ||
           !isHomeAddress(address) ||
           (kind != 'android' && kind != 'lg')) {
-        throw const ApiError(
+        throw ApiError(
           400,
           'invalid',
-          'Serve l\'indirizzo della TV nella rete di casa',
+          tr(
+            'The TV\'s address on the home network is needed',
+            'Serve l\'indirizzo della TV nella rete di casa',
+          ),
         );
       }
       return installer.targets
@@ -1674,10 +1785,13 @@ final class PalinsestraServer {
 
     final busy = installer.stage.busy;
     if (!installer.available && req.method != 'GET') {
-      throw const ApiError(
+      throw ApiError(
         409,
         'missing',
-        'A questo server manca il componente per installare: aggiornalo',
+        tr(
+          'This server lacks the component for installing: update it',
+          'A questo server manca il componente per installare: aggiornalo',
+        ),
       );
     }
     switch ((req.method, path)) {
@@ -1729,10 +1843,13 @@ final class PalinsestraServer {
           ),
         );
       case ('POST', ['pair' || 'install']):
-        throw const ApiError(
+        throw ApiError(
           409,
           'busy',
-          'C\'è già un\'installazione in corso: aspetta che finisca',
+          tr(
+            'An installation is already in progress: wait until it ends',
+            'C\'è già un\'installazione in corso: aspetta che finisca',
+          ),
         );
       default:
         throw _notFound;
@@ -1753,7 +1870,11 @@ final class PalinsestraServer {
         await out.addStream(
           req.map((chunk) {
             if ((size += chunk.length) > _maxPackage) {
-              throw const ApiError(413, 'too_large', 'File troppo grande');
+              throw ApiError(
+                413,
+                'too_large',
+                tr('File too large', 'File troppo grande'),
+              );
             }
             return chunk;
           }),
@@ -1913,7 +2034,11 @@ final class PalinsestraServer {
   Future<void> _addRecording(Map<String, Object?> body, _Viewer viewer) async {
     final channel = _library[_text(body, 'channel') ?? ''];
     if (channel == null || !viewer.sees(channel)) {
-      throw const ApiError(400, 'invalid', 'channel: canale sconosciuto');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('channel: unknown channel', 'channel: canale sconosciuto'),
+      );
     }
     // Refused now with its reason, not at the hour of the recording.
     if (channel.recordingProblem(hub.resolver) case final problem?) {
@@ -1923,21 +2048,32 @@ final class PalinsestraServer {
       final raw = _text(body, key);
       if (raw == null) return null;
       return DateTime.tryParse(raw) ??
-          (throw ApiError(400, 'invalid', '$key: data non valida'));
+          (throw ApiError(
+            400,
+            'invalid',
+            tr('$key: invalid date', '$key: data non valida'),
+          ));
     }
 
     final now = DateTime.now();
     final start = time('start') ?? now;
     final stop = time('stop');
     if (stop == null || !stop.isAfter(now) || !stop.isAfter(start)) {
-      throw const ApiError(
+      throw ApiError(
         400,
         'invalid',
-        'stop: serve un\'ora di fine futura',
+        tr(
+          'stop: a future end time is needed',
+          'stop: serve un\'ora di fine futura',
+        ),
       );
     }
     if (stop.difference(start) > Recorder.maxLength) {
-      throw const ApiError(400, 'invalid', 'Al massimo 24 ore');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('At most 24 hours', 'Al massimo 24 ore'),
+      );
     }
     // For a future recording the space is checked again when it begins.
     if (!start.subtract(recorder.before).isAfter(now)) {
@@ -1993,13 +2129,21 @@ final class PalinsestraServer {
   RecordRule _checked(RecordRule rule, _Viewer viewer) {
     if (viewer.user != null &&
         (rule.channelIds.isEmpty || rule.groups.isNotEmpty)) {
-      throw const ApiError(400, 'invalid', 'channelId: scegli un canale');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('channelId: choose a channel', 'channelId: scegli un canale'),
+      );
     }
     final names = <String>[];
     for (final id in rule.channelIds) {
       final c = _library[id];
       if (c == null || !viewer.sees(c)) {
-        throw const ApiError(400, 'invalid', 'channelId: canale sconosciuto');
+        throw ApiError(
+          400,
+          'invalid',
+          tr('channelId: unknown channel', 'channelId: canale sconosciuto'),
+        );
       }
       names.add(c.node.name);
     }
@@ -2021,7 +2165,11 @@ final class PalinsestraServer {
   Future<List<Object?>> _search(HttpRequest req, _Viewer viewer) async {
     final text = (req.uri.queryParameters['q'] ?? '').trim();
     if (text.length < 2) {
-      throw const ApiError(400, 'invalid', 'q: scrivi almeno due lettere');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('q: type at least two letters', 'q: scrivi almeno due lettere'),
+      );
     }
     final now = DateTime.now();
     return _found(
@@ -2290,7 +2438,11 @@ final class PalinsestraServer {
     final raw = req.uri.queryParameters[name];
     if (raw == null) return fallback;
     return DateTime.tryParse(raw) ??
-        (throw ApiError(400, 'invalid', '$name: data non valida'));
+        (throw ApiError(
+          400,
+          'invalid',
+          tr('$name: invalid date', '$name: data non valida'),
+        ));
   }
 
   /// The administrator types the code shown by the TV; with `user` the TV sees
@@ -2302,10 +2454,13 @@ final class PalinsestraServer {
         ? tokens.player
         : (users[id] ?? (throw _notFound)).token;
     if (!pairing.approve(code, token, control: _controlFor(token))) {
-      throw const ApiError(
+      throw ApiError(
         404,
         'code',
-        'Codice non trovato: controlla quello che la TV mostra adesso',
+        tr(
+          'Code not found: check the one the TV is showing now',
+          'Codice non trovato: controlla quello che la TV mostra adesso',
+        ),
       );
     }
   }
@@ -2370,15 +2525,23 @@ final class PalinsestraServer {
   /// the list of the lists and puts together their address.
   WltvCatalog _worldLive() => switch (hub.resolver) {
     final WltvCatalog catalog => catalog,
-    _ => throw const ApiError(
+    _ => throw ApiError(
       409,
       'no_worldlive',
-      'Su questo server manca il componente WorldLiveTV, che apre questi '
-          'canali. Si aggiunge una volta sola, dove hai installato il server, '
-          'con: install/server-linux.sh --update --worldlivetv (Docker: '
-          'install/server-docker.sh --update --worldlivetv). In un container '
-          'di Proxmox, dalla Shell del nodo e col suo numero: pct exec NUMERO '
-          '-- /root/Palinsestra/install/server-linux.sh --update --worldlivetv',
+      tr(
+        'This server lacks the WorldLiveTV component, which opens these '
+            'channels. Add it once, where you installed the server, with: '
+            'install/server-linux.sh --update --worldlivetv (Docker: install/server-docker.sh '
+            '--update --worldlivetv). In a Proxmox container, from the Shell '
+            'of the node and with its number: pct exec NUMBER -- /root/Palinsestra/install/server-linux.sh '
+            '--update --worldlivetv',
+        'Su questo server manca il componente WorldLiveTV, che apre questi '
+            'canali. Si aggiunge una volta sola, dove hai installato il server, '
+            'con: install/server-linux.sh --update --worldlivetv (Docker: '
+            'install/server-docker.sh --update --worldlivetv). In un container '
+            'di Proxmox, dalla Shell del nodo e col suo numero: pct exec NUMERO '
+            '-- /root/Palinsestra/install/server-linux.sh --update --worldlivetv',
+      ),
     ),
   };
 
@@ -2395,7 +2558,11 @@ final class PalinsestraServer {
       }
     }
     if (picks.isEmpty) {
-      throw const ApiError(400, 'invalid', 'picks: scegli almeno una lista');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('picks: choose at least one list', 'picks: scegli almeno una lista'),
+      );
     }
     final String url;
     try {
@@ -2435,21 +2602,35 @@ final class PalinsestraServer {
   Future<String> _addSource(Map<String, Object?> body) async {
     final location = _text(body, 'location', max: 4096);
     if (location == null) {
-      throw const ApiError(400, 'invalid', 'location: campo obbligatorio');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('location: required field', 'location: campo obbligatorio'),
+      );
     }
     final id =
         _text(body, 'id', max: 64) ??
         's${DateTime.now().microsecondsSinceEpoch}';
     if (!RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(id)) {
-      throw const ApiError(400, 'invalid', 'id: solo lettere, cifre, - e _');
+      throw ApiError(
+        400,
+        'invalid',
+        tr(
+          'id: only letters, digits, - and _',
+          'id: solo lettere, cifre, - e _',
+        ),
+      );
     }
     final all = await _readSources(backend);
     // The id names the cache file: on Windows case does not count.
     if (all.any((e) => e.$1.id.toLowerCase() == id.toLowerCase())) {
-      throw const ApiError(
+      throw ApiError(
         409,
         'exists',
-        'Esiste già una playlist con quell\'id',
+        tr(
+          'There is already a playlist with that id',
+          'Esiste già una playlist con quell\'id',
+        ),
       );
     }
     final (kind, saved) = await _location(id, location);
@@ -2484,10 +2665,13 @@ final class PalinsestraServer {
     );
     if (_text(body, 'location', max: 4096) case final location?) {
       if (old.kind == SourceKind.derived) {
-        throw const ApiError(
+        throw ApiError(
           400,
           'invalid',
-          'Una playlist derivata non ha un indirizzo',
+          tr(
+            'A derived playlist has no address',
+            'Una playlist derivata non ha un indirizzo',
+          ),
         );
       }
       final (kind, saved) = await _location(id, location);
@@ -2521,10 +2705,14 @@ final class PalinsestraServer {
   /// whoever has the token must not be able to read anything else from the
   /// disk.
   String _playlistFile(String name) {
-    const outside = ApiError(
+    final outside = ApiError(
       400,
       'invalid',
-      'Serve un indirizzo http, ftp o webdav, o un file nella cartella delle playlist',
+      tr(
+        'An http, ftp or webdav address is needed, or a file in the playlist '
+            'folder',
+        'Serve un indirizzo http, ftp o webdav, o un file nella cartella delle playlist',
+      ),
     );
     try {
       final root = Directory(config.playlistDir).resolveSymbolicLinksSync();
@@ -2555,13 +2743,28 @@ final class PalinsestraServer {
     final name = _text(body, 'name');
     final location = _text(body, 'location', max: 4096);
     if (name == null || location == null) {
-      throw const ApiError(400, 'invalid', 'Servono name e location');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('name and location are needed', 'Servono name e location'),
+      );
     }
     if (name.contains('/') || AppServices.isPlaylistGuide(name)) {
-      throw const ApiError(400, 'invalid', 'name: nome non ammesso');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('name: name not allowed', 'name: nome non ammesso'),
+      );
     }
     if ((await backend.guides()).any((g) => g.name == name)) {
-      throw const ApiError(409, 'exists', 'Esiste già una guida con quel nome');
+      throw ApiError(
+        409,
+        'exists',
+        tr(
+          'There is already a guide with that name',
+          'Esiste già una guida con quel nome',
+        ),
+      );
     }
     final (kind, saved) = await _location(
       AppServices.epgCredentialKey(name),
@@ -2583,32 +2786,47 @@ final class PalinsestraServer {
   /// because at the end the server restarts.
   void _runUpdate() {
     if (!updates.canRun) {
-      throw const ApiError(
+      throw ApiError(
         409,
         'update_manual',
-        'Questo server non può aggiornarsi dalla pagina: usa il comando '
-            'scritto qui sotto',
+        tr(
+          'This server cannot update itself from the page: use the command '
+              'written below',
+          'Questo server non può aggiornarsi dalla pagina: usa il comando '
+              'scritto qui sotto',
+        ),
       );
     }
     if (updates.running) {
-      throw const ApiError(409, 'update_running', 'Sto già aggiornando');
+      throw ApiError(
+        409,
+        'update_running',
+        tr('Already updating', 'Sto già aggiornando'),
+      );
     }
     if (recorder.all.any((r) => r.state == RecordingState.recording)) {
-      throw const ApiError(
+      throw ApiError(
         409,
         'recording',
-        'C\'è una registrazione in corso: alla fine dell\'aggiornamento il '
-            'server si riavvia e la interromperebbe. Riprova quando è finita',
+        tr(
+          'A recording is in progress: at the end of the update the server '
+              'restarts and would interrupt it. Try again when it is over',
+          'C\'è una registrazione in corso: alla fine dell\'aggiornamento il '
+              'server si riavvia e la interromperebbe. Riprova quando è finita',
+        ),
       );
     }
     try {
       updates.ask();
     } on FileSystemException {
-      throw const ApiError(
+      throw ApiError(
         500,
         'update_request',
-        'Non riesco a chiedere l\'aggiornamento: usa il comando scritto qui '
-            'sotto',
+        tr(
+          'Cannot ask for the update: use the command written below',
+          'Non riesco a chiedere l\'aggiornamento: usa il comando scritto qui '
+              'sotto',
+        ),
       );
     }
   }
@@ -2636,12 +2854,23 @@ final class PalinsestraServer {
         ServerUser.groupName(c.group.take(n)),
   }.toList();
 
-  static const _noName = ApiError(400, 'invalid', 'name: serve un nome');
+  static ApiError get _noName => ApiError(
+    400,
+    'invalid',
+    tr('name: a name is needed', 'name: serve un nome'),
+  );
 
   String? _userName(Map<String, Object?> body, {String? except}) {
     final name = _text(body, 'name', max: 60);
     if (name != null && users.nameTaken(name, except: except)) {
-      throw const ApiError(409, 'exists', 'Esiste già un utente con quel nome');
+      throw ApiError(
+        409,
+        'exists',
+        tr(
+          'There is already a user with that name',
+          'Esiste già un utente con quel nome',
+        ),
+      );
     }
     return name;
   }
@@ -2651,7 +2880,11 @@ final class PalinsestraServer {
     final hidden = _typed<List<Object?>>(body, 'hiddenGroups');
     if (hidden != null &&
         (hidden.length > 5000 || hidden.any((g) => g is! String))) {
-      throw const ApiError(400, 'invalid', 'hiddenGroups: elenco non valido');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('hiddenGroups: invalid list', 'hiddenGroups: elenco non valido'),
+      );
     }
     users.save(
       user.copyWith(
@@ -2704,7 +2937,11 @@ final class PalinsestraServer {
     await for (final chunk in req) {
       bytes.addAll(chunk);
       if (bytes.length > max) {
-        throw const ApiError(413, 'too_large', 'Richiesta troppo grande');
+        throw ApiError(
+          413,
+          'too_large',
+          tr('Request too large', 'Richiesta troppo grande'),
+        );
       }
     }
     try {
@@ -2713,20 +2950,34 @@ final class PalinsestraServer {
     } on FormatException {
       // Below.
     }
-    throw const ApiError(400, 'invalid', 'Serve un oggetto JSON');
+    throw ApiError(
+      400,
+      'invalid',
+      tr('A JSON object is needed', 'Serve un oggetto JSON'),
+    );
   }
 
   static T? _typed<T extends Object>(Map<String, Object?> body, String key) {
     final v = body[key];
     if (v == null) return null;
-    return v is T ? v : throw ApiError(400, 'invalid', '$key: tipo non valido');
+    return v is T
+        ? v
+        : throw ApiError(
+            400,
+            'invalid',
+            tr('$key: invalid type', '$key: tipo non valido'),
+          );
   }
 
   static String? _text(Map<String, Object?> body, String key, {int max = 200}) {
     final v = _typed<String>(body, key)?.trim();
     if (v == null || v.isEmpty) return null;
     if (v.length > max || v.contains(RegExp(r'[\x00-\x1f]'))) {
-      throw ApiError(400, 'invalid', '$key: valore non valido');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('$key: invalid value', '$key: valore non valido'),
+      );
     }
     return v;
   }
@@ -2735,7 +2986,11 @@ final class PalinsestraServer {
     final h = _typed<num>(body, 'refreshHours');
     if (h == null) return null;
     if (h < 0.5 || h > 24 * 30) {
-      throw const ApiError(400, 'invalid', 'refreshHours: tra 0,5 e 720');
+      throw ApiError(
+        400,
+        'invalid',
+        tr('refreshHours: between 0.5 and 720', 'refreshHours: tra 0,5 e 720'),
+      );
     }
     return Duration(minutes: (h * 60).round());
   }

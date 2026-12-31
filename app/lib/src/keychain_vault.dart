@@ -9,6 +9,7 @@ import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:backend_core/backend_core.dart' show DeviceService;
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 export 'package:library_core/library_core.dart' show SecretStore;
 
@@ -20,10 +21,10 @@ export 'package:library_core/library_core.dart' show SecretStore;
 /// - Android: key in the Keystore; iOS: Keychain.
 final class SystemSecretStore implements SecretStore {
   SystemSecretStore()
-    : _storage = FlutterSecureStorage(
-        mOptions: const MacOsOptions(usesDataProtectionKeychain: false),
+    : _storage = const FlutterSecureStorage(
+        mOptions: MacOsOptions(usesDataProtectionKeychain: false),
         // Entries stay on this device only (no synchronisation).
-        iOptions: const IOSOptions(
+        iOptions: IOSOptions(
           accessibility: KeychainAccessibility.first_unlock_this_device,
         ),
       );
@@ -145,18 +146,35 @@ final class KeychainVault implements CredentialVault {
 
   void _report(Object e) {
     // Never the value nor the raw error (it could contain data): only the type.
-    debugPrint('Portachiavi non disponibile (${e.runtimeType})');
+    debugPrint(
+      tr(
+        'Keychain not available (${e.runtimeType})',
+        'Portachiavi non disponibile (${e.runtimeType})',
+      ),
+    );
     // On Linux the desktop may ask for the keychain password, and the person
     // using the app may cancel.
     final locked = e is PlatformException && e.code == 'KeyringLocked';
     problem.value = locked
-        ? 'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '
-              'le credenziali valgono solo per questa sessione.'
+        ? tr(
+            'Keychain locked: unlock it and restart the app. Until then credentials '
+                'last only for this session.',
+            'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '
+                'le credenziali valgono solo per questa sessione.',
+          )
         : Platform.isLinux
-        ? 'Portachiavi non disponibile: avvia un servizio Secret Service '
-              '(GNOME Keyring, KWallet o KeePassXC) e riavvia l\'app. Le '
-              'credenziali valgono solo per questa sessione.'
-        : 'Portachiavi non disponibile: le credenziali valgono solo per '
-              'questa sessione.';
+        ? tr(
+            'Keychain not available: start a Secret Service provider (GNOME '
+                'Keyring, KWallet or KeePassXC) and restart the app. Credentials '
+                'last only for this session.',
+            'Portachiavi non disponibile: avvia un servizio Secret Service '
+                '(GNOME Keyring, KWallet o KeePassXC) e riavvia l\'app. Le '
+                'credenziali valgono solo per questa sessione.',
+          )
+        : tr(
+            'Keychain not available: credentials last only for this session.',
+            'Portachiavi non disponibile: le credenziali valgono solo per '
+                'questa sessione.',
+          );
   }
 }

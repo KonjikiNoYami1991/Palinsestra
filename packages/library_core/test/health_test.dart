@@ -120,7 +120,7 @@ void main() {
   });
 
   group('check of a playlist', () {
-    final lib = LibraryBuilder(const LibraryRules()).build([
+    final lib = const LibraryBuilder(LibraryRules()).build([
       src('a', [
         ('A', null, null, 'http://h/1'),
         ('B', null, null, 'http://h/2'),

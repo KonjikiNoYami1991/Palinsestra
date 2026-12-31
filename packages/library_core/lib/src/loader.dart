@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:m3u_core/m3u_core.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'adaptive.dart';
 import 'credentials.dart';
@@ -74,7 +75,7 @@ final class PlaylistHttpException implements IOException {
       statusCode == HttpStatus.forbidden;
 
   @override
-  String toString() => 'HTTP $statusCode per $safeUrl';
+  String toString() => 'HTTP $statusCode for $safeUrl';
 }
 
 /// The address uses placeholders (`{{password}}`…) the keychain does not have.
@@ -84,7 +85,10 @@ final class MissingCredentialsException implements Exception {
   final Set<String> names;
 
   @override
-  String toString() => 'Credenziali mancanti: ${names.join(', ')}';
+  String toString() => tr(
+    'Missing credentials: ${names.join(', ')}',
+    'Credenziali mancanti: ${names.join(', ')}',
+  );
 }
 
 /// Content received that is not a usable playlist (HTML error page, empty
@@ -95,7 +99,8 @@ final class InvalidPlaylistException implements Exception {
   final String message;
 
   @override
-  String toString() => 'Playlist non valida: $message';
+  String toString() =>
+      tr('Invalid playlist: $message', 'Playlist non valida: $message');
 }
 
 /// Adds headers to a request (credentials from the keychain, custom headers).
@@ -179,7 +184,7 @@ final class PlaylistLoader {
 
   Future<SourceLoad> _load(PlaylistSource source, bool force) async {
     if (source.kind == SourceKind.derived) {
-      throw ArgumentError('Le playlist derivate si ricavano dalle madri');
+      throw ArgumentError('Derived playlists are built from their parents');
     }
     SourceCredentials? creds;
     try {
@@ -377,7 +382,9 @@ final class PlaylistLoader {
     await for (final chunk in body.timeout(idleTimeout)) {
       bytes.add(chunk);
       if (bytes.length > maxBytes) {
-        throw InvalidPlaylistException('più grande di $maxBytes byte');
+        throw InvalidPlaylistException(
+          tr('larger than $maxBytes bytes', 'più grande di $maxBytes byte'),
+        );
       }
     }
     return bytes.takeBytes();
@@ -483,10 +490,15 @@ final class PlaylistLoader {
     final file = File(source.location);
     final stat = await file.stat();
     if (stat.type == FileSystemEntityType.notFound) {
-      throw FileSystemException('File non trovato', source.location);
+      throw FileSystemException(
+        tr('File not found', 'File non trovato'),
+        source.location,
+      );
     }
     if (stat.size > maxBytes) {
-      throw InvalidPlaylistException('più grande di $maxBytes byte');
+      throw InvalidPlaylistException(
+        tr('larger than $maxBytes bytes', 'più grande di $maxBytes byte'),
+      );
     }
     final (:doc, :data) = _validate(
       await file.readAsBytes(),
@@ -522,7 +534,9 @@ final class PlaylistLoader {
   /// HTML page must never take the place of the good copy. JSON and XML lists
   /// become M3U ([ForeignList]); [data] are the bytes to keep.
   ({M3uDocument doc, List<int> data}) _validate(List<int> data, Uri base) {
-    if (data.isEmpty) throw const InvalidPlaylistException('contenuto vuoto');
+    if (data.isEmpty) {
+      throw InvalidPlaylistException(tr('empty content', 'contenuto vuoto'));
+    }
     // The M3U parser is tolerant: it would take the lines of an HTML page for
     // addresses. A playlist never starts with `<`.
     final String? converted;
@@ -534,7 +548,7 @@ final class PlaylistLoader {
     final bytes = converted == null ? data : utf8.encode(converted);
     final doc = M3uDocument.parse(bytes);
     if (doc.entries.isEmpty) {
-      throw const InvalidPlaylistException('nessun canale');
+      throw InvalidPlaylistException(tr('no channels', 'nessun canale'));
     }
     return (doc: doc, data: bytes);
   }
@@ -569,16 +583,24 @@ final class PlaylistLoader {
       XtreamException() ||
       InvalidPlaylistException() ||
       MissingCredentialsException() => e.toString(),
-      TimeoutException() => 'Nessun dato per ${idleTimeout.inSeconds} s',
-      SocketException(:final message, :final osError) =>
+      TimeoutException() => tr(
+        'No data for ${idleTimeout.inSeconds} s',
+        'Nessun dato per ${idleTimeout.inSeconds} s',
+      ),
+      SocketException(:final message, :final osError) => tr(
+        'Network: ${osError?.message ?? message}',
         'Rete: ${osError?.message ?? message}',
+      ),
       // On Windows a refused connection can arrive like this.
-      OSError(:final message) => 'Rete: $message',
-      HandshakeException() => 'Errore TLS/certificato',
+      OSError(:final message) => tr('Network: $message', 'Rete: $message'),
+      HandshakeException() => tr(
+        'TLS/certificate error',
+        'Errore TLS/certificato',
+      ),
       HttpException(:final message) => 'HTTP: $message',
       FileSystemException(:final message, :final osError) =>
         'File: ${osError?.message ?? message}',
-      FormatException() => 'Indirizzo non valido',
+      FormatException() => tr('Invalid address', 'Indirizzo non valido'),
       _ => e.runtimeType.toString(),
     };
     // Last defence: no piece of the original address in the message.

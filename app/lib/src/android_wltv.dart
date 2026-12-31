@@ -7,6 +7,7 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/language.dart';
 
 /// The WorldLiveTV component on Android: it runs inside the app, in the
 /// embedded Python (on a computer it is a separate program, see `WltvSidecar`).
@@ -41,19 +42,28 @@ class AndroidWltv implements PluginResolver, WltvCatalog {
     } on PlatformException catch (e) {
       throw WltvException(
         'unavailable',
-        'Il componente WorldLiveTV non parte su questo dispositivo'
-            '${e.message == null ? '' : ' (${e.message})'}',
+        tr(
+          'The WorldLiveTV component does not start on this device${e.message == null ? '' : ' (${e.message})'}',
+          'Il componente WorldLiveTV non parte su questo dispositivo'
+              '${e.message == null ? '' : ' (${e.message})'}',
+        ),
       );
     } on MissingPluginException {
-      throw const WltvException(
+      throw WltvException(
         'unavailable',
-        'In questa versione dell\'app il componente WorldLiveTV non c\'è',
+        tr(
+          'This version of the app does not include the WorldLiveTV component',
+          'In questa versione dell\'app il componente WorldLiveTV non c\'è',
+        ),
       );
     }
     if (port == null || port <= 0) {
-      throw const WltvException(
+      throw WltvException(
         'unavailable',
-        'Il componente WorldLiveTV non parte su questo dispositivo',
+        tr(
+          'The WorldLiveTV component does not start on this device',
+          'Il componente WorldLiveTV non parte su questo dispositivo',
+        ),
       );
     }
     return WltvClient(Uri.parse('http://127.0.0.1:$port'), token);

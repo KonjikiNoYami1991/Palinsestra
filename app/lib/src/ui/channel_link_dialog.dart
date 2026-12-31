@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'tv_scope.dart';
 
@@ -103,10 +104,13 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
       to = await followLink(_url, headers: v.streamHeaders, route: v.route);
       if (to == '${Uri.parse(_url)}') {
         to = null;
-        note = 'Non rimanda altrove: l\'indirizzo è questo.';
+        note = tr(
+          'It does not redirect anywhere: this is the address.',
+          'Non rimanda altrove: l\'indirizzo è questo.',
+        );
       }
     } on Object {
-      note = 'Il sito non risponde.';
+      note = tr('The site does not answer.', 'Il sito non risponde.');
     }
     if (!mounted) return;
     setState(() {
@@ -122,8 +126,11 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
     if (!mounted) return;
     setState(
       () => _note = coverLink(text) == text
-          ? 'Link copiato.'
-          : 'Link copiato intero: contiene la password o il token.',
+          ? tr('Link copied.', 'Link copiato.')
+          : tr(
+              'Full link copied: it contains the password or the token.',
+              'Link copiato intero: contiene la password o il token.',
+            ),
     );
   }
 
@@ -132,8 +139,8 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
     final tv = TvScope.of(context);
     final t = Theme.of(context).textTheme;
     final links = [
-      ('Link nella playlist', _url),
-      if (_final case final to?) ('Porta a', to),
+      (tr('Link in the playlist', 'Link nella playlist'), _url),
+      if (_final case final to?) (tr('Leads to', 'Porta a'), to),
     ];
     final secret = links.any((l) => coverLink(l.$2) != l.$2);
     final open = _all || !secret;
@@ -166,8 +173,12 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
           ),
         if (all.length > 1 && tv)
           Text(
-            'Versione ${all.indexOf(_variant) + 1} di ${all.length}: '
-            '${_variant.label} (${_variant.source.name})',
+            tr(
+              'Version ${all.indexOf(_variant) + 1} of ${all.length}: ${_variant.label} '
+                  '(${_variant.source.name})',
+              'Versione ${all.indexOf(_variant) + 1} di ${all.length}: '
+                  '${_variant.label} (${_variant.source.name})',
+            ),
           ),
         for (final (label, url) in links) ...[
           Text(label, style: t.labelLarge),
@@ -180,19 +191,35 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
           ),
         ],
         if (!open)
-          const Text('I dati d\'accesso riconosciuti sono coperti.')
+          Text(
+            tr(
+              'The login data that were recognised are covered.',
+              'I dati d\'accesso riconosciuti sono coperti.',
+            ),
+          )
         else if (secret)
-          const Text(
-            'Contiene la password o il token: non darlo a chi non conosci.',
+          Text(
+            tr(
+              'It contains the password or the token: do not give it to people '
+                  'you do not know.',
+              'Contiene la password o il token: non darlo a chi non conosci.',
+            ),
           ),
         if (_variant.drm != null)
-          const Text('Canale protetto: qui c\'è solo l\'indirizzo.'),
+          Text(
+            tr(
+              'Protected channel: there is only the address here.',
+              'Canale protetto: qui c\'è solo l\'indirizzo.',
+            ),
+          ),
         if (_note case final note?)
           Semantics(liveRegion: true, child: Text(note)),
       ],
     );
     return AlertDialog(
-      title: Text('Link di ${widget.channel.name}'),
+      title: Text(
+        tr('Link of ${widget.channel.name}', 'Link di ${widget.channel.name}'),
+      ),
       scrollable: true,
       content: SizedBox(
         width: tv ? 640 : 460,
@@ -213,38 +240,47 @@ class _ChannelLinkDialogState extends State<_ChannelLinkDialog> {
             key: const Key('link-reveal'),
             autofocus: tv,
             onPressed: () => setState(() => _all = !_all),
-            child: Text(_all ? 'Copri' : 'Mostra tutto'),
+            child: Text(
+              _all ? tr('Cover', 'Copri') : tr('Show all', 'Mostra tutto'),
+            ),
           ),
         if (tv && all.length > 1)
           TextButton(
             onPressed: () =>
                 _choose(all[(all.indexOf(_variant) + 1) % all.length]),
-            child: const Text('Versione dopo'),
+            child: Text(tr('Next version', 'Versione dopo')),
           ),
         if ((web || webSafe) && _final == null)
           Tooltip(
-            message: 'Segue i rinvii aprendo per un attimo il collegamento',
+            message: tr(
+              'Follows the redirects by opening the connection for a moment',
+              'Segue i rinvii aprendo per un attimo il collegamento',
+            ),
             child: TextButton(
               key: const Key('link-follow'),
               onPressed: _busy ? null : _follow,
-              child: Text(_busy ? 'Cerco…' : 'Dove porta?'),
+              child: Text(
+                _busy
+                    ? tr('Searching…', 'Cerco…')
+                    : tr('Where does it lead?', 'Dove porta?'),
+              ),
             ),
           ),
         if (!tv)
           TextButton(
             key: const Key('link-copy'),
             onPressed: () => _copy(_url),
-            child: const Text('Copia'),
+            child: Text(tr('Copy', 'Copia')),
           ),
         if (!tv && _final != null)
           TextButton(
             onPressed: () => _copy(_final!),
-            child: const Text('Copia quello finale'),
+            child: Text(tr('Copy the final one', 'Copia quello finale')),
           ),
         TextButton(
           autofocus: tv && !secret,
           onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
       ],
     );
@@ -272,7 +308,7 @@ class LinkCode extends StatelessWidget {
       return const SizedBox.shrink(); // too long for a code
     }
     return Semantics(
-      label: 'Codice QR del link',
+      label: tr('QR code of the link', 'Codice QR del link'),
       image: true,
       child: CustomPaint(size: Size.square(size), painter: _CodePainter(image)),
     );

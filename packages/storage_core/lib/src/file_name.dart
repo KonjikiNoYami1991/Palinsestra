@@ -4,6 +4,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:storage_core/language.dart';
+
 /// Names Windows reserves for devices, forbidden even with an extension.
 final _reserved = RegExp(
   r'^(con|prn|aux|nul|conin\$|conout\$|(com|lpt)[0-9¹²³])[ ]*(\.|$)',
@@ -19,11 +21,7 @@ bool isReservedFileName(String name) => _reserved.hasMatch(name);
 /// It never fails: forbidden characters are replaced or removed, reserved names
 /// get a `_` in front, the rest is shortened to [maxBytes] UTF-8 bytes and if
 /// nothing is left [fallback] is used.
-String safeFileName(
-  String text, {
-  String fallback = 'senza nome',
-  int maxBytes = 120,
-}) {
+String safeFileName(String text, {String? fallback, int maxBytes = 120}) {
   String trim(String s) => s.replaceAll(RegExp(r'^[. ]+|[. ]+$'), '');
   final clean = trim(
     text
@@ -45,7 +43,7 @@ String safeFileName(
     out.write(c);
   }
   final short = trim('$out');
-  return short.isEmpty ? fallback : short;
+  return short.isEmpty ? fallback ?? tr('unnamed', 'senza nome') : short;
 }
 
 /// Creates in [directory] an empty file `<base>.<extension>` that did not exist

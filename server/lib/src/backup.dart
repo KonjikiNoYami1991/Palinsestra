@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Hot backup of `library.db` (the user's choices) with rotation. The guide
 /// need not be saved: it is downloaded again.
@@ -49,9 +50,9 @@ final class BackupJob {
         if (age < every) return;
       }
       final file = await run();
-      log('Backup salvato: ${file.path}');
+      log(tr('Backup saved: ${file.path}', 'Backup salvato: ${file.path}'));
     } on Object catch (e) {
-      log('Backup non riuscito: $e');
+      log(tr('Backup failed: $e', 'Backup non riuscito: $e'));
     }
   }
 

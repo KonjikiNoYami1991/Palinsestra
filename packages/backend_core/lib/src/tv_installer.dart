@@ -8,6 +8,8 @@ import 'dart:io';
 import 'device_service.dart';
 import 'vpn.dart';
 
+import 'package:storage_core/language.dart';
+
 /// A Palinsestra install file, already checked.
 final class InstallPackage {
   const InstallPackage({
@@ -34,9 +36,12 @@ final class InstallPackage {
       : 'palinsestra-legacy.apk';
 
   String get label => switch (name) {
-    'palinsestra-tv-lg.ipk' => 'TV LG',
-    'palinsestra-standard.apk' => 'Android 10 e successivi',
-    _ => 'Android 8 e 9',
+    'palinsestra-tv-lg.ipk' => tr('LG TV', 'TV LG'),
+    'palinsestra-standard.apk' => tr(
+      'Android 10 and later',
+      'Android 10 e successivi',
+    ),
+    _ => tr('Android 8 and 9', 'Android 8 e 9'),
   };
 
   static InstallPackage? fromJson(Map<String, Object?> data) => switch (data) {
@@ -243,8 +248,16 @@ class TvInstaller {
           .listen(_event, onDone: () => _ended(process));
       process.stdin.writeln(jsonEncode({'install': true}));
     } on ProcessException catch (e) {
-      log?.call('Installatore non avviato: ${e.message}');
-      _fail('failed', 'L\'installatore non parte');
+      log?.call(
+        tr(
+          'Installer not started: ${e.message}',
+          'Installatore non avviato: ${e.message}',
+        ),
+      );
+      _fail(
+        'failed',
+        tr('The installer does not start', 'L\'installatore non parte'),
+      );
       _opening = null;
       return;
     }
@@ -264,7 +277,13 @@ class TvInstaller {
     }
     _scanning = null;
     if (stage.busy && !_closed) {
-      _fail('failed', 'L\'installatore si è chiuso: riprova');
+      _fail(
+        'failed',
+        tr(
+          'The installer closed: try again',
+          'L\'installatore si è chiuso: riprova',
+        ),
+      );
     }
   }
 
@@ -326,7 +345,7 @@ class TvInstaller {
       case 'error':
         _fail(
           e['code'] as String? ?? 'failed',
-          e['message'] as String? ?? 'Non è riuscito',
+          e['message'] as String? ?? tr('It failed', 'Non è riuscito'),
         );
         if (!(_working?.isCompleted ?? true)) _working!.complete();
     }
@@ -364,8 +383,12 @@ class TvInstaller {
     await open();
     final p = (await _inspect([file.path])).firstOrNull;
     if (p == null) {
-      return 'Non è un file d\'installazione di Palinsestra: serve un .apk '
-          '(Android, Fire TV) o un .ipk (TV LG)';
+      return tr(
+        'This is not a Palinsestra installation file: an .apk (Android, '
+            'Fire TV) or an .ipk (LG TV) is needed',
+        'Non è un file d\'installazione di Palinsestra: serve un .apk '
+            '(Android, Fire TV) o un .ipk (TV LG)',
+      );
     }
     try {
       await folder.create(recursive: true);
@@ -375,7 +398,10 @@ class TvInstaller {
         await File('$target.part').rename(target);
       }
     } on FileSystemException {
-      return 'Non riesco a conservare il file: guarda se c\'è spazio';
+      return tr(
+        'Cannot keep the file: check if there is space',
+        'Non riesco a conservare il file: guarda se c\'è spazio',
+      );
     }
     await refreshPackages();
     return null;

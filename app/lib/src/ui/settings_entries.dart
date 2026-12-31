@@ -4,6 +4,7 @@
 import 'package:file_selector/file_selector.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../app_tools.dart';
 import '../device_sync.dart';
@@ -32,23 +33,36 @@ import 'vpn_section.dart';
 
 /// Settings sections, in the order they are shown.
 enum SettingsSection {
-  appearance('Aspetto e avvio', Icons.palette_outlined),
-  controls('Comandi', Icons.mouse_outlined),
-  keys('Tastiera e telecomando', Icons.keyboard_outlined),
-  audio('Audio e sottotitoli', Icons.volume_up_outlined),
-  video('Video', Icons.tv_outlined),
-  timers('Timer e promemoria', Icons.timer_outlined),
-  recordings('Registrazioni', Icons.fiber_manual_record_outlined),
-  network('Rete e buffer', Icons.lan_outlined),
-  vpn('VPN', Icons.shield_outlined),
-  people('Utenti e controllo parentale', Icons.people_outline),
-  devices('Altri dispositivi', Icons.devices_outlined),
-  backup('Backup e controlli', Icons.save_outlined),
-  updates('Aggiornamenti', Icons.system_update_alt);
+  appearance(('Look and start-up', 'Aspetto e avvio'), Icons.palette_outlined),
+  controls(('Controls', 'Comandi'), Icons.mouse_outlined),
+  keys((
+    'Keyboard and remote control',
+    'Tastiera e telecomando',
+  ), Icons.keyboard_outlined),
+  audio((
+    'Audio and subtitles',
+    'Audio e sottotitoli',
+  ), Icons.volume_up_outlined),
+  video(('Video', 'Video'), Icons.tv_outlined),
+  timers(('Timers and reminders', 'Timer e promemoria'), Icons.timer_outlined),
+  recordings((
+    'Recordings',
+    'Registrazioni',
+  ), Icons.fiber_manual_record_outlined),
+  network(('Network and buffer', 'Rete e buffer'), Icons.lan_outlined),
+  vpn(('VPN', 'VPN'), Icons.shield_outlined),
+  people((
+    'Users and parental control',
+    'Utenti e controllo parentale',
+  ), Icons.people_outline),
+  devices(('Other devices', 'Altri dispositivi'), Icons.devices_outlined),
+  backup(('Backup and checks', 'Backup e controlli'), Icons.save_outlined),
+  updates(('Updates', 'Aggiornamenti'), Icons.system_update_alt);
 
-  const SettingsSection(this.label, this.icon);
+  const SettingsSection(this._label, this.icon);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
   final IconData icon;
 }
 
@@ -144,26 +158,29 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
   return [
     SettingEntry(
       SettingsSection.appearance,
-      'Tema',
-      keywords: 'aspetto colori scuro chiaro sistema notte',
+      tr('Theme', 'Tema'),
+      keywords: tr(
+        'look colours dark light system night',
+        'aspetto colori scuro chiaro sistema notte',
+      ),
       heading: true,
       build: (context) => SegmentedButton<ThemeMode>(
         key: const Key('settings-theme'),
-        segments: const [
+        segments: [
           ButtonSegment(
             value: ThemeMode.dark,
-            icon: Icon(Icons.dark_mode_outlined),
-            label: Text('Scuro'),
+            icon: const Icon(Icons.dark_mode_outlined),
+            label: Text(tr('Dark', 'Scuro')),
           ),
           ButtonSegment(
             value: ThemeMode.light,
-            icon: Icon(Icons.light_mode_outlined),
-            label: Text('Chiaro'),
+            icon: const Icon(Icons.light_mode_outlined),
+            label: Text(tr('Light', 'Chiaro')),
           ),
           ButtonSegment(
             value: ThemeMode.system,
-            icon: Icon(Icons.brightness_auto_outlined),
-            label: Text('Sistema'),
+            icon: const Icon(Icons.brightness_auto_outlined),
+            label: Text(tr('System', 'Sistema')),
           ),
         ],
         selected: {s.themeMode},
@@ -172,41 +189,73 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.appearance,
-      "Riprendi l'ultimo canale guardato",
-      keywords: 'avvio apertura partenza',
+      tr(
+        'Resume the last channel watched',
+        "Riprendi l'ultimo canale guardato",
+      ),
+      keywords: tr('start open launch', 'avvio apertura partenza'),
       build: (context) => SwitchListTile(
         key: const Key('settings-resume'),
         contentPadding: EdgeInsets.zero,
-        title: const Text("Riprendi l'ultimo canale guardato"),
+        title: Text(
+          tr(
+            'Resume the last channel watched',
+            "Riprendi l'ultimo canale guardato",
+          ),
+        ),
         value: s.resumeLastChannel,
         onChanged: (on) => s.resumeLastChannel = on,
       ),
     ),
     SettingEntry(
       SettingsSection.appearance,
-      'Ordine dei canali',
-      keywords: 'lista ordinamento alfabetico numero playlist',
+      tr('Channel order', 'Ordine dei canali'),
+      keywords: tr(
+        'list sort alphabetical number playlist',
+        'lista ordinamento alfabetico numero playlist',
+      ),
       heading: true,
       build: (context) => _ChannelSortMenu(s),
     ),
     // Controls
     SettingEntry(
       SettingsSection.controls,
-      'Durata della barra del canale (OSD)',
-      keywords: 'osd barra informazioni comandi sparisce secondi permanenza',
+      tr(
+        'How long the channel bar (OSD) stays',
+        'Durata della barra del canale (OSD)',
+      ),
+      keywords: tr(
+        'osd bar information controls disappears seconds stay',
+        'osd barra informazioni comandi sparisce secondi permanenza',
+      ),
       build: (context) => _InfoBarTime(s),
     ),
     SettingEntry(
       SettingsSection.controls,
-      'Barra anche dopo che il mouse si allontana',
-      keywords: 'osd comandi informazioni secondi permanenza sparisce',
+      tr(
+        'Keep the bar after the mouse moves away',
+        'Barra anche dopo che il mouse si allontana',
+      ),
+      keywords: tr(
+        'osd controls information seconds stay disappears',
+        'osd comandi informazioni secondi permanenza sparisce',
+      ),
       build: (context) => SwitchListTile(
         key: const Key('settings-infobar-stays'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Barra anche dopo che il mouse si allontana'),
-        subtitle: const Text(
-          'Acceso: resta per tutti i secondi scelti. Spento: sparisce appena '
-          'il mouse lascia il bordo',
+        title: Text(
+          tr(
+            'Keep the bar after the mouse moves away',
+            'Barra anche dopo che il mouse si allontana',
+          ),
+        ),
+        subtitle: Text(
+          tr(
+            'On: it stays for all the chosen seconds. Off: it disappears as '
+                'soon as the mouse leaves the edge',
+            'Acceso: resta per tutti i secondi scelti. Spento: sparisce appena '
+                'il mouse lascia il bordo',
+          ),
         ),
         value: s.infoBarStays,
         onChanged: s.infoBarSeconds == 0 ? null : (on) => s.infoBarStays = on,
@@ -214,15 +263,21 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.controls,
-      'Barra a ogni movimento del mouse',
-      keywords: 'osd comandi informazioni',
+      tr('Bar at every mouse movement', 'Barra a ogni movimento del mouse'),
+      keywords: tr('osd controls information', 'osd comandi informazioni'),
       build: (context) => SwitchListTile(
         key: const Key('settings-infobar-anywhere'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Barra a ogni movimento del mouse'),
-        subtitle: const Text(
-          'Spento: compare solo col mouse vicino al bordo in basso o in '
-          'alto, o con il tasto O',
+        title: Text(
+          tr('Bar at every mouse movement', 'Barra a ogni movimento del mouse'),
+        ),
+        subtitle: Text(
+          tr(
+            'Off: it appears only with the mouse near the bottom or top edge, '
+                'or with the O key',
+            'Spento: compare solo col mouse vicino al bordo in basso o in '
+                'alto, o con il tasto O',
+          ),
         ),
         value: s.infoBarAnywhere,
         onChanged: (on) => s.infoBarAnywhere = on,
@@ -230,21 +285,34 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.controls,
-      'Rotella del mouse',
-      keywords: 'volume cambia canale zapping',
+      tr('Mouse wheel', 'Rotella del mouse'),
+      keywords: tr(
+        'volume change channel zapping',
+        'volume cambia canale zapping',
+      ),
       build: (context) => SwitchListTile(
         key: const Key('settings-wheel-zaps'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Rotella del mouse: cambia canale'),
-        subtitle: const Text('Spento: la rotella regola il volume'),
+        title: Text(
+          tr('Mouse wheel: change channel', 'Rotella del mouse: cambia canale'),
+        ),
+        subtitle: Text(
+          tr(
+            'Off: the wheel adjusts the volume',
+            'Spento: la rotella regola il volume',
+          ),
+        ),
         value: s.wheelZaps,
         onChanged: (on) => s.wheelZaps = on,
       ),
     ),
     SettingEntry(
       SettingsSection.controls,
-      'Interfaccia per la TV',
-      keywords: 'telecomando divano box firestick fire tv android tv frecce',
+      tr('TV interface', 'Interfaccia per la TV'),
+      keywords: tr(
+        'remote control sofa box firestick fire tv android tv arrows',
+        'telecomando divano box firestick fire tv android tv frecce',
+      ),
       heading: true,
       build: (context) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -259,11 +327,17 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
             onSelectionChanged: (v) => s.tvUi = v.single,
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Video a tutto schermo e tutto con frecce, OK e Indietro. '
-            'Automatica: si attiva da sola su TV, box e chiavette. Scegli '
-            'Sempre se il tuo box non viene riconosciuto, o per un computer '
-            'collegato alla TV.',
+          Text(
+            tr(
+              'Full-screen video and everything with arrows, OK and Back. Automatic: '
+                  'it turns on by itself on TVs, boxes and sticks. Choose Always '
+                  'if your box is not recognised, or for a computer connected to '
+                  'the TV.',
+              'Video a tutto schermo e tutto con frecce, OK e Indietro. '
+                  'Automatica: si attiva da sola su TV, box e chiavette. Scegli '
+                  'Sempre se il tuo box non viene riconosciuto, o per un computer '
+                  'collegato alla TV.',
+            ),
           ),
         ],
       ),
@@ -271,8 +345,11 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (!AppFolders.mobile)
       SettingEntry(
         SettingsSection.controls,
-        'Modalità touch',
-        keywords: 'tocco dita schermo tattile pulsanti grandi tablet',
+        tr('Touch mode', 'Modalità touch'),
+        keywords: tr(
+          'touch fingers screen touchscreen large buttons tablet',
+          'tocco dita schermo tattile pulsanti grandi tablet',
+        ),
         heading: true,
         build: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -287,24 +364,37 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
               onSelectionChanged: (v) => s.touchUi = v.single,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Comandi più grandi per gli schermi tattili. Automatica: si '
-              'attiva quando tocchi e si spegne quando usi il mouse.',
+            Text(
+              tr(
+                'Larger controls for touch screens. Automatic: it turns on when '
+                    'you tap and off when you use the mouse.',
+                'Comandi più grandi per gli schermi tattili. Automatica: si '
+                    'attiva quando tocchi e si spegne quando usi il mouse.',
+              ),
             ),
           ],
         ),
       ),
     SettingEntry(
       SettingsSection.controls,
-      'Gesti col dito sul video',
-      keywords: 'touch tocco schermo luminosità pizzico',
+      tr('Finger gestures on the video', 'Gesti col dito sul video'),
+      keywords: tr(
+        'touch tap screen brightness pinch',
+        'touch tocco schermo luminosità pizzico',
+      ),
       build: (context) => SwitchListTile(
         key: const Key('settings-touch-gestures'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Gesti col dito sul video'),
-        subtitle: const Text(
-          'Su e giù: volume a destra, luminosità a sinistra. Di lato: '
-          'avanti e indietro. Due dita: cambia canale. Pizzico: riempi',
+        title: Text(
+          tr('Finger gestures on the video', 'Gesti col dito sul video'),
+        ),
+        subtitle: Text(
+          tr(
+            'Up and down: volume on the right, brightness on the left. Sideways: '
+                'forward and back. Two fingers: change channel. Pinch: fill',
+            'Su e giù: volume a destra, luminosità a sinistra. Di lato: '
+                'avanti e indietro. Due dita: cambia canale. Pizzico: riempi',
+          ),
         ),
         value: s.touchGestures,
         onChanged: (on) => s.touchGestures = on,
@@ -312,52 +402,70 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.keys,
-      'Scorciatoie',
-      keywords: 'tasti tastiera telecomando comandi personalizza',
+      tr('Shortcuts', 'Scorciatoie'),
+      keywords: tr(
+        'keys keyboard remote control commands customise',
+        'tasti tastiera telecomando comandi personalizza',
+      ),
       build: (context) => KeyBindingsSection(settings: s),
     ),
     // Audio
     if (fullAudio)
       SettingEntry(
         SettingsSection.audio,
-        'Volume livellato',
-        keywords: 'normalizza pubblicità sbalzi',
+        tr('Levelled volume', 'Volume livellato'),
+        keywords: tr(
+          'normalise adverts jumps loudness',
+          'normalizza pubblicità sbalzi',
+        ),
         build: (context) => SwitchListTile(
           key: const Key('settings-normalize'),
           contentPadding: EdgeInsets.zero,
-          title: const Text('Volume livellato'),
-          subtitle: const Text('Niente sbalzi tra programmi e pubblicità'),
+          title: Text(tr('Levelled volume', 'Volume livellato')),
+          subtitle: Text(
+            tr(
+              'No jumps between programmes and adverts',
+              'Niente sbalzi tra programmi e pubblicità',
+            ),
+          ),
           value: s.volumeNormalization,
           onChanged: (on) => s.volumeNormalization = on,
         ),
       ),
     SettingEntry(
       SettingsSection.audio,
-      'Uscita audio',
-      keywords: 'casse cuffie stereo mono surround 5.1 upmix downmix dolby dts sintoamplificatore passthrough',
+      tr('Audio output', 'Uscita audio'),
+      keywords: tr(
+        'speakers headphones stereo mono surround 5.1 upmix downmix dolby '
+            'dts receiver passthrough',
+        'casse cuffie stereo mono surround 5.1 upmix downmix dolby dts sintoamplificatore passthrough',
+      ),
       shared: true,
       build: (context) => AudioOutputMenu(settings: s),
     ),
     SettingEntry(
       SettingsSection.audio,
-      'Lingua audio',
-      keywords: 'italiano inglese originale traccia',
+      tr('Audio language', 'Lingua audio'),
+      keywords: tr(
+        'italian english original track',
+        'italiano inglese originale traccia',
+      ),
       build: (context) => _LanguageMenu(
         key: const Key('settings-audio-language'),
-        label: 'Lingua audio',
-        none: 'Quella del canale',
+        label: tr('Audio language', 'Lingua audio'),
+        none: tr('The channel\'s one', 'Quella del canale'),
         value: s.audioLanguage,
         onSelected: (v) => s.audioLanguage = v,
       ),
     ),
     SettingEntry(
       SettingsSection.audio,
-      'Sottotitoli',
-      keywords: 'lingua traccia',
+      tr('Subtitles', 'Sottotitoli'),
+      keywords: tr('language track', 'lingua traccia'),
       build: (context) => _LanguageMenu(
         key: const Key('settings-subtitle-language'),
-        label: 'Sottotitoli',
-        none: 'Spenti',
+        label: tr('Subtitles', 'Sottotitoli'),
+        none: tr('Off', 'Spenti'),
         value: s.subtitleLanguage,
         onSelected: (v) => s.subtitleLanguage = v,
       ),
@@ -365,16 +473,23 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     // Video
     SettingEntry(
       SettingsSection.video,
-      'Decodifica hardware',
-      keywords: 'gpu scheda nero scatti accelerazione',
+      tr('Hardware decoding', 'Decodifica hardware'),
+      keywords: tr(
+        'gpu card black stutter acceleration',
+        'gpu scheda nero scatti accelerazione',
+      ),
       shared: true,
       build: (context) => SwitchListTile(
         key: const Key('settings-hwdec'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Decodifica hardware'),
-        subtitle: const Text(
-          'Spegnila se il video resta nero o va a scatti: '
-          'vale dal prossimo canale',
+        title: Text(tr('Hardware decoding', 'Decodifica hardware')),
+        subtitle: Text(
+          tr(
+            'Turn it off if the video stays black or stutters: it applies '
+                'from the next channel',
+            'Spegnila se il video resta nero o va a scatti: '
+                'vale dal prossimo canale',
+          ),
         ),
         value: s.hardwareDecoding,
         onChanged: (on) => s.hardwareDecoding = on,
@@ -382,15 +497,18 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.video,
-      'Deinterlacciamento',
-      keywords: 'righe pettine interlacciato',
+      tr('Deinterlacing', 'Deinterlacciamento'),
+      keywords: tr('lines comb interlaced', 'righe pettine interlacciato'),
       shared: true,
       build: (context) => SwitchListTile(
         key: const Key('settings-deinterlace'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Deinterlacciamento'),
-        subtitle: const Text(
-          'Per i canali con righe "a pettine" nelle scene in movimento',
+        title: Text(tr('Deinterlacing', 'Deinterlacciamento')),
+        subtitle: Text(
+          tr(
+            'For channels with “comb” lines in moving scenes',
+            'Per i canali con righe "a pettine" nelle scene in movimento',
+          ),
         ),
         value: s.deinterlace,
         onChanged: (on) => s.deinterlace = on,
@@ -398,12 +516,17 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.video,
-      'Memoria per la pausa della diretta',
-      keywords: 'timeshift indietro ram',
+      tr('Memory for pausing live TV', 'Memoria per la pausa della diretta'),
+      keywords: tr('timeshift rewind ram', 'timeshift indietro ram'),
       shared: true,
       build: (context) => DropdownMenu<int>(
         key: const Key('settings-timeshift'),
-        label: const Text('Memoria per la pausa della diretta'),
+        label: Text(
+          tr(
+            'Memory for pausing live TV',
+            'Memoria per la pausa della diretta',
+          ),
+        ),
         width: 340,
         initialSelection: s.timeshiftMb,
         onSelected: (v) {
@@ -414,9 +537,12 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
             DropdownMenuEntry(
               value: mb,
               // At 8 Mbit/s, an HD channel: 1 MB per second.
-              label:
-                  '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} '
-                  '(circa ${mb ~/ 60} min in HD)',
+              label: tr(
+                '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} (about ${mb ~/ 60} '
+                    'min in HD)',
+                '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} '
+                    '(circa ${mb ~/ 60} min in HD)',
+              ),
             ),
         ],
       ),
@@ -424,15 +550,21 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     // Timers and reminders
     SettingEntry(
       SettingsSection.timers,
-      'Timer di spegnimento',
-      keywords: "alla fine chiudi l'app sleep dormire",
+      tr('Sleep timer', 'Timer di spegnimento'),
+      keywords: tr(
+        'at the end close the app sleep',
+        "alla fine chiudi l'app sleep dormire",
+      ),
       heading: true,
       build: (context) => SwitchListTile(
         key: const Key('settings-sleep-close'),
         contentPadding: EdgeInsets.zero,
-        title: const Text("Alla fine chiudi l'app"),
-        subtitle: const Text(
-          'Spento: si ferma solo la riproduzione e l\'app resta aperta.',
+        title: Text(tr('At the end close the app', "Alla fine chiudi l'app")),
+        subtitle: Text(
+          tr(
+            'Off: only playback stops and the app stays open.',
+            'Spento: si ferma solo la riproduzione e l\'app resta aperta.',
+          ),
         ),
         value: s.sleepAction == SleepAction.closeApp,
         onChanged: (on) => s.sleepAction = on
@@ -442,11 +574,16 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     ),
     SettingEntry(
       SettingsSection.timers,
-      'Stai ancora guardando?',
-      keywords: 'inattività ore addormentarsi',
+      tr('Are you still watching?', 'Stai ancora guardando?'),
+      keywords: tr(
+        'inactivity hours falling asleep',
+        'inattività ore addormentarsi',
+      ),
       build: (context) => DropdownMenu<int>(
         key: const Key('settings-still-watching'),
-        label: const Text('"Stai ancora guardando?"'),
+        label: Text(
+          tr('“Are you still watching?”', '"Stai ancora guardando?"'),
+        ),
         width: 300,
         initialSelection: s.stillWatchingHours,
         onSelected: (v) {
@@ -456,7 +593,12 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
           for (final h in AppSettings.stillWatchingChoices)
             DropdownMenuEntry(
               value: h,
-              label: h == 0 ? 'Mai' : 'Dopo $h ore senza tasti né mouse',
+              label: h == 0
+                  ? tr('Never', 'Mai')
+                  : tr(
+                      'After $h hours without keys or mouse',
+                      'Dopo $h ore senza tasti né mouse',
+                    ),
             ),
         ],
       ),
@@ -464,14 +606,28 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.reminders != null)
       SettingEntry(
         SettingsSection.timers,
-        'Passa da solo al canale quando inizia',
-        keywords: 'promemoria avviso programma',
+        tr(
+          'Go to the channel by itself when it starts',
+          'Passa da solo al canale quando inizia',
+        ),
+        keywords: tr(
+          'reminder notice programme',
+          'promemoria avviso programma',
+        ),
         build: (context) => SwitchListTile(
           key: const Key('settings-reminder-switch'),
           contentPadding: EdgeInsets.zero,
-          title: const Text('Passa da solo al canale quando inizia'),
-          subtitle: const Text(
-            'Spento: solo l\'avviso prima dell\'inizio, con "Guarda".',
+          title: Text(
+            tr(
+              'Go to the channel by itself when it starts',
+              'Passa da solo al canale quando inizia',
+            ),
+          ),
+          subtitle: Text(
+            tr(
+              'Off: only the notice before the start, with “Watch”.',
+              'Spento: solo l\'avviso prima dell\'inizio, con "Guarda".',
+            ),
           ),
           value: s.reminderAutoSwitch,
           onChanged: (v) => s.reminderAutoSwitch = v,
@@ -480,11 +636,13 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.reminders != null)
       SettingEntry(
         SettingsSection.timers,
-        "Avviso prima dell'inizio",
-        keywords: 'promemoria minuti anticipo',
+        tr('Notice before the start', "Avviso prima dell'inizio"),
+        keywords: tr('reminder minutes ahead', 'promemoria minuti anticipo'),
         build: (context) => DropdownMenu<int>(
           key: const Key('settings-reminder-lead'),
-          label: const Text('Avviso prima dell\'inizio'),
+          label: Text(
+            tr('Notice before the start', 'Avviso prima dell\'inizio'),
+          ),
           width: 240,
           initialSelection: s.reminderLeadMinutes,
           onSelected: (v) {
@@ -494,7 +652,9 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
             for (final m in AppSettings.reminderLeadChoices)
               DropdownMenuEntry(
                 value: m,
-                label: m == 1 ? '1 minuto' : '$m minuti',
+                label: m == 1
+                    ? tr('1 minute', '1 minuto')
+                    : tr('$m minutes', '$m minuti'),
               ),
           ],
         ),
@@ -502,8 +662,11 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.reminders case final r?)
       SettingEntry(
         SettingsSection.timers,
-        'Promemoria in arrivo',
-        keywords: 'serie puntate programmi elenco',
+        tr('Coming reminders', 'Promemoria in arrivo'),
+        keywords: tr(
+          'series episodes programmes list',
+          'serie puntate programmi elenco',
+        ),
         heading: true,
         build: (context) => _ReminderList(r),
       ),
@@ -511,8 +674,11 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.recorder case final r?)
       SettingEntry(
         SettingsSection.recordings,
-        'Registrazioni su questo computer',
-        keywords: 'cartella margini minuti prima dopo spazio libero disco',
+        tr('Recordings on this computer', 'Registrazioni su questo computer'),
+        keywords: tr(
+          'folder margins minutes before after free space disk',
+          'cartella margini minuti prima dopo spazio libero disco',
+        ),
         heading: true,
         shared: true,
         build: (context) => _RecordingSettings(settings: s, recorder: r),
@@ -521,7 +687,10 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     SettingEntry(
       SettingsSection.network,
       'Buffer',
-      keywords: 'interruzioni scatti attesa secondi',
+      keywords: tr(
+        'interruptions stutter wait seconds',
+        'interruzioni scatti attesa secondi',
+      ),
       shared: true,
       build: (context) => DropdownMenu<int>(
         key: const Key('settings-buffer'),
@@ -536,30 +705,47 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
             DropdownMenuEntry(
               value: s,
               label: s == 1
-                  ? 'Normale (1 s, cambio canale rapido)'
-                  : '$s secondi (meno scatti, più attesa)',
+                  ? tr(
+                      'Normal (1 s, fast channel change)',
+                      'Normale (1 s, cambio canale rapido)',
+                    )
+                  : tr(
+                      '$s seconds (less stutter, more waiting)',
+                      '$s secondi (meno scatti, più attesa)',
+                    ),
             ),
         ],
       ),
     ),
     SettingEntry(
       SettingsSection.network,
-      'Risparmio dati',
-      keywords: 'qualità bassa consumo connessione',
+      tr('Data saving', 'Risparmio dati'),
+      keywords: tr(
+        'low quality usage connection',
+        'qualità bassa consumo connessione',
+      ),
       shared: true,
       build: (context) => SwitchListTile(
         key: const Key('settings-low-quality'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Risparmio dati'),
-        subtitle: const Text('Nei flussi con più qualità sceglie la più bassa'),
+        title: Text(tr('Data saving', 'Risparmio dati')),
+        subtitle: Text(
+          tr(
+            'In streams with several qualities it picks the lowest',
+            'Nei flussi con più qualità sceglie la più bassa',
+          ),
+        ),
         value: s.lowQuality,
         onChanged: (on) => s.lowQuality = on,
       ),
     ),
     SettingEntry(
       SettingsSection.network,
-      'Attesa per collegarsi, proxy e User-Agent',
-      keywords: 'rete timeout http',
+      tr(
+        'Connection wait, proxy and User-Agent',
+        'Attesa per collegarsi, proxy e User-Agent',
+      ),
+      keywords: tr('network timeout http', 'rete timeout http'),
       shared: true,
       build: (context) => NetworkFields(settings: s),
     ),
@@ -567,15 +753,21 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       SettingEntry(
         SettingsSection.vpn,
         'VPN',
-        keywords: 'openvpn wireguard ovpn conf paese importa',
+        keywords: tr(
+          'openvpn wireguard ovpn conf country import',
+          'openvpn wireguard ovpn conf paese importa',
+        ),
         shared: true,
         build: (context) => VpnSection(vpn: v, library: scope.library),
       ),
     // Users
     SettingEntry(
       SettingsSection.people,
-      'Utente',
-      keywords: 'utenti profilo chi sta guardando nuovo rinomina elimina',
+      tr('User', 'Utente'),
+      keywords: tr(
+        'users profile who is watching new rename delete',
+        'utenti profilo chi sta guardando nuovo rinomina elimina',
+      ),
       heading: true,
       shared: true,
       build: (context) => UserSection(settings: s),
@@ -583,8 +775,11 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if ((scope.parental, scope.library) case (final p?, final l?))
       SettingEntry(
         SettingsSection.people,
-        'Controllo parentale',
-        keywords: 'pin blocco bambini adulti gruppi canali bloccati',
+        tr('Parental control', 'Controllo parentale'),
+        keywords: tr(
+          'pin block children adults groups channels blocked',
+          'pin blocco bambini adulti gruppi canali bloccati',
+        ),
         heading: true,
         shared: true,
         build: (context) => ParentalSection(parental: p, library: l),
@@ -592,23 +787,35 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.devices case final d?)
       SettingEntry(
         SettingsSection.devices,
-        'Gestisci le TV e gli altri dispositivi',
-        keywords: 'tv lg webos android playlist liste cerca rete manager',
+        tr(
+          'Manage TVs and other devices',
+          'Gestisci le TV e gli altri dispositivi',
+        ),
+        keywords: tr(
+          'lg tv webos android playlists lists search network manager',
+          'tv lg webos android playlist liste cerca rete manager',
+        ),
         heading: true,
         shared: true,
         build: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            const Text(
-              'Trova da sola le TV con Palinsestra nella rete di casa e ne '
-              'gestisce playlist, gruppi, ordine e numeri dei canali.',
+            Text(
+              tr(
+                'It finds by itself the TVs with Palinsestra on the home network '
+                    'and manages their playlists, groups, order and channel numbers.',
+                'Trova da sola le TV con Palinsestra nella rete di casa e ne '
+                    'gestisce playlist, gruppi, ordine e numeri dei canali.',
+              ),
             ),
             FilledButton.icon(
               key: const Key('open-devices'),
               onPressed: () => openDevicesPage(context, d),
               icon: const Icon(Icons.connected_tv),
-              label: const Text('TV e altri dispositivi…'),
+              label: Text(
+                tr('TVs and other devices…', 'TV e altri dispositivi…'),
+              ),
             ),
           ],
         ),
@@ -616,24 +823,33 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.devices?.installer case final installer?)
       SettingEntry(
         SettingsSection.devices,
-        'Installa Palinsestra su una TV o un telefono',
-        keywords:
-            'installare apk ipk fire tv android lg webos box chiavetta qr',
+        tr(
+          'Install Palinsestra on a TV or a phone',
+          'Installa Palinsestra su una TV o un telefono',
+        ),
+        keywords: tr(
+          'install apk ipk fire tv android lg webos box usb stick qr',
+          'installare apk ipk fire tv android lg webos box chiavetta qr',
+        ),
         heading: true,
         shared: true,
         build: (context) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 12,
           children: [
-            const Text(
-              'Attraverso la rete di casa, senza chiavette: ti dice che cosa '
-              'accendere sulla TV e al resto pensa da sola.',
+            Text(
+              tr(
+                'Through the home network, without USB sticks: it tells you what '
+                    'to turn on on the TV and does the rest by itself.',
+                'Attraverso la rete di casa, senza chiavette: ti dice che cosa '
+                    'accendere sulla TV e al resto pensa da sola.',
+              ),
             ),
             FilledButton.icon(
               key: const Key('settings-install'),
               onPressed: () => openInstallPage(context, installer),
               icon: const Icon(Icons.install_desktop),
-              label: const Text('Installa su una TV…'),
+              label: Text(tr('Install on a TV…', 'Installa su una TV…')),
             ),
           ],
         ),
@@ -641,8 +857,14 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.remote case final r?)
       SettingEntry(
         SettingsSection.devices,
-        'Gestisci le playlist da un altro dispositivo',
-        keywords: 'telefono computer remoto distanza browser codice collega',
+        tr(
+          'Manage the playlists from another device',
+          'Gestisci le playlist da un altro dispositivo',
+        ),
+        keywords: tr(
+          'phone computer remote distance browser code link',
+          'telefono computer remoto distanza browser codice collega',
+        ),
         heading: true,
         shared: true,
         build: (context) => RemoteSection(remote: r),
@@ -650,40 +872,66 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
     if (scope.sync case final x? when x.available)
       SettingEntry(
         SettingsSection.devices,
-        'Preferiti, promemoria e film visti in comune',
-        keywords: 'server sincronizza dispositivi serie riprendi',
+        tr(
+          'Shared favourites, reminders and watched films',
+          'Preferiti, promemoria e film visti in comune',
+        ),
+        keywords: tr(
+          'server synchronise devices series resume',
+          'server sincronizza dispositivi serie riprendi',
+        ),
         shared: true,
         build: (context) => _SyncSetting(x),
       ),
     if (scope.tools case final x? when x.computer)
       SettingEntry(
         SettingsSection.backup,
-        'Backup, ripristino e canali WorldLiveTV',
-        keywords: 'salva copia sicurezza controlla world live',
+        tr(
+          'Backup, restore and WorldLiveTV channels',
+          'Backup, ripristino e canali WorldLiveTV',
+        ),
+        keywords: tr(
+          'save copy safety check world live',
+          'salva copia sicurezza controlla world live',
+        ),
         shared: true,
         build: (context) => ToolsSection(tools: x),
       ),
     if (s.file case final f?)
       SettingEntry(
         SettingsSection.backup,
-        'File delle preferenze',
-        keywords: 'cartella percorso settings.json',
+        tr('Preferences file', 'File delle preferenze'),
+        keywords: tr(
+          'folder path settings.json',
+          'cartella percorso settings.json',
+        ),
         shared: true,
-        build: (context) => SelectableText('Preferenze salvate in ${f.path}'),
+        build: (context) => SelectableText(
+          tr(
+            'Preferences saved in ${f.path}',
+            'Preferenze salvate in ${f.path}',
+          ),
+        ),
       ),
     if (scope.tools case final x? when x.computer)
       SettingEntry(
         SettingsSection.updates,
-        'Aggiornamenti',
-        keywords: 'versione nuova controlla aggiorna',
+        tr('Updates', 'Aggiornamenti'),
+        keywords: tr(
+          'new version check update',
+          'versione nuova controlla aggiorna',
+        ),
         shared: true,
         build: (context) => UpdateSection(updater: x.updater),
       ),
     if (scope.tools case final x? when !x.computer)
       SettingEntry(
         SettingsSection.updates,
-        'Aggiornamenti',
-        keywords: 'versione nuova aggiorna installa',
+        tr('Updates', 'Aggiornamenti'),
+        keywords: tr(
+          'new version update install',
+          'versione nuova aggiorna installa',
+        ),
         shared: true,
         build: (context) => const MobileUpdateInfo(),
       ),
@@ -695,10 +943,10 @@ class _ChannelSortMenu extends StatelessWidget {
 
   final AppSettings settings;
 
-  static const _sorts = {
-    ChannelSort.playlist: 'Ordine della playlist',
-    ChannelSort.name: 'Alfabetico (A-Z)',
-    ChannelSort.number: 'Per numero di canale',
+  static Map<ChannelSort, String> get _sorts => {
+    ChannelSort.playlist: tr('Playlist order', 'Ordine della playlist'),
+    ChannelSort.name: tr('Alphabetical (A-Z)', 'Alfabetico (A-Z)'),
+    ChannelSort.number: tr('By channel number', 'Per numero di canale'),
   };
 
   @override
@@ -707,7 +955,7 @@ class _ChannelSortMenu extends StatelessWidget {
     children: [
       DropdownMenu<ChannelSort>(
         key: const Key('settings-sort'),
-        label: const Text('Ordinamento'),
+        label: Text(tr('Sorting', 'Ordinamento')),
         expandedInsets: EdgeInsets.zero,
         initialSelection: settings.channelSort,
         onSelected: (v) {
@@ -718,11 +966,15 @@ class _ChannelSortMenu extends StatelessWidget {
             DropdownMenuEntry(value: key, label: value),
         ],
       ),
-      const Padding(
-        padding: EdgeInsets.only(top: 8),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
         child: Text(
-          'Cambia solo la vista: la playlist e il tuo ordine '
-          'personalizzato restano com\'erano.',
+          tr(
+            'It changes only the view: the playlist and your custom order '
+                'stay as they were.',
+            'Cambia solo la vista: la playlist e il tuo ordine '
+                'personalizzato restano com\'erano.',
+          ),
         ),
       ),
     ],
@@ -750,18 +1002,27 @@ class _ReminderList extends StatelessWidget {
           key: Key('settings-series-${x.id}'),
           contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.event_repeat),
-          title: Text('${x.title} (tutte le puntate)'),
+          title: Text(
+            tr('${x.title} (all episodes)', '${x.title} (tutte le puntate)'),
+          ),
           subtitle: Text(x.channelName),
           trailing: IconButton(
-            tooltip: 'Togli tutte le puntate di ${x.title}',
+            tooltip: tr(
+              'Remove all the episodes of ${x.title}',
+              'Togli tutte le puntate di ${x.title}',
+            ),
             icon: const Icon(Icons.delete_outline),
             onPressed: () => r.removeSeries(x),
           ),
         ),
       if (r.upcoming.isEmpty && r.series.isEmpty)
-        const Text(
-          'Nessuno. Si aggiungono dalla guida: apri un programma che '
-          'deve ancora iniziare e scegli "Promemoria".',
+        Text(
+          tr(
+            'None. They are added from the guide: open a programme yet to '
+                'start and choose “Reminder”.',
+            'Nessuno. Si aggiungono dalla guida: apri un programma che '
+                'deve ancora iniziare e scegli "Promemoria".',
+          ),
         )
       else
         for (final x in r.upcoming)
@@ -769,20 +1030,28 @@ class _ReminderList extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             leading: r.conflictsWith(x).isEmpty
                 ? const Icon(Icons.notifications_none)
-                : const Icon(
+                : Icon(
                     Icons.warning_amber,
-                    semanticLabel: 'In sovrapposizione',
+                    semanticLabel: tr('Overlapping', 'In sovrapposizione'),
                   ),
-            title: Text(x.title.isEmpty ? '(senza titolo)' : x.title),
+            title: Text(
+              x.title.isEmpty ? tr('(untitled)', '(senza titolo)') : x.title,
+            ),
             subtitle: Text(
               [
                 '${x.channelName} · ${_when(x.start)}',
                 for (final c in r.conflictsWith(x))
-                  'Si sovrappone a ${c.title} (${c.channelName})',
+                  tr(
+                    'Overlaps with ${c.title} (${c.channelName})',
+                    'Si sovrappone a ${c.title} (${c.channelName})',
+                  ),
               ].join('\n'),
             ),
             trailing: IconButton(
-              tooltip: 'Togli il promemoria di ${x.title}',
+              tooltip: tr(
+                'Remove the reminder of ${x.title}',
+                'Togli il promemoria di ${x.title}',
+              ),
               icon: const Icon(Icons.delete_outline),
               onPressed: () => r.remove(x),
             ),
@@ -803,11 +1072,21 @@ class _SyncSetting extends StatelessWidget {
       SwitchListTile(
         key: const Key('settings-sync'),
         contentPadding: EdgeInsets.zero,
-        title: const Text('Preferiti, promemoria e film visti in comune'),
-        subtitle: const Text(
-          'Uguali su tutti i dispositivi che usano gli stessi '
-          'indirizzi del server. Solo per ciò che arriva dal server; i '
-          'film visti valgono per il primo utente di questa app.',
+        title: Text(
+          tr(
+            'Shared favourites, reminders and watched films',
+            'Preferiti, promemoria e film visti in comune',
+          ),
+        ),
+        subtitle: Text(
+          tr(
+            'The same on all devices that use the same server addresses. Only '
+                'for what comes from the server; watched films count for the first '
+                'user of this app.',
+            'Uguali su tutti i dispositivi che usano gli stessi '
+                'indirizzi del server. Solo per ciò che arriva dal server; i '
+                'film visti valgono per il primo utente di questa app.',
+          ),
         ),
         value: s.enabled,
         onChanged: (v) => s.enabled = v,
@@ -878,10 +1157,10 @@ class _RecordingSettings extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String minutes(int n) => n == 0
-        ? 'Niente'
+        ? tr('Nothing', 'Niente')
         : n == 1
-        ? '1 minuto'
-        : '$n minuti';
+        ? tr('1 minute', '1 minuto')
+        : tr('$n minutes', '$n minuti');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 12,
@@ -899,17 +1178,22 @@ class _RecordingSettings extends StatelessWidget {
               OutlinedButton.icon(
                 onPressed: () async {
                   final dir = await getDirectoryPath(
-                    confirmButtonText: 'Registra qui',
+                    confirmButtonText: tr('Record here', 'Registra qui'),
                   );
                   if (dir != null) settings.recordingsDir = dir;
                 },
                 icon: const Icon(Icons.folder_open),
-                label: const Text('Cambia cartella…'),
+                label: Text(tr('Change folder…', 'Cambia cartella…')),
               ),
               if (settings.recordingsDir != null)
                 TextButton(
                   onPressed: () => settings.recordingsDir = null,
-                  child: const Text('Torna alla cartella Video'),
+                  child: Text(
+                    tr(
+                      'Back to the Videos folder',
+                      'Torna alla cartella Video',
+                    ),
+                  ),
                 ),
             ],
           ),
@@ -919,7 +1203,7 @@ class _RecordingSettings extends StatelessWidget {
           children: [
             _menu(
               const Key('settings-margin-before'),
-              'Comincia prima',
+              tr('Start earlier', 'Comincia prima'),
               settings.marginBefore,
               const [0, 1, 2, 5, 10],
               minutes,
@@ -927,7 +1211,7 @@ class _RecordingSettings extends StatelessWidget {
             ),
             _menu(
               const Key('settings-margin-after'),
-              'Finisci dopo',
+              tr('Finish later', 'Finisci dopo'),
               settings.marginAfter,
               const [0, 5, 10, 15, 30, 60],
               minutes,
@@ -935,7 +1219,7 @@ class _RecordingSettings extends StatelessWidget {
             ),
             _menu(
               const Key('settings-min-free'),
-              'Spazio da lasciare libero',
+              tr('Space to leave free', 'Spazio da lasciare libero'),
               settings.minFreeGb,
               const [1, 5, 10, 20, 50, 100],
               (n) => '$n GB',
@@ -965,12 +1249,17 @@ class _InfoBarTime extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text('Durata della barra del canale (OSD)'),
+          Text(
+            tr(
+              'How long the channel bar (OSD) stays',
+              'Durata della barra del canale (OSD)',
+            ),
+          ),
           Row(
             children: [
               IconButton(
                 key: const Key('settings-infobar-minus'),
-                tooltip: 'Un secondo in meno',
+                tooltip: tr('One second less', 'Un secondo in meno'),
                 onPressed: now <= 1
                     ? null
                     : () => settings.infoBarSeconds = now - 1,
@@ -981,17 +1270,17 @@ class _InfoBarTime extends StatelessWidget {
                   liveRegion: true,
                   child: Text(
                     always
-                        ? 'Sempre visibile'
+                        ? tr('Always visible', 'Sempre visibile')
                         : now == 1
-                        ? '1 secondo'
-                        : '$now secondi',
+                        ? tr('1 second', '1 secondo')
+                        : tr('$now seconds', '$now secondi'),
                     key: const Key('settings-infobar'),
                   ),
                 ),
               ),
               IconButton(
                 key: const Key('settings-infobar-plus'),
-                tooltip: 'Un secondo in più',
+                tooltip: tr('One second more', 'Un secondo in più'),
                 onPressed: always || now >= AppSettings.maxInfoBarSeconds
                     ? null
                     : () => settings.infoBarSeconds = now + 1,
@@ -1002,7 +1291,7 @@ class _InfoBarTime extends StatelessWidget {
           SwitchListTile(
             key: const Key('settings-infobar-always'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Sempre visibile'),
+            title: Text(tr('Always visible', 'Sempre visibile')),
             value: always,
             onChanged: (on) => settings.infoBarSeconds = on
                 ? 0

@@ -19,7 +19,7 @@ import 'helpers.dart';
 String _hex(List<int> b) =>
     b.map((x) => x.toRadixString(16).padLeft(2, '0')).join();
 
-ChannelLibrary _library() => LibraryBuilder().build([
+ChannelLibrary _library() => const LibraryBuilder().build([
   LoadedPlaylist(
     const PlaylistSource(
       id: 'a',

@@ -4,6 +4,7 @@
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'number_pad.dart';
@@ -26,9 +27,9 @@ Future<void> showNumberDialog(
   final choice = await showDialog<(int?,)>(
     context: context,
     builder: (_) => _NumberDialog(
-      title: 'Numero di ${channel.name}',
+      title: tr('Number of ${channel.name}', 'Numero di ${channel.name}'),
       initial: current is int ? current : null,
-      confirm: 'Assegna',
+      confirm: tr('Assign', 'Assegna'),
       help: (n) {
         final other = library.channelByNumber(n);
         // Without numbers in the playlist the position counts: it is not a
@@ -36,10 +37,16 @@ Future<void> showNumberDialog(
         return other == null ||
                 other.key == channel.key ||
                 library.numberOf(other) == null
-            ? 'Digitando $n si va a questo canale'
-            : 'Adesso il $n è ${other.name}: passerà a questo canale';
+            ? tr(
+                'Typing $n goes to this channel',
+                'Digitando $n si va a questo canale',
+              )
+            : tr(
+                'Now $n is ${other.name}: it will move to this channel',
+                'Adesso il $n è ${other.name}: passerà a questo canale',
+              );
       },
-      onRemove: own == null ? null : 'Togli il numero',
+      onRemove: own == null ? null : tr('Remove the number', 'Togli il numero'),
     ),
   );
   if (choice case (final n,)) library.setNumber(channel, n);
@@ -54,10 +61,11 @@ Future<ChannelNode?> askChannelByNumber(
   final choice = await showDialog<(int?,)>(
     context: context,
     builder: (_) => _NumberDialog(
-      title: 'Vai al canale',
-      confirm: 'Guarda',
+      title: tr('Go to the channel', 'Vai al canale'),
+      confirm: tr('Watch', 'Guarda'),
       help: (n) =>
-          library.channelByNumber(n)?.name ?? 'Nessun canale con il numero $n',
+          library.channelByNumber(n)?.name ??
+          tr('No channel with the number $n', 'Nessun canale con il numero $n'),
       allowed: (n) => library.channelByNumber(n) != null,
     ),
   );
@@ -79,26 +87,35 @@ Future<void> showNumberInOrder(
   final choice = await showDialog<(int?,)>(
     context: context,
     builder: (_) => _NumberDialog(
-      title: 'Numera i canali in elenco',
+      title: tr('Number the listed channels', 'Numera i canali in elenco'),
       initial: 1,
-      confirm: 'Numera',
+      confirm: tr('Number them', 'Numera'),
       max: 99999 - total + 1,
       help: (n) => total == 1
-          ? 'Un canale: il numero $n'
-          : '$total canali, da $n a ${n + total - 1}, nell\'ordine in cui li vedi',
+          ? tr('One channel: number $n', 'Un canale: il numero $n')
+          : tr(
+              '$total channels, from $n to ${n + total - 1}, in the order you '
+                  'see them',
+              '$total canali, da $n a ${n + total - 1}, nell\'ordine in cui li vedi',
+            ),
     ),
   );
   if (choice case (final from?,) when context.mounted) {
     final before = library.numbers;
     library.numberInOrder(channels, from);
-    _undoable(context, library, before, 'Canali numerati');
+    _undoable(
+      context,
+      library,
+      before,
+      tr('Channels numbered', 'Canali numerati'),
+    );
   }
 }
 
 void clearNumbers(BuildContext context, LibraryController library) {
   final before = library.numbers;
   library.setNumbers(const {});
-  _undoable(context, library, before, 'Numeri tolti');
+  _undoable(context, library, before, tr('Numbers removed', 'Numeri tolti'));
 }
 
 void _undoable(
@@ -113,7 +130,7 @@ void _undoable(
       content: Text(text),
       persist: false,
       action: SnackBarAction(
-        label: 'Annulla',
+        label: tr('Undo', 'Annulla'),
         onPressed: () => library.setNumbers(before),
       ),
     ),
@@ -196,10 +213,13 @@ class _NumberDialogState extends State<_NumberDialog> {
                 LengthLimitingTextInputFormatter(maxNumberDigits),
               ],
               decoration: InputDecoration(
-                labelText: 'Numero',
+                labelText: tr('Number', 'Numero'),
                 helperText: ok
                     ? widget.help(n)
-                    : 'Un numero da 1 a ${widget.max}',
+                    : tr(
+                        'A number from 1 to ${widget.max}',
+                        'Un numero da 1 a ${widget.max}',
+                      ),
                 helperMaxLines: 3,
               ),
               onSubmitted: (_) => can ? confirm() : null,
@@ -219,7 +239,7 @@ class _NumberDialogState extends State<_NumberDialog> {
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('number-confirm'),

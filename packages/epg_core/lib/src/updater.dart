@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'reader.dart';
 import 'store.dart';
@@ -32,7 +33,7 @@ final class EpgUpdateResult {
   final int bytes;
 
   @override
-  String toString() => 'EpgUpdateResult(${status.name}, $stats, $bytes byte)';
+  String toString() => 'EpgUpdateResult(${status.name}, $stats, $bytes bytes)';
 }
 
 /// Unexpected HTTP response (neither 200 nor 304).
@@ -43,7 +44,7 @@ final class EpgHttpException implements IOException {
   final Uri url;
 
   @override
-  String toString() => 'EpgHttpException: HTTP $statusCode per $url';
+  String toString() => 'EpgHttpException: HTTP $statusCode for $url';
 }
 
 /// Downloads an EPG source over HTTP(S) and imports it into an [EpgStore].
@@ -202,7 +203,7 @@ final class EpgUpdater {
   }) async {
     final stat = await File(path).stat();
     if (stat.type == FileSystemEntityType.notFound) {
-      throw FileSystemException('File non trovato', path);
+      throw FileSystemException(tr('File not found', 'File non trovato'), path);
     }
     final modified = stat.modified.toUtc();
     if (!force && fileChanged(source, path) == false) {

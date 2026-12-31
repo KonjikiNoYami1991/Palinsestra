@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:library_core/library_core.dart' show SourceRule;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../device_manager.dart' show DeviceException;
 import 'device_lists_page.dart' show ListsCall;
@@ -18,8 +19,11 @@ typedef _Json = Map<String, Object?>;
 const _intervals = [0, 60, 360, 720, 1440, 10080];
 
 String _every(int minutes) => minutes == 0
-    ? 'Solo a mano'
-    : 'Ogni ${formatEvery(Duration(minutes: minutes))}';
+    ? tr('Only by hand', 'Solo a mano')
+    : tr(
+        'Every ${formatEvery(Duration(minutes: minutes))}',
+        'Ogni ${formatEvery(Duration(minutes: minutes))}',
+      );
 
 /// The other settings of a playlist, of this device or another: update, new
 /// groups, guides, User-Agent, login and rules.
@@ -71,7 +75,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
   }
 
   /// One change at a time, then read again.
-  Future<bool> _send(String path, _Json data, [String done = 'Salvato']) async {
+  Future<bool> _send(String path, _Json data, [String? done]) async {
     if (_busy) return false;
     setState(() => _busy = true);
     var ok = false;
@@ -79,7 +83,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     try {
       await widget.call(path, {'id': widget.list, ...data});
       ok = true;
-      said = done;
+      said = done ?? tr('Saved', 'Salvato');
     } on DeviceException catch (e) {
       said = e.message;
     }
@@ -101,7 +105,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     final picked = await showDialog<int>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Aggiornamento automatico'),
+        title: Text(tr('Automatic update', 'Aggiornamento automatico')),
         scrollable: true,
         content: RadioGroup<int>(
           groupValue: now,
@@ -121,7 +125,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
         ],
       ),
@@ -151,18 +155,25 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
   Future<void> _addGuide() async {
     final url = await askText(
       context,
-      title: 'Link della guida XMLTV',
-      help: '«https://» si può omettere.',
+      title: tr('Link of the XMLTV guide', 'Link della guida XMLTV'),
+      help: tr('“https://” can be left out.', '«https://» si può omettere.'),
     );
     if (url == null || url.isEmpty) return;
     await _send('guides', {
       'url': url.contains('://') ? url : 'https://$url',
-    }, 'Guida aggiunta');
+    }, tr('Guide added', 'Guida aggiunta'));
   }
 
   Future<void> _removeGuide(String name) async {
-    final sure = await _confirm(context, 'Togliere la guida «$name»?');
-    if (sure) await _send('guides', {'remove': name}, 'Guida tolta');
+    final sure = await _confirm(
+      context,
+      tr('Remove the guide “$name”?', 'Togliere la guida «$name»?'),
+    );
+    if (sure) {
+      await _send('guides', {
+        'remove': name,
+      }, tr('Guide removed', 'Guida tolta'));
+    }
   }
 
   @override
@@ -170,7 +181,12 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     final data = _data;
     return Scaffold(
       appBar: AppBar(
-        title: Text('Impostazioni di «${widget.name}»'),
+        title: Text(
+          tr(
+            'Settings of “${widget.name}”',
+            'Impostazioni di «${widget.name}»',
+          ),
+        ),
         bottom: _busy || data == null && _error == null
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
@@ -187,7 +203,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
               autofocus: true,
               leading: const Icon(Icons.error_outline),
               title: Text(error),
-              subtitle: const Text('Riprova'),
+              subtitle: Text(tr('Try again', 'Riprova')),
               onTap: _load,
             ),
           if (data != null) ..._tiles(data),
@@ -208,12 +224,15 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       ListTile(
         autofocus: true,
         leading: const Icon(Icons.schedule),
-        title: const Text('Aggiornamento automatico'),
+        title: Text(tr('Automatic update', 'Aggiornamento automatico')),
         subtitle: Text(
           [
             _every(every),
             if (when(data['checked'] ?? data['updated']) case final at?)
-              'ultimo controllo ${formatWhen(at)}',
+              tr(
+                'last check ${formatWhen(at)}',
+                'ultimo controllo ${formatWhen(at)}',
+              ),
           ].join(' · '),
         ),
         onTap: () => _chooseEvery(every),
@@ -221,75 +240,109 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       if (data['adaptive'] case final bool adaptive)
         SwitchListTile(
           secondary: const Icon(Icons.auto_mode),
-          title: const Text('Intervallo adattivo'),
-          subtitle: const Text(
-            'Controlla meno spesso una lista che non cambia mai',
+          title: Text(tr('Adaptive interval', 'Intervallo adattivo')),
+          subtitle: Text(
+            tr(
+              'Check less often a list that never changes',
+              'Controlla meno spesso una lista che non cambia mai',
+            ),
           ),
           value: adaptive,
           onChanged: (v) => _send('edit', {'adaptive': v}),
         ),
       SwitchListTile(
         secondary: const Icon(Icons.fiber_new_outlined),
-        title: const Text('Mostra da soli i gruppi nuovi'),
-        subtitle: const Text('Quelli che la lista aggiungerà più avanti'),
+        title: Text(
+          tr(
+            'Show the new groups by themselves',
+            'Mostra da soli i gruppi nuovi',
+          ),
+        ),
+        subtitle: Text(
+          tr(
+            'Those the list will add later on',
+            'Quelli che la lista aggiungerà più avanti',
+          ),
+        ),
         value: data['fresh'] == true,
         onChanged: (v) => _send('edit', {'fresh': v}),
       ),
       for (final g in guides)
         ListTile(
           leading: const Icon(Icons.event_note_outlined),
-          title: Text('Guida TV: ${g['name']}'),
+          title: Text(tr('TV guide: ${g['name']}', 'Guida TV: ${g['name']}')),
           subtitle: switch ((g['error'], when(g['updated']))) {
             (final String error, _) => Text(
               error,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            (_, final at?) => Text('Aggiornata ${formatWhen(at)}'),
+            (_, final at?) => Text(
+              tr('Updated ${formatWhen(at)}', 'Aggiornata ${formatWhen(at)}'),
+            ),
             _ => null,
           },
-          trailing: g['mine'] == true ? const Text('Togli') : null,
+          trailing: g['mine'] == true ? Text(tr('Remove', 'Togli')) : null,
           onTap: g['mine'] == true ? () => _removeGuide('${g['name']}') : null,
         ),
       ListTile(
         leading: const Icon(Icons.add),
-        title: const Text('Aggiungi una guida TV'),
-        subtitle: const Text('Il link di una guida XMLTV'),
+        title: Text(tr('Add a TV guide', 'Aggiungi una guida TV')),
+        subtitle: Text(
+          tr('The link of an XMLTV guide', 'Il link di una guida XMLTV'),
+        ),
         onTap: _addGuide,
       ),
       if (agent != null)
         ListTile(
           leading: const Icon(Icons.badge_outlined),
           title: const Text('User-Agent'),
-          subtitle: Text(agent.isEmpty ? 'Quello di Palinsestra' : agent),
+          subtitle: Text(
+            agent.isEmpty
+                ? tr('Palinsestra\'s one', 'Quello di Palinsestra')
+                : agent,
+          ),
           onTap: () => _editText(
             'agent',
             'User-Agent',
             initial: agent,
             empty: true,
-            help:
-                'Solo se il fornitore ne chiede uno. Vuoto = quello di '
-                'Palinsestra.',
+            help: tr(
+              'Only if the provider asks for one. Empty = Palinsestra\'s one.',
+              'Solo se il fornitore ne chiede uno. Vuoto = quello di '
+                  'Palinsestra.',
+            ),
           ),
         ),
       if (data['login'] == true)
-        for (final (key, label) in const [
-          ('username', 'Utente'),
+        for (final (key, label) in [
+          ('username', tr('User', 'Utente')),
           ('password', 'Password'),
           ('token', 'Token'),
         ])
           ListTile(
             leading: const Icon(Icons.key_outlined),
-            title: Text('Accesso: $label'),
-            subtitle: const Text('Resta com\'era, se non lo cambi'),
+            title: Text(tr('Login: $label', 'Accesso: $label')),
+            subtitle: Text(
+              tr(
+                'It stays as it was, if you do not change it',
+                'Resta com\'era, se non lo cambi',
+              ),
+            ),
             onTap: () => _editText(key, label, secret: key != 'username'),
           ),
       ListTile(
         leading: const Icon(Icons.rule),
-        title: const Text('Regole'),
+        title: Text(tr('Rules', 'Regole')),
         subtitle: Text(
           rules.isEmpty
-              ? 'Nascondono, rinominano e spostano da sole a ogni aggiornamento'
-              : '$on accese su ${rules.length}',
+              ? tr(
+                  'They hide, rename and move by themselves at every update',
+                  'Nascondono, rinominano e spostano da sole a ogni aggiornamento',
+                )
+              : tr(
+                  '$on on out of ${rules.length}',
+                  '$on accese su ${rules.length}',
+                ),
         ),
         onTap: () async {
           await Navigator.of(context).push<void>(
@@ -308,9 +361,12 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       if (widget.export)
         ListTile(
           leading: const Icon(Icons.file_download_outlined),
-          title: const Text('Esporta su file'),
-          subtitle: const Text(
-            'Con le tue modifiche: ordine, gruppi, numeri e canali visibili',
+          title: Text(tr('Export to file', 'Esporta su file')),
+          subtitle: Text(
+            tr(
+              'With your changes: order, groups, numbers and visible channels',
+              'Con le tue modifiche: ordine, gruppi, numeri e canali visibili',
+            ),
           ),
           onTap: () =>
               showListExport(context, widget.call, widget.list, widget.name),
@@ -364,9 +420,9 @@ class _RulesPageState extends State<_RulesPage> {
         title: Text(describeRule(r)),
         children: [
           for (final (n, (label, run)) in <(String, VoidCallback)>[
-            ('Modifica…', () => _edit(i)),
+            (tr('Edit…', 'Modifica…'), () => _edit(i)),
             (
-              r.enabled ? 'Spegni' : 'Accendi',
+              r.enabled ? tr('Turn off', 'Spegni') : tr('Turn on', 'Accendi'),
               () => _save([
                 for (final x in _rules)
                   identical(x, r)
@@ -380,9 +436,10 @@ class _RulesPageState extends State<_RulesPage> {
                       : x,
               ]),
             ),
-            if (i > 0) ('Sposta su', () => _move(i, i - 1)),
-            if (i < _rules.length - 1) ('Sposta giù', () => _move(i, i + 1)),
-            ('Togli', () => _save([..._rules]..removeAt(i))),
+            if (i > 0) (tr('Move up', 'Sposta su'), () => _move(i, i - 1)),
+            if (i < _rules.length - 1)
+              (tr('Move down', 'Sposta giù'), () => _move(i, i + 1)),
+            (tr('Remove', 'Togli'), () => _save([..._rules]..removeAt(i))),
           ].indexed)
             ListTile(
               autofocus: n == 0,
@@ -403,15 +460,19 @@ class _RulesPageState extends State<_RulesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Regole')),
+    appBar: AppBar(title: Text(tr('Rules', 'Regole'))),
     body: ListView(
       padding: const EdgeInsets.only(bottom: 88),
       children: [
-        const Padding(
-          padding: EdgeInsets.all(16),
+        Padding(
+          padding: const EdgeInsets.all(16),
           child: Text(
-            'Si applicano dalla prima all\'ultima a ogni aggiornamento. La '
-            'lista originale non cambia.',
+            tr(
+              'They are applied from the first to the last at every update. '
+                  'The original list does not change.',
+              'Si applicano dalla prima all\'ultima a ogni aggiornamento. La '
+                  'lista originale non cambia.',
+            ),
           ),
         ),
         for (final (i, r) in _rules.indexed)
@@ -424,13 +485,13 @@ class _RulesPageState extends State<_RulesPage> {
                   ? null
                   : TextStyle(color: Theme.of(context).disabledColor),
             ),
-            trailing: r.enabled ? null : const Text('Spenta'),
+            trailing: r.enabled ? null : Text(tr('Off', 'Spenta')),
             onTap: () => _options(i),
           ),
         ListTile(
           autofocus: _rules.isEmpty,
           leading: const Icon(Icons.add),
-          title: const Text('Aggiungi una regola'),
+          title: Text(tr('Add a rule', 'Aggiungi una regola')),
           onTap: _edit,
         ),
       ],
@@ -446,12 +507,12 @@ Future<bool> _confirm(BuildContext context, String title) async =>
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Togli'),
+            child: Text(tr('Remove', 'Togli')),
           ),
         ],
       ),
@@ -524,7 +585,7 @@ class _TextDialogState extends State<_TextDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(onPressed: _done, child: const Text('OK')),
     ],

@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Configuration of the server, all from environment variables (handy with
 /// Docker and systemd). The full list is in `server/README.md`.
@@ -37,7 +38,9 @@ final class ServerConfig {
       if (raw == null) return fallback;
       final n = int.tryParse(raw);
       if (n == null || n < min || (max != null && n > max)) {
-        throw FormatException('$key: valore non valido "$raw"');
+        throw FormatException(
+          tr('$key: invalid value “$raw”', '$key: valore non valido "$raw"'),
+        );
       }
       return n;
     }
@@ -48,8 +51,11 @@ final class ServerConfig {
       if (u == null ||
           !(u.isScheme('http') || u.isScheme('https')) ||
           u.host.isEmpty) {
-        throw const FormatException(
-          '$envPublicUrl: serve un indirizzo http(s) completo',
+        throw FormatException(
+          tr(
+            '$envPublicUrl: a full http(s) address is needed',
+            '$envPublicUrl: serve un indirizzo http(s) completo',
+          ),
         );
       }
     }

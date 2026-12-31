@@ -3,6 +3,7 @@
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'normalize.dart';
 import 'xtream.dart';
@@ -107,14 +108,15 @@ final class MediaEpisode {
 
 /// Order of the titles.
 enum MediaSort {
-  server('Ordine del server', 't.pos'),
-  added('Aggiunti di recente', 't.added DESC, t.pos'),
-  name('Nome', 't.sort_name, t.pos'),
-  rating('Voto', 't.rating DESC, t.pos');
+  server(('Server order', 'Ordine del server'), 't.pos'),
+  added(('Recently added', 'Aggiunti di recente'), 't.added DESC, t.pos'),
+  name(('Name', 'Nome'), 't.sort_name, t.pos'),
+  rating(('Rating', 'Voto'), 't.rating DESC, t.pos');
 
-  const MediaSort(this.label, this._sql);
+  const MediaSort(this._label, this._sql);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
   final String _sql;
 }
 
@@ -237,7 +239,7 @@ final class XtreamCatalog {
             kind.index,
             '${c['category_id']}',
             pos++,
-            xtreamText(c['category_name']) ?? 'Senza nome',
+            xtreamText(c['category_name']) ?? tr('No name', 'Senza nome'),
           ]);
         }
         pos = 0;
@@ -245,7 +247,7 @@ final class XtreamCatalog {
         for (final t in titles) {
           final id = xtreamInt(t[series ? 'series_id' : 'stream_id']);
           if (id == null) continue;
-          final name = xtreamText(t['name']) ?? 'Titolo $id';
+          final name = xtreamText(t['name']) ?? tr('Title $id', 'Titolo $id');
           title.execute([
             sourceId,
             kind.index,

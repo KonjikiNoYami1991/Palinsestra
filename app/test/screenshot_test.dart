@@ -27,7 +27,7 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
     final engine = FakeEngine();
     final playback = PlaybackController(engine);
-    final channel = LibraryBuilder()
+    final channel = const LibraryBuilder()
         .build([
           LoadedPlaylist(
             const PlaylistSource(

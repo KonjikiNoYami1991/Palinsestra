@@ -130,7 +130,7 @@ class M3uEntry extends M3uNode {
         (value.isEmpty ||
             value.contains(RegExp(r'[\s,="]')) ||
             value.contains("'"))) {
-      throw ArgumentError.value(value, 'duration', 'durata non valida');
+      throw ArgumentError.value(value, 'duration', 'invalid duration');
     }
     final l = _ensureExtinf();
     final colon = l.text.indexOf(':');

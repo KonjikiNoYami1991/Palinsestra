@@ -118,8 +118,8 @@ void main() {
         target: 'Calcio',
       );
       const shop = SourceRule(action: RuleAction.hideGroup, pattern: 'Shop');
-      final library = LibraryBuilder(
-        const LibraryRules(
+      final library = const LibraryBuilder(
+        LibraryRules(
           sourceRules: {
             'a': [sport, shop],
           },

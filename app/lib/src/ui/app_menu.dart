@@ -4,6 +4,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../key_bindings.dart';
 import 'touch_scope.dart';
@@ -90,42 +91,46 @@ final class EditMenuEntry extends MenuEntry {
 }
 
 /// macOS "Edit" and "Window" menus, the same in every window of the app.
-const macEditMenu = MenuGroup('Modifica', [
+MenuGroup get macEditMenu => MenuGroup(tr('Edit', 'Modifica'), [
   EditMenuEntry(
-    'Annulla',
+    tr('Undo', 'Annulla'),
     LogicalKeyboardKey.keyZ,
-    UndoTextIntent(SelectionChangedCause.keyboard),
+    const UndoTextIntent(SelectionChangedCause.keyboard),
   ),
   EditMenuEntry(
-    'Ripeti',
+    tr('Redo', 'Ripeti'),
     LogicalKeyboardKey.keyZ,
-    RedoTextIntent(SelectionChangedCause.keyboard),
+    const RedoTextIntent(SelectionChangedCause.keyboard),
     shift: true,
   ),
-  MenuLine(),
+  const MenuLine(),
   EditMenuEntry(
-    'Taglia',
+    tr('Cut', 'Taglia'),
     LogicalKeyboardKey.keyX,
-    CopySelectionTextIntent.cut(SelectionChangedCause.keyboard),
+    const CopySelectionTextIntent.cut(SelectionChangedCause.keyboard),
   ),
-  EditMenuEntry('Copia', LogicalKeyboardKey.keyC, CopySelectionTextIntent.copy),
   EditMenuEntry(
-    'Incolla',
+    tr('Copy', 'Copia'),
+    LogicalKeyboardKey.keyC,
+    CopySelectionTextIntent.copy,
+  ),
+  EditMenuEntry(
+    tr('Paste', 'Incolla'),
     LogicalKeyboardKey.keyV,
-    PasteTextIntent(SelectionChangedCause.keyboard),
+    const PasteTextIntent(SelectionChangedCause.keyboard),
   ),
   EditMenuEntry(
-    'Seleziona tutto',
+    tr('Select all', 'Seleziona tutto'),
     LogicalKeyboardKey.keyA,
-    SelectAllTextIntent(SelectionChangedCause.keyboard),
+    const SelectAllTextIntent(SelectionChangedCause.keyboard),
   ),
 ]);
 
-const macWindowMenu = MenuGroup('Finestra', [
-  SystemMenuEntry(PlatformProvidedMenuItemType.minimizeWindow),
-  SystemMenuEntry(PlatformProvidedMenuItemType.zoomWindow),
-  MenuLine(),
-  SystemMenuEntry(PlatformProvidedMenuItemType.arrangeWindowsInFront),
+MenuGroup get macWindowMenu => MenuGroup(tr('Window', 'Finestra'), [
+  const SystemMenuEntry(PlatformProvidedMenuItemType.minimizeWindow),
+  const SystemMenuEntry(PlatformProvidedMenuItemType.zoomWindow),
+  const MenuLine(),
+  const SystemMenuEntry(PlatformProvidedMenuItemType.arrangeWindowsInFront),
 ]);
 
 /// Entries at the bottom of the menu with the app's name.
@@ -185,7 +190,7 @@ class _AppMenuBarState extends State<AppMenuBar> {
   List<MenuCommand> _commands = const [];
 
   final _firstMenu = MenuController();
-  final _firstFocus = FocusNode(debugLabel: 'Barra dei menù');
+  final _firstFocus = FocusNode(debugLabel: tr('Menu bar', 'Barra dei menù'));
 
   @override
   void initState() {

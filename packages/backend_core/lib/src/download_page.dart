@@ -8,6 +8,8 @@ import 'dart:io';
 import 'device_service.dart';
 import 'tv_installer.dart';
 
+import 'package:storage_core/language.dart';
+
 /// The page a phone, a tablet or a Fire TV's Downloader app downloads
 /// Palinsestra from, on the home network. The app uses it (as long as the QR
 /// code is shown), and so does the server.
@@ -78,29 +80,51 @@ abstract final class DownloadPage {
 
   static String _page(String agent, List<InstallPackage> android) {
     final best = fit(agent, android);
-    String link(InstallPackage p, {bool main = false}) =>
-        '<a ${main ? 'class="main" ' : ''}href="${p.name}">'
-        '${main ? 'Scarica Palinsestra' : p.label}</a>';
+    String link(InstallPackage p, {bool main = false}) => tr(
+      '<a ${main ? 'class="main" ' : ''}href="${p.name}">${main ? 'Download Palinsestra' : p.label}</a>',
+      '<a ${main ? 'class="main" ' : ''}href="${p.name}">'
+          '${main ? 'Scarica Palinsestra' : p.label}</a>',
+    );
     final old = RegExp(r'Android [1-7]\b').hasMatch(agent);
     final body = android.isEmpty
-        ? '<p>Qui non c\'è ancora nessun file da scaricare: aggiungilo da '
-              'dove hai aperto questa pagina.</p>'
+        ? tr(
+            '<p>There is no file to download here yet: add it from where you '
+                'opened this page.</p>',
+            '<p>Qui non c\'è ancora nessun file da scaricare: aggiungilo da '
+                'dove hai aperto questa pagina.</p>',
+          )
         : [
             if (old)
-              '<p>Questo dispositivo ha un Android troppo vecchio: serve '
-                  'almeno Android 8.</p>'
+              tr(
+                '<p>This device has an Android version that is too old: at least '
+                    'Android 8 is needed.</p>',
+                '<p>Questo dispositivo ha un Android troppo vecchio: serve '
+                    'almeno Android 8.</p>',
+              )
             else if (best != null)
               link(best, main: true)
             else
-              '<p>Apri questa pagina sul telefono, sul tablet o sulla TV dove '
-                  'vuoi Palinsestra.</p>',
-            '<ol><li>Scarica il file e aprilo.</li>'
-                '<li>Se Android dice che non può installare da qui, tocca '
-                '«Impostazioni» e permettilo a questo browser.</li>'
-                '<li>Torna indietro e tocca «Installa».</li>'
-                '<li>Quando hai finito, togli quel permesso al browser.</li>'
-                '</ol>',
-            '<details><summary>Scegli tu la versione</summary><ul>',
+              tr(
+                '<p>Open this page on the phone, tablet or TV where you want Palinsestra.</p>',
+                '<p>Apri questa pagina sul telefono, sul tablet o sulla TV dove '
+                    'vuoi Palinsestra.</p>',
+              ),
+            tr(
+              '<ol><li>Download the file and open it.</li><li>If Android says '
+                  'it cannot install from here, tap “Settings” and allow it for '
+                  'this browser.</li><li>Go back and tap “Install”.</li><li>When '
+                  'you have finished, take that permission away from the browser.</li></ol>',
+              '<ol><li>Scarica il file e aprilo.</li>'
+                  '<li>Se Android dice che non può installare da qui, tocca '
+                  '«Impostazioni» e permettilo a questo browser.</li>'
+                  '<li>Torna indietro e tocca «Installa».</li>'
+                  '<li>Quando hai finito, togli quel permesso al browser.</li>'
+                  '</ol>',
+            ),
+            tr(
+              '<details><summary>Choose the version yourself</summary><ul>',
+              '<details><summary>Scegli tu la versione</summary><ul>',
+            ),
             for (final p in android) '<li>${link(p)}</li>',
             '</ul></details>',
           ].join();

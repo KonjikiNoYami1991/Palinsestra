@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart'
     show PointerDeviceKind, PointerExitEvent, PointerHoverEvent;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import 'home_page.dart' show UnlessTyping;
 
@@ -52,7 +53,7 @@ class EdgePanelState extends State<EdgePanel>
     duration: const Duration(milliseconds: 180),
   );
   final _inside = FocusNode(
-    debugLabel: 'Pannello dal bordo',
+    debugLabel: tr('Edge panel', 'Pannello dal bordo'),
     canRequestFocus: false,
     skipTraversal: true,
   );

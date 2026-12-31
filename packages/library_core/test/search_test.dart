@@ -5,7 +5,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
-List<ChannelNode> _channels() => LibraryBuilder()
+List<ChannelNode> _channels() => const LibraryBuilder()
     .build([
       LoadedPlaylist(
         const PlaylistSource(

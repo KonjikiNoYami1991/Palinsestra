@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../settings.dart';
 import 'home_page.dart' show askName;
@@ -15,7 +16,7 @@ class UserMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<String>(
     key: const Key('user-menu'),
-    tooltip: 'Utente: ${settings.user.name}',
+    tooltip: tr('User: ${settings.user.name}', 'Utente: ${settings.user.name}'),
     icon: const Icon(Icons.person_outline),
     onSelected: settings.switchUser,
     itemBuilder: (context) => [
@@ -50,7 +51,14 @@ class UserSection extends StatelessWidget {
     );
     if (name == null || apply(name)) return;
     messenger?.showSnackBar(
-      SnackBar(content: Text('Esiste già un utente di nome $name')),
+      SnackBar(
+        content: Text(
+          tr(
+            'There is already a user called $name',
+            'Esiste già un utente di nome $name',
+          ),
+        ),
+      ),
     );
   }
 
@@ -59,20 +67,24 @@ class UserSection extends StatelessWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Eliminare ${user.name}?'),
-        content: const Text(
-          'Si perdono solo le sue preferenze: playlist, preferiti e '
-          'promemoria restano.',
+        title: Text(tr('Delete ${user.name}?', 'Eliminare ${user.name}?')),
+        content: Text(
+          tr(
+            'Only their preferences are lost: playlists, favourites and reminders '
+                'stay.',
+            'Si perdono solo le sue preferenze: playlist, preferiti e '
+                'promemoria restano.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             key: const Key('user-remove-confirm'),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Elimina'),
+            child: Text(tr('Delete', 'Elimina')),
           ),
         ],
       ),
@@ -93,7 +105,7 @@ class UserSection extends StatelessWidget {
             for (final u in settings.users) u.name,
           ].join('|'),
         ),
-        label: const Text('Chi sta guardando'),
+        label: Text(tr('Who is watching', 'Chi sta guardando')),
         width: 300,
         initialSelection: settings.user.id,
         onSelected: (id) {
@@ -113,29 +125,29 @@ class UserSection extends StatelessWidget {
             key: const Key('user-add'),
             onPressed: () => _ask(
               context,
-              title: 'Nuovo utente',
+              title: tr('New user', 'Nuovo utente'),
               apply: (name) => settings.addUser(name) != null,
             ),
             icon: const Icon(Icons.person_add_alt),
-            label: const Text('Nuovo…'),
+            label: Text(tr('New…', 'Nuovo…')),
           ),
           OutlinedButton.icon(
             key: const Key('user-rename'),
             onPressed: () => _ask(
               context,
-              title: 'Rinomina utente',
+              title: tr('Rename user', 'Rinomina utente'),
               initial: settings.user.name,
               apply: (name) => settings.renameUser(settings.user.id, name),
             ),
             icon: const Icon(Icons.edit_outlined),
-            label: const Text('Rinomina…'),
+            label: Text(tr('Rename…', 'Rinomina…')),
           ),
           if (settings.user.id != AppSettings.mainUserId)
             OutlinedButton.icon(
               key: const Key('user-remove'),
               onPressed: () => _remove(context),
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Elimina…'),
+              label: Text(tr('Delete…', 'Elimina…')),
             ),
         ],
       ),

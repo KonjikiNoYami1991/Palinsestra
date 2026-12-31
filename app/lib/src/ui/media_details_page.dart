@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../media_library.dart';
 import 'context_menu.dart';
@@ -84,7 +85,11 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     } on XtreamException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on Object {
-      if (mounted) setState(() => _error = 'Scheda non disponibile');
+      if (mounted) {
+        setState(
+          () => _error = tr('Details not available', 'Scheda non disponibile'),
+        );
+      }
     }
   }
 
@@ -111,7 +116,11 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
       key: const Key('media-my-list'),
       onPressed: () => _media.toggleMyList(_title),
       icon: Icon(mine ? Icons.check : Icons.add),
-      label: Text(mine ? 'Nella mia lista' : 'Aggiungi alla mia lista'),
+      label: Text(
+        mine
+            ? tr('In my list', 'Nella mia lista')
+            : tr('Add to my list', 'Aggiungi alla mia lista'),
+      ),
     );
     Widget main(String label, VoidCallback onPressed) => FilledButton.icon(
       key: const Key('media-play'),
@@ -127,7 +136,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
       final half = seen != null && !seen.watched && seen.progress > 0;
       return [
         main(
-          '${half ? 'Riprendi' : 'Guarda'} S${e.season} E${e.number}',
+          '${half ? tr('Resume', 'Riprendi') : tr('Watch', 'Guarda')} S${e.season} E${e.number}',
           () => _watch(() => _media.playEpisode(_title, d, e)),
         ),
         list,
@@ -137,7 +146,12 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     final half = !entry.watched && entry.position > Duration.zero;
     return [
       main(
-        half ? 'Riprendi da ${formatClock(entry.position)}' : 'Guarda',
+        half
+            ? tr(
+                'Resume from ${formatClock(entry.position)}',
+                'Riprendi da ${formatClock(entry.position)}',
+              )
+            : tr('Watch', 'Guarda'),
         () => _watch(() => _media.playMovie(_title, details: d)),
       ),
       if (half)
@@ -147,7 +161,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
             () => _media.playMovie(_title, details: d, fromStart: true),
           ),
           icon: const Icon(Icons.replay),
-          label: const Text('Dall\'inizio'),
+          label: Text(tr('From the start', 'Dall\'inizio')),
         ),
       list,
       _watchedButton(entry),
@@ -156,7 +170,11 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
 
   Widget _watchedButton(WatchEntry e) => TextButton(
     onPressed: () => _media.setWatched(e, !e.watched),
-    child: Text(e.watched ? 'Segna da vedere' : 'Segna già visto'),
+    child: Text(
+      e.watched
+          ? tr('Mark as not watched', 'Segna da vedere')
+          : tr('Mark as watched', 'Segna già visto'),
+    ),
   );
 
   Widget _header(BuildContext context) {
@@ -190,15 +208,24 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
                   e,
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
-                TextButton(onPressed: _load, child: const Text('Riprova')),
+                TextButton(
+                  onPressed: _load,
+                  child: Text(tr('Try again', 'Riprova')),
+                ),
               ],
             ),
           )
         else if (d == null)
           const LinearProgressIndicator()
         else ...[
-          Text(d.plot ?? 'Il server non dà una trama.'),
-          for (final (label, value) in [('Regia', d.director), ('Con', d.cast)])
+          Text(
+            d.plot ??
+                tr('The server gives no plot.', 'Il server non dà una trama.'),
+          ),
+          for (final (label, value) in [
+            (tr('Director', 'Regia'), d.director),
+            (tr('With', 'Con'), d.cast),
+          ])
             if (value != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
@@ -244,11 +271,13 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
       longPress: true,
       items: () => [
         contextItem(
-          'Guarda',
+          tr('Watch', 'Guarda'),
           () => _watch(() => _media.playEpisode(_title, d, e)),
         ),
         contextItem(
-          watched ? 'Segna da vedere' : 'Segna già visto',
+          watched
+              ? tr('Mark as not watched', 'Segna da vedere')
+              : tr('Mark as watched', 'Segna già visto'),
           () => _media.setWatched(_media.episodeEntry(_title, e), !watched),
         ),
       ],
@@ -274,15 +303,21 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
                 padding: const EdgeInsets.only(top: 6),
                 child: LinearProgressIndicator(
                   value: progress,
-                  semanticsLabel: 'Visto',
+                  semanticsLabel: tr('Watched', 'Visto'),
                 ),
               ),
           ],
         ),
         trailing: IconButton(
           tooltip: watched
-              ? 'Segna da vedere l\'episodio ${e.number}'
-              : 'Segna già visto l\'episodio ${e.number}',
+              ? tr(
+                  'Mark episode ${e.number} as not watched',
+                  'Segna da vedere l\'episodio ${e.number}',
+                )
+              : tr(
+                  'Mark episode ${e.number} as watched',
+                  'Segna già visto l\'episodio ${e.number}',
+                ),
           onPressed: () =>
               _media.setWatched(_media.episodeEntry(_title, e), !watched),
           icon: Icon(
@@ -305,7 +340,9 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
       focusNode: _pageFocus,
       autofocus: true,
       child: Scaffold(
-        appBar: AppBar(title: Text(_series ? 'Serie' : 'Film')),
+        appBar: AppBar(
+          title: Text(_series ? tr('Series', 'Serie') : tr('Film', 'Film')),
+        ),
         body: ListenableBuilder(
           listenable: _media,
           builder: (context, _) {
@@ -320,10 +357,15 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
                   sliver: SliverToBoxAdapter(child: _header(context)),
                 ),
                 if (_series && d != null && seasons.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 24),
-                      child: Text('Il server non elenca nessun episodio.'),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Text(
+                        tr(
+                          'The server lists no episodes.',
+                          'Il server non elenca nessun episodio.',
+                        ),
+                      ),
                     ),
                   ),
                 if (seasons.length > 1)

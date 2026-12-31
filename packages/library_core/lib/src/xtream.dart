@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Failed Xtream Codes login, with a message already suitable for the user
 /// (never addresses, user or password).
@@ -198,19 +199,37 @@ final class XtreamLogin {
         final code = response.statusCode;
         if (code == HttpStatus.unauthorized || code == HttpStatus.forbidden) {
           throw XtreamException(
-            'Il server rifiuta l\'accesso (HTTP $code): controlla utente e '
-            'password',
+            tr(
+              'The server refuses the login (HTTP $code): check user and password',
+              'Il server rifiuta l\'accesso (HTTP $code): controlla utente e '
+                  'password',
+            ),
           );
         }
         if (code != HttpStatus.ok) {
-          throw XtreamException('Il server risponde con un errore: HTTP $code');
+          throw XtreamException(
+            tr(
+              'The server answers with an error: HTTP $code',
+              'Il server risponde con un errore: HTTP $code',
+            ),
+          );
         }
         return XtreamAccount.parse(bytes);
       })().timeout(timeout * 2);
     } on TimeoutException {
-      throw const XtreamException('Il server non risponde in tempo');
+      throw XtreamException(
+        tr(
+          'The server does not answer in time',
+          'Il server non risponde in tempo',
+        ),
+      );
     } on HandshakeException {
-      throw const XtreamException('Certificato HTTPS del server non valido');
+      throw XtreamException(
+        tr(
+          'Invalid HTTPS certificate of the server',
+          'Certificato HTTPS del server non valido',
+        ),
+      );
     } on IOException {
       throw _unreachable;
     } on OSError {
@@ -221,8 +240,11 @@ final class XtreamLogin {
     }
   }
 
-  static const _unreachable = XtreamException(
-    'Server non raggiungibile: controlla indirizzo e porta',
+  static XtreamException get _unreachable => XtreamException(
+    tr(
+      'Server unreachable: check address and port',
+      'Server non raggiungibile: controlla indirizzo e porta',
+    ),
   );
 
   /// M3U playlist of the live channels, in the server's order, from the
@@ -265,7 +287,7 @@ final class XtreamLogin {
         }
       }
       out
-        ..write(',${name.isEmpty ? 'Canale $id' : name}\n')
+        ..write(',${name.isEmpty ? tr('Channel $id', 'Canale $id') : name}\n')
         ..write('${base}live/$user/$pass/$id.${account.format}\n');
     }
     return out.toString();
@@ -286,18 +308,33 @@ final class XtreamAccount {
     final data = xtreamJson(body);
     final user = data is Map ? data['user_info'] : null;
     if (user is! Map) {
-      throw const XtreamException(
-        'A questo indirizzo non risponde un server Xtream Codes',
+      throw XtreamException(
+        tr(
+          'No Xtream Codes server answers at this address',
+          'A questo indirizzo non risponde un server Xtream Codes',
+        ),
       );
     }
     if (xtreamInt(user['auth']) == 0) {
-      throw const XtreamException('Il server non riconosce utente o password');
+      throw XtreamException(
+        tr(
+          'The server does not recognise user or password',
+          'Il server non riconosce utente o password',
+        ),
+      );
     }
     switch ('${user['status']}'.toLowerCase()) {
       case 'expired':
-        throw const XtreamException('L\'abbonamento è scaduto');
+        throw XtreamException(
+          tr('The subscription has expired', 'L\'abbonamento è scaduto'),
+        );
       case 'banned' || 'disabled':
-        throw const XtreamException('Il server ha disattivato questo accesso');
+        throw XtreamException(
+          tr(
+            'The server has disabled this login',
+            'Il server ha disattivato questo accesso',
+          ),
+        );
     }
     final formats = user['allowed_output_formats'];
     final server = (data as Map)['server_info'];
@@ -378,8 +415,11 @@ Iterable<Map<Object?, Object?>> xtreamList(List<int> body) {
   final items = switch (data) {
     List() => data,
     Map() when !data.containsKey('user_info') => data.values,
-    _ => throw const XtreamException(
-      'Il server Xtream Codes ha mandato un elenco non valido',
+    _ => throw XtreamException(
+      tr(
+        'The Xtream Codes server sent an invalid list',
+        'Il server Xtream Codes ha mandato un elenco non valido',
+      ),
     ),
   };
   return items.whereType<Map<Object?, Object?>>();

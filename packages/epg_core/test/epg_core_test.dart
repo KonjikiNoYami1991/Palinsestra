@@ -75,14 +75,17 @@ void main() {
       expect(parseXmltvTime('20261217200000 UTC'), utc(2026, 12, 17, 20));
       expect(parseXmltvTime('20261217200000Z'), utc(2026, 12, 17, 20));
       expect(
-        parseXmltvTime('20261217200000', defaultOffset: Duration(hours: 1)),
+        parseXmltvTime(
+          '20261217200000',
+          defaultOffset: const Duration(hours: 1),
+        ),
         utc(2026, 12, 17, 19),
       );
       // The explicit time zone wins over the default one.
       expect(
         parseXmltvTime(
           '20261217200000 +0000',
-          defaultOffset: Duration(hours: 1),
+          defaultOffset: const Duration(hours: 1),
         ),
         utc(2026, 12, 17, 20),
       );
@@ -103,9 +106,9 @@ void main() {
     });
 
     test('tvg-shift', () {
-      expect(parseTvgShift('+1'), Duration(hours: 1));
-      expect(parseTvgShift('-2.5'), Duration(hours: -2, minutes: -30));
-      expect(parseTvgShift('1,5'), Duration(minutes: 90));
+      expect(parseTvgShift('+1'), const Duration(hours: 1));
+      expect(parseTvgShift('-2.5'), const Duration(hours: -2, minutes: -30));
+      expect(parseTvgShift('1,5'), const Duration(minutes: 90));
       expect(parseTvgShift(null), Duration.zero);
       expect(parseTvgShift('x'), Duration.zero);
       expect(parseTvgShift('1000'), Duration.zero);
@@ -126,7 +129,7 @@ void main() {
     test('plain text passes unchanged', () async {
       final out = await decompressIfGzip(chunked(plain, 1)).toList();
       expect(out.expand((c) => c).toList(), plain);
-      expect(await decompressIfGzip(Stream.empty()).toList(), isEmpty);
+      expect(await decompressIfGzip(const Stream.empty()).toList(), isEmpty);
     });
 
     test('the reader accepts .xml.gz', () async {
@@ -142,8 +145,8 @@ void main() {
       final ch = items.whereType<EpgChannel>().toList();
       expect(ch.map((c) => c.id), ['rai1.it', 'vuoto.it']);
       expect(ch[0].displayNames, [
-        EpgText('Rai 1', lang: 'it'),
-        EpgText('Rai 1 HD'),
+        const EpgText('Rai 1', lang: 'it'),
+        const EpgText('Rai 1 HD'),
       ]);
       expect(ch[0].icons, ['https://example.org/rai1.png']);
       expect(ch[0].urls, ['https://example.org']);
@@ -159,11 +162,11 @@ void main() {
       expect(tg.stop, utc(2026, 12, 17, 19, 30));
       expect(tg.title, 'Tg1 & Meteo');
       expect(tg.subTitles.single.value, 'Edizione <serale>');
-      expect(tg.descriptions.single, EpgText('Notizie.', lang: 'it'));
+      expect(tg.descriptions.single, const EpgText('Notizie.', lang: 'it'));
       expect(tg.categories.single.value, 'Notiziario');
-      expect(tg.episodeNums.single, EpgText('S1 E2', lang: 'onscreen'));
+      expect(tg.episodeNums.single, const EpgText('S1 E2', lang: 'onscreen'));
       expect(tg.icons, ['https://example.org/tg1.png']);
-      expect(tg.ratings.single, EpgText('T', lang: 'AGCOM'));
+      expect(tg.ratings.single, const EpgText('T', lang: 'AGCOM'));
       expect(tg.extra.single, contains('<presenter>Qualcuno</presenter>'));
       expect(p[1].stop, isNull);
     });
@@ -280,7 +283,7 @@ void main() {
       final nn = store.nowNext(
         'rai1.it',
         utc(2026, 12, 17, 20, 10),
-        shift: Duration(hours: 1),
+        shift: const Duration(hours: 1),
       );
       expect(nn.now?.title, 'Tg1 & Meteo');
       expect(nn.now?.start, utc(2026, 12, 17, 20));
@@ -621,7 +624,7 @@ void main() {
     'very large file (~250 MB, 1.2 million programmes)',
     () => bigImport(6000),
     tags: 'pesante',
-    timeout: Timeout(Duration(minutes: 10)),
+    timeout: const Timeout(Duration(minutes: 10)),
   );
 }
 

@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'parental.dart';
@@ -157,9 +158,12 @@ class DetachedWindows extends ChangeNotifier {
     try {
       final r = resolver;
       if (r == null || !r.handles(url)) {
-        throw const WltvException(
+        throw WltvException(
           'unavailable',
-          'Qui manca il componente dei canali WorldLiveTV',
+          tr(
+            'The WorldLiveTV channel component is missing here',
+            'Qui manca il componente dei canali WorldLiveTV',
+          ),
         );
       }
       final s = await r.resolve(url);
@@ -344,7 +348,9 @@ class DetachedLink implements PluginResolver {
     final hello = Completer<Map<String, Object?>>();
     void end() {
       if (!hello.isCompleted) {
-        hello.completeError(const SocketException('Collegamento rifiutato'));
+        hello.completeError(
+          SocketException(tr('Connection refused', 'Collegamento rifiutato')),
+        );
       }
       if (!link._closed.isCompleted) link._closed.complete();
       for (final a in link._answers.values) {
@@ -432,7 +438,11 @@ class DetachedLink implements PluginResolver {
     if (m['url'] is String) return ResolvedStream.fromJson(m);
     throw WltvException(
       m['error'] as String? ?? 'unavailable',
-      m['message'] as String? ?? 'La finestra principale non risponde',
+      m['message'] as String? ??
+          tr(
+            'The main window does not answer',
+            'La finestra principale non risponde',
+          ),
     );
   }
 

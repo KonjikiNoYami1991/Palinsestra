@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../pip.dart';
 import '../pip_layout.dart';
@@ -124,8 +125,11 @@ class OfficialPane extends StatelessWidget {
         );
     final text =
         playback.message ??
-        'Lettore ufficiale di ${service.label}'
-            '${wide ? ': niente registrazione, riquadri e audio elaborato' : ''}';
+        tr(
+          'Official ${service.label} player${wide ? ': no recording, tiles and processed audio' : ''}',
+          'Lettore ufficiale di ${service.label}'
+              '${wide ? ': niente registrazione, riquadri e audio elaborato' : ''}',
+        );
     void open() => unawaited(openOfficialPage(context, playback));
     return Row(
       children: [
@@ -162,7 +166,9 @@ class OfficialPane extends StatelessWidget {
         if (!tv)
           button(
             'official-pause',
-            playback.paused ? 'Riprendi (Spazio)' : 'Pausa (Spazio)',
+            playback.paused
+                ? tr('Resume (Space)', 'Riprendi (Spazio)')
+                : tr('Pause (Space)', 'Pausa (Spazio)'),
             playback.paused ? Icons.play_arrow : Icons.pause,
             () => unawaited(playback.setPaused(!playback.paused)),
           ),
@@ -173,21 +179,28 @@ class OfficialPane extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: open,
             icon: const Icon(Icons.open_in_new),
-            label: Text('Apri su ${service.label}'),
+            label: Text(
+              tr('Open on ${service.label}', 'Apri su ${service.label}'),
+            ),
           )
         else
           button(
             'official-open',
-            'Apri su ${service.label}',
+            tr('Open on ${service.label}', 'Apri su ${service.label}'),
             Icons.open_in_new,
             open,
           ),
         if (onLink case final link? when wide)
-          button('official-link', 'Mostra link', Icons.link, link),
+          button(
+            'official-link',
+            tr('Show link', 'Mostra link'),
+            Icons.link,
+            link,
+          ),
         if (!tv)
           button(
             'official-stop',
-            'Ferma',
+            tr('Stop', 'Ferma'),
             Icons.stop,
             () => unawaited(playback.stop()),
           ),
@@ -195,8 +208,11 @@ class OfficialPane extends StatelessWidget {
           button(
             'player-fullscreen',
             fullscreen
-                ? 'Esci dallo schermo intero (Esc)'
-                : 'Schermo intero (F)',
+                ? tr(
+                    'Leave full screen (Esc)',
+                    'Esci dallo schermo intero (Esc)',
+                  )
+                : tr('Full screen (F)', 'Schermo intero (F)'),
             fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
             onToggleFullscreen,
           ),
@@ -216,7 +232,9 @@ Future<void> openOfficialPage(
     await playback.openOfficialPage();
   } on Object {
     messenger?.showSnackBar(
-      SnackBar(content: Text('Non riesco ad aprire $name')),
+      SnackBar(
+        content: Text(tr('Could not open $name', 'Non riesco ad aprire $name')),
+      ),
     );
   }
 }
@@ -230,7 +248,7 @@ Future<bool> confirmOfficial(
   final ok = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Questo canale è su $name'),
+      title: Text(tr('This channel is on $name', 'Questo canale è su $name')),
       scrollable: true,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
@@ -238,19 +256,31 @@ Future<bool> confirmOfficial(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Si guarda col lettore ufficiale di $name, con la sua '
-              'pubblicità. Aprendolo $name riceve il tuo indirizzo di rete e '
-              'può usare i suoi cookie, come sul suo sito, e valgono le sue '
-              'condizioni.',
+              tr(
+                'It plays in the official $name player, with its ads. When you '
+                    'open it, $name receives your network address and may use its '
+                    'cookies, as on its site, and its terms apply.',
+                'Si guarda col lettore ufficiale di $name, con la sua '
+                    'pubblicità. Aprendolo $name riceve il tuo indirizzo di rete e '
+                    'può usare i suoi cookie, come sul suo sito, e valgono le sue '
+                    'condizioni.',
+              ),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Non si può registrare né mettere in un riquadro, e non passa '
-              'dalla VPN di Palinsestra.',
+            Text(
+              tr(
+                'It cannot be recorded nor put into a tile, and it does not go '
+                    'through Palinsestra\'s VPN.',
+                'Non si può registrare né mettere in un riquadro, e non passa '
+                    'dalla VPN di Palinsestra.',
+              ),
             ),
             const SizedBox(height: 12),
             SelectableText(
-              'Condizioni: ${service.terms}\nPrivacy: ${service.privacy}',
+              tr(
+                'Terms: ${service.terms}\nPrivacy: ${service.privacy}',
+                'Condizioni: ${service.terms}\nPrivacy: ${service.privacy}',
+              ),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
@@ -259,13 +289,13 @@ Future<bool> confirmOfficial(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('official-accept'),
           autofocus: true,
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Va bene, apri'),
+          child: Text(tr('OK, open', 'Va bene, apri')),
         ),
       ],
     ),

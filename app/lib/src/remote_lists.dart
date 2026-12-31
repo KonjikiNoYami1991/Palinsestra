@@ -11,6 +11,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'remote_vpn.dart';
@@ -134,9 +135,9 @@ class RemoteLists extends ChangeNotifier {
   /// How this device introduces itself to the others.
   static String get deviceName => switch (Platform.operatingSystem) {
     'macos' => 'Mac',
-    'windows' => 'PC Windows',
-    'linux' => 'PC Linux',
-    'ios' => 'iPhone o iPad',
+    'windows' => tr('Windows PC', 'PC Windows'),
+    'linux' => tr('Linux PC', 'PC Linux'),
+    'ios' => tr('iPhone or iPad', 'iPhone o iPad'),
     _ => 'Android',
   };
 
@@ -198,7 +199,12 @@ class RemoteLists extends ChangeNotifier {
       );
       await tmp.rename(f.path);
     } on FileSystemException catch (e) {
-      debugPrint('Dispositivi collegati non salvati: $e');
+      debugPrint(
+        tr(
+          'Linked devices not saved: $e',
+          'Dispositivi collegati non salvati: $e',
+        ),
+      );
     }
   }
 
@@ -222,10 +228,16 @@ class RemoteLists extends ChangeNotifier {
       }
       _urls = wanted ? await homeUrls(_server!.port) : const [];
       if (wanted && _urls.isEmpty) {
-        _problem = 'Questo dispositivo non è collegato alla rete di casa';
+        _problem = tr(
+          'This device is not connected to the home network',
+          'Questo dispositivo non è collegato alla rete di casa',
+        );
       }
     } on IOException {
-      _problem = 'La rete non permette il collegamento';
+      _problem = tr(
+        'The network does not allow the connection',
+        'La rete non permette il collegamento',
+      );
     }
     if (!_disposed) notifyListeners();
   });
@@ -312,9 +324,11 @@ class RemoteLists extends ChangeNotifier {
         final device = _deviceOf(req);
         if (device == null) {
           return await _reply(res, HttpStatus.unauthorized, {
-            'message':
-                'Dispositivo non collegato: serve il codice mostrato da '
-                'Palinsestra',
+            'message': tr(
+              'Device not linked: the code shown by Palinsestra is needed',
+              'Dispositivo non collegato: serve il codice mostrato da '
+                  'Palinsestra',
+            ),
           });
         }
         answer = await _route(req, path, device);
@@ -322,16 +336,21 @@ class RemoteLists extends ChangeNotifier {
       await _reply(
         res,
         answer == null ? HttpStatus.notFound : HttpStatus.ok,
-        answer ?? {'message': 'Non trovato'},
+        answer ?? {'message': tr('Not found', 'Non trovato')},
       );
     } on RemoteRefused catch (e) {
       await _reply(res, HttpStatus.badRequest, {'message': e.message});
     } on XtreamException catch (e) {
       await _reply(res, HttpStatus.badRequest, {'message': e.message});
     } on Object catch (e) {
-      debugPrint('Gestione a distanza: ${e.runtimeType}');
+      debugPrint(
+        tr(
+          'Remote management: ${e.runtimeType}',
+          'Gestione a distanza: ${e.runtimeType}',
+        ),
+      );
       await _reply(res, HttpStatus.internalServerError, {
-        'message': 'Operazione non riuscita',
+        'message': tr('Operation failed', 'Operazione non riuscita'),
       });
     }
   }
@@ -355,7 +374,9 @@ class RemoteLists extends ChangeNotifier {
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in req) {
       bytes.add(chunk);
-      if (bytes.length > max) throw const RemoteRefused('Troppi dati');
+      if (bytes.length > max) {
+        throw RemoteRefused(tr('Too much data', 'Troppi dati'));
+      }
     }
     try {
       if (jsonDecode(utf8.decode(bytes.takeBytes()))
@@ -365,7 +386,7 @@ class RemoteLists extends ChangeNotifier {
     } on FormatException {
       // Below.
     }
-    throw const RemoteRefused('Dati non validi');
+    throw RemoteRefused(tr('Invalid data', 'Dati non validi'));
   }
 
   static String _hash(String s) => '${sha256.convert(utf8.encode(s))}';
@@ -392,22 +413,31 @@ class RemoteLists extends ChangeNotifier {
     final data = await _body(req);
     final code = _code;
     if (code == null) {
-      throw const RemoteRefused(
-        'Palinsestra non sta mostrando nessun codice: apri Impostazioni › '
-        'Altri dispositivi',
+      throw RemoteRefused(
+        tr(
+          'Palinsestra is not showing any code: open Settings › Other devices',
+          'Palinsestra non sta mostrando nessun codice: apri Impostazioni › '
+              'Altri dispositivi',
+        ),
       );
     }
     // Six digits are only enough if one cannot keep trying forever.
     if (_wrong >= _maxWrong) {
-      throw const RemoteRefused(
-        'Troppi codici sbagliati: su Palinsestra annulla e chiedi un codice '
-        'nuovo',
+      throw RemoteRefused(
+        tr(
+          'Too many wrong codes: in Palinsestra cancel and ask for a new code',
+          'Troppi codici sbagliati: su Palinsestra annulla e chiedi un codice '
+              'nuovo',
+        ),
       );
     }
     if (!_same(_hash('${data['code']}'), _hash(code))) {
       _wrong++;
-      throw const RemoteRefused(
-        'Codice sbagliato: è quello mostrato sullo schermo',
+      throw RemoteRefused(
+        tr(
+          'Wrong code: use the one shown on the screen',
+          'Codice sbagliato: è quello mostrato sullo schermo',
+        ),
       );
     }
     _code = null; // It is valid only once.
@@ -436,13 +466,13 @@ class RemoteLists extends ChangeNotifier {
   }
 
   static String _nameOf(String agent) {
-    for (final (part, name) in const [
+    for (final (part, name) in [
       ('iPhone', 'iPhone'),
       ('iPad', 'iPad'),
       ('Android', 'Android'),
-      ('Windows', 'PC Windows'),
+      ('Windows', tr('Windows PC', 'PC Windows')),
       ('Macintosh', 'Mac'),
-      ('Linux', 'PC Linux'),
+      ('Linux', tr('Linux PC', 'PC Linux')),
     ]) {
       if (agent.contains(part)) return name;
     }
@@ -478,8 +508,11 @@ class RemoteLists extends ChangeNotifier {
     // Sync also carries addresses and passwords: never to a browser.
     if (const {'/api/pull', '/api/put', '/api/order'}.contains(path) &&
         !device.app) {
-      throw const RemoteRefused(
-        'Solo un\'app Palinsestra collegata può sincronizzare',
+      throw RemoteRefused(
+        tr(
+          'Only a linked Palinsestra app can synchronise',
+          'Solo un\'app Palinsestra collegata può sincronizzare',
+        ),
       );
     }
     if (path == '/api/pull') {
@@ -525,7 +558,11 @@ class RemoteLists extends ChangeNotifier {
         return (await answer)! as Map<String, Object?>;
       }
       final action = path == 'vpn' ? _vpn?.change : _lists.action('/api/$path');
-      if (action == null) throw const DeviceException('Qui non si può fare');
+      if (action == null) {
+        throw DeviceException(
+          tr('This cannot be done here', 'Qui non si può fare'),
+        );
+      }
       return await _lists.run(action, data);
     } on DeviceException {
       rethrow;
@@ -534,8 +571,13 @@ class RemoteLists extends ChangeNotifier {
     } on XtreamException catch (e) {
       throw DeviceException(e.message);
     } on Object catch (e) {
-      debugPrint('Gestione da qui: ${e.runtimeType}');
-      throw const DeviceException('Operazione non riuscita');
+      debugPrint(
+        tr(
+          'Management from here: ${e.runtimeType}',
+          'Gestione da qui: ${e.runtimeType}',
+        ),
+      );
+      throw DeviceException(tr('Operation failed', 'Operazione non riuscita'));
     }
   }
 
@@ -544,7 +586,7 @@ class RemoteLists extends ChangeNotifier {
   Future<void> _put(Map<String, Object?> data) async {
     final list = data['list'];
     if (list is! Map<String, Object?>) {
-      throw const RemoteRefused('Dati non validi');
+      throw RemoteRefused(tr('Invalid data', 'Dati non validi'));
     }
     final id = list['id'];
     await (id is String && library.sources.any((s) => s.id == id)

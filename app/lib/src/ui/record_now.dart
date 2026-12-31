@@ -7,6 +7,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../local_recorder.dart';
 import '../server_recorder.dart';
@@ -30,7 +31,12 @@ Future<void> toggleRecording(
     ..showSnackBar(SnackBar(content: Text(text)));
   if (recorder.recordingOf(channel) case final running?) {
     await recorder.stop(running);
-    say('Registrazione fermata: "${running.title}"');
+    say(
+      tr(
+        'Recording stopped: “${running.title}”',
+        'Registrazione fermata: "${running.title}"',
+      ),
+    );
     return;
   }
   // A server channel is recorded by the server, which never switches off; here
@@ -45,7 +51,12 @@ Future<void> toggleRecording(
           .firstOrNull;
       if (running != null) {
         await server!.cancel(running.id);
-        say('Registrazione fermata sul server: "${running.title}"');
+        say(
+          tr(
+            'Recording stopped on the server: “${running.title}”',
+            'Registrazione fermata sul server: "${running.title}"',
+          ),
+        );
         return;
       }
     } on ServerLinkException {
@@ -72,7 +83,12 @@ Future<void> toggleRecording(
         stop: stop,
         title: now != null && now.stop == stop ? now.title : null,
       );
-      say('Il server registra "${channel.name}" fino alle ${formatTime(stop)}');
+      say(
+        tr(
+          'The server records “${channel.name}” until ${formatTime(stop)}',
+          'Il server registra "${channel.name}" fino alle ${formatTime(stop)}',
+        ),
+      );
     } on ServerLinkException catch (e) {
       say(e.message);
     }
@@ -89,9 +105,19 @@ Future<void> toggleRecording(
       stop: stop,
       title: now != null && now.stop == stop ? AutoRecorder.titleOf(now) : null,
     );
-    say('Registro "${r.title}" fino alle ${formatTime(r.to)}');
+    say(
+      tr(
+        'Recording “${r.title}” until ${formatTime(r.to)}',
+        'Registro "${r.title}" fino alle ${formatTime(r.to)}',
+      ),
+    );
   } on Object {
-    say('Non riesco a scrivere in ${recorder.directory}');
+    say(
+      tr(
+        'Cannot write to ${recorder.directory}',
+        'Non riesco a scrivere in ${recorder.directory}',
+      ),
+    );
   }
 }
 
@@ -101,12 +127,12 @@ class _UntilDialog extends StatelessWidget {
   final ChannelNode channel;
   final EpgProgramme? now;
 
-  static const _lengths = [
-    (30, '30 minuti'),
-    (60, "Un'ora"),
-    (120, '2 ore'),
-    (180, '3 ore'),
-    (360, '6 ore'),
+  static List<(int, String)> get _lengths => [
+    (30, tr('30 minutes', '30 minuti')),
+    (60, tr('One hour', "Un'ora")),
+    (120, tr('2 hours', '2 ore')),
+    (180, tr('3 hours', '3 ore')),
+    (360, tr('6 hours', '6 ore')),
   ];
 
   @override
@@ -114,7 +140,7 @@ class _UntilDialog extends StatelessWidget {
     final at = DateTime.now();
     final end = now?.stop;
     return SimpleDialog(
-      title: Text('Registra ${channel.name}'),
+      title: Text(tr('Record ${channel.name}', 'Registra ${channel.name}')),
       children: [
         if (end != null && end.isAfter(at))
           SimpleDialogOption(
@@ -122,7 +148,10 @@ class _UntilDialog extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
             onPressed: () => Navigator.pop(context, end),
             child: Text(
-              'Fino alla fine di "${now!.title}" (${formatTime(end)})',
+              tr(
+                'Until the end of “${now!.title}” (${formatTime(end)})',
+                'Fino alla fine di "${now!.title}" (${formatTime(end)})',
+              ),
             ),
           ),
         for (final (minutes, label) in _lengths)
@@ -136,7 +165,7 @@ class _UntilDialog extends StatelessWidget {
         SimpleDialogOption(
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
       ],
     );
@@ -194,17 +223,27 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
         await _recorder.remove(current);
       }
     } on Object {
-      _problem = 'Non riesco a scrivere in ${_recorder.directory}';
+      _problem = tr(
+        'Cannot write to ${_recorder.directory}',
+        'Non riesco a scrivere in ${_recorder.directory}',
+      );
     }
     if (mounted) setState(() => _busy = false);
   }
 
   static String _margins(Recording r) {
     final parts = [
-      if (r.before.inMinutes > 0) '${r.before.inMinutes} min prima',
-      if (r.after.inMinutes > 0) '${r.after.inMinutes} min dopo',
+      if (r.before.inMinutes > 0)
+        tr(
+          '${r.before.inMinutes} min before',
+          '${r.before.inMinutes} min prima',
+        ),
+      if (r.after.inMinutes > 0)
+        tr('${r.after.inMinutes} min after', '${r.after.inMinutes} min dopo'),
     ];
-    return parts.isEmpty ? '' : ', più ${parts.join(' e ')}';
+    return parts.isEmpty
+        ? ''
+        : tr(', plus ${parts.join(' and ')}', ', più ${parts.join(' e ')}');
   }
 
   @override
@@ -225,8 +264,14 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
           (r == null
               ? null
               : running
-              ? 'Sto registrando${_margins(r)}'
-              : 'In programma${_margins(r)}. Palinsestra deve restare aperta');
+              ? tr(
+                  'Recording now${_margins(r)}',
+                  'Sto registrando${_margins(r)}',
+                )
+              : tr(
+                  'Scheduled${_margins(r)}. Palinsestra must stay open',
+                  'In programma${_margins(r)}. Palinsestra deve restare aperta',
+                ));
       return Padding(
         padding: const EdgeInsets.only(top: 16),
         child: Wrap(
@@ -243,10 +288,10 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
               ),
               label: Text(
                 r == null
-                    ? 'Registra'
+                    ? tr('Record', 'Registra')
                     : running
-                    ? 'Ferma la registrazione'
-                    : 'Annulla la registrazione',
+                    ? tr('Stop the recording', 'Ferma la registrazione')
+                    : tr('Cancel the recording', 'Annulla la registrazione'),
               ),
             ),
             OutlinedButton.icon(
@@ -258,7 +303,7 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
                 channel: widget.channel,
               ),
               icon: const Icon(Icons.repeat),
-              label: const Text('Registra sempre…'),
+              label: Text(tr('Always record…', 'Registra sempre…')),
             ),
             if (status != null || conflict != null)
               Semantics(

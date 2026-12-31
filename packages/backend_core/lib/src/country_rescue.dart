@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/language.dart';
 
 import 'vpn.dart';
 
@@ -64,7 +65,10 @@ class CountryRescue {
       return before.text;
     }
     if (!_running.add(channel.key)) {
-      return 'Sembra non disponibile da qui: provo da una VPN…';
+      return tr(
+        'It seems not available from here: trying a VPN…',
+        'Sembra non disponibile da qui: provo da una VPN…',
+      );
     }
     final vpns = _vpns;
     try {
@@ -99,15 +103,29 @@ class CountryRescue {
     final marked = v.geoBlocked && !here.status.isAlive;
     if (here.countryBlock == CountryBlock.no && !marked) return null;
     final what = marked
-        ? 'La playlist lo segna come bloccato per Paese'
+        ? tr(
+            'The playlist marks it as blocked by country',
+            'La playlist lo segna come bloccato per Paese',
+          )
         : here.countryBlock == CountryBlock.declared
-        ? 'La sorgente dice che da questo Paese non si vede'
-        : 'La sorgente rifiuta il collegamento (codice ${here.httpCode}): può '
-              'essere un blocco per Paese o un link scaduto';
+        ? tr(
+            'The source says it cannot be watched from this country',
+            'La sorgente dice che da questo Paese non si vede',
+          )
+        : tr(
+            'The source refuses the connection (code ${here.httpCode}): it '
+                'may be a block by country or an expired link',
+            'La sorgente rifiuta il collegamento (codice ${here.httpCode}): può '
+                'essere un blocco per Paese o un link scaduto',
+          );
     final countries = countriesOf(v);
     if (countries.isEmpty) {
-      return '$what. Non so di che Paese è il canale: se hai la VPN giusta, '
-          'sceglila con il clic destro';
+      return tr(
+        '$what. The channel\'s country is not known: if you have the right '
+            'VPN, choose it with the right click',
+        '$what. Non so di che Paese è il canale: se hai la VPN giusta, '
+            'sceglila con il clic destro',
+      );
     }
     final names = countries.map(countryName).join(', ');
     final right = [
@@ -116,8 +134,11 @@ class CountryRescue {
     ];
     if (right.isEmpty || !vpn.enabled) {
       return right.isEmpty
-          ? '$what. Il canale sembra di: $names. Non hai una VPN di lì'
-          : '$what. Le VPN sono spente';
+          ? tr(
+              '$what. The channel seems to be from: $names. You have no VPN there',
+              '$what. Il canale sembra di: $names. Non hai una VPN di lì',
+            )
+          : tr('$what. The VPNs are off', '$what. Le VPN sono spente');
     }
     String? trouble;
     for (final p in right.take(_most)) {
@@ -147,8 +168,15 @@ class CountryRescue {
       if (ok) return null;
     }
     return trouble == null
-        ? 'Non si apre nemmeno da ${right.take(_most).map((p) => p.name).join(', ')}: '
-              'forse non è un blocco per Paese'
-        : '$what. La VPN non si è collegata ($trouble)';
+        ? tr(
+            'It does not open from ${right.take(_most).map((p) => p.name).join(', ')} '
+                'either: perhaps it is not a block by country',
+            'Non si apre nemmeno da ${right.take(_most).map((p) => p.name).join(', ')}: '
+                'forse non è un blocco per Paese',
+          )
+        : tr(
+            '$what. The VPN did not connect ($trouble)',
+            '$what. La VPN non si è collegata ($trouble)',
+          );
   }
 }

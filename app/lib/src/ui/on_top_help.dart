@@ -9,5 +9,5 @@ import '../window.dart';
 void showOnTopHelp(BuildContext context) => ScaffoldMessenger.maybeOf(context)
   ?..hideCurrentSnackBar()
   ..showSnackBar(
-    const SnackBar(content: Text(onTopHelp), duration: Duration(seconds: 10)),
+    SnackBar(content: Text(onTopHelp), duration: const Duration(seconds: 10)),
   );

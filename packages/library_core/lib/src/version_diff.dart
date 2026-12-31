@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'derived.dart';
 
@@ -110,7 +111,7 @@ final class VersionDiff {
           yield VersionChange(
             VersionChangeKind.moved,
             e.title,
-            'posto ${i + 1} → ${j + 1}',
+            tr('place ${i + 1} → ${j + 1}', 'posto ${i + 1} → ${j + 1}'),
           );
         }
       }
@@ -146,9 +147,15 @@ final class VersionDiff {
       final plain =
           !'$x$y'.contains('://') &&
           const {'title', 'group', 'attr:tvg-id', 'attr:tvg-chno'}.contains(f);
-      out.add(plain ? '$label: ${_say(x)} → ${_say(y)}' : '$label cambiato');
+      out.add(
+        plain
+            ? '$label: ${_say(x)} → ${_say(y)}'
+            : tr('$label changed', '$label cambiato'),
+      );
     }
-    return out.isEmpty ? 'altre proprietà' : out.join(' · ');
+    return out.isEmpty
+        ? tr('other properties', 'altre proprietà')
+        : out.join(' · ');
   }
 
   static String _say(String? v) => v == null || v.isEmpty ? 'niente' : '«$v»';

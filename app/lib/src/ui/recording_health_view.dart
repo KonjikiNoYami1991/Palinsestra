@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 /// How the stream recorded so far is doing: a written verdict (not only
 /// colours), speed, lost stretches and a timeline with the gaps.
@@ -16,8 +17,10 @@ class RecordingHealthView extends StatelessWidget {
   /// Free bytes on disk beyond the reserve, to say how much still fits.
   final int? free;
 
-  static String _mbit(int bits) =>
-      '${(bits / 1e6).toStringAsFixed(1).replaceAll('.', ',')} Mbit/s';
+  static String _mbit(int bits) => tr(
+    '${(bits / 1e6).toStringAsFixed(1)} Mbit/s',
+    '${(bits / 1e6).toStringAsFixed(1).replaceAll('.', ',')} Mbit/s',
+  );
 
   static String _span(Duration d) => d.inMinutes < 1
       ? '${d.inSeconds} s'
@@ -31,22 +34,26 @@ class RecordingHealthView extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final running = r.state == RecordingState.recording;
     final (icon, color, label) = r.paused
-        ? (Icons.pause_circle_outline, scheme.onSurfaceVariant, 'In pausa')
+        ? (
+            Icons.pause_circle_outline,
+            scheme.onSurfaceVariant,
+            tr('Paused', 'In pausa'),
+          )
         : switch (h.quality) {
             RecordingQuality.good => (
               Icons.check_circle_outline,
               scheme.primary,
-              'Flusso buono',
+              tr('Good stream', 'Flusso buono'),
             ),
             RecordingQuality.fair => (
               Icons.info_outline,
               scheme.tertiary,
-              'Qualche problema',
+              tr('Some problems', 'Qualche problema'),
             ),
             RecordingQuality.poor => (
               Icons.warning_amber,
               scheme.error,
-              'Molti problemi',
+              tr('Many problems', 'Molti problemi'),
             ),
           };
     final now = running && !r.paused ? h.rate(DateTime.now()) : null;
@@ -65,17 +72,33 @@ class RecordingHealthView extends StatelessWidget {
                 child: Text(
                   [
                     label,
-                    if (now != null) 'adesso ${_mbit(now)}',
-                    if (average != null) 'media ${_mbit(average)}',
+                    if (now != null)
+                      tr('now ${_mbit(now)}', 'adesso ${_mbit(now)}'),
+                    if (average != null)
+                      tr(
+                        'average ${_mbit(average)}',
+                        'media ${_mbit(average)}',
+                      ),
                     if (h.holeCount > 0)
-                      '${h.holeCount} '
-                          '${h.holeCount == 1 ? 'interruzione' : 'interruzioni'}'
-                          ', ${_span(h.lost)} persi',
-                    if (h.errors > 0) '${h.errors} errori nel flusso',
+                      tr(
+                        '${h.holeCount} ${h.holeCount == 1 ? 'interruption' : 'interruptions'}, '
+                            '${_span(h.lost)} lost',
+                        '${h.holeCount} '
+                            '${h.holeCount == 1 ? 'interruzione' : 'interruzioni'}'
+                            ', ${_span(h.lost)} persi',
+                      ),
+                    if (h.errors > 0)
+                      tr(
+                        '${h.errors} errors in the stream',
+                        '${h.errors} errori nel flusso',
+                      ),
                     if ((free, average) case (final f?, final a?)
                         when a > 0 && f > 0)
-                      'spazio per circa '
-                          '${_span(Duration(seconds: f * 8 ~/ a))}',
+                      tr(
+                        'room for about ${_span(Duration(seconds: f * 8 ~/ a))}',
+                        'spazio per circa '
+                            '${_span(Duration(seconds: f * 8 ~/ a))}',
+                      ),
                   ].join(' · '),
                 ),
               ),

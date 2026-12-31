@@ -3,18 +3,21 @@
 
 import 'dart:io' show Platform;
 
+import 'package:storage_core/language.dart';
+
 /// How many speakers the audio is sent to.
 enum AudioOutput {
-  auto('Automatico', null, null),
-  original("Come l'originale", null, null),
-  mono('Mono', 'mono', 1),
-  stereo('Stereo', 'stereo', 2),
-  surround51('Surround 5.1', '5.1', 6),
-  surround71('Surround 7.1', '7.1', 8);
+  auto(('Automatic', 'Automatico'), null, null),
+  original(('As the original', "Come l'originale"), null, null),
+  mono(('Mono', 'Mono'), 'mono', 1),
+  stereo(('Stereo', 'Stereo'), 'stereo', 2),
+  surround51(('Surround 5.1', 'Surround 5.1'), '5.1', 6),
+  surround71(('Surround 7.1', 'Surround 7.1'), '7.1', 8);
 
-  const AudioOutput(this.label, this.layout, this.channels);
+  const AudioOutput(this._label, this.layout, this.channels);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
 
   /// Layout forced on mpv (`null` = the system's).
   final String? layout;

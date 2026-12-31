@@ -6,6 +6,8 @@ import 'dart:io';
 import 'config.dart';
 import 'json_file.dart';
 
+import 'package:storage_core/language.dart';
+
 /// General settings of the server, adjustable from the web page.
 ///
 /// Only the values chosen there are saved: the others come from the environment
@@ -71,14 +73,22 @@ final class ServerSettings {
     if (key == 'recordingsDir') {
       return value is String && Directory(value).isAbsolute
           ? null
-          : 'La cartella va scritta per intero, per esempio /data/recordings';
+          : tr(
+              'The folder must be written in full, for example /data/recordings',
+              'La cartella va scritta per intero, per esempio /data/recordings',
+            );
     }
     final limits = _limits[key];
-    if (limits == null) return '$key: impostazione sconosciuta';
+    if (limits == null) {
+      return tr('$key: unknown setting', '$key: impostazione sconosciuta');
+    }
     final (min, max) = limits;
     return value is int && value >= min && value <= max
         ? null
-        : '$key: serve un numero intero tra $min e $max';
+        : tr(
+            '$key: a whole number between $min and $max is needed',
+            '$key: serve un numero intero tra $min e $max',
+          );
   }
 
   /// Applies [changes] all together or none; `null` goes back to the starting
@@ -87,7 +97,9 @@ final class ServerSettings {
     final next = {..._saved};
     for (final MapEntry(:key, :value) in changes.entries) {
       if (!_defaults.containsKey(key)) {
-        throw FormatException('$key: impostazione sconosciuta');
+        throw FormatException(
+          tr('$key: unknown setting', '$key: impostazione sconosciuta'),
+        );
       }
       if (value != null) {
         if (_problem(key, value) case final problem?) {
@@ -113,9 +125,14 @@ final class ServerSettings {
         ..writeAsStringSync('ok', flush: true)
         ..deleteSync();
     } on FileSystemException {
-      throw const FormatException(
-        'Il server non riesce a scrivere in quella cartella: controlla che '
-        'esista e i permessi (con Docker va prima collegata al container)',
+      throw FormatException(
+        tr(
+          'The server cannot write to that folder: check that it exists '
+              'and its permissions (with Docker it must first be linked to the '
+              'container)',
+          'Il server non riesce a scrivere in quella cartella: controlla che '
+              'esista e i permessi (con Docker va prima collegata al container)',
+        ),
       );
     }
   }

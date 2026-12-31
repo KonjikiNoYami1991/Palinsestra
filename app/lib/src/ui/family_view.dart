@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 
@@ -65,10 +66,10 @@ List<FamilyRow> familyTree(
 
 /// Suggested name for a child of [parents].
 String defaultChildName(List<String> parents) => parents.isEmpty
-    ? 'Nuova playlist'
+    ? tr('New playlist', 'Nuova playlist')
     : parents.length == 1
-    ? 'Copia di ${parents.single}'
-    : 'Mix: ${parents.join(' + ')}';
+    ? tr('Copy of ${parents.single}', 'Copia di ${parents.single}')
+    : tr('Mix: ${parents.join(' + ')}', 'Mix: ${parents.join(' + ')}');
 
 /// "Create a child" dialog: name, parents, new channels per parent, following
 /// or frozen copy. Returns the id of the child created.
@@ -139,34 +140,39 @@ class _CreateChildDialogState extends State<_CreateChildDialog> {
     final theme = Theme.of(context);
     final ok = _chosen.isNotEmpty && _name.text.trim().isNotEmpty;
     return AlertDialog(
-      title: const Text('Crea una figlia'),
+      title: Text(tr('Create a child', 'Crea una figlia')),
       content: SizedBox(
         width: 520,
         child: ListView(
           shrinkWrap: true,
           children: [
             Text(
-              'Una figlia è una copia logica di una o più playlist: la '
-              'modifichi e la mischi come vuoi, gli originali restano '
-              'intatti e puoi sempre tornare a loro.',
+              tr(
+                'A child is a logical copy of one or more playlists: you edit '
+                    'and mix it as you like, the originals stay intact and you can '
+                    'always go back to them.',
+                'Una figlia è una copia logica di una o più playlist: la '
+                    'modifichi e la mischi come vuoi, gli originali restano '
+                    'intatti e puoi sempre tornare a loro.',
+              ),
               style: theme.textTheme.bodyMedium,
             ),
             const SizedBox(height: 12),
             TextField(
               key: const Key('child-name'),
               controller: _name,
-              decoration: const InputDecoration(labelText: 'Nome'),
+              decoration: InputDecoration(labelText: tr('Name', 'Nome')),
               onChanged: (_) => setState(() => _nameTouched = true),
             ),
             const SizedBox(height: 12),
-            Text('Madri', style: theme.textTheme.titleSmall),
+            Text(tr('Parents', 'Madri'), style: theme.textTheme.titleSmall),
             for (final s in widget.sources) ...[
               CheckboxListTile(
                 key: Key('child-parent-${s.id}'),
                 value: _chosen.containsKey(s.id),
                 title: Text(s.name),
                 subtitle: s.kind == SourceKind.derived
-                    ? const Text('playlist derivata')
+                    ? Text(tr('derived playlist', 'playlist derivata'))
                     : null,
                 onChanged: (v) => _toggle(s.id, v ?? false),
               ),
@@ -184,11 +190,17 @@ class _CreateChildDialogState extends State<_CreateChildDialog> {
             SwitchListTile(
               key: const Key('child-follow'),
               value: _follow,
-              title: const Text('Segue le madri'),
+              title: Text(tr('Follow the parents', 'Segue le madri')),
               subtitle: Text(
                 _follow
-                    ? 'Le modifiche delle madri arrivano qui; le tue restano.'
-                    : 'Copia ferma: si aggiorna solo quando lo chiedi.',
+                    ? tr(
+                        'The changes of the parents arrive here; yours stay.',
+                        'Le modifiche delle madri arrivano qui; le tue restano.',
+                      )
+                    : tr(
+                        'Frozen copy: it updates only when you ask.',
+                        'Copia ferma: si aggiorna solo quando lo chiedi.',
+                      ),
               ),
               onChanged: (v) => setState(() => _follow = v),
             ),
@@ -198,7 +210,7 @@ class _CreateChildDialogState extends State<_CreateChildDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('child-create'),
@@ -212,7 +224,7 @@ class _CreateChildDialogState extends State<_CreateChildDialog> {
                   follow: _follow,
                 ))
               : null,
-          child: const Text('Crea'),
+          child: Text(tr('Create', 'Crea')),
         ),
       ],
     );
@@ -234,7 +246,7 @@ class _PolicyPicker extends StatelessWidget {
   Widget build(BuildContext context) => DropdownButtonFormField<NewChannels>(
     initialValue: value,
     isExpanded: true,
-    decoration: const InputDecoration(labelText: 'Canali nuovi'),
+    decoration: InputDecoration(labelText: tr('New channels', 'Canali nuovi')),
     items: [
       for (final p in NewChannels.values)
         DropdownMenuItem(
@@ -331,29 +343,46 @@ class _RemoveDialogState extends State<_RemoveDialog> {
     final theme = Theme.of(context);
     final children = widget.entries.entries.toList();
     return AlertDialog(
-      title: Text('Eliminare "${widget.source.name}"?'),
+      title: Text(
+        tr(
+          'Delete “${widget.source.name}”?',
+          'Eliminare "${widget.source.name}"?',
+        ),
+      ),
       content: SizedBox(
         width: 520,
         child: ListView(
           shrinkWrap: true,
           children: [
-            const Text(
-              'Spariscono la playlist dall\'elenco e le tue scelte su di essa. '
-              'Il file o il link originale non vengono toccati.',
+            Text(
+              tr(
+                'The playlist disappears from the list, with the choices you made '
+                    'about it. The original file or link is not touched.',
+                'Spariscono la playlist dall\'elenco e le tue scelte su di essa. '
+                    'Il file o il link originale non vengono toccati.',
+              ),
             ),
             if (children.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text(
-                'Ha delle figlie: scegli quali canali venuti da lei togliere. '
-                'Quelli non spuntati restano nella figlia come copia '
-                'autonoma (non si aggiornano più).',
+                tr(
+                  'It has children: choose which channels that came from it to remove. '
+                      'Those not ticked stay in the child as an independent copy (they '
+                      'no longer update).',
+                  'Ha delle figlie: scegli quali canali venuti da lei togliere. '
+                      'Quelli non spuntati restano nella figlia come copia '
+                      'autonoma (non si aggiornano più).',
+                ),
                 style: theme.textTheme.bodyMedium,
               ),
             ],
             for (final MapEntry(key: child, value: list) in children) ...[
               const SizedBox(height: 12),
               Text(
-                '${widget.names[child] ?? child} · ${list.length} canali',
+                tr(
+                  '${widget.names[child] ?? child} · ${list.length} channels',
+                  '${widget.names[child] ?? child} · ${list.length} canali',
+                ),
                 style: theme.textTheme.titleSmall,
               ),
               Wrap(
@@ -364,12 +393,12 @@ class _RemoveDialogState extends State<_RemoveDialog> {
                     onPressed: () => setState(
                       () => _remove[child] = {for (final e in list) e.index},
                     ),
-                    child: const Text('Togli tutti'),
+                    child: Text(tr('Remove all', 'Togli tutti')),
                   ),
                   TextButton(
                     key: Key('keep-all-$child'),
                     onPressed: () => setState(() => _remove[child] = {}),
-                    child: const Text('Tieni tutti'),
+                    child: Text(tr('Keep all', 'Tieni tutti')),
                   ),
                 ],
               ),
@@ -380,7 +409,9 @@ class _RemoveDialogState extends State<_RemoveDialog> {
                   value: _remove[child]!.contains(e.index),
                   title: Text(e.title),
                   subtitle: Text(
-                    _remove[child]!.contains(e.index) ? 'da togliere' : 'resta',
+                    _remove[child]!.contains(e.index)
+                        ? tr('to be removed', 'da togliere')
+                        : 'resta',
                   ),
                   onChanged: (v) => setState(
                     () => v == true
@@ -395,7 +426,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('remove-confirm'),
@@ -403,7 +434,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
             for (final MapEntry(:key, :value) in _remove.entries)
               if (value.isNotEmpty) key: value,
           }),
-          child: const Text('Elimina'),
+          child: Text(tr('Delete', 'Elimina')),
         ),
       ],
     );
@@ -436,20 +467,28 @@ class FamilyView extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           if (info != null) ..._derived(context, theme, info, names),
-          Text('Figlie', style: theme.textTheme.titleMedium),
+          Text(tr('Children', 'Figlie'), style: theme.textTheme.titleMedium),
           const SizedBox(height: 4),
           if (children.isEmpty)
-            const Text(
-              'Nessuna figlia. Una figlia è una copia logica da modificare e '
-              'mischiare a piacere, senza toccare questa playlist.',
+            Text(
+              tr(
+                'No children. A child is a logical copy to edit and mix as you '
+                    'like, without touching this playlist.',
+                'Nessuna figlia. Una figlia è una copia logica da modificare e '
+                    'mischiare a piacere, senza toccare questa playlist.',
+              ),
             ),
           for (final c in children)
             ListTile(
               leading: const Icon(Icons.subdirectory_arrow_right),
               title: Text(c.name),
               subtitle: Text(
-                '${library.family[c.id]?.fromParent[source.id] ?? 0} canali '
-                'da qui',
+                tr(
+                  '${library.family[c.id]?.fromParent[source.id] ?? 0} channels '
+                      'from here',
+                  '${library.family[c.id]?.fromParent[source.id] ?? 0} canali '
+                      'da qui',
+                ),
               ),
             ),
           const SizedBox(height: 8),
@@ -460,7 +499,7 @@ class FamilyView extends StatelessWidget {
               onPressed: () =>
                   showCreateChildDialog(context, library, parents: {source.id}),
               icon: const Icon(Icons.account_tree_outlined),
-              label: const Text('Crea una figlia'),
+              label: Text(tr('Create a child', 'Crea una figlia')),
             ),
           ),
         ],
@@ -474,10 +513,15 @@ class FamilyView extends StatelessWidget {
     DerivedSummary info,
     Map<String, String> names,
   ) => [
-    Text('Madri', style: theme.textTheme.titleMedium),
+    Text(tr('Parents', 'Madri'), style: theme.textTheme.titleMedium),
     const SizedBox(height: 4),
     if (info.parents.isEmpty)
-      const Text('Nessuna madre: tutti i canali sono copie autonome.'),
+      Text(
+        tr(
+          'No parents: all the channels are independent copies.',
+          'Nessuna madre: tutti i canali sono copie autonome.',
+        ),
+      ),
     for (final p in info.parents)
       ListTile(
         leading: const Icon(Icons.north_west),
@@ -485,7 +529,12 @@ class FamilyView extends StatelessWidget {
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${info.fromParent[p.parentId] ?? 0} canali da qui'),
+            Text(
+              tr(
+                '${info.fromParent[p.parentId] ?? 0} channels from here',
+                '${info.fromParent[p.parentId] ?? 0} canali da qui',
+              ),
+            ),
             _PolicyPicker(
               key: Key('policy-${p.parentId}'),
               value: p.newChannels,
@@ -503,7 +552,10 @@ class FamilyView extends StatelessWidget {
         ),
         trailing: IconButton(
           key: Key('detach-${p.parentId}'),
-          tooltip: 'Stacca questa madre (i suoi canali restano, autonomi)',
+          tooltip: tr(
+            'Detach this parent (its channels stay, independent)',
+            'Stacca questa madre (i suoi canali restano, autonomi)',
+          ),
           icon: const Icon(Icons.link_off),
           onPressed: () => library.updateDerived(
             source.id,
@@ -522,7 +574,7 @@ class FamilyView extends StatelessWidget {
           key: const Key('add-parent'),
           onPressed: () => _addParent(context, info),
           icon: const Icon(Icons.add_link),
-          label: const Text('Aggiungi madre'),
+          label: Text(tr('Add parent', 'Aggiungi madre')),
         ),
         FilledButton.tonalIcon(
           key: const Key('pull-parents'),
@@ -530,36 +582,55 @@ class FamilyView extends StatelessWidget {
               ? null
               : () => library.refreshNow(sourceId: source.id),
           icon: const Icon(Icons.download_outlined),
-          label: const Text('Aggiorna dalle madri ora'),
+          label: Text(
+            tr('Update from the parents now', 'Aggiorna dalle madri ora'),
+          ),
         ),
       ],
     ),
     SwitchListTile(
       key: const Key('follow-parents'),
       value: info.follow,
-      title: const Text('Segue le madri'),
+      title: Text(tr('Follow the parents', 'Segue le madri')),
       subtitle: Text(
         info.follow
-            ? 'Le modifiche delle madri arrivano qui; le tue restano.'
-            : 'Copia ferma: si aggiorna solo con "Aggiorna dalle madri ora".',
+            ? tr(
+                'The changes of the parents arrive here; yours stay.',
+                'Le modifiche delle madri arrivano qui; le tue restano.',
+              )
+            : tr(
+                'Frozen copy: it updates only with “Update from the parents now”.',
+                'Copia ferma: si aggiorna solo con "Aggiorna dalle madri ora".',
+              ),
       ),
       onChanged: (v) => library.updateDerived(source.id, follow: v),
     ),
     Text(
-      '${info.entries} canali'
-      '${info.autonomous > 0 ? ' · ${info.autonomous} autonomi' : ''}',
+      tr(
+        '${info.entries} channels${info.autonomous > 0 ? ' · ${info.autonomous} independent' : ''}',
+        '${info.entries} canali'
+            '${info.autonomous > 0 ? ' · ${info.autonomous} autonomi' : ''}',
+      ),
     ),
     if (info.pending.isNotEmpty) ...[
       const SizedBox(height: 16),
       Text(
-        'Da approvare (${info.pending.length})',
+        tr(
+          'To be approved (${info.pending.length})',
+          'Da approvare (${info.pending.length})',
+        ),
         style: theme.textTheme.titleMedium,
       ),
-      const Text('Scegli tu quali canali entrano: uno per uno o a gruppi.'),
+      Text(
+        tr(
+          'You choose which channels get in: one by one or by group.',
+          'Scegli tu quali canali entrano: uno per uno o a gruppi.',
+        ),
+      ),
       _BulkButtons(
         keyPrefix: 'pending-all',
-        approveLabel: 'Approva tutti',
-        ignoreLabel: 'Ignora tutti',
+        approveLabel: tr('Approve all', 'Approva tutti'),
+        ignoreLabel: tr('Ignore all', 'Ignora tutti'),
         onApprove: () => library.resolvePending(source.id, {
           for (var i = 0; i < info.pending.length; i++) i,
         }, approve: true),
@@ -573,14 +644,14 @@ class FamilyView extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
-            '${group ?? 'Senza gruppo'} (${items.length})',
+            '${group ?? tr('No group', 'Senza gruppo')} (${items.length})',
             style: theme.textTheme.titleSmall,
           ),
         ),
         _BulkButtons(
           keyPrefix: 'pending-group-${group ?? ''}',
-          approveLabel: 'Approva il gruppo',
-          ignoreLabel: 'Ignora il gruppo',
+          approveLabel: tr('Approve the group', 'Approva il gruppo'),
+          ignoreLabel: tr('Ignore the group', 'Ignora il gruppo'),
           onApprove: () => library.resolvePending(source.id, {
             for (final (i, _) in items) i,
           }, approve: true),
@@ -591,19 +662,27 @@ class FamilyView extends StatelessWidget {
         for (final (i, p) in items)
           ListTile(
             title: Text(p.title),
-            subtitle: Text('da ${names[p.parentId] ?? p.parentId}'),
+            subtitle: Text(
+              tr(
+                'from ${names[p.parentId] ?? p.parentId}',
+                'da ${names[p.parentId] ?? p.parentId}',
+              ),
+            ),
             trailing: Wrap(
               children: [
                 IconButton(
                   key: Key('approve-$i'),
-                  tooltip: 'Aggiungi "${p.title}" alla figlia',
+                  tooltip: tr(
+                    'Add “${p.title}” to the child',
+                    'Aggiungi "${p.title}" alla figlia',
+                  ),
                   icon: const Icon(Icons.check),
                   onPressed: () =>
                       library.resolvePending(source.id, {i}, approve: true),
                 ),
                 IconButton(
                   key: Key('ignore-$i'),
-                  tooltip: 'Ignora "${p.title}"',
+                  tooltip: tr('Ignore “${p.title}”', 'Ignora "${p.title}"'),
                   icon: const Icon(Icons.close),
                   onPressed: () =>
                       library.resolvePending(source.id, {i}, approve: false),
@@ -616,10 +695,18 @@ class FamilyView extends StatelessWidget {
     if (info.missing.isNotEmpty) ...[
       const SizedBox(height: 16),
       Text(
-        'Spariti dalle madri (${info.missing.length})',
+        tr(
+          'Gone from the parents (${info.missing.length})',
+          'Spariti dalle madri (${info.missing.length})',
+        ),
         style: theme.textTheme.titleMedium,
       ),
-      const Text('Restano qui finché non li togli tu.'),
+      Text(
+        tr(
+          'They stay here until you remove them.',
+          'Restano qui finché non li togli tu.',
+        ),
+      ),
       for (final t in info.missing)
         ListTile(
           dense: true,
@@ -630,11 +717,17 @@ class FamilyView extends StatelessWidget {
     if (info.conflicts.isNotEmpty) ...[
       const SizedBox(height: 16),
       Text(
-        'Modificati da te e dalla madre (${info.conflicts.length})',
+        tr(
+          'Changed by you and by the parent (${info.conflicts.length})',
+          'Modificati da te e dalla madre (${info.conflicts.length})',
+        ),
         style: theme.textTheme.titleMedium,
       ),
-      const Text(
-        'Per ora vale la tua modifica; puoi prendere quella della madre.',
+      Text(
+        tr(
+          'For now your change applies; you can take the parent\'s one.',
+          'Per ora vale la tua modifica; puoi prendere quella della madre.',
+        ),
       ),
       for (final c in info.conflicts)
         ListTile(
@@ -645,7 +738,7 @@ class FamilyView extends StatelessWidget {
           trailing: TextButton(
             key: Key('take-parent-${c.index}'),
             onPressed: () => library.takeParentValues(source.id, c.index),
-            child: const Text('Usa la madre'),
+            child: Text(tr('Use the parent', 'Usa la madre')),
           ),
         ),
     ],
@@ -679,12 +772,14 @@ class FamilyView extends StatelessWidget {
     final picked = await showDialog<String>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Aggiungi madre'),
+        title: Text(tr('Add parent', 'Aggiungi madre')),
         children: [
           if (candidates.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('Nessuna playlist disponibile.'),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(
+                tr('No playlists available.', 'Nessuna playlist disponibile.'),
+              ),
             ),
           for (final s in candidates)
             SimpleDialogOption(

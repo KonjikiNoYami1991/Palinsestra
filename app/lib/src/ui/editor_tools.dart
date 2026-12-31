@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'export_dialog.dart';
@@ -33,14 +34,14 @@ class EditorToolsMenu extends StatelessWidget {
       key: const Key('editor-tools'),
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       icon: const Icon(Icons.construction),
-      label: const Text('Strumenti'),
+      label: Text(tr('Tools', 'Strumenti')),
     ),
     menuChildren: [
       MenuItemButton(
         key: const Key('tool-raw'),
         leadingIcon: const Icon(Icons.code),
         onPressed: () => _open(context, RawTextPage(library, source)),
-        child: const Text('Vista grezza'),
+        child: Text(tr('Raw view', 'Vista grezza')),
       ),
       MenuItemButton(
         key: const Key('tool-guide'),
@@ -49,21 +50,21 @@ class EditorToolsMenu extends StatelessWidget {
           context: context,
           builder: (_) => _GuideMatchDialog(library, source),
         ),
-        child: const Text('Abbina alla guida…'),
+        child: Text(tr('Match to the guide…', 'Abbina alla guida…')),
       ),
       MenuItemButton(
         key: const Key('tool-versions'),
         leadingIcon: const Icon(Icons.history),
         onPressed: () =>
             showVersionHistory(context, library, HistoryScope.editor, source),
-        child: const Text('Cronologia delle versioni'),
+        child: Text(tr('Version history', 'Cronologia delle versioni')),
       ),
       MenuItemButton(
         key: const Key('tool-export'),
         leadingIcon: const Icon(Icons.file_download_outlined),
         onPressed: () =>
             showExportDialog(context, library, source, seen: false),
-        child: const Text('Esporta…'),
+        child: Text(tr('Export…', 'Esporta…')),
       ),
     ],
   );
@@ -119,7 +120,7 @@ class _RawTextPageState extends State<RawTextPage> {
     try {
       final changed = await widget.library.editDerived(
         widget.source.id,
-        'Modifica del testo',
+        tr('Text edit', 'Modifica del testo'),
         _applyRaw(_text.text),
         alone: true,
       );
@@ -128,22 +129,29 @@ class _RawTextPageState extends State<RawTextPage> {
         SnackBar(
           content: Text(
             changed
-                ? 'Testo applicato: puoi annullare dall\'editor'
-                : 'Nessun cambiamento',
+                ? tr(
+                    'Text applied: you can undo it from the editor',
+                    'Testo applicato: puoi annullare dall\'editor',
+                  )
+                : tr('No changes', 'Nessun cambiamento'),
           ),
         ),
       );
     } catch (e) {
-      if (mounted) _say(context, 'Testo non applicato: $e');
+      if (mounted) {
+        _say(context, tr('Text not applied: $e', 'Testo non applicato: $e'));
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: Text('Testo di ${widget.source.name}'),
+      title: Text(
+        tr('Text of ${widget.source.name}', 'Testo di ${widget.source.name}'),
+      ),
       leading: IconButton(
-        tooltip: 'Chiudi senza applicare',
+        tooltip: tr('Close without applying', 'Chiudi senza applicare'),
         icon: const Icon(Icons.close),
         onPressed: () => Navigator.pop(context),
       ),
@@ -151,7 +159,7 @@ class _RawTextPageState extends State<RawTextPage> {
         FilledButton(
           key: const Key('raw-apply'),
           onPressed: _original == null ? null : _apply,
-          child: const Text('Applica'),
+          child: Text(tr('Apply', 'Applica')),
         ),
         const SizedBox(width: 8),
       ],
@@ -161,12 +169,17 @@ class _RawTextPageState extends State<RawTextPage> {
         : Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(
-                  'Le voci che lasci uguali, o con lo stesso indirizzo, '
-                  'continuano a seguire la madre; le altre diventano tue. '
-                  'La playlist originale non cambia.',
+                  tr(
+                    'The entries you leave the same, or with the same address, keep '
+                        'following the parent; the others become yours. The original playlist '
+                        'does not change.',
+                    'Le voci che lasci uguali, o con lo stesso indirizzo, '
+                        'continuano a seguire la madre; le altre diventano tue. '
+                        'La playlist originale non cambia.',
+                  ),
                 ),
               ),
               Expanded(
@@ -179,9 +192,9 @@ class _RawTextPageState extends State<RawTextPage> {
                     expands: true,
                     textAlignVertical: TextAlignVertical.top,
                     style: const TextStyle(fontFamily: 'monospace'),
-                    decoration: const InputDecoration(
-                      border: OutlineInputBorder(),
-                      labelText: 'Testo M3U',
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      labelText: tr('M3U text', 'Testo M3U'),
                     ),
                   ),
                 ),
@@ -231,7 +244,10 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
     final nav = Navigator.of(context);
     await widget.library.editDerived(
       widget.source.id,
-      'Abbina ${ids.length} canali alla guida',
+      tr(
+        'Match ${ids.length} channels to the guide',
+        'Abbina ${ids.length} canali alla guida',
+      ),
       _setTvgIds(ids),
     );
     nav.pop();
@@ -241,25 +257,34 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
   Widget build(BuildContext context) {
     final list = _list;
     return AlertDialog(
-      title: const Text('Abbina alla guida'),
+      title: Text(tr('Match to the guide', 'Abbina alla guida')),
       scrollable: list == null || list.isEmpty,
       content: SizedBox(
         width: 520,
         child: switch (list) {
           null => const Center(child: CircularProgressIndicator()),
-          [] => const Text(
-            'Nessuna proposta: i canali hanno già un tvg-id della guida, '
-            'oppure nessun nome somiglia a quelli della guida (o non c\'è '
-            'una guida caricata).',
+          [] => Text(
+            tr(
+              'No suggestions: the channels already have a tvg-id of the guide, '
+                  'or no name resembles those of the guide (or no guide is loaded).',
+              'Nessuna proposta: i canali hanno già un tvg-id della guida, '
+                  'oppure nessun nome somiglia a quelli della guida (o non c\'è '
+                  'una guida caricata).',
+            ),
           ),
           _ => Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Scrive il tvg-id solo nei canali che scegli. I sicuri sono '
-                'già spuntati; i nomi con numeri diversi non vengono mai '
-                'proposti.',
+              Text(
+                tr(
+                  'It writes the tvg-id only in the channels you choose. The safe '
+                      'ones are already ticked; names with different numbers are never '
+                      'suggested.',
+                  'Scrive il tvg-id solo nei canali che scegli. I sicuri sono '
+                      'già spuntati; i nomi con numeri diversi non vengono mai '
+                      'proposti.',
+                ),
               ),
               Wrap(
                 spacing: 8,
@@ -269,7 +294,7 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
                     onPressed: () => setState(
                       () => _chosen.addAll(list.map((s) => s.index)),
                     ),
-                    child: const Text('Tutti'),
+                    child: Text(tr('All', 'Tutti')),
                   ),
                   TextButton(
                     key: const Key('guide-sure'),
@@ -281,11 +306,11 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
                             if (s.sure) s.index,
                         ]);
                     }),
-                    child: const Text('Solo i sicuri'),
+                    child: Text(tr('Only the safe ones', 'Solo i sicuri')),
                   ),
                   TextButton(
                     onPressed: () => setState(_chosen.clear),
-                    child: const Text('Nessuno'),
+                    child: Text(tr('None', 'Nessuno')),
                   ),
                 ],
               ),
@@ -305,8 +330,8 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
                         title: Text('${s.title} → ${s.name}'),
                         subtitle: Text(
                           '${s.id} · '
-                          '${s.sure ? 'sicuro' : 'somiglianza ${(s.score * 100).round()}%'}'
-                          '${s.current == null ? '' : ' · ora ${s.current}'}',
+                          '${s.sure ? 'sicuro' : tr('similarity ${(s.score * 100).round()}%', 'somiglianza ${(s.score * 100).round()}%')}'
+                          '${s.current == null ? '' : tr(' · now ${s.current}', ' · ora ${s.current}')}',
                         ),
                       ),
                   ],
@@ -319,13 +344,15 @@ class _GuideMatchDialogState extends State<_GuideMatchDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
         if (list != null && list.isNotEmpty)
           FilledButton(
             key: const Key('guide-apply'),
             onPressed: _chosen.isEmpty ? null : _apply,
-            child: Text('Abbina (${_chosen.length})'),
+            child: Text(
+              tr('Match (${_chosen.length})', 'Abbina (${_chosen.length})'),
+            ),
           ),
       ],
     );

@@ -193,7 +193,7 @@ class PlaylistChanges {
 
   @override
   String toString() =>
-      'PlaylistChanges(+$added -$removed url:$urlChanged gruppo:$groupChanged)';
+      'PlaylistChanges(+$added -$removed url:$urlChanged group:$groupChanged)';
 }
 
 /// An update recorded in a source's history.

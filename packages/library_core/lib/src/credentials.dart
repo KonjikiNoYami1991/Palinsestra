@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'redact.dart';
 
+import 'package:storage_core/language.dart';
+
 /// Credentials of a source. They **never** go in the SQLite database, in the logs or in
 /// exported playlists: they live in a [CredentialVault].
 ///
@@ -69,7 +71,12 @@ final class SourceCredentials {
   String expand(String template) {
     final missing = missingFor(template);
     if (missing.isNotEmpty) {
-      throw StateError('Credenziali mancanti: ${missing.join(', ')}');
+      throw StateError(
+        tr(
+          'Missing credentials: ${missing.join(', ')}',
+          'Credenziali mancanti: ${missing.join(', ')}',
+        ),
+      );
     }
     return template.replaceAllMapped(
       placeholder,
@@ -257,10 +264,20 @@ final class SecretsFileVault implements CredentialVault {
       data = jsonDecode(await f.readAsString());
     } on FormatException {
       // No content in the message: it could contain secrets.
-      throw const FormatException('File delle credenziali non è JSON valido');
+      throw FormatException(
+        tr(
+          'The credentials file is not valid JSON',
+          'File delle credenziali non è JSON valido',
+        ),
+      );
     }
     if (data is! Map) {
-      throw const FormatException('File delle credenziali: atteso un oggetto');
+      throw FormatException(
+        tr(
+          'Credentials file: an object was expected',
+          'File delle credenziali: atteso un oggetto',
+        ),
+      );
     }
     final entry = data[sourceId];
     return entry is Map<String, Object?>
@@ -271,8 +288,11 @@ final class SecretsFileVault implements CredentialVault {
   @override
   Future<void> write(String sourceId, SourceCredentials c) =>
       throw UnsupportedError(
-        'Il file delle credenziali del server è in sola lettura: '
-        'modificalo sull\'host',
+        tr(
+          'The server\'s credentials file is read-only: edit it on the host',
+          'Il file delle credenziali del server è in sola lettura: '
+              'modificalo sull\'host',
+        ),
       );
 
   @override

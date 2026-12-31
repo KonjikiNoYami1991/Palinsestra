@@ -9,6 +9,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'outputs.dart';
 import 'recorder.dart';
@@ -34,7 +35,9 @@ final class RuleFilter {
 
   factory RuleFilter.fromJson(Object? j) {
     if (j is! Map<String, Object?> || j['text'] is! String) {
-      throw const FormatException('filtri: valore non valido');
+      throw FormatException(
+        tr('filters: invalid value', 'filtri: valore non valido'),
+      );
     }
     final text = (j['text']! as String).trim();
     final field = FilterField.values
@@ -43,7 +46,9 @@ final class RuleFilter {
     if (field == null ||
         ProgrammeQuery.fold(text).isEmpty ||
         text.length > 100) {
-      throw const FormatException('filtri: valore non valido');
+      throw FormatException(
+        tr('filters: invalid value', 'filtri: valore non valido'),
+      );
     }
     return RuleFilter(text, field);
   }
@@ -108,18 +113,25 @@ final class RecordRule {
       final v = j[key];
       return v == null || v is T
           ? v as T?
-          : throw FormatException('$key: valore non valido');
+          : throw FormatException(
+              tr('$key: invalid value', '$key: valore non valido'),
+            );
     }
 
     T named<T extends Enum>(String key, List<T> values, T standard) =>
         values.where((m) => m.name == (j[key] ?? standard.name)).firstOrNull ??
-        (throw FormatException('$key: non valido'));
+        (throw FormatException(tr('$key: not valid', '$key: non valido')));
 
     final text = (of<String>('text') ?? '').trim();
     final match = named('match', TitleMatch.values, TitleMatch.contains);
     final caseSensitive = of<bool>('caseSensitive') ?? false;
     if (text.isEmpty || text.length > 200) {
-      throw const FormatException('text: serve un titolo da cercare');
+      throw FormatException(
+        tr(
+          'text: a title to look for is needed',
+          'text: serve un titolo da cercare',
+        ),
+      );
     }
     if (match == TitleMatch.regex) {
       try {
@@ -128,17 +140,29 @@ final class RecordRule {
         throw FormatException('text: ${e.message}');
       }
     } else if (ProgrammeQuery(text).isEmpty) {
-      throw const FormatException('text: serve un titolo da cercare');
+      throw FormatException(
+        tr(
+          'text: a title to look for is needed',
+          'text: serve un titolo da cercare',
+        ),
+      );
     }
     final days = {...?of<List<Object?>>('days')};
     if (days.any((d) => d is! int || d < 1 || d > 7)) {
-      throw const FormatException('days: da 1 (lunedì) a 7 (domenica)');
+      throw FormatException(
+        tr(
+          'days: from 1 (Monday) to 7 (Sunday)',
+          'days: da 1 (lunedì) a 7 (domenica)',
+        ),
+      );
     }
     int? within(String key, int lo, int hi) {
       final m = of<int>(key);
       return m == null || (m >= lo && m <= hi)
           ? m
-          : throw FormatException('$key: tra $lo e $hi');
+          : throw FormatException(
+              tr('$key: between $lo and $hi', '$key: tra $lo e $hi'),
+            );
     }
 
     String? date(String key) {
@@ -147,13 +171,20 @@ final class RecordRule {
       return RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(d) &&
               DateTime.tryParse(d) != null
           ? d
-          : throw FormatException('$key: data non valida (AAAA-MM-GG)');
+          : throw FormatException(
+              tr(
+                '$key: invalid date (YYYY-MM-DD)',
+                '$key: data non valida (AAAA-MM-GG)',
+              ),
+            );
     }
 
     List<String> texts(String key, {int max = 200}) {
       final all = of<List<Object?>>(key) ?? const [];
       if (all.length > max || all.any((x) => x is! String || x.length > 300)) {
-        throw FormatException('$key: valore non valido');
+        throw FormatException(
+          tr('$key: invalid value', '$key: valore non valido'),
+        );
       }
       return all.cast<String>();
     }
@@ -163,11 +194,15 @@ final class RecordRule {
         groups.any(
           (g) => g is! List<Object?> || g.isEmpty || g.any((x) => x is! String),
         )) {
-      throw const FormatException('groups: valore non valido');
+      throw FormatException(
+        tr('groups: invalid value', 'groups: valore non valido'),
+      );
     }
     List<RuleFilter> filters(String key) {
       final all = of<List<Object?>>(key) ?? const [];
-      if (all.length > 20) throw FormatException('$key: al massimo 20');
+      if (all.length > 20) {
+        throw FormatException(tr('$key: at most 20', '$key: al massimo 20'));
+      }
       return all.map(RuleFilter.fromJson).toList();
     }
 
@@ -179,10 +214,12 @@ final class RecordRule {
         : texts('channelNames');
     final fileName = of<String>('fileName')?.trim() ?? '';
     if (fileName.length > 120) {
-      throw const FormatException('fileName: troppo lungo');
+      throw FormatException(tr('fileName: too long', 'fileName: troppo lungo'));
     }
     final label = of<String>('label')?.trim() ?? '';
-    if (label.length > 100) throw const FormatException('label: troppo lungo');
+    if (label.length > 100) {
+      throw FormatException(tr('label: too long', 'label: troppo lungo'));
+    }
     return RecordRule(
       id: id ?? of<String>('id') ?? newId(),
       text: text,
@@ -536,14 +573,22 @@ final class AutoRecorder {
   }) async {
     final list = data is Map<String, Object?> ? data['rules'] : data;
     if (list is! List<Object?> || list.length > 1000) {
-      throw const FormatException('Non è un elenco di regole di Palinsestra');
+      throw FormatException(
+        tr(
+          'This is not a list of Palinsestra rules',
+          'Non è un elenco di regole di Palinsestra',
+        ),
+      );
     }
     final all = [
       for (final r in list)
         r is Map<String, Object?>
             ? RecordRule.fromJson(r)
-            : throw const FormatException(
-                'Non è un elenco di regole di Palinsestra',
+            : throw FormatException(
+                tr(
+                  'This is not a list of Palinsestra rules',
+                  'Non è un elenco di regole di Palinsestra',
+                ),
               ),
     ].map(check ?? (r) => r).toList();
     for (final rule in all) {
@@ -657,7 +702,12 @@ final class AutoRecorder {
         await _apply();
       } while (_again && !_closed);
     } on Object catch (e) {
-      log('Registrazioni automatiche: giro non riuscito ($e)');
+      log(
+        tr(
+          'Automatic recordings: round failed ($e)',
+          'Registrazioni automatiche: giro non riuscito ($e)',
+        ),
+      );
     } finally {
       _running = null;
       done.complete();
@@ -689,8 +739,12 @@ final class AutoRecorder {
       if (blocked.isNotEmpty &&
           blocked.keys.join('\n') != blockedBy(rule.id).keys.join('\n')) {
         log(
-          'Registrazioni automatiche: "${rule.name}" non registra su '
-          '${blocked.keys.join(', ')} (${blocked.values.toSet().join('; ')})',
+          tr(
+            'Automatic recordings: “${rule.name}” does not record on ${blocked.keys.join(', ')} '
+                '(${blocked.values.toSet().join('; ')})',
+            'Registrazioni automatiche: "${rule.name}" non registra su '
+                '${blocked.keys.join(', ')} (${blocked.values.toSet().join('; ')})',
+          ),
         );
       }
       _blocked[rule.id] = blocked;
@@ -732,12 +786,21 @@ final class AutoRecorder {
         );
         _seen[key] = (recording: r.id, at: f.start);
         changed = true;
-        log('Registrazione automatica in programma: ${r.title}');
+        log(
+          tr(
+            'Automatic recording scheduled: ${r.title}',
+            'Registrazione automatica in programma: ${r.title}',
+          ),
+        );
       }
       if (skipped > 0 && skipped != _skipped[rule.id]) {
         log(
-          'Registrazioni automatiche: "${rule.name}" ne salta $skipped, '
-          'il fornitore non ha collegamenti liberi a quell\'ora',
+          tr(
+            'Automatic recordings: “${rule.name}” skips $skipped, the provider '
+                'has no free connections at that time',
+            'Registrazioni automatiche: "${rule.name}" ne salta $skipped, '
+                'il fornitore non ha collegamenti liberi a quell\'ora',
+          ),
         );
       }
       _skipped[rule.id] = skipped;
@@ -798,7 +861,12 @@ final class AutoRecorder {
     }
     if (used() >= limit.max) return false;
     for (final r in out) {
-      log('Registrazione automatica rimandata per priorità: ${r.title}');
+      log(
+        tr(
+          'Automatic recording postponed by priority: ${r.title}',
+          'Registrazione automatica rimandata per priorità: ${r.title}',
+        ),
+      );
       await recorder.remove(r);
       _seen.removeWhere((_, s) => s.recording == r.id);
     }
@@ -814,7 +882,12 @@ final class AutoRecorder {
       (r) => r.rule == rule.id && r.state == RecordingState.done,
     );
     for (final r in done.skip(rule.keep).toList()) {
-      log('Eliminata la registrazione più vecchia di "${rule.name}"');
+      log(
+        tr(
+          'Deleted the oldest recording of “${rule.name}”',
+          'Eliminata la registrazione più vecchia di "${rule.name}"',
+        ),
+      );
       await recorder.remove(r);
     }
   }
@@ -865,7 +938,12 @@ final class AutoRecorder {
     } on Object {
       // Damaged: it is set aside, without preventing the start.
       file.renameSync('${file.path}.rotto');
-      log('Regole di registrazione illeggibili, messe da parte');
+      log(
+        tr(
+          'Unreadable recording rules, set aside',
+          'Regole di registrazione illeggibili, messe da parte',
+        ),
+      );
     }
   }
 

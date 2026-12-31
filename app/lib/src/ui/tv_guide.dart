@@ -9,6 +9,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../key_bindings.dart';
 import '../library_controller.dart';
@@ -286,28 +287,52 @@ class _TvGuideState extends State<TvGuide> {
     unawaited(
       showTvMenu(
         context,
-        title: p?.title ?? c?.name ?? 'Guida',
+        title: p?.title ?? c?.name ?? tr('Guide', 'Guida'),
         entries: () => [
           if (p != null)
-            MenuCommand('Scheda, promemoria e registrazione', _sheet),
+            MenuCommand(
+              tr(
+                'Details, reminder and recording',
+                'Scheda, promemoria e registrazione',
+              ),
+              _sheet,
+            ),
           if (c != null)
-            MenuCommand('Guarda ${c.name}', () => widget.onWatch(c)),
-          MenuCommand('Adesso', _goNow),
-          MenuCommand('La sera, alle 21', _tonight),
-          MenuCommand('Giorno dopo', () => _day(1)),
-          MenuCommand('Giorno prima', () => _day(-1)),
-          MenuGroup('Gruppo', [
-            MenuCommand('Tutti i canali', () => lib.selectGroup(const [])),
+            MenuCommand(
+              tr('Watch ${c.name}', 'Guarda ${c.name}'),
+              () => widget.onWatch(c),
+            ),
+          MenuCommand(tr('Now', 'Adesso'), _goNow),
+          MenuCommand(
+            tr('In the evening, at 21:00', 'La sera, alle 21'),
+            _tonight,
+          ),
+          MenuCommand(tr('Next day', 'Giorno dopo'), () => _day(1)),
+          MenuCommand(tr('Previous day', 'Giorno prima'), () => _day(-1)),
+          MenuGroup(tr('Group', 'Gruppo'), [
+            MenuCommand(
+              tr('All channels', 'Tutti i canali'),
+              () => lib.selectGroup(const []),
+            ),
             for (final l in lib.favoriteLists)
               MenuCommand('★ ${l.name}', () => lib.selectFavorites(l.id)),
             for (final g in lib.topGroups) ...[
               if (g.unit != null)
-                MenuCommand('Tutti · ${g.name}', () => lib.selectEverything(g)),
+                MenuCommand(
+                  tr('All · ${g.name}', 'Tutti · ${g.name}'),
+                  () => lib.selectEverything(g),
+                ),
               MenuCommand(g.name, () => lib.selectGroup(g.path)),
             ],
           ]),
-          MenuCommand('Cerca una trasmissione…', widget.onSearch),
-          MenuCommand('Guide TV: aggiungi o togli…', widget.onGuides),
+          MenuCommand(
+            tr('Search a programme…', 'Cerca una trasmissione…'),
+            widget.onSearch,
+          ),
+          MenuCommand(
+            tr('TV guides: add or remove…', 'Guide TV: aggiungi o togli…'),
+            widget.onGuides,
+          ),
         ],
       ),
     );
@@ -342,8 +367,12 @@ class _TvGuideState extends State<TvGuide> {
                 const Divider(height: 1),
                 Expanded(child: _grid(context)),
                 Text(
-                  'OK  guarda o apri la scheda  ·  tieni premuto OK  opzioni, '
-                  'giorni e gruppi  ·  Indietro  chiudi',
+                  tr(
+                    'OK  watch or open the details  ·  hold OK  options, days and '
+                        'groups  ·  Back  close',
+                    'OK  guarda o apri la scheda  ·  tieni premuto OK  opzioni, '
+                        'giorni e gruppi  ·  Indietro  chiudi',
+                  ),
                   textAlign: TextAlign.center,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -373,8 +402,11 @@ class _TvGuideState extends State<TvGuide> {
                   Expanded(
                     child: Text(
                       _typed.isEmpty
-                          ? 'Guida · ${widget.title}'
-                          : 'Canale $_typed…',
+                          ? tr(
+                              'Guide · ${widget.title}',
+                              'Guida · ${widget.title}',
+                            )
+                          : tr('Channel $_typed…', 'Canale $_typed…'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: t.labelLarge,
@@ -385,9 +417,9 @@ class _TvGuideState extends State<TvGuide> {
               ),
               Text(
                 p == null
-                    ? 'Nessuna guida'
+                    ? tr('No guide', 'Nessuna guida')
                     : p.title.isEmpty
-                    ? '(senza titolo)'
+                    ? tr('(untitled)', '(senza titolo)')
                     : p.title,
                 key: const Key('tv-guide-title'),
                 maxLines: 1,
@@ -401,7 +433,10 @@ class _TvGuideState extends State<TvGuide> {
                     '${formatDay(p.start)}, ${formatSpan(p.start, p.stop)}',
                   ?p?.subTitles.firstOrNull?.value,
                   if (p == null)
-                    'Per aggiungerne una: OK tenuto premuto, poi «Guide TV»',
+                    tr(
+                      'To add one: hold OK, then “TV guides”',
+                      'Per aggiungerne una: OK tenuto premuto, poi «Guide TV»',
+                    ),
                 ].join('  ·  '),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -467,7 +502,9 @@ class _TvGuideState extends State<TvGuide> {
   }
 
   Widget _grid(BuildContext context) {
-    if (_channels.isEmpty) return const Center(child: Text('Nessun canale'));
+    if (_channels.isEmpty) {
+      return Center(child: Text(tr('No channels', 'Nessun canale')));
+    }
     return Listener(
       onPointerSignal: (e) {
         if (e is PointerScrollEvent) _move(e.scrollDelta.dy > 0 ? 3 : -3);
@@ -563,7 +600,11 @@ class _TvGuideState extends State<TvGuide> {
           ),
           DrmBadge(c.protection),
           if (widget.playback.channel?.key == c.key)
-            const Icon(Icons.play_arrow, size: 18, semanticLabel: 'In visione'),
+            Icon(
+              Icons.play_arrow,
+              size: 18,
+              semanticLabel: tr('Now watching', 'In visione'),
+            ),
         ],
       ),
     );
@@ -582,7 +623,9 @@ class _TvGuideState extends State<TvGuide> {
         color: i == _row ? scheme.primary : scheme.surfaceContainerLow,
         onTap: () => widget.onWatch(c),
         child: Text(
-          list == null ? 'Carico la guida…' : 'Nessuna guida',
+          list == null
+              ? tr('Loading the guide…', 'Carico la guida…')
+              : tr('No guide', 'Nessuna guida'),
           style: t.bodySmall?.copyWith(
             color: i == _row ? scheme.onPrimary : scheme.onSurfaceVariant,
           ),
@@ -605,7 +648,7 @@ class _TvGuideState extends State<TvGuide> {
             ? scheme.primaryContainer
             : scheme.surfaceContainerHigh,
         selected: selected,
-        hint: live ? 'In onda' : null,
+        hint: live ? tr('On air', 'In onda') : null,
         onTap: () {
           setState(() {
             _row = i;

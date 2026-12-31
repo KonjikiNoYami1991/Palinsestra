@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:xml/xml.dart' show XmlException;
 import 'package:xml/xml_events.dart';
+import 'package:storage_core/language.dart';
 
 /// Channel lists in JSON and XML, turned into M3U: from there on they are
 /// playlists like the others.
@@ -112,14 +113,22 @@ abstract final class ForeignList {
     if (out.count == 0) {
       throw FormatException(
         out.skipped > 0
-            ? 'contiene solo pagine web o link ad altre liste'
-            : 'nessun canale riconosciuto nel file ${json ? 'JSON' : 'XML'}',
+            ? tr(
+                'it contains only web pages or links to other lists',
+                'contiene solo pagine web o link ad altre liste',
+              )
+            : tr(
+                'no channel recognised in the ${json ? 'JSON' : 'XML'} file',
+                'nessun canale riconosciuto nel file ${json ? 'JSON' : 'XML'}',
+              ),
       );
     }
     return out.toString();
   }
 
-  static const _page = FormatException('ricevuta una pagina HTML');
+  static FormatException get _page => FormatException(
+    tr('an HTML page was received', 'ricevuta una pagina HTML'),
+  );
 
   // ---------------------------------------------------------------- JSON
 
@@ -134,7 +143,12 @@ abstract final class ForeignList {
           text.replaceAllMapped(_comma, (m) => m[0] == ',' ? '' : m[0]!),
         );
       } on FormatException {
-        throw const FormatException('il file JSON è rovinato o incompleto');
+        throw FormatException(
+          tr(
+            'the JSON file is damaged or incomplete',
+            'il file JSON è rovinato o incompleto',
+          ),
+        );
       }
     }
     if (root is Map && root['format'] == 'palinsestra-playlist') {
@@ -151,7 +165,12 @@ abstract final class ForeignList {
     _Writer out,
   ) {
     if (depth > _maxDepth) {
-      throw const FormatException('troppi livelli uno dentro l\'altro');
+      throw FormatException(
+        tr(
+          'too many levels one inside another',
+          'troppi livelli uno dentro l\'altro',
+        ),
+      );
     }
     if (node is List) {
       for (final e in node) {
@@ -332,19 +351,30 @@ abstract final class ForeignList {
                 case 'html':
                   throw _page;
                 case 'tv':
-                  throw const FormatException(
-                    'è una guida TV (XMLTV), non una lista di canali: '
-                    'aggiungila come guida',
+                  throw FormatException(
+                    tr(
+                      'this is a TV guide (XMLTV), not a list of channels: add it as a guide',
+                      'è una guida TV (XMLTV), non una lista di canali: '
+                          'aggiungila come guida',
+                    ),
                   );
                 case 'rss' || 'feed' || 'opml':
-                  throw const FormatException(
-                    'è un notiziario (RSS), non una lista di canali',
+                  throw FormatException(
+                    tr(
+                      'this is a news feed (RSS), not a list of channels',
+                      'è un notiziario (RSS), non una lista di canali',
+                    ),
                   );
               }
               xspf = name == 'playlist';
             }
             if (stack.length >= _maxDepth) {
-              throw const FormatException('troppi livelli uno dentro l\'altro');
+              throw FormatException(
+                tr(
+                  'too many levels one inside another',
+                  'troppi livelli uno dentro l\'altro',
+                ),
+              );
             }
             stack.add(
               _Element(name, {
@@ -399,7 +429,12 @@ abstract final class ForeignList {
     }
   }
 
-  static const _broken = FormatException('il file XML è rovinato o incompleto');
+  static FormatException get _broken => FormatException(
+    tr(
+      'the XML file is damaged or incomplete',
+      'il file XML è rovinato o incompleto',
+    ),
+  );
 }
 
 final class _Element {

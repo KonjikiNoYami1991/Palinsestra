@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'derived.dart';
 import 'duplicates.dart' show streamUrlKey;
@@ -70,7 +71,9 @@ extension DerivedBulk on DerivedState {
     bool regex = false,
     bool caseSensitive = false,
   }) {
-    if (find.isEmpty) throw ArgumentError('Scrivi cosa cercare');
+    if (find.isEmpty) {
+      throw ArgumentError(tr('Type what to look for', 'Scrivi cosa cercare'));
+    }
     final RegExp re;
     try {
       re = RegExp(
@@ -78,7 +81,12 @@ extension DerivedBulk on DerivedState {
         caseSensitive: caseSensitive,
       );
     } on FormatException catch (e) {
-      throw ArgumentError('Espressione non valida: ${e.message}');
+      throw ArgumentError(
+        tr(
+          'Invalid expression: ${e.message}',
+          'Espressione non valida: ${e.message}',
+        ),
+      );
     }
     final required = field == 'title' || field == 'url';
     return _editMany(indexes, (e) {
@@ -150,14 +158,15 @@ String _expand(String template, Match m) =>
 
 /// Kinds of problem found by the validator.
 enum IssueKind {
-  duplicate('Doppione'),
-  noGuide('tvg-id senza guida'),
-  badUrl('Indirizzo non valido'),
-  directiveOrder('#KODIPROP prima di #EXTINF'),
-  orphan('Riga orfana');
+  duplicate(('Duplicate', 'Doppione')),
+  noGuide(('tvg-id without a guide', 'tvg-id senza guida')),
+  badUrl(('Invalid address', 'Indirizzo non valido')),
+  directiveOrder(('#KODIPROP before #EXTINF', '#KODIPROP prima di #EXTINF')),
+  orphan(('Orphan line', 'Riga orfana'));
 
-  const IssueKind(this.label);
-  final String label;
+  const IssueKind(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// A problem: [index] is the entry (`null` for orphan lines).
@@ -211,7 +220,10 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
           EditorIssue(
             IssueKind.duplicate,
             i,
-            'stesso stream di «${entries[j].title}» (n. ${j + 1})',
+            tr(
+              'same stream as “${entries[j].title}” (no. ${j + 1})',
+              'stesso stream di «${entries[j].title}» (n. ${j + 1})',
+            ),
           ),
         );
       } else {
@@ -227,7 +239,10 @@ List<EditorIssue> validateDocument(M3uDocument doc, {Set<String>? guideIds}) {
         EditorIssue(
           IssueKind.directiveOrder,
           i,
-          'qui e in Kodi funziona, ma alcuni lettori le ignorano',
+          tr(
+            'it works here and in Kodi, but some players ignore them',
+            'qui e in Kodi funziona, ma alcuni lettori le ignorano',
+          ),
         ),
       );
     }

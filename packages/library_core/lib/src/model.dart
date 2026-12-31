@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'drm.dart';
 import 'marks.dart';
@@ -172,7 +173,9 @@ class ChannelVariant {
   late final bool geoBlocked = NameMarks.geoBlocked(title);
 
   /// [name], with what is worth knowing when choosing among variants.
-  String get label => geoBlocked ? '$name · bloccato per Paese' : name;
+  String get label => geoBlocked
+      ? tr('$name · blocked by country', '$name · bloccato per Paese')
+      : name;
 
   /// Protection declared in the playlist (`null` = clear channel).
   DrmInfo? get drm => drmOf(entry);
@@ -245,7 +248,7 @@ class ChannelNode {
   ];
 
   @override
-  String toString() => 'ChannelNode($name, ${variants.length} varianti)';
+  String toString() => 'ChannelNode($name, ${variants.length} variants)';
 }
 
 /// A group in the tree (the root has an empty name).

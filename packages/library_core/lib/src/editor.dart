@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'derived.dart';
 
@@ -111,10 +112,17 @@ extension DerivedEditing on DerivedState {
     final e = document.entries[index];
     for (final MapEntry(key: f, value: v) in changes.entries) {
       if (f == 'title' && (v == null || v.trim().isEmpty)) {
-        throw ArgumentError('Il nome non può essere vuoto');
+        throw ArgumentError(
+          tr('The name cannot be empty', 'Il nome non può essere vuoto'),
+        );
       }
       if (f == 'url' && (v == null || v.trim().isEmpty)) {
-        throw ArgumentError('L\'indirizzo non può essere vuoto');
+        throw ArgumentError(
+          tr(
+            'The address cannot be empty',
+            'L\'indirizzo non può essere vuoto',
+          ),
+        );
       }
       if (entryField(e, f) != v) setEntryField(e, f, v);
     }
@@ -138,7 +146,9 @@ extension DerivedEditing on DerivedState {
     int? at,
   }) {
     if (title.trim().isEmpty || url.trim().isEmpty) {
-      throw ArgumentError('Servono nome e indirizzo');
+      throw ArgumentError(
+        tr('Name and address are needed', 'Servono nome e indirizzo'),
+      );
     }
     final entry = M3uEntry.create(
       title: title.trim(),

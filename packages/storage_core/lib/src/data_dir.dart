@@ -3,6 +3,8 @@
 
 import 'dart:io';
 
+import 'package:storage_core/language.dart';
+
 /// Where Palinsestra keeps its data.
 ///
 /// Designed for containers and homelabs: every path can be moved with an environment
@@ -80,7 +82,10 @@ final class DataDir {
         // On mobile apps the path comes from the framework (path_provider):
         // it must be passed explicitly.
         throw UnsupportedError(
-          'Su $os la cartella dei dati va passata esplicitamente',
+          tr(
+            'On $os the data folder must be given explicitly',
+            'Su $os la cartella dei dati va passata esplicitamente',
+          ),
         );
       default:
         final xdg = env['XDG_DATA_HOME'];
@@ -105,9 +110,14 @@ final class DataDir {
         probe.deleteSync();
       } on FileSystemException catch (e) {
         throw FileSystemException(
-          'Cartella non scrivibile: $dir. Se è un volume o un bind mount '
-          'Docker, controlla che appartenga all\'utente del container '
-          '(PUID/PGID) o correggi i permessi sull\'host (chown).',
+          tr(
+            'Folder not writable: $dir. If it is a Docker volume or bind mount, '
+                'check that it belongs to the container\'s user (PUID/PGID) or '
+                'fix the permissions on the host (chown).',
+            'Cartella non scrivibile: $dir. Se è un volume o un bind mount '
+                'Docker, controlla che appartenga all\'utente del container '
+                '(PUID/PGID) o correggi i permessi sull\'host (chown).',
+          ),
           dir,
           e.osError,
         );
@@ -121,5 +131,5 @@ final class DataDir {
   }
 
   @override
-  String toString() => 'DataDir(dati: $root, db: $databases, cache: $cache)';
+  String toString() => 'DataDir(data: $root, db: $databases, cache: $cache)';
 }

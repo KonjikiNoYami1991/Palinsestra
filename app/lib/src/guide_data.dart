@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
+import 'package:storage_core/language.dart';
 
 /// Programmes for the grid guide, read by the databases' isolate in blocks of
 /// [blockSize] (aligned to the Unix epoch, hence equal in every time zone) and
@@ -111,7 +112,7 @@ class GuideData extends ChangeNotifier {
         _blocks[(key, block)] = value;
       }
     } on Object catch (e) {
-      debugPrint('Guida non disponibile: $e');
+      debugPrint(tr('Guide not available: $e', 'Guida non disponibile: $e'));
       // Block empty until the next guide update: retrying at every redraw would
       // cause an endless round of requests.
       if (gen == _generation) {

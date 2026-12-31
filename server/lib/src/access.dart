@@ -6,6 +6,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:storage_core/language.dart';
 
 /// What whoever presents a token can do.
 enum AccessLevel {
@@ -32,8 +33,11 @@ final class AccessTokens {
         utf8.encode(admin),
       ).convert(utf8.encode('palinsestra-player')).toString().substring(0, 40) {
     if (admin.length < minLength) {
-      throw const FormatException(
-        'Il token di amministrazione deve avere almeno $minLength caratteri',
+      throw FormatException(
+        tr(
+          'The administration token must have at least $minLength characters',
+          'Il token di amministrazione deve avere almeno $minLength caratteri',
+        ),
       );
     }
   }
@@ -100,7 +104,10 @@ void restrictToOwner(String path) {
   if (Platform.isWindows) return;
   final r = Process.runSync('chmod', ['600', path]);
   if (r.exitCode != 0) {
-    throw FileSystemException('Permessi non impostati', path);
+    throw FileSystemException(
+      tr('Permissions not set', 'Permessi non impostati'),
+      path,
+    );
   }
 }
 

@@ -7,6 +7,7 @@ import 'package:epg_core/epg_core.dart' show NowNext;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../detached.dart';
 import '../keep_awake.dart';
@@ -49,6 +50,9 @@ class DetachedApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    locale: Locale(language),
+    supportedLocales: const [Locale('it'), Locale('en')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
     themeMode: NativeWindow.themeFor(link.settings.themeMode),
@@ -309,53 +313,111 @@ class _DetachedPageState extends State<DetachedPage> {
       const MenuGroup('Palinsestra', macAppEntries),
       macEditMenu,
       MenuGroup('Canali', [
-        act(AppAction.channelUp, 'Canale successivo'),
-        act(AppAction.channelDown, 'Canale precedente'),
+        act(AppAction.channelUp, tr('Next channel', 'Canale successivo')),
+        act(AppAction.channelDown, tr('Previous channel', 'Canale precedente')),
         act(
           AppAction.variantNext,
-          'Variante successiva',
+          tr('Next variant', 'Variante successiva'),
           on: player.variantIndex != null,
         ),
         act(
           AppAction.lastChannel,
-          'Ultimo canale guardato',
+          tr('Last channel watched', 'Ultimo canale guardato'),
           on: player.previous != null,
         ),
-        MenuCommand('Lista dei canali', () => _setList(!_list), checked: _list),
+        MenuCommand(
+          tr('Channel list', 'Lista dei canali'),
+          () => _setList(!_list),
+          checked: _list,
+        ),
         line,
-        act(AppAction.detach, 'Riporta nella finestra principale'),
+        act(
+          AppAction.detach,
+          tr(
+            'Take back to the main window',
+            'Riporta nella finestra principale',
+          ),
+        ),
       ]),
-      MenuGroup('Riproduzione', [
+      MenuGroup(tr('Playback', 'Riproduzione'), [
         act(
           AppAction.playPause,
-          watching && !player.paused ? 'Pausa' : 'Riprendi',
+          watching && !player.paused
+              ? tr('Pause', 'Pausa')
+              : tr('Resume', 'Riprendi'),
           on: watching || player.previous != null,
         ),
-        act(AppAction.stop, 'Ferma il canale', on: watching),
+        act(
+          AppAction.stop,
+          tr('Stop the channel', 'Ferma il canale'),
+          on: watching,
+        ),
         line,
-        act(AppAction.rewind, 'Indietro di 10 secondi', on: watching),
-        act(AppAction.forward, 'Avanti di 10 secondi', on: watching),
-        act(AppAction.live, 'Torna in diretta', on: watching),
+        act(
+          AppAction.rewind,
+          tr('Back 10 seconds', 'Indietro di 10 secondi'),
+          on: watching,
+        ),
+        act(
+          AppAction.forward,
+          tr('Forward 10 seconds', 'Avanti di 10 secondi'),
+          on: watching,
+        ),
+        act(
+          AppAction.live,
+          tr('Back to live', 'Torna in diretta'),
+          on: watching,
+        ),
         line,
-        act(AppAction.mute, 'Muto', checked: player.muted),
-        act(AppAction.volumeUp, 'Alza il volume'),
-        act(AppAction.volumeDown, 'Abbassa il volume'),
-        act(AppAction.tracks, 'Audio, sottotitoli e immagine…', on: watching),
+        act(AppAction.mute, tr('Mute', 'Muto'), checked: player.muted),
+        act(AppAction.volumeUp, tr('Turn the volume up', 'Alza il volume')),
+        act(
+          AppAction.volumeDown,
+          tr('Turn the volume down', 'Abbassa il volume'),
+        ),
+        act(
+          AppAction.tracks,
+          tr('Audio, subtitles and picture…', 'Audio, sottotitoli e immagine…'),
+          on: watching,
+        ),
       ]),
-      MenuGroup('Vista', [
-        act(AppAction.info, 'Barra del canale', on: watching),
+      MenuGroup(tr('View', 'Vista'), [
+        act(
+          AppAction.info,
+          tr('Channel bar', 'Barra del canale'),
+          on: watching,
+        ),
         act(
           AppAction.stats,
-          'Info tecniche',
+          tr('Technical info', 'Info tecniche'),
           on: watching,
           checked: player.showStats.value,
         ),
-        MenuCommand('Mostra link…', watching ? _showLink : null),
-        act(AppAction.aspect, 'Adattamento successivo', on: watching),
-        act(AppAction.screenshot, 'Salva il fotogramma', on: watching),
+        MenuCommand(
+          tr('Show link…', 'Mostra link…'),
+          watching ? _showLink : null,
+        ),
+        act(
+          AppAction.aspect,
+          tr('Next fit', 'Adattamento successivo'),
+          on: watching,
+        ),
+        act(
+          AppAction.screenshot,
+          tr('Save the frame', 'Salva il fotogramma'),
+          on: watching,
+        ),
         line,
-        act(AppAction.fullscreen, 'Schermo intero', checked: _fullscreen),
-        act(AppAction.alwaysOnTop, 'Sempre in primo piano', checked: _onTop),
+        act(
+          AppAction.fullscreen,
+          tr('Full screen', 'Schermo intero'),
+          checked: _fullscreen,
+        ),
+        act(
+          AppAction.alwaysOnTop,
+          tr('Always on top', 'Sempre in primo piano'),
+          checked: _onTop,
+        ),
       ]),
       macWindowMenu,
     ];
@@ -369,10 +431,14 @@ class _DetachedPageState extends State<DetachedPage> {
     if (!mounted) return;
     if (locked) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'Il controllo parentale è attivo: il link si vede dalla finestra '
-            'principale, con il PIN.',
+            tr(
+              'Parental control is active: the link can be seen from the main '
+                  'window, with the PIN.',
+              'Il controllo parentale è attivo: il link si vede dalla finestra '
+                  'principale, con il PIN.',
+            ),
           ),
         ),
       );
@@ -416,22 +482,36 @@ class _DetachedPageState extends State<DetachedPage> {
       onLink: _showLink,
       menu: (at) => contextEntries(context, at, [
         for (final g in _menus())
-          if (const {'Canali', 'Riproduzione', 'Vista'}.contains(g.label)) ...[
+          if ({
+            'Canali',
+            tr('Playback', 'Riproduzione'),
+            tr('View', 'Vista'),
+          }.contains(g.label)) ...[
             const MenuLine(),
             if (g.label == 'Canali') ...g.entries else g,
           ],
       ]),
       extra: [
-        button('detached-link', 'Mostra link', Icons.link, _showLink),
+        button(
+          'detached-link',
+          tr('Show link', 'Mostra link'),
+          Icons.link,
+          _showLink,
+        ),
         button(
           'detached-list',
-          _list ? 'Chiudi la lista dei canali' : 'Lista dei canali',
+          _list
+              ? tr('Close the channel list', 'Chiudi la lista dei canali')
+              : tr('Channel list', 'Lista dei canali'),
           Icons.list,
           () => _setList(!_list),
         ),
         button(
           'detached-back',
-          'Riporta nella finestra principale (W)',
+          tr(
+            'Take back to the main window (W)',
+            'Riporta nella finestra principale (W)',
+          ),
           Icons.input,
           _giveBack,
         ),
@@ -457,26 +537,32 @@ class _DetachedPageState extends State<DetachedPage> {
               onSubmitted: (_) {
                 if (all.firstOrNull case final c?) player.play(c);
               },
-              decoration: const InputDecoration(
-                labelText: 'Cerca canale',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
+              decoration: InputDecoration(
+                labelText: tr('Search channel', 'Cerca canale'),
+                prefixIcon: const Icon(Icons.search),
+                border: const OutlineInputBorder(),
               ),
             ),
           ),
           Expanded(
             child: all.isEmpty
-                ? const Center(child: Text('Nessun canale'))
+                ? Center(child: Text(tr('No channels', 'Nessun canale')))
                 : ListView.builder(
                     itemCount: all.length,
                     itemBuilder: (context, i) => ContextArea(
                       longPress: true,
                       items: () => [
-                        contextItem('Guarda', () => player.play(all[i])),
+                        contextItem(
+                          tr('Watch', 'Guarda'),
+                          () => player.play(all[i]),
+                        ),
                         if (!all[i].isFlat)
                           for (final (n, v) in all[i].variants.indexed)
                             contextItem(
-                              'Guarda la variante ${n + 1}: ${v.label}',
+                              tr(
+                                'Watch variant ${n + 1}: ${v.label}',
+                                'Guarda la variante ${n + 1}: ${v.label}',
+                              ),
                               () => player.play(all[i], variant: v),
                             ),
                       ],

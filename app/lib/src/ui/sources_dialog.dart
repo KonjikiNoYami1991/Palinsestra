@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'import_dialog.dart';
@@ -90,7 +91,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     } on ServerLinkException catch (e) {
       error = e.message;
     } on Object {
-      error = 'Collegamento non riuscito';
+      error = tr('Connection failed', 'Collegamento non riuscito');
     }
     if (!mounted) return;
     setState(() {
@@ -122,7 +123,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
       // expired.
       if (e.message.contains('scaduto')) error = e.message;
     } on Object {
-      error = 'Collegamento non riuscito';
+      error = tr('Connection failed', 'Collegamento non riuscito');
     } finally {
       _collecting = false;
     }
@@ -155,7 +156,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     } on ServerLinkException catch (e) {
       error = e.message;
     } on Object {
-      error = 'Collegamento non riuscito';
+      error = tr('Connection failed', 'Collegamento non riuscito');
     }
     if (!mounted) return;
     if (error == null) return Navigator.of(context).pop();
@@ -171,7 +172,9 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     if (_pairing case final pairing?) {
       final code = pairing.code;
       return AlertDialog(
-        title: const Text('Scrivi questo codice sul server'),
+        title: Text(
+          tr('Type this code on the server', 'Scrivi questo codice sul server'),
+        ),
         scrollable: true,
         content: SizedBox(
           width: 480,
@@ -180,7 +183,10 @@ class _AddServerDialogState extends State<_AddServerDialog> {
             spacing: 12,
             children: [
               Semantics(
-                label: 'Codice ${code.split('').join(' ')}',
+                label: tr(
+                  'Code ${code.split('').join(' ')}',
+                  'Codice ${code.split('').join(' ')}',
+                ),
                 excludeSemantics: true,
                 child: Text(
                   '${code.substring(0, 3)} ${code.substring(3)}',
@@ -189,14 +195,22 @@ class _AddServerDialogState extends State<_AddServerDialog> {
                 ),
               ),
               Text(
-                'Dal telefono o dal computer apri la pagina del server, '
-                '${pairing.base.toString().replaceFirst(RegExp(r'/$'), '')}, '
-                'e scrivilo in «Collega una TV». Qui non devi fare altro: '
-                'appena lo scrivi, i canali arrivano da soli.',
+                tr(
+                  'From your phone or computer open the server\'s page, ${pairing.base.toString().replaceFirst(RegExp(r'/$'), '')}, '
+                      'and type it in “Link a TV”. There is nothing else to do here: '
+                      'as soon as you type it, the channels arrive by themselves.',
+                  'Dal telefono o dal computer apri la pagina del server, '
+                      '${pairing.base.toString().replaceFirst(RegExp(r'/$'), '')}, '
+                      'e scrivilo in «Collega una TV». Qui non devi fare altro: '
+                      'appena lo scrivi, i canali arrivano da soli.',
+                ),
                 textAlign: TextAlign.center,
               ),
               Text(
-                'Il codice vale dieci minuti.',
+                tr(
+                  'The code lasts ten minutes.',
+                  'Il codice vale dieci minuti.',
+                ),
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -206,13 +220,15 @@ class _AddServerDialogState extends State<_AddServerDialog> {
           TextButton(
             autofocus: true,
             onPressed: _stopPairing,
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
         ],
       );
     }
     return AlertDialog(
-      title: const Text('Collega un server Palinsestra'),
+      title: Text(
+        tr('Link a Palinsestra server', 'Collega un server Palinsestra'),
+      ),
       scrollable: true,
       content: SizedBox(
         width: 480,
@@ -227,9 +243,12 @@ class _AddServerDialogState extends State<_AddServerDialog> {
               autocorrect: false,
               keyboardType: TextInputType.url,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Indirizzo del server',
-                helperText: 'Per esempio 192.168.1.10',
+              decoration: InputDecoration(
+                labelText: tr('Server address', 'Indirizzo del server'),
+                helperText: tr(
+                  'For example 192.168.1.10',
+                  'Per esempio 192.168.1.10',
+                ),
               ),
             ),
             TextField(
@@ -237,16 +256,19 @@ class _AddServerDialogState extends State<_AddServerDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Token',
-                helperText: 'Non serve se colleghi con un codice',
+                helperText: tr(
+                  'Not needed if you link with a code',
+                  'Non serve se colleghi con un codice',
+                ),
               ),
               onSubmitted: (_) => _connect(),
             ),
             TextField(
               controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Nome (facoltativo)',
+              decoration: InputDecoration(
+                labelText: tr('Name (optional)', 'Nome (facoltativo)'),
               ),
               onSubmitted: (_) => _connect(),
             ),
@@ -259,12 +281,20 @@ class _AddServerDialogState extends State<_AddServerDialog> {
                 ),
               ),
             Text(
-              'Senza token: scrivi solo l\'indirizzo e scegli «Collega con un '
-              'codice». Compare un codice di sei cifre da scrivere nella '
-              'pagina del server, comodo se hai solo il telecomando.\n\n'
-              'Canali e guida arrivano dal server. Se usi il token di '
-              'amministrazione, qui resta solo quello per guardare: l\'altro '
-              'ti verrà chiesto quando registri dalla guida.',
+              tr(
+                'Without a token: type only the address and choose “Link with '
+                    'a code”. A six-digit code appears, to be typed in the server\'s '
+                    'page, handy if you only have the remote control.\n\nChannels '
+                    'and guide come from the server. If you use the administration '
+                    'token, only the one for watching stays here: the other will be '
+                    'asked for when you record from the guide.',
+                'Senza token: scrivi solo l\'indirizzo e scegli «Collega con un '
+                    'codice». Compare un codice di sei cifre da scrivere nella '
+                    'pagina del server, comodo se hai solo il telecomando.\n\n'
+                    'Canali e guida arrivano dal server. Se usi il token di '
+                    'amministrazione, qui resta solo quello per guardare: l\'altro '
+                    'ti verrà chiesto quando registri dalla guida.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -273,16 +303,18 @@ class _AddServerDialogState extends State<_AddServerDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         OutlinedButton(
           key: const Key('server-pair'),
           onPressed: _busy ? null : _pair,
-          child: const Text('Collega con un codice'),
+          child: Text(tr('Link with a code', 'Collega con un codice')),
         ),
         FilledButton(
           onPressed: _busy ? null : _connect,
-          child: Text(_busy ? 'Collegamento…' : 'Collega'),
+          child: Text(
+            _busy ? tr('Linking…', 'Collegamento…') : tr('Link', 'Collega'),
+          ),
         ),
       ],
     );
@@ -341,13 +373,20 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
       if (error == null) {
         lists = await widget.catalog.lists();
         if (lists.isEmpty) {
-          error = 'WorldLiveTV non offre liste in questo momento';
+          error = tr(
+            'WorldLiveTV offers no lists right now',
+            'WorldLiveTV non offre liste in questo momento',
+          );
         }
       }
     } on WltvException catch (e) {
       error = e.code == 'broadcaster_error' || e.code == 'timeout'
-          ? 'Il servizio di WorldLiveTV non risponde. Funziona solo '
-                'dall\'Italia: controlla la connessione e riprova'
+          ? tr(
+              'The WorldLiveTV service does not answer. It works only from Italy: '
+                  'check the connection and try again',
+              'Il servizio di WorldLiveTV non risponde. Funziona solo '
+                  'dall\'Italia: controlla la connessione e riprova',
+            )
           : e.message;
     }
     if (!mounted) return;
@@ -388,7 +427,9 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e is WltvException ? e.message : 'Aggiunta non riuscita';
+        _error = e is WltvException
+            ? e.message
+            : tr('Could not add it', 'Aggiunta non riuscita');
       });
       return;
     }
@@ -409,22 +450,30 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            const Text(
-              'Spunta le liste che vuoi; con la freccia scegli solo alcuni '
-              'gruppi di canali. Liste e canali sono di WorldLiveTV, un '
-              'progetto separato da Palinsestra, e funzionano dall\'Italia.',
+            Text(
+              tr(
+                'Tick the lists you want; with the arrow choose only some groups '
+                    'of channels. Lists and channels belong to WorldLiveTV, a project '
+                    'separate from Palinsestra, and work from Italy.',
+                'Spunta le liste che vuoi; con la freccia scegli solo alcuni '
+                    'gruppi di canali. Liste e canali sono di WorldLiveTV, un '
+                    'progetto separato da Palinsestra, e funzionano dall\'Italia.',
+              ),
             ),
             if (lists == null && _error == null)
-              const Padding(
-                padding: EdgeInsets.all(16),
+              Padding(
+                padding: const EdgeInsets.all(16),
                 child: Row(
                   spacing: 16,
                   children: [
-                    CircularProgressIndicator(),
+                    const CircularProgressIndicator(),
                     Expanded(
                       child: Text(
-                        'Chiedo l\'elenco a WorldLiveTV… la prima volta può '
-                        'volerci un minuto',
+                        tr(
+                          'Asking WorldLiveTV for the list… the first time it may take a minute',
+                          'Chiedo l\'elenco a WorldLiveTV… la prima volta può '
+                              'volerci un minuto',
+                        ),
                       ),
                     ),
                   ],
@@ -463,9 +512,18 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
                   ),
                   title: Text(list.name),
                   subtitle: Text(switch (_picks[list.id]) {
-                    null => '${list.groups.length} gruppi',
-                    final s when s.isEmpty => 'Tutti i gruppi',
-                    final s => '${s.length} gruppi su ${list.groups.length}',
+                    null => tr(
+                      '${list.groups.length} groups',
+                      '${list.groups.length} gruppi',
+                    ),
+                    final s when s.isEmpty => tr(
+                      'All groups',
+                      'Tutti i gruppi',
+                    ),
+                    final s => tr(
+                      '${s.length} groups of ${list.groups.length}',
+                      '${s.length} gruppi su ${list.groups.length}',
+                    ),
                   }),
                   children: [
                     for (final g in list.groups)
@@ -487,20 +545,20 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
       ),
       actions: [
         if (lists == null && _error != null)
-          TextButton(onPressed: _load, child: const Text('Riprova')),
+          TextButton(onPressed: _load, child: Text(tr('Try again', 'Riprova'))),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('worldlive-add'),
           onPressed: _busy || _picks.isEmpty ? null : _add,
           child: Text(
             _busy
-                ? 'Un attimo…'
+                ? tr('One moment…', 'Un attimo…')
                 : widget.sourceId == null
-                ? 'Aggiungi'
-                : 'Salva',
+                ? tr('Add', 'Aggiungi')
+                : tr('Save', 'Salva'),
           ),
         ),
       ],
@@ -511,42 +569,65 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
 enum _SourceType {
   worldLive(
     Icons.live_tv_outlined,
-    'WorldLiveTV',
-    'Canali gratuiti italiani e non solo: scegli le liste e i gruppi, senza '
-        'link da cercare. Progetto separato da Palinsestra, funziona dall\'Italia',
+    ('WorldLiveTV', 'WorldLiveTV'),
+    (
+      'Free channels from Italy and beyond: choose lists and groups, '
+          'with no links to look for. A project separate from Palinsestra, '
+          'it works from Italy',
+      'Canali gratuiti italiani e non solo: scegli le liste e i gruppi, senza '
+          'link da cercare. Progetto separato da Palinsestra, funziona dall\'Italia',
+    ),
   ),
   link(
     Icons.link,
-    'Link',
-    'Una lista M3U, JSON (W3U, JSPF) o XML (XSPF): il formato si riconosce da solo. Un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o '
-        'Nextcloud. Vale anche per le liste WorldLiveTV',
+    ('Link', 'Link'),
+    (
+      'An M3U, JSON (W3U, JSPF) or XML (XSPF) list: the format is recognised '
+          'by itself. A web address, also shared from Google Drive, Dropbox, '
+          'OneDrive or Nextcloud. WorldLiveTV lists are fine too',
+      'Una lista M3U, JSON (W3U, JSPF) o XML (XSPF): il formato si riconosce da solo. Un indirizzo web, anche condiviso da Google Drive, Dropbox, OneDrive o '
+          'Nextcloud. Vale anche per le liste WorldLiveTV',
+    ),
   ),
   xtream(
     Icons.vpn_key_outlined,
-    'Xtream Codes',
-    'Indirizzo del server, nome utente e password',
+    ('Xtream Codes', 'Xtream Codes'),
+    (
+      'Server address, user name and password',
+      'Indirizzo del server, nome utente e password',
+    ),
   ),
   file(
     Icons.insert_drive_file_outlined,
-    'File sul dispositivo',
-    'Una lista M3U, JSON (.w3u, .jspf) o XML (.xspf)',
+    ('File on the device', 'File sul dispositivo'),
+    (
+      'An M3U, JSON (.w3u, .jspf) or XML (.xspf) list',
+      'Una lista M3U, JSON (.w3u, .jspf) o XML (.xspf)',
+    ),
   ),
   network(
     Icons.folder_shared_outlined,
-    'FTP o WebDAV',
-    'Un file su un NAS o un server, con utente e password se servono',
+    ('FTP or WebDAV', 'FTP o WebDAV'),
+    (
+      'A file on a NAS or a server, with user and password if needed',
+      'Un file su un NAS o un server, con utente e password se servono',
+    ),
   ),
   server(
     Icons.dns_outlined,
-    'Server Palinsestra',
-    'Indirizzo del tuo server, poi un codice di sei cifre oppure il token',
+    ('Palinsestra server', 'Server Palinsestra'),
+    (
+      'The address of your server, then a six-digit code or the token',
+      'Indirizzo del tuo server, poi un codice di sei cifre oppure il token',
+    ),
   );
 
-  const _SourceType(this.icon, this.title, this.hint);
+  const _SourceType(this.icon, this._title, this._hint);
 
   final IconData icon;
-  final String title;
-  final String hint;
+  final (String, String) _title, _hint;
+  String get title => trPair(_title);
+  String get hint => trPair(_hint);
 }
 
 class _AddSourceDialog extends StatefulWidget {
@@ -668,10 +749,17 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       case _SourceType.xtream:
         final server = XtreamLogin.parse(text);
         if (server == null) {
-          throw const FormatException('Indirizzo del server non valido');
+          throw FormatException(
+            tr('Invalid server address', 'Indirizzo del server non valido'),
+          );
         }
         if (user.isEmpty || _password.text.isEmpty) {
-          throw const FormatException('Servono nome utente e password');
+          throw FormatException(
+            tr(
+              'User name and password are needed',
+              'Servono nome utente e password',
+            ),
+          );
         }
         return lib.addXtream(
           name: _name.text,
@@ -680,8 +768,11 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         );
       case _SourceType.link:
         if (!isRemoteUrl(directDownloadUrl(text))) {
-          throw const FormatException(
-            'Il link deve iniziare con http:// o https://',
+          throw FormatException(
+            tr(
+              'The link must start with http:// or https://',
+              'Il link deve iniziare con http:// o https://',
+            ),
           );
         }
       case _SourceType.network:
@@ -689,9 +780,12 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         if (uri == null ||
             uri.host.isEmpty ||
             !isRemoteUrl(directDownloadUrl(text))) {
-          throw const FormatException(
-            'L\'indirizzo deve iniziare con ftp://, ftps://, webdav:// o '
-            'webdavs://',
+          throw FormatException(
+            tr(
+              'The address must start with ftp://, ftps://, webdav:// or webdavs://',
+              'L\'indirizzo deve iniziare con ftp://, ftps://, webdav:// o '
+                  'webdavs://',
+            ),
           );
         }
         if (user.isNotEmpty) {
@@ -702,12 +796,15 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         }
       case _SourceType.file:
         if (!File(text).existsSync()) {
-          throw const FormatException(
-            'File non trovato: serve il percorso completo, senza virgolette',
+          throw FormatException(
+            tr(
+              'File not found: the full path is needed, without quotes',
+              'File non trovato: serve il percorso completo, senza virgolette',
+            ),
           );
         }
       case _SourceType.server || _SourceType.worldLive:
-        throw StateError('Ha la sua finestra');
+        throw StateError(tr('It has its own window', 'Ha la sua finestra'));
     }
     return lib.addSource(name: _name.text, location: location, choose: _choose);
   }
@@ -729,7 +826,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         _error = switch (e) {
           XtreamException(:final message) => message,
           FormatException(:final message) => message,
-          _ => 'Aggiunta non riuscita',
+          _ => tr('Could not add it', 'Aggiunta non riuscita'),
         };
       });
       return;
@@ -750,7 +847,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   Widget build(BuildContext context) {
     final type = _type;
     return AlertDialog(
-      title: Text(type == null ? 'Aggiungi playlist' : type.title),
+      title: Text(
+        type == null ? tr('Add playlist', 'Aggiungi playlist') : type.title,
+      ),
       scrollable: true,
       content: SizedBox(
         width: 480,
@@ -760,16 +859,18 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         if (type != null)
           TextButton(
             onPressed: _busy ? null : () => _pick(null),
-            child: const Text('Cambia tipo'),
+            child: Text(tr('Change type', 'Cambia tipo')),
           ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         if (type != null)
           FilledButton(
             onPressed: _busy ? null : _add,
-            child: Text(_busy ? 'Un attimo…' : 'Aggiungi'),
+            child: Text(
+              _busy ? tr('One moment…', 'Un attimo…') : tr('Add', 'Aggiungi'),
+            ),
           ),
       ],
     );
@@ -779,7 +880,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      const Text('Che tipo di lista hai?'),
+      Text(tr('What kind of list do you have?', 'Che tipo di lista hai?')),
       const SizedBox(height: 8),
       for (final t in _SourceType.values)
         if (t != _SourceType.worldLive || widget.library.worldLive != null)
@@ -799,7 +900,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   Widget _form(BuildContext context, _SourceType type) {
     final theme = Theme.of(context);
     final login = type == _SourceType.xtream || type == _SourceType.network;
-    final optional = type == _SourceType.network ? ' (facoltativo)' : '';
+    final optional = type == _SourceType.network
+        ? tr(' (optional)', ' (facoltativo)')
+        : '';
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -814,19 +917,30 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           textInputAction: login ? TextInputAction.next : null,
           decoration: InputDecoration(
             labelText: switch (type) {
-              _SourceType.link => 'Link della playlist',
-              _SourceType.file => 'Percorso del file',
-              _SourceType.network => 'Indirizzo del file',
-              _ => 'Indirizzo del server',
+              _SourceType.link => tr('Playlist link', 'Link della playlist'),
+              _SourceType.file => tr('Path of the file', 'Percorso del file'),
+              _SourceType.network => tr(
+                'Address of the file',
+                'Indirizzo del file',
+              ),
+              _ => tr('Server address', 'Indirizzo del server'),
             },
             helperText: switch (type) {
-              _SourceType.link => 'Per esempio https://esempio.it/lista.m3u',
+              _SourceType.link => tr(
+                'For example https://example.com/list.m3u',
+                'Per esempio https://esempio.it/lista.m3u',
+              ),
               _SourceType.file => null,
-              _SourceType.network =>
+              _SourceType.network => tr(
+                'For example ftp://nas/list.m3u or webdavs://nas/list.m3u',
                 'Per esempio ftp://nas/lista.m3u o webdavs://nas/lista.m3u',
-              _ =>
+              ),
+              _ => tr(
+                'For example http://tv.example.com:8080. If you have a full link, '
+                    'paste it here',
                 'Per esempio http://tv.esempio.it:8080. Se hai un link '
                     'completo, incollalo qui',
+              ),
             },
             helperMaxLines: 2,
             suffixIcon: type == _SourceType.file
@@ -855,7 +969,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: TextInputAction.next,
-            decoration: InputDecoration(labelText: 'Nome utente$optional'),
+            decoration: InputDecoration(
+              labelText: tr('User name$optional', 'Nome utente$optional'),
+            ),
           ),
           TextField(
             key: const Key('source-password'),
@@ -867,8 +983,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
               labelText: 'Password$optional',
               suffixIcon: IconButton(
                 tooltip: _hidden
-                    ? 'Mostra la password'
-                    : 'Nascondi la password',
+                    ? tr('Show the password', 'Mostra la password')
+                    : tr('Hide the password', 'Nascondi la password'),
                 icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
                 onPressed: () => setState(() => _hidden = !_hidden),
               ),
@@ -878,7 +994,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         ],
         TextField(
           controller: _name,
-          decoration: const InputDecoration(labelText: 'Nome (facoltativo)'),
+          decoration: InputDecoration(
+            labelText: tr('Name (optional)', 'Nome (facoltativo)'),
+          ),
           onSubmitted: (_) => _add(),
         ),
         CheckboxListTile(
@@ -886,7 +1004,12 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           controlAffinity: ListTileControlAffinity.leading,
           value: _choose,
           onChanged: (v) => setState(() => _choose = v ?? true),
-          title: const Text('Scegli gruppi e canali prima di importare'),
+          title: Text(
+            tr(
+              'Choose groups and channels before importing',
+              'Scegli gruppi e canali prima di importare',
+            ),
+          ),
         ),
         if (_error case final error?)
           Semantics(
@@ -899,10 +1022,16 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           ),
         if (type != _SourceType.file)
           Text(
-            '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '
-                      'TV, film e serie. ' : ''}'
-            'Utente, password e token vanno nel portachiavi del sistema: '
-            'con la playlist resta solo l\'indirizzo senza segreti.',
+            tr(
+              '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '
+                            'TV, film e serie. ' : ''}User, '
+                  'password and token go into the system keychain: only the address '
+                  'without secrets stays with the playlist.',
+              '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '
+                            'TV, film e serie. ' : ''}'
+                  'Utente, password e token vanno nel portachiavi del sistema: '
+                  'con la playlist resta solo l\'indirizzo senza segreti.',
+            ),
             style: theme.textTheme.bodySmall,
           ),
       ],
@@ -947,22 +1076,32 @@ class _LinkNotice extends StatelessWidget {
                 children: [
                   if (preview.secrets)
                     Text(
-                      'Nel link ci sono credenziali: vanno nel portachiavi e '
-                      'non si vedranno più.',
+                      tr(
+                        'There is a login in the link: it goes into the keychain and will '
+                            'no longer be shown.',
+                        'Nel link ci sono credenziali: vanno nel portachiavi e '
+                            'non si vedranno più.',
+                      ),
                       style: t.bodySmall?.copyWith(
                         color: scheme.onSecondaryContainer,
                       ),
                     ),
                   if (preview.shared)
                     Text(
-                      'Link di condivisione: la playlist si scaricherà '
-                      'direttamente.',
+                      tr(
+                        'Share link: the playlist will be downloaded directly.',
+                        'Link di condivisione: la playlist si scaricherà '
+                            'direttamente.',
+                      ),
                       style: t.bodySmall?.copyWith(
                         color: scheme.onSecondaryContainer,
                       ),
                     ),
                   Text(
-                    'Salvato come: ${preview.saved}',
+                    tr(
+                      'Saved as: ${preview.saved}',
+                      'Salvato come: ${preview.saved}',
+                    ),
                     style: t.bodySmall?.copyWith(
                       color: scheme.onSecondaryContainer,
                     ),
@@ -970,8 +1109,11 @@ class _LinkNotice extends StatelessWidget {
                   if (onXtream case final use?) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'È un accesso Xtream Codes: usandolo come tale arriva '
-                      'anche la guida TV.',
+                      tr(
+                        'This is an Xtream Codes login: used as such, the TV guide comes too.',
+                        'È un accesso Xtream Codes: usandolo come tale arriva '
+                            'anche la guida TV.',
+                      ),
                       style: t.bodySmall?.copyWith(
                         color: scheme.onSecondaryContainer,
                       ),
@@ -980,7 +1122,9 @@ class _LinkNotice extends StatelessWidget {
                     FilledButton(
                       key: const Key('use-xtream'),
                       onPressed: use,
-                      child: const Text('Usa come Xtream Codes'),
+                      child: Text(
+                        tr('Use as Xtream Codes', 'Usa come Xtream Codes'),
+                      ),
                     ),
                   ],
                 ],

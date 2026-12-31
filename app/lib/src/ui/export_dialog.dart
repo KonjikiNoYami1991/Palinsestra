@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../device_manager.dart' show DeviceException;
 import '../library_controller.dart';
@@ -40,7 +41,12 @@ Future<void> showExportDialog(
           seen: seen,
           credentials: credentials,
         ) ??
-        (throw const DeviceException('Questa playlist non è ancora caricata')),
+        (throw DeviceException(
+          tr(
+            'This playlist is not loaded yet',
+            'Questa playlist non è ancora caricata',
+          ),
+        )),
   ),
 );
 
@@ -65,7 +71,7 @@ Future<void> showListExport(
         'secrets': final int secrets,
       } =>
         (text: text, count: count, secrets: secrets),
-      _ => throw const DeviceException('Risposta non valida'),
+      _ => throw DeviceException(tr('Invalid response', 'Risposta non valida')),
     },
   ),
 );
@@ -100,20 +106,38 @@ class _ExportDialogState extends State<ExportDialog> {
   String? _error;
 
   /// Label and explanation of each format, for the menu.
-  static const _formats = {
-    M3uExportFormat.original: ('M3U', 'Con tutto ciò che c\'è nella playlist.'),
+  static Map<M3uExportFormat, (String, String)> get _formats => {
+    M3uExportFormat.original: (
+      'M3U',
+      tr(
+        'With everything there is in the playlist.',
+        'Con tutto ciò che c\'è nella playlist.',
+      ),
+    ),
     M3uExportFormat.standard: (
-      'M3U per i lettori più comuni',
-      'Gruppo sempre in group-title, User-Agent e Referer come #EXTVLCOPT.',
+      tr('M3U for the most common players', 'M3U per i lettori più comuni'),
+      tr(
+        'Group always in group-title, User-Agent and Referer as #EXTVLCOPT.',
+        'Gruppo sempre in group-title, User-Agent e Referer come #EXTVLCOPT.',
+      ),
     ),
     M3uExportFormat.kodi: (
-      'M3U per Kodi (IPTV Simple)',
-      'Gli header vanno in fondo all\'indirizzo dopo "|".',
+      tr('M3U for Kodi (IPTV Simple)', 'M3U per Kodi (IPTV Simple)'),
+      tr(
+        'The headers go at the end of the address after “|”.',
+        'Gli header vanno in fondo all\'indirizzo dopo "|".',
+      ),
     ),
-    M3uExportFormat.json: ('JSON', 'Per script e altri programmi.'),
+    M3uExportFormat.json: (
+      'JSON',
+      tr('For scripts and other programs.', 'Per script e altri programmi.'),
+    ),
     M3uExportFormat.csv: (
       'CSV',
-      'Per i fogli di calcolo: nome, gruppo, tvg-*, durata, indirizzo.',
+      tr(
+        'For spreadsheets: name, group, tvg-*, duration, address.',
+        'Per i fogli di calcolo: nome, gruppo, tvg-*, durata, indirizzo.',
+      ),
     ),
   };
 
@@ -130,7 +154,12 @@ class _ExportDialogState extends State<ExportDialog> {
     String? error;
     try {
       list = await widget.read(seen: seen, credentials: credentials);
-      if (list.count == 0) error = 'Non c\'è nessun canale da esportare';
+      if (list.count == 0) {
+        error = tr(
+          'There are no channels to export',
+          'Non c\'è nessun canale da esportare',
+        );
+      }
     } on DeviceException catch (e) {
       error = e.message;
     }
@@ -159,7 +188,9 @@ class _ExportDialogState extends State<ExportDialog> {
 
   Future<void> _copy() async {
     await Clipboard.setData(ClipboardData(text: _text()));
-    if (mounted) _say('Testo copiato negli appunti');
+    if (mounted) {
+      _say(tr('Text copied to the clipboard', 'Testo copiato negli appunti'));
+    }
   }
 
   Future<void> _save() async {
@@ -169,15 +200,18 @@ class _ExportDialogState extends State<ExportDialog> {
     try {
       if (await saveTextFile(widget.name, _format.extension, _text())
           case final where?) {
-        said = 'Salvata: $where';
+        said = tr('Saved: $where', 'Salvata: $where');
         done = true;
       }
     } on NoPlaceToSave {
-      said =
-          'Qui non c\'è un\'app per scegliere dove salvare. Apri «Gestisci '
-          'dal telefono o dal computer» e scarica il file da lì.';
+      said = tr(
+        'There is no app here to choose where to save. Open “Manage from '
+            'your phone or computer” and download the file from there.',
+        'Qui non c\'è un\'app per scegliere dove salvare. Apri «Gestisci '
+            'dal telefono o dal computer» e scarica il file da lì.',
+      );
     } on Object catch (e) {
-      said = 'Esportazione non riuscita: $e';
+      said = tr('Export failed: $e', 'Esportazione non riuscita: $e');
     }
     if (!mounted) return;
     setState(() => _busy = false);
@@ -194,27 +228,44 @@ class _ExportDialogState extends State<ExportDialog> {
   String get _about {
     if (_error case final error?) return error;
     final list = _list;
-    if (list == null) return 'Un attimo…';
-    final channels = list.count == 1 ? '1 voce' : '${list.count} voci';
+    if (list == null) return tr('One moment…', 'Un attimo…');
+    final channels = list.count == 1
+        ? tr('1 entry', '1 voce')
+        : tr('${list.count} entries', '${list.count} voci');
     if (list.secrets == 0) {
-      return '$channels. Negli indirizzi non ho trovato password.';
+      return tr(
+        '$channels. No passwords were found in the addresses.',
+        '$channels. Negli indirizzi non ho trovato password.',
+      );
     }
     final where = list.secrets == 1
-        ? 'In un indirizzo sembra'
-        : 'In ${list.secrets} indirizzi sembra';
+        ? tr('In one address there seems', 'In un indirizzo sembra')
+        : tr(
+            'In ${list.secrets} addresses there seems',
+            'In ${list.secrets} indirizzi sembra',
+          );
     return _credentials
-        ? '$channels. $where esserci un accesso, e il file lo contiene: tieni il '
-              'file per te, chi lo riceve può usare il tuo abbonamento.'
-        : '$channels. $where esserci un accesso (utente, password o token): al '
-              'suo posto metto "xxx". Il file si può dare ad altri, ma quei '
-              'canali non si aprono finché non lo si rimette.';
+        ? tr(
+            '$channels. $where to be a login, and the file contains it: keep '
+                'the file to yourself, whoever receives it can use your subscription.',
+            '$channels. $where esserci un accesso, e il file lo contiene: tieni il '
+                'file per te, chi lo riceve può usare il tuo abbonamento.',
+          )
+        : tr(
+            '$channels. $where to be a login (user, password or token): “xxx” '
+                'takes its place. The file can be given to others, but those channels '
+                'do not open until it is put back.',
+            '$channels. $where esserci un accesso (utente, password o token): al '
+                'suo posto metto "xxx". Il file si può dare ad altri, ma quei '
+                'canali non si aprono finché non lo si rimette.',
+          );
   }
 
   @override
   Widget build(BuildContext context) {
     final ready = _list != null && _error == null && !_busy;
     return AlertDialog(
-      title: Text('Esporta «${widget.name}»'),
+      title: Text(tr('Export “${widget.name}”', 'Esporta «${widget.name}»')),
       scrollable: true,
       content: SizedBox(
         width: 460,
@@ -230,10 +281,15 @@ class _ExportDialogState extends State<ExportDialog> {
               SwitchListTile(
                 key: const Key('export-credentials'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Includi le credenziali'),
-                subtitle: const Text(
-                  'Il file funziona subito anche altrove, ma contiene il tuo '
-                  'accesso.',
+                title: Text(
+                  tr('Include the credentials', 'Includi le credenziali'),
+                ),
+                subtitle: Text(
+                  tr(
+                    'The file works elsewhere right away too, but it contains your login.',
+                    'Il file funziona subito anche altrove, ma contiene il tuo '
+                        'accesso.',
+                  ),
                 ),
                 value: _credentials,
                 onChanged: _busy
@@ -244,10 +300,19 @@ class _ExportDialogState extends State<ExportDialog> {
               SwitchListTile(
                 key: const Key('export-seen'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Come la vedo in Palinsestra'),
-                subtitle: const Text(
-                  'Solo i canali visibili, con il tuo ordine, i tuoi gruppi e i '
-                  'tuoi numeri. Spento: tutta la playlist, com\'è scritta.',
+                title: Text(
+                  tr(
+                    'As I see it in Palinsestra',
+                    'Come la vedo in Palinsestra',
+                  ),
+                ),
+                subtitle: Text(
+                  tr(
+                    'Only the visible channels, with your order, your groups and your '
+                        'numbers. Off: the whole playlist, as it is written.',
+                    'Solo i canali visibili, con il tuo ordine, i tuoi gruppi e i '
+                        'tuoi numeri. Spento: tutta la playlist, com\'è scritta.',
+                  ),
                 ),
                 value: _seen,
                 onChanged: _busy ? null : (v) => _choose(() => _seen = v),
@@ -255,7 +320,7 @@ class _ExportDialogState extends State<ExportDialog> {
             const SizedBox(height: 16),
             DropdownMenu<M3uExportFormat>(
               key: const Key('export-format'),
-              label: const Text('Formato'),
+              label: Text(tr('Format', 'Formato')),
               expandedInsets: EdgeInsets.zero,
               initialSelection: _format,
               onSelected: (f) => setState(() => _format = f ?? _format),
@@ -274,17 +339,17 @@ class _ExportDialogState extends State<ExportDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
         TextButton(
           key: const Key('export-copy'),
           onPressed: ready ? _copy : null,
-          child: const Text('Copia il testo'),
+          child: Text(tr('Copy the text', 'Copia il testo')),
         ),
         FilledButton(
           key: const Key('export-save'),
           onPressed: ready ? _save : null,
-          child: const Text('Salva con nome…'),
+          child: Text(tr('Save as…', 'Salva con nome…')),
         ),
       ],
     );
@@ -302,7 +367,12 @@ Future<void> exportSomePlaylist(
       : await showDialog<PlaylistSource>(
           context: context,
           builder: (context) => SimpleDialog(
-            title: const Text('Quale playlist esporti?'),
+            title: Text(
+              tr(
+                'Which playlist do you want to export?',
+                'Quale playlist esporti?',
+              ),
+            ),
             children: [
               for (final (i, s) in sources.indexed)
                 ListTile(

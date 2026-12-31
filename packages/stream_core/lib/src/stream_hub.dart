@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'hls.dart';
 import 'outputs.dart';
@@ -163,7 +164,9 @@ final class StreamHub {
     ServedChannel channel, {
     required String query,
   }) async {
-    if (_closed) throw const StreamUnavailable('Server in chiusura');
+    if (_closed) {
+      throw StreamUnavailable(tr('Server closing', 'Server in chiusura'));
+    }
     // One opening at a time per channel: the second client finds the stream
     // already there instead of opening another connection.
     _Client? joined;
@@ -339,9 +342,16 @@ final class StreamHub {
     throw last ??
         StreamUnavailable(
           resolver == null && isWltvUrl(channel.node.primary.entry.streamUrl)
-              ? 'Sul server manca il componente WorldLiveTV: si aggiunge '
-                    'rilanciando la sua installazione con --worldlivetv'
-              : 'Il server non può aprire questo canale',
+              ? tr(
+                  'The server lacks the WorldLiveTV component: add it by running '
+                      'its installation again with --worldlivetv',
+                  'Sul server manca il componente WorldLiveTV: si aggiunge '
+                      'rilanciando la sua installazione con --worldlivetv',
+                )
+              : tr(
+                  'The server cannot open this channel',
+                  'Il server non può aprire questo canale',
+                ),
         );
   }
 
@@ -356,11 +366,16 @@ final class StreamHub {
       try {
         final r = await resolver!.resolve(url);
         if (r.drm != null) {
-          throw const StreamUnavailable('Canale protetto da DRM');
+          throw StreamUnavailable(
+            tr('Channel protected by DRM', 'Canale protetto da DRM'),
+          );
         }
         if (OfficialVideo.of(r.url) case final o?) {
           throw StreamUnavailable(
-            'Questo canale si guarda solo col lettore di ${o.service.label}',
+            tr(
+              'This channel can be watched only with the ${o.service.label} player',
+              'Questo canale si guarda solo col lettore di ${o.service.label}',
+            ),
             official: o,
           );
         }
@@ -372,7 +387,9 @@ final class StreamHub {
     }
     final uri = Uri.tryParse(url);
     if (uri == null || !ServedChannel.isHttp(url) || uri.host.isEmpty) {
-      throw const StreamUnavailable('Indirizzo del canale non valido');
+      throw StreamUnavailable(
+        tr('Invalid channel address', 'Indirizzo del canale non valido'),
+      );
     }
     return _open(uri, headers, v, range: range);
   }
@@ -397,7 +414,7 @@ final class StreamHub {
       final r = req = await _client.getUrl(uri);
       if (expired) {
         r.abort();
-        throw const StreamUnavailable('Tempo scaduto');
+        throw StreamUnavailable(tr('Time expired', 'Tempo scaduto'));
       }
       r.headers.set(
         HttpHeaders.userAgentHeader,
@@ -410,12 +427,20 @@ final class StreamHub {
       final u = up = _Upstream(res, uri, headers, variant);
       if (res.statusCode < 200 || res.statusCode >= 300) {
         throw StreamUnavailable(
-          'La sorgente risponde con il codice ${res.statusCode}',
+          tr(
+            'The source answers with code ${res.statusCode}',
+            'La sorgente risponde con il codice ${res.statusCode}',
+          ),
         );
       }
       await u.peek();
       if (u.kind == _Kind.page || (u.isEmpty && !isPart)) {
-        throw const StreamUnavailable('La sorgente non manda uno stream');
+        throw StreamUnavailable(
+          tr(
+            'The source does not send a stream',
+            'La sorgente non manda uno stream',
+          ),
+        );
       }
       return u;
     }
@@ -429,8 +454,11 @@ final class StreamHub {
       if (e is StreamUnavailable) rethrow;
       throw StreamUnavailable(
         e is TimeoutException
-            ? 'La sorgente non risponde in tempo'
-            : 'Sorgente non raggiungibile',
+            ? tr(
+                'The source does not answer in time',
+                'La sorgente non risponde in tempo',
+              )
+            : tr('Source unreachable', 'Sorgente non raggiungibile'),
       );
     }
   }
@@ -483,8 +511,11 @@ final class StreamHub {
     await up.cancel();
     final own = up.headers.keys.any((k) => k.toLowerCase() != 'user-agent');
     if (own) {
-      throw const StreamUnavailable(
-        'Stream DASH con intestazioni proprie: non ancora inoltrabile',
+      throw StreamUnavailable(
+        tr(
+          'DASH stream with its own headers: cannot be relayed yet',
+          'Stream DASH con intestazioni proprie: non ancora inoltrabile',
+        ),
       );
     }
     req.response
@@ -693,18 +724,24 @@ final class _Upstream {
       await for (final c in chunks().timeout(stall)) {
         out.add(c);
         if (max != null && out.length > max) {
-          throw const StreamUnavailable('Playlist HLS troppo grande');
+          throw StreamUnavailable(
+            tr('HLS playlist too large', 'Playlist HLS troppo grande'),
+          );
         }
       }
     } on StreamUnavailable {
       rethrow;
     } on Object {
-      throw const StreamUnavailable('La sorgente si è interrotta');
+      throw StreamUnavailable(
+        tr('The source was interrupted', 'La sorgente si è interrotta'),
+      );
     } finally {
       await cancel();
     }
     if (length >= 0 && out.length != length) {
-      throw const StreamUnavailable('La sorgente si è interrotta');
+      throw StreamUnavailable(
+        tr('The source was interrupted', 'La sorgente si è interrotta'),
+      );
     }
     return out.takeBytes();
   }

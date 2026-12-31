@@ -8,6 +8,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'free_space.dart';
 import 'recording_health.dart';
@@ -162,7 +163,7 @@ final class Recorder {
     this.after = Duration.zero,
     this.checkEvery = const Duration(seconds: 5),
     this.free = freeSpace,
-    this.offMessage = 'Il server era spento',
+    this._offMessage,
     this.onChange,
     String? directory,
   }) : directory = directory ?? defaultDirectory;
@@ -183,7 +184,7 @@ final class Recorder {
   titleFor;
 
   /// Title when the guide knows nothing.
-  static const untitled = 'Registrazione';
+  static String get untitled => tr('Recording', 'Registrazione');
   final Duration retryAfter;
   final Duration stall;
 
@@ -206,13 +207,20 @@ final class Recorder {
   final void Function()? onChange;
 
   /// What to write if the program was closed at the right time.
-  final String offMessage;
+  final String? _offMessage;
+  String get offMessage =>
+      _offMessage ?? tr('The server was off', 'Il server era spento');
 
-  static const lowSpace = 'Spazio su disco insufficiente';
-  static const stoppedForSpace =
-      'Fermata prima della fine: il disco era quasi pieno';
-  static const unknownSpace =
-      'Spazio libero sconosciuto: per sicurezza non si registra';
+  static String get lowSpace =>
+      tr('Not enough disk space', 'Spazio su disco insufficiente');
+  static String get stoppedForSpace => tr(
+    'Stopped before the end: the disk was almost full',
+    'Fermata prima della fine: il disco era quasi pieno',
+  );
+  static String get unknownSpace => tr(
+    'Free space unknown: to be safe nothing is recorded',
+    'Spazio libero sconosciuto: per sicurezza non si registra',
+  );
 
   /// Why recording is not possible now (`null` = it is). If the space cannot be
   /// read the answer is no: better than filling the disk.
@@ -424,7 +432,12 @@ final class Recorder {
         // It retries until the end time: space may be freed in the meantime.
         if (r.error != problem) {
           r.error = problem;
-          log('Registrazione in attesa: $problem');
+          log(
+            tr(
+              'Recording waiting: $problem',
+              'Registrazione in attesa: $problem',
+            ),
+          );
           _save();
         }
         continue;
@@ -432,7 +445,12 @@ final class Recorder {
       if (r.state == RecordingState.scheduled) r.error = null;
       r.state = RecordingState.recording;
       final job = _running[r.id] = _Job(this, r);
-      log('Registrazione iniziata: ${r.title}');
+      log(
+        tr(
+          'Recording started: ${r.title}',
+          'Registrazione iniziata: ${r.title}',
+        ),
+      );
       unawaited(
         job.run().whenComplete(() {
           _running.remove(r.id);
@@ -449,7 +467,12 @@ final class Recorder {
   void _finish(Recording r) {
     r.state = sizeOf(r) > 0 ? RecordingState.done : RecordingState.failed;
     _save();
-    log('Registrazione ${r.state.name}: ${r.title}');
+    log(
+      tr(
+        'Recording ${r.state.name}: ${r.title}',
+        'Registrazione ${r.state.name}: ${r.title}',
+      ),
+    );
   }
 }
 
@@ -550,12 +573,17 @@ final class _Job {
         fatal = true;
         break;
       } on FileSystemException {
-        r.error = 'Disco pieno o cartella non scrivibile';
+        r.error = tr(
+          'Disk full or folder not writable',
+          'Disco pieno o cartella non scrivibile',
+        );
         fatal = true;
         break;
       } on Object catch (e) {
         if (_end.isCompleted) break;
-        r.error = e is _Retry ? e.message : 'Stream interrotto';
+        r.error = e is _Retry
+            ? e.message
+            : tr('Stream interrupted', 'Stream interrotto');
       }
       _broken = true;
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
@@ -600,7 +628,7 @@ final class _Job {
     final res = await req.close().timeout(owner.stall);
     if (res.statusCode == HttpStatus.ok) return res;
     final body = await utf8.decodeStream(res).timeout(owner.stall);
-    var message = 'Stream non disponibile';
+    var message = tr('Stream not available', 'Stream non disponibile');
     try {
       message = (jsonDecode(body) as Map)['message'] as String? ?? message;
     } on Object {
@@ -616,7 +644,12 @@ final class _Job {
       return _hls(url, await utf8.decodeStream(res).timeout(owner.stall));
     }
     if (res.contentLength >= 0) {
-      throw const _Fatal('Film e file non si registrano: sono già completi');
+      throw _Fatal(
+        tr(
+          'Films and files are not recorded: they are already complete',
+          'Film e file non si registrano: sono già completi',
+        ),
+      );
     }
     _continuity.reset();
     _steady = true;
@@ -665,7 +698,10 @@ final class _Job {
           rethrow;
         } on Object {
           if (_end.isCompleted) return;
-          r.error = 'Manca qualche secondo: un segmento non è arrivato';
+          r.error = tr(
+            'A few seconds are missing: a segment did not arrive',
+            'Manca qualche secondo: un segmento non è arrivato',
+          );
           _missing(p.target);
         }
         _lastSegment = p.first + i;
@@ -685,8 +721,11 @@ final class _Job {
     if (!r.paused) r.health.hole(DateTime.now(), Duration(seconds: seconds));
   }
 
-  static const _noAudio = _Fatal(
-    'Audio e video separati: questo canale non si può ancora registrare',
+  static _Fatal get _noAudio => _Fatal(
+    tr(
+      'Separate audio and video: this channel cannot be recorded yet',
+      'Audio e video separati: questo canale non si può ancora registrare',
+    ),
   );
 
   Future<String> _text(Uri u) async =>
@@ -770,7 +809,10 @@ final class MediaPlaylist {
       } else if (l.startsWith('#EXT-X-BYTERANGE:')) {
         unsupported = _ranges;
       } else if (l.startsWith('#EXT-X-KEY:') && !l.contains('METHOD=NONE')) {
-        unsupported = 'Stream cifrato: non si può registrare';
+        unsupported = tr(
+          'Encrypted stream: it cannot be recorded',
+          'Stream cifrato: non si può registrare',
+        );
       }
     }
     return MediaPlaylist(
@@ -782,7 +824,10 @@ final class MediaPlaylist {
     );
   }
 
-  static const _ranges = 'Formato HLS a intervalli di byte non supportato';
+  static String get _ranges => tr(
+    'HLS format with byte ranges not supported',
+    'Formato HLS a intervalli di byte non supportato',
+  );
 
   /// Number of the first segment.
   final int first;

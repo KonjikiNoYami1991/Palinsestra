@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 import '../playback.dart';
@@ -55,7 +56,7 @@ Future<void> takeScreenshot(
   try {
     final bytes = await playback.engine.screenshot();
     if (bytes == null || bytes.isEmpty) {
-      text = 'Nessun fotogramma da salvare';
+      text = tr('No frame to save', 'Nessun fotogramma da salvare');
     } else {
       final file = createFreeFile(
         (await folder()).path,
@@ -63,10 +64,16 @@ Future<void> takeScreenshot(
         'png',
       );
       await file.writeAsBytes(bytes, flush: true);
-      text = 'Immagine salvata in ${file.path}';
+      text = tr(
+        'Picture saved in ${file.path}',
+        'Immagine salvata in ${file.path}',
+      );
     }
   } on Object {
-    text = 'Immagine non salvata: cartella non scrivibile?';
+    text = tr(
+      'Picture not saved: is the folder writable?',
+      'Immagine non salvata: cartella non scrivibile?',
+    );
   }
   messenger
     ?..hideCurrentSnackBar()

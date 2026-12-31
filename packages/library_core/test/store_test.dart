@@ -187,10 +187,12 @@ void main() {
 
     test('a favourite survives the update of the playlist', () {
       final list = store.createFavoriteList('Tutti');
-      var lib = LibraryBuilder().build([playlist(ch('Rai 1', id: 'Rai1.it'))]);
+      var lib = const LibraryBuilder().build([
+        playlist(ch('Rai 1', id: 'Rai1.it')),
+      ]);
       store.addFavorite(list, lib.allChannels.single.key);
       // New version: different title, URL and position, same tvg-id.
-      lib = LibraryBuilder().build([
+      lib = const LibraryBuilder().build([
         playlist(ch('Canale 5') + ch('RAI 1 FHD', id: 'rai1.it')),
       ]);
       expect(
@@ -222,10 +224,10 @@ void main() {
     });
 
     test('the group key does not depend on case and separators', () {
-      final a = LibraryBuilder().build([
+      final a = const LibraryBuilder().build([
         playlist(ch('X', group: 'Italia | Sport')),
       ]);
-      final b = LibraryBuilder().build([
+      final b = const LibraryBuilder().build([
         playlist(ch('X', group: 'ITALIA/sport')),
       ]);
       expect(

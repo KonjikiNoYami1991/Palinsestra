@@ -8,6 +8,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'json_file.dart';
 import 'users.dart';
@@ -32,7 +33,10 @@ final class Films {
 
   /// Whoever wants to hide a category finds it among the groups with these
   /// names.
-  static const groupOf = {MediaKind.movie: 'Film', MediaKind.series: 'Serie'};
+  static Map<MediaKind, String> get groupOf => {
+    MediaKind.movie: tr('Films', 'Film'),
+    MediaKind.series: tr('Series', 'Serie'),
+  };
 
   late final Map<String, int> _slotOf = {
     if (readJsonFile(_file, _log) case final Map<String, Object?> m)
@@ -101,12 +105,27 @@ final class Films {
           continue;
         }
         await _backend.run(_refresh(s));
-        _log('Film e serie aggiornati: ${s.name}');
+        _log(
+          tr(
+            'Films and series updated: ${s.name}',
+            'Film e serie aggiornati: ${s.name}',
+          ),
+        );
       } on XtreamException catch (e) {
-        _log('Film e serie di ${s.name}: ${e.message}');
+        _log(
+          tr(
+            'Films and series of ${s.name}: ${e.message}',
+            'Film e serie di ${s.name}: ${e.message}',
+          ),
+        );
       } on Object catch (e) {
         if (!_closed) {
-          _log('Film e serie di ${s.name}: errore ${e.runtimeType}');
+          _log(
+            tr(
+              'Films and series of ${s.name}: error ${e.runtimeType}',
+              'Film e serie di ${s.name}: errore ${e.runtimeType}',
+            ),
+          );
         }
       }
     }
@@ -381,7 +400,7 @@ final class Films {
   ) async {
     final PlaylistSource source;
     final int inner;
-    var name = 'Episodio';
+    var name = tr('Episode', 'Episodio');
     if (kind == MediaKind.movie) {
       final found = await _find(user, kind, id);
       if (found == null) return null;

@@ -7,6 +7,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart' show redactUrl;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
@@ -72,7 +73,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
       error = await action();
       await _load();
     } on Object {
-      error = 'Operazione non riuscita';
+      error = tr('Operation failed', 'Operazione non riuscita');
     }
     if (!mounted) return;
     setState(() {
@@ -103,17 +104,23 @@ class _GuidesDialogState extends State<_GuidesDialog> {
     if (!AppServices.isPlaylistGuide(g.name)) return g.name;
     final id = g.name.split(':')[1];
     final source = lib.sources.where((s) => s.id == id).firstOrNull;
-    return 'Dalla playlist ${source?.name ?? ''}'.trim();
+    return tr(
+      'From the playlist ${source?.name ?? ''}',
+      'Dalla playlist ${source?.name ?? ''}',
+    ).trim();
   }
 
   Widget _row(BuildContext context, EpgSource g) {
     final scheme = Theme.of(context).colorScheme;
     final title = _titleOf(g);
     final state = g.error != null
-        ? 'Errore: ${g.error}'
+        ? tr('Error: ${g.error}', 'Errore: ${g.error}')
         : g.importedAt == null
-        ? 'In arrivo…'
-        : 'Aggiornata il ${formatWhen(g.importedAt)}';
+        ? tr('On its way…', 'In arrivo…')
+        : tr(
+            'Updated on ${formatWhen(g.importedAt)}',
+            'Aggiornata il ${formatWhen(g.importedAt)}',
+          );
     final location = g.feed!.kind == EpgFeedKind.url
         ? redactUrl(g.feed!.location)
         : g.feed!.location;
@@ -133,7 +140,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
       trailing: AppServices.isPlaylistGuide(g.name)
           ? null
           : IconButton(
-              tooltip: 'Elimina la guida $title',
+              tooltip: tr('Delete the guide $title', 'Elimina la guida $title'),
               onPressed: _busy ? null : () => _remove(g.name),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -145,7 +152,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
     final theme = Theme.of(context);
     final guides = _guides;
     return AlertDialog(
-      title: const Text('Guide TV'),
+      title: Text(tr('TV guides', 'Guide TV')),
       scrollable: true,
       content: SizedBox(
         width: 520,
@@ -157,19 +164,28 @@ class _GuidesDialogState extends State<_GuidesDialog> {
             if (guides == null)
               const LinearProgressIndicator()
             else if (guides.isEmpty)
-              const Text('Nessuna guida, per ora.')
+              Text(tr('No guides, for now.', 'Nessuna guida, per ora.'))
             else
               for (final g in guides) _row(context, g),
             const Divider(height: 8),
-            Text('Aggiungi una guida', style: theme.textTheme.titleSmall),
+            Text(
+              tr('Add a guide', 'Aggiungi una guida'),
+              style: theme.textTheme.titleSmall,
+            ),
             TextField(
               controller: _location,
               autocorrect: false,
               decoration: InputDecoration(
-                labelText: 'Link (http, ftp, WebDAV) o percorso del file XMLTV',
-                helperText: 'Vanno bene i file .xml e .xml.gz',
+                labelText: tr(
+                  'Link (http, ftp, WebDAV) or path of the XMLTV file',
+                  'Link (http, ftp, WebDAV) o percorso del file XMLTV',
+                ),
+                helperText: tr(
+                  '.xml and .xml.gz files are fine',
+                  'Vanno bene i file .xml e .xml.gz',
+                ),
                 suffixIcon: BrowseButton(
-                  label: 'Guida XMLTV',
+                  label: tr('XMLTV guide', 'Guida XMLTV'),
                   extensions: const ['xml', 'gz'],
                   onPicked: (path) => _location.text = path,
                 ),
@@ -178,8 +194,8 @@ class _GuidesDialogState extends State<_GuidesDialog> {
             ),
             TextField(
               controller: _name,
-              decoration: const InputDecoration(
-                labelText: 'Nome (facoltativo)',
+              decoration: InputDecoration(
+                labelText: tr('Name (optional)', 'Nome (facoltativo)'),
               ),
               onSubmitted: (_) => _add(),
             ),
@@ -192,8 +208,12 @@ class _GuidesDialogState extends State<_GuidesDialog> {
                 ),
               ),
             Text(
-              'Se un canale è in più guide vale la prima dell\'elenco. Utente, '
-              'password e token nel link vanno nel portachiavi del sistema.',
+              tr(
+                'If a channel is in several guides the first in the list applies. '
+                    'User, password and token in the link go into the system keychain.',
+                'Se un canale è in più guide vale la prima dell\'elenco. Utente, '
+                    'password e token nel link vanno nel portachiavi del sistema.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -202,11 +222,11 @@ class _GuidesDialogState extends State<_GuidesDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
         FilledButton(
           onPressed: _busy ? null : _add,
-          child: const Text('Aggiungi'),
+          child: Text(tr('Add', 'Aggiungi')),
         ),
       ],
     );

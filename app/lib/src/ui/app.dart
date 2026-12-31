@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../app_tools.dart';
 import '../detached.dart';
@@ -104,6 +105,9 @@ class PalinsestraApp extends StatelessWidget {
   );
 
   Widget _app() => MaterialApp(
+    locale: Locale(language),
+    supportedLocales: const [Locale('it'), Locale('en')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
     title: 'Palinsestra',
     debugShowCheckedModeBanner: false,
     themeMode: NativeWindow.themeFor(settings.themeMode),

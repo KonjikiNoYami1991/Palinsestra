@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/language.dart';
 
 import '../logo_cache.dart';
 import '../media_library.dart';
@@ -267,12 +268,12 @@ class _MediaPageState extends State<MediaPage> {
           final wide = MediaQuery.sizeOf(context).width >= 900;
           return Scaffold(
             appBar: AppBar(
-              title: const Text('Film e serie'),
+              title: Text(tr('Films and series', 'Film e serie')),
               actions: [
                 if (s != null)
                   IconButton(
                     key: const Key('media-refresh'),
-                    tooltip: 'Aggiorna il catalogo',
+                    tooltip: tr('Update the catalogue', 'Aggiorna il catalogo'),
                     onPressed: _media.loading(s.id)
                         ? null
                         : () => _update(force: true),
@@ -287,9 +288,12 @@ class _MediaPageState extends State<MediaPage> {
               ],
             ),
             body: s == null
-                ? const Center(
+                ? Center(
                     child: Text(
-                      'Film e serie arrivano da una playlist Xtream Codes.',
+                      tr(
+                        'Films and series come from an Xtream Codes playlist.',
+                        'Film e serie arrivano da una playlist Xtream Codes.',
+                      ),
                     ),
                   )
                 : Column(
@@ -324,7 +328,10 @@ class _MediaPageState extends State<MediaPage> {
       child: Text(
         _count == null || _count == 0
             ? text
-            : '$text. Questo è il catalogo dell\'ultima volta.',
+            : tr(
+                '$text. This is the catalogue from last time.',
+                '$text. Questo è il catalogo dell\'ultima volta.',
+              ),
         style: TextStyle(color: Theme.of(context).colorScheme.error),
       ),
     ),
@@ -340,9 +347,15 @@ class _MediaPageState extends State<MediaPage> {
         SegmentedButton<MediaKind>(
           key: const Key('media-kind'),
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: MediaKind.movie, label: Text('Film')),
-            ButtonSegment(value: MediaKind.series, label: Text('Serie')),
+          segments: [
+            ButtonSegment(
+              value: MediaKind.movie,
+              label: Text(tr('Film', 'Film')),
+            ),
+            ButtonSegment(
+              value: MediaKind.series,
+              label: Text(tr('Series', 'Serie')),
+            ),
           ],
           selected: {_b.kind},
           onSelectionChanged: (v) => _show(() {
@@ -363,12 +376,12 @@ class _MediaPageState extends State<MediaPage> {
               isDense: true,
               prefixIcon: const Icon(Icons.search),
               hintText: _b.kind == MediaKind.movie
-                  ? 'Cerca un film'
-                  : 'Cerca una serie',
+                  ? tr('Search a film', 'Cerca un film')
+                  : tr('Search a series', 'Cerca una serie'),
               suffixIcon: _b.query.isEmpty
                   ? null
                   : IconButton(
-                      tooltip: 'Cancella la ricerca',
+                      tooltip: tr('Clear the search', 'Cancella la ricerca'),
                       onPressed: _clearSearch,
                       icon: const Icon(Icons.close),
                     ),
@@ -405,10 +418,10 @@ class _MediaPageState extends State<MediaPage> {
               isExpanded: true,
               value: _b.myList ? '\u0000' : _b.categoryId ?? '',
               items: [
-                const DropdownMenuItem(value: '', child: Text('Tutti')),
-                const DropdownMenuItem(
+                DropdownMenuItem(value: '', child: Text(tr('All', 'Tutti'))),
+                DropdownMenuItem(
                   value: '\u0000',
-                  child: Text('La mia lista'),
+                  child: Text(tr('My list', 'La mia lista')),
                 ),
                 for (final c in _categories)
                   if (!_hidden(c.name))
@@ -485,13 +498,13 @@ class _MediaPageState extends State<MediaPage> {
         itemCount: shown.length + 2,
         itemBuilder: (_, i) => switch (i) {
           0 => tile(
-            'Tutti',
+            tr('All', 'Tutti'),
             null,
             !_b.myList && _b.categoryId == null,
             () => _pick(null),
           ),
           1 => tile(
-            'La mia lista',
+            tr('My list', 'La mia lista'),
             null,
             _b.myList,
             () => _pick(null, myList: true),
@@ -525,13 +538,18 @@ class _MediaPageState extends State<MediaPage> {
     final scale = MediaQuery.textScalerOf(context);
     final extent = scale.scale(13) * 1.4 * 3 + 14;
     if (total == null || (total == 0 && !mine && _media.loading(s.id))) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            CircularProgressIndicator(),
-            SizedBox(height: 16),
-            Text('Scarico il catalogo: la prima volta può volerci un po\''),
+            const CircularProgressIndicator(),
+            const SizedBox(height: 16),
+            Text(
+              tr(
+                'Downloading the catalogue: the first time it may take a while',
+                'Scarico il catalogo: la prima volta può volerci un po\'',
+              ),
+            ),
           ],
         ),
       );
@@ -542,7 +560,7 @@ class _MediaPageState extends State<MediaPage> {
         controller: _scroll,
         slivers: [
           if (again.isNotEmpty) ...[
-            _heading('Continua a guardare'),
+            _heading(tr('Continue watching', 'Continua a guardare')),
             SliverToBoxAdapter(
               child: SizedBox(
                 height: 195 + extent,
@@ -567,22 +585,22 @@ class _MediaPageState extends State<MediaPage> {
                       onLongPress: () => _open(again[i].mediaTitle),
                       menu: () => [
                         contextItem(
-                          'Continua a guardare',
+                          tr('Continue watching', 'Continua a guardare'),
                           () => watchMedia(
                             context,
                             () => _media.resume(again[i]),
                           ),
                         ),
                         contextItem(
-                          'Apri la scheda',
+                          tr('Open the details', 'Apri la scheda'),
                           () => _open(again[i].mediaTitle),
                         ),
                         contextItem(
-                          'Segna già visto',
+                          tr('Mark as watched', 'Segna già visto'),
                           () => _media.setWatched(again[i], true),
                         ),
                         contextItem(
-                          'Togli da qui',
+                          tr('Remove from here', 'Togli da qui'),
                           () => _media.forget(again[i]),
                         ),
                       ],
@@ -597,8 +615,8 @@ class _MediaPageState extends State<MediaPage> {
             _b.query.isNotEmpty
                 ? '${_number(total)} ${total == 1 ? 'risultato' : 'risultati'}'
                 : mine
-                ? 'La mia lista'
-                : '${_categories.where((c) => c.id == _b.categoryId).firstOrNull?.name ?? 'Tutti'} · ${_number(total)}',
+                ? tr('My list', 'La mia lista')
+                : '${_categories.where((c) => c.id == _b.categoryId).firstOrNull?.name ?? tr('All', 'Tutti')} · ${_number(total)}',
           ),
           if (total == 0)
             SliverToBoxAdapter(
@@ -606,11 +624,20 @@ class _MediaPageState extends State<MediaPage> {
                 padding: const EdgeInsets.all(32),
                 child: Text(
                   mine
-                      ? 'Ancora vuota: apri un titolo e premi "Nella mia lista".'
+                      ? tr(
+                          'Still empty: open a title and press “In my list”.',
+                          'Ancora vuota: apri un titolo e premi "Nella mia lista".',
+                        )
                       : _b.query.isNotEmpty
-                      ? 'Nessun titolo con queste parole.'
-                      : 'Qui non c\'è niente: il server non offre '
-                            '${_b.kind == MediaKind.movie ? 'film' : 'serie'}.',
+                      ? tr(
+                          'No titles with these words.',
+                          'Nessun titolo con queste parole.',
+                        )
+                      : tr(
+                          'There is nothing here: the server offers no ${_b.kind == MediaKind.movie ? 'films' : 'series'}.',
+                          'Qui non c\'è niente: il server non offre '
+                              '${_b.kind == MediaKind.movie ? 'film' : 'serie'}.',
+                        ),
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -661,18 +688,24 @@ class _MediaPageState extends State<MediaPage> {
                       progress: t.kind == MediaKind.movie ? seen?.progress : 0,
                       onTap: () => _open(t),
                       menu: () => [
-                        contextItem('Apri la scheda', () => _open(t)),
+                        contextItem(
+                          tr('Open the details', 'Apri la scheda'),
+                          () => _open(t),
+                        ),
                         contextItem(
                           _media.inMyList(t)
-                              ? 'Togli dalla mia lista'
-                              : 'Nella mia lista',
+                              ? tr(
+                                  'Remove from my list',
+                                  'Togli dalla mia lista',
+                                )
+                              : tr('In my list', 'Nella mia lista'),
                           () => _media.toggleMyList(t),
                         ),
                         if (t.kind == MediaKind.movie)
                           contextItem(
                             (seen?.watched ?? false)
-                                ? 'Segna da vedere'
-                                : 'Segna già visto',
+                                ? tr('Mark as not watched', 'Segna da vedere')
+                                : tr('Mark as watched', 'Segna già visto'),
                             () => _media.setWatched(
                               _media.movieEntry(t),
                               !(seen?.watched ?? false),
@@ -740,9 +773,12 @@ class _Tile extends StatelessWidget {
               child: Semantics(
                 button: true,
                 value: done >= 1
-                    ? 'già visto'
+                    ? tr('already watched', 'già visto')
                     : done > 0
-                    ? 'visto al ${(done * 100).round()}%'
+                    ? tr(
+                        'watched up to ${(done * 100).round()}%',
+                        'visto al ${(done * 100).round()}%',
+                      )
                     : null,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(8),
@@ -815,7 +851,7 @@ class _Tile extends StatelessWidget {
               top: 0,
               right: 0,
               child: IconButton(
-                tooltip: 'Togli $name da qui',
+                tooltip: tr('Remove $name from here', 'Togli $name da qui'),
                 color: Colors.white,
                 style: IconButton.styleFrom(backgroundColor: Colors.black54),
                 iconSize: 18,

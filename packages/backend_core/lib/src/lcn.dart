@@ -8,6 +8,7 @@ import 'dart:typed_data' show BytesBuilder;
 
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'lcn_data.dart';
 
@@ -55,7 +56,9 @@ class LcnCountry {
                   only: value['only'] == true,
                   channels: _read(channels),
                 ),
-              _ => throw const FormatException('regione non valida'),
+              _ => throw FormatException(
+                tr('invalid region', 'regione non valida'),
+              ),
             },
         },
         all['regional'] is String ? all['regional']! as String : null,
@@ -64,7 +67,7 @@ class LcnCountry {
             ...ids.whereType<String>(),
         ],
       ),
-    _ => throw const FormatException('tabella non valida'),
+    _ => throw FormatException(tr('invalid table', 'tabella non valida')),
   };
 
   static final _prefix = RegExp(r'^[a-z ]+$');
@@ -75,11 +78,11 @@ class LcnCountry {
     for (final MapEntry(:key, :value) in data.entries)
       int.parse(
         _number.stringMatch(key) ??
-            (throw const FormatException('numero non valido')),
+            (throw FormatException(tr('invalid number', 'numero non valido'))),
       ): switch (value) {
         final List<Object?> names when names.every((n) => n is String) =>
           names.cast(),
-        _ => throw const FormatException('nomi non validi'),
+        _ => throw FormatException(tr('invalid names', 'nomi non validi')),
       },
   };
 
@@ -219,7 +222,10 @@ class Lcn {
         'name': c.name,
         'note': ?(c._regions.isEmpty ? c.regional : null),
         'items': [
-          {'sort': 'lcn:$code', 'name': '${c.name} (nazionale)'},
+          {
+            'sort': 'lcn:$code',
+            'name': tr('${c.name} (national)', '${c.name} (nazionale)'),
+          },
           for (final MapEntry(:key, :value) in c._regions.entries)
             {'sort': 'lcn:$code/$key', 'name': value.name},
         ],
@@ -246,7 +252,7 @@ class Lcn {
             // The index's hash, if there is one, must match.
             if (c['sha256'] case final String sum
                 when '${sha256.convert(utf8.encode(text))}' != sum) {
-              throw const FormatException('impronta diversa');
+              throw FormatException(tr('checksum differs', 'impronta diversa'));
             }
             _countries[code] = LcnCountry.parse(text);
             _tables.clear();
@@ -257,7 +263,12 @@ class Lcn {
         }
       }
     } on Exception catch (e) {
-      log?.call('Numeri LCN non aggiornati: ${e.runtimeType}');
+      log?.call(
+        tr(
+          'LCN numbers not updated: ${e.runtimeType}',
+          'Numeri LCN non aggiornati: ${e.runtimeType}',
+        ),
+      );
     } finally {
       client.close(force: true);
     }
@@ -273,7 +284,9 @@ class Lcn {
     final bytes = BytesBuilder(copy: false);
     await for (final chunk in res.timeout(const Duration(seconds: 5))) {
       bytes.add(chunk);
-      if (bytes.length > _maxBytes) throw const HttpException('troppi dati');
+      if (bytes.length > _maxBytes) {
+        throw HttpException(tr('too much data', 'troppi dati'));
+      }
     }
     return utf8.decode(bytes.takeBytes());
   }

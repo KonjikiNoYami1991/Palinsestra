@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'access.dart' show restrictToOwner;
 
@@ -13,10 +14,14 @@ final class VaultReadOnlyException implements Exception {
   const VaultReadOnlyException();
 
   @override
-  String toString() =>
-      'Il file delle credenziali non è scrivibile: indica in '
-      '${SecretsFileVault.envSecretsFile} un file scrivibile, oppure '
-      'aggiungi lì le credenziali a mano e usa i segnaposto nell\'indirizzo';
+  String toString() => tr(
+    'The credentials file is not writable: set a writable file in '
+        '${SecretsFileVault.envSecretsFile}, or add the credentials there '
+        'by hand and use the placeholders in the address',
+    'Il file delle credenziali non è scrivibile: indica in '
+        '${SecretsFileVault.envSecretsFile} un file scrivibile, oppure '
+        'aggiungi lì le credenziali a mano e usa i segnaposto nell\'indirizzo',
+  );
 }
 
 /// The server's credentials: the same JSON file as [SecretsFileVault], which
@@ -91,13 +96,19 @@ final class ServerVault implements CredentialVault {
         try {
           data = jsonDecode(text);
         } on FormatException {
-          throw const FormatException(
-            'File delle credenziali non è JSON valido',
+          throw FormatException(
+            tr(
+              'The credentials file is not valid JSON',
+              'File delle credenziali non è JSON valido',
+            ),
           );
         }
         if (data is! Map<String, Object?>) {
-          throw const FormatException(
-            'File delle credenziali: atteso un oggetto',
+          throw FormatException(
+            tr(
+              'Credentials file: an object was expected',
+              'File delle credenziali: atteso un oggetto',
+            ),
           );
         }
         all = data;

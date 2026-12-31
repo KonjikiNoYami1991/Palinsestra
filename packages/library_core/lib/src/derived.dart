@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'duplicates.dart' show streamUrlKey;
 
@@ -15,16 +16,17 @@ import 'duplicates.dart' show streamUrlKey;
 /// What to do with a parent's new channels.
 enum NewChannels {
   /// They enter the child.
-  include('Includili'),
+  include(('Include them', 'Includili')),
 
   /// They do not enter.
-  ignore('Ignorali'),
+  ignore(('Ignore them', 'Ignorali')),
 
   /// They stay pending approval.
-  review('Scegli tu (da approvare)');
+  review(('You choose (to be approved)', 'Scegli tu (da approvare)'));
 
-  const NewChannels(this.label);
-  final String label;
+  const NewChannels(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// Parent → child link.
@@ -169,7 +171,7 @@ final class DerivedState {
        known = known ?? {},
        pending = pending ?? [] {
     if (this.origins.length != document.entries.length) {
-      throw ArgumentError('origini e voci non allineate');
+      throw ArgumentError('origins and entries out of step');
     }
   }
 
@@ -406,8 +408,8 @@ final class SyncReport {
 
   @override
   String toString() =>
-      'SyncReport(aggiornate $updated, aggiunte $added, in attesa '
-      '$pendingAdded, conflitti $conflicts, sparite $missing)';
+      'SyncReport(updated $updated, added $added, pending $pendingAdded, '
+      'conflicts $conflicts, missing $missing)';
 }
 
 /// Synchronises [state] with the parents' current documents ([parents]; an
@@ -615,9 +617,9 @@ bool _merge(
 
 /// Readable name of a field (for conflicts).
 String fieldLabel(String f) => switch (f) {
-  'title' => 'nome',
+  'title' => tr('name', 'nome'),
   'url' => 'indirizzo',
-  'group' => 'gruppo',
+  'group' => tr('group', 'gruppo'),
   _ when f.startsWith(_attrPrefix) => f.substring(5),
   _ when f.startsWith(_kodiPrefix) => 'KODIPROP ${f.substring(5)}',
   _ when f.startsWith(_vlcPrefix) => 'EXTVLCOPT ${f.substring(4)}',
@@ -631,7 +633,7 @@ List<String> derivedOrder(Map<String, Set<String>> parentsOf) {
   final state = <String, bool>{}; // false = being visited, true = done
   void visit(String id) {
     if (state[id] == true) return;
-    if (state[id] == false) throw StateError('Ciclo tra playlist: $id');
+    if (state[id] == false) throw StateError('Cycle between playlists: $id');
     state[id] = false;
     for (final p in parentsOf[id] ?? const <String>{}) {
       if (parentsOf.containsKey(p)) visit(p);

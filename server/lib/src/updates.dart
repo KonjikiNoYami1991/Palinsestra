@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:storage_core/language.dart';
+
 /// Where the installed server comes from: the scripts write it in
 /// `install.json`, next to the program.
 final class ServerInstall {
@@ -167,14 +169,22 @@ final class ServerUpdates {
       problem = null;
       stage = sorted.isEmpty ? 'current' : 'available';
     } on Object catch (e) {
-      log('Aggiornamenti: controllo non riuscito (${e.runtimeType})');
+      log(
+        tr(
+          'Updates: check failed (${e.runtimeType})',
+          'Aggiornamenti: controllo non riuscito (${e.runtimeType})',
+        ),
+      );
       if (quiet) {
         stage = before;
         return;
       }
-      problem =
-          'Non riesco a chiedere a GitHub se c\'è una versione nuova: '
-          'controlla che il server arrivi a internet e riprova tra un po\'.';
+      problem = tr(
+        'Cannot ask GitHub if there is a new version: check that the server '
+            'reaches the internet and try again in a while.',
+        'Non riesco a chiedere a GitHub se c\'è una versione nuova: '
+            'controlla che il server arrivi a internet e riprova tra un po\'.',
+      );
       stage = 'failed';
     }
   }
@@ -221,7 +231,12 @@ final class ServerUpdates {
   void ask() {
     request.writeAsStringSync('');
     _asked = DateTime.now();
-    log('Aggiornamento chiesto dalla pagina di amministrazione');
+    log(
+      tr(
+        'Update requested from the administration page',
+        'Aggiornamento chiesto dalla pagina di amministrazione',
+      ),
+    );
   }
 
   /// The line in which the script explains why it stopped.

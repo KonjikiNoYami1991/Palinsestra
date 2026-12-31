@@ -12,6 +12,7 @@ import 'package:flutter/rendering.dart' show PlatformViewHitTestBehavior;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart' show OfficialVideo;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../drm_engine.dart';
 
@@ -40,10 +41,13 @@ class DrmSurface extends StatelessWidget {
         builder: (context, window, _) => window
             ? _InBrowser(
                 engine: engine,
-                text:
-                    'Canale protetto: si guarda nella finestra qui accanto, '
-                    'che ha il modulo DRM ufficiale',
-                button: 'Riapri la finestra',
+                text: tr(
+                  'Protected channel: it plays in the window next to this one, which '
+                      'has the official DRM module',
+                  'Canale protetto: si guarda nella finestra qui accanto, '
+                      'che ha il modulo DRM ufficiale',
+                ),
+                button: tr('Reopen the window', 'Riapri la finestra'),
               )
             : _InBrowser(engine: engine),
       ),
@@ -106,10 +110,13 @@ class _OfficialState extends State<_Official> {
               });
               return _InBrowser(
                 engine: engine,
-                text:
-                    'Il lettore di $name vuole più spazio: ingrandisci, gira '
-                    'il telefono o aprilo su $name',
-                button: 'Apri su $name',
+                text: tr(
+                  'The $name player wants more room: enlarge, turn the phone or '
+                      'open it on $name',
+                  'Il lettore di $name vuole più spazio: ingrandisci, gira '
+                      'il telefono o aprilo su $name',
+                ),
+                button: tr('Open on $name', 'Apri su $name'),
                 open: engine.openPage,
               );
             }
@@ -129,17 +136,29 @@ class _OfficialState extends State<_Official> {
           builder: (context, window, _) => _InBrowser(
             engine: engine,
             text: window
-                ? 'Si guarda nella finestra qui accanto, col lettore ufficiale '
-                      'di $name'
-                : 'Si guarda nel browser, col lettore ufficiale di $name',
-            button: window ? 'Riapri la finestra' : 'Riapri la pagina',
+                ? tr(
+                    'It plays in the window next to this one, with the official $name '
+                        'player',
+                    'Si guarda nella finestra qui accanto, col lettore ufficiale '
+                        'di $name',
+                  )
+                : tr(
+                    'It plays in the browser, with the official $name player',
+                    'Si guarda nel browser, col lettore ufficiale di $name',
+                  ),
+            button: window
+                ? tr('Reopen the window', 'Riapri la finestra')
+                : tr('Reopen the page', 'Riapri la pagina'),
           ),
         );
       case DrmPlace.outside:
         return _InBrowser(
           engine: engine,
-          text: 'Si guarda su $name, che si è aperto fuori da Palinsestra',
-          button: 'Riapri $name',
+          text: tr(
+            'It plays on $name, which opened outside Palinsestra',
+            'Si guarda su $name, che si è aperto fuori da Palinsestra',
+          ),
+          button: tr('Reopen $name', 'Riapri $name'),
           open: engine.openPage,
         );
       default:
@@ -149,18 +168,11 @@ class _OfficialState extends State<_Official> {
 }
 
 class _InBrowser extends StatelessWidget {
-  const _InBrowser({
-    required this.engine,
-    this.text =
-        'Canale protetto: si guarda nel browser, che ha il modulo DRM '
-        'ufficiale',
-    this.button = 'Riapri la pagina',
-    this.open,
-  });
+  const _InBrowser({required this.engine, this.text, this.button, this.open});
 
   final DrmEngine engine;
-  final String text;
-  final String button;
+  final String? text;
+  final String? button;
 
   /// What the button opens (without it: the page in the browser again).
   final Future<void> Function()? open;
@@ -180,8 +192,17 @@ class _InBrowser extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 waiting
-                    ? 'La pagina aspetta un tuo clic su "Avvia il video"'
-                    : text,
+                    ? tr(
+                        'The page is waiting for you to click “Start the video”',
+                        'La pagina aspetta un tuo clic su "Avvia il video"',
+                      )
+                    : text ??
+                          tr(
+                            'Protected channel: it plays in the browser, which has the '
+                                'official DRM module',
+                            'Canale protetto: si guarda nel browser, che ha il modulo '
+                                'DRM ufficiale',
+                          ),
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),
               ),
@@ -197,13 +218,18 @@ class _InBrowser extends StatelessWidget {
                 await (open ?? engine.showBrowser)();
               } on Object {
                 messenger?.showSnackBar(
-                  const SnackBar(
-                    content: Text('Non riesco ad aprire il browser'),
+                  SnackBar(
+                    content: Text(
+                      tr(
+                        'Could not open the browser',
+                        'Non riesco ad aprire il browser',
+                      ),
+                    ),
                   ),
                 );
               }
             },
-            child: Text(button),
+            child: Text(button ?? tr('Reopen the page', 'Riapri la pagina')),
           ),
         ],
       ),

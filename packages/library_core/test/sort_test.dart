@@ -14,7 +14,7 @@ List<ChannelNode> _channels(List<(String, String?)> items) {
     if (chno != null) b.write(' tvg-chno="$chno"');
     b.write(',$title\nhttp://x/${n++}\n');
   }
-  final lib = LibraryBuilder().build([
+  final lib = const LibraryBuilder().build([
     LoadedPlaylist(
       const PlaylistSource(
         id: 'a',

@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../playback.dart';
 import 'settings_entries.dart';
@@ -27,7 +28,7 @@ Future<void> showSettings(
   PageRouteBuilder<void>(
     opaque: false,
     barrierDismissible: true,
-    barrierLabel: 'Chiudi le impostazioni',
+    barrierLabel: tr('Close the settings', 'Chiudi le impostazioni'),
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : const Duration(milliseconds: 150),
@@ -69,13 +70,15 @@ class _SettingsPageState extends State<SettingsPage> {
   String? _found;
   final _foundKey = GlobalKey();
   final _foundFocus = FocusNode(
-    debugLabel: 'voce trovata',
+    debugLabel: tr('entry found', 'voce trovata'),
     canRequestFocus: false,
     skipTraversal: true,
   );
 
   final _query = TextEditingController();
-  final _search = FocusNode(debugLabel: 'Cerca nelle impostazioni');
+  final _search = FocusNode(
+    debugLabel: tr('Search the settings', 'Cerca nelle impostazioni'),
+  );
 
   @override
   void initState() {
@@ -178,16 +181,18 @@ class _SettingsPageState extends State<SettingsPage> {
               automaticallyImplyLeading: false,
               leading: inSection
                   ? IconButton(
-                      tooltip: 'Tutte le sezioni',
+                      tooltip: tr('All sections', 'Tutte le sezioni'),
                       onPressed: () => setState(() => _section = null),
                       icon: const Icon(Icons.arrow_back),
                     )
                   : IconButton(
-                      tooltip: 'Chiudi',
+                      tooltip: tr('Close', 'Chiudi'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close),
                     ),
-              title: Text(inSection ? section.label : 'Impostazioni'),
+              title: Text(
+                inSection ? section.label : tr('Settings', 'Impostazioni'),
+              ),
             ),
             body: wide
                 ? Row(
@@ -242,13 +247,13 @@ class _SettingsPageState extends State<SettingsPage> {
                 }
               },
               decoration: InputDecoration(
-                labelText: 'Cerca',
+                labelText: tr('Search', 'Cerca'),
                 isDense: true,
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: _query.text.isEmpty
                     ? null
                     : IconButton(
-                        tooltip: 'Cancella la ricerca',
+                        tooltip: tr('Clear the search', 'Cancella la ricerca'),
                         onPressed: () => setState(_query.clear),
                         icon: const Icon(Icons.clear),
                       ),
@@ -292,7 +297,12 @@ class _SettingsPageState extends State<SettingsPage> {
                       padding: const EdgeInsets.all(16),
                       child: Semantics(
                         liveRegion: true,
-                        child: Text('Nessuna impostazione per "$query"'),
+                        child: Text(
+                          tr(
+                            'No settings for “$query”',
+                            'Nessuna impostazione per "$query"',
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -342,8 +352,8 @@ class _SettingsPageState extends State<SettingsPage> {
                       ),
                     Text(
                       allShared
-                          ? 'Uguale per ogni utente'
-                          : 'Preferenze di $user',
+                          ? tr('Same for every user', 'Uguale per ogni utente')
+                          : tr('Preferences of $user', 'Preferenze di $user'),
                       style: t.textTheme.bodySmall,
                     ),
                   ],
@@ -393,7 +403,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Text(
-                    'Uguale per ogni utente',
+                    tr('Same for every user', 'Uguale per ogni utente'),
                     style: t.textTheme.bodySmall,
                   ),
                 ),

@@ -9,6 +9,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'epg_coverage.dart';
 import 'programme_query.dart';
@@ -147,7 +148,14 @@ final class Backend {
       if (m is SendPort) {
         toWorker.complete(m);
       } else {
-        toWorker.completeError(StateError('Avvio degli archivi fallito: $m'));
+        toWorker.completeError(
+          StateError(
+            tr(
+              'Starting the archives failed: $m',
+              'Avvio degli archivi fallito: $m',
+            ),
+          ),
+        );
       }
     };
     final Isolate isolate;
@@ -431,7 +439,7 @@ final class Backend {
   Future<LibraryUpdate> setChoices(
     String sourceId,
     SourceChoices choices, {
-    String label = 'Ripristino',
+    String? label,
   }) => _update((w) {
     w.services.library.setChoices(sourceId, choices, label: label);
     return w.rebuild();
@@ -488,7 +496,10 @@ final class Backend {
       }
       st.parents = parents;
     }
-    lib.saveDerivedState(st, label: 'Playlist di partenza cambiate');
+    lib.saveDerivedState(
+      st,
+      label: tr('Parent playlists changed', 'Playlist di partenza cambiate'),
+    );
     return w.refreshDue();
   });
 
@@ -504,7 +515,9 @@ final class Backend {
       st.resolvePendingAt(indexes, approve: approve);
       lib.saveDerivedState(
         st,
-        label: approve ? 'Approvati canali nuovi' : 'Scartati canali nuovi',
+        label: approve
+            ? tr('New channels approved', 'Approvati canali nuovi')
+            : tr('New channels discarded', 'Scartati canali nuovi'),
       );
     }
     return w.refreshDue();
@@ -518,7 +531,10 @@ final class Backend {
       st.takeParentValues(index);
       lib.saveDerivedState(
         st,
-        label: 'Presi i valori della playlist di partenza',
+        label: tr(
+          'Values taken from the parent playlist',
+          'Presi i valori della playlist di partenza',
+        ),
       );
     }
     return w.refreshDue();
@@ -669,7 +685,11 @@ final class Backend {
     final changed = await _call<bool>((w) {
       final lib = w.services.library;
       final st = lib.derivedState(id);
-      if (st == null) throw StateError('Playlist derivata sparita');
+      if (st == null) {
+        throw StateError(
+          tr('Derived playlist gone', 'Playlist derivata sparita'),
+        );
+      }
       final h = w.history(id)..record(st, label);
       try {
         op(st);
@@ -709,22 +729,24 @@ final class Backend {
       });
 
   /// Undoes ([redo] false) or redoes the last edit of a child.
-  Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) =>
-      _update((w) {
-        final lib = w.services.library;
-        final st = lib.derivedState(id);
-        if (st != null) {
-          final h = w.history(id);
-          final what = redo ? h.redoLabel : h.undoLabel;
-          if ((redo ? h.redo(st) : h.undo(st)) case final back?) {
-            lib.saveDerivedState(
-              back,
-              label: '${redo ? 'Ripetuto' : 'Annullato'}: $what',
-            );
-          }
-        }
-        return w.refreshDue();
-      });
+  Future<LibraryUpdate> undoEdit(String id, {bool redo = false}) => _update((
+    w,
+  ) {
+    final lib = w.services.library;
+    final st = lib.derivedState(id);
+    if (st != null) {
+      final h = w.history(id);
+      final what = redo ? h.redoLabel : h.undoLabel;
+      if ((redo ? h.redo(st) : h.undo(st)) case final back?) {
+        lib.saveDerivedState(
+          back,
+          label:
+              '${redo ? tr('Redone', 'Ripetuto') : tr('Undone', 'Annullato')}: $what',
+        );
+      }
+    }
+    return w.refreshDue();
+  });
 
   /// Entries of the children that came from [parentId] (for the removal
   /// dialog).
@@ -896,7 +918,12 @@ final class Backend {
     try {
       await _call((w) => w.close()).timeout(const Duration(seconds: 10));
     } on Object catch (e) {
-      _log('Chiusura degli archivi non riuscita: $e');
+      _log(
+        tr(
+          'Closing the archives failed: $e',
+          'Chiusura degli archivi non riuscita: $e',
+        ),
+      );
     }
     _closed = true;
     _isolate.kill(priority: Isolate.immediate);
@@ -917,13 +944,20 @@ final class Backend {
     final seq = await _call<int>(fn);
     final latest = _latest;
     if (latest == null || latest.seq < seq) {
-      throw StateError('Aggiornamento $seq della libreria non ricevuto');
+      throw StateError(
+        tr(
+          'Library update $seq not received',
+          'Aggiornamento $seq della libreria non ricevuto',
+        ),
+      );
     }
     return latest;
   }
 
   Future<T> _call<T>(FutureOr<Object?> Function(_BackendWorker w) fn) async {
-    if (_closed) throw StateError('Archivi già chiusi');
+    if (_closed) {
+      throw StateError(tr('Archives already closed', 'Archivi già chiusi'));
+    }
     final id = _nextCall++;
     // If the message is not transferable, send() fails here, at once.
     _toWorker.send(_Call(id, fn, currentAuthor ?? author));
@@ -955,12 +989,23 @@ final class Backend {
         unawaited(_answerVault(r));
       case [final String error, final String? stack]:
         // Unhandled error in the worker isolate (not fatal).
-        _log('Errore negli archivi: $error\n${stack ?? ''}');
+        _log(
+          tr(
+            'Error in the archives: $error\n${stack ?? ''}',
+            'Errore negli archivi: $error\n${stack ?? ''}',
+          ),
+        );
       case null:
         // The isolate has ended.
-        if (!_closed) _log('Isolate degli archivi terminato');
+        if (!_closed) {
+          _log(tr('Archive isolate ended', 'Isolate degli archivi terminato'));
+        }
         if (!_ready.isCompleted) {
-          _ready.completeError(StateError('Isolate degli archivi terminato'));
+          _ready.completeError(
+            StateError(
+              tr('Archive isolate ended', 'Isolate degli archivi terminato'),
+            ),
+          );
         }
         _closed = true;
         _shutdown();
@@ -988,7 +1033,7 @@ final class Backend {
     if (_shut) return;
     _shut = true;
     for (final c in _calls.values) {
-      c.completeError(StateError('Archivi chiusi'));
+      c.completeError(StateError(tr('Archives closed', 'Archivi chiusi')));
     }
     _calls.clear();
     _port.close();

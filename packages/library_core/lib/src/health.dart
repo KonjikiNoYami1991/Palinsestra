@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'model.dart';
 
@@ -287,7 +288,7 @@ final class StreamProbe {
       final deadline = Future<void>.delayed(timeout);
       await Future.any([done.future, gotData.future, deadline]);
       if (!gotData.isCompleted && !done.isCompleted) {
-        throw TimeoutException('nessun dato', timeout);
+        throw TimeoutException(tr('no data', 'nessun dato'), timeout);
       }
       // A moment more for HLS playlists that arrive in pieces.
       if (!done.isCompleted) {

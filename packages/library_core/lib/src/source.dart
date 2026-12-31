@@ -105,7 +105,7 @@ class PlaylistSource {
   );
 
   @override
-  String toString() => 'PlaylistSource($id, $name, priorità $priority)';
+  String toString() => 'PlaylistSource($id, $name, priority $priority)';
 }
 
 /// A source together with the M3U document already read.
@@ -189,5 +189,5 @@ final class SourceStatus {
 
   @override
   String toString() =>
-      'SourceStatus(voci: $entries, controllo: $checkedAt, errore: $error)';
+      'SourceStatus(entries: $entries, checked: $checkedAt, error: $error)';
 }

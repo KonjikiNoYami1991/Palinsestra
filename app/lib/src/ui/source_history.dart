@@ -7,6 +7,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
@@ -19,15 +20,29 @@ String describeRule(SourceRule r) {
   final how = switch (r.mode) {
     MatchMode.contains => 'contiene',
     MatchMode.equals => 'è',
-    MatchMode.regex => 'corrisponde a',
+    MatchMode.regex => tr('matches', 'corrisponde a'),
   };
   final p = '"${r.pattern}"';
-  final to = r.target.trim().isEmpty ? 'senza gruppo' : '"${r.target}"';
+  final to = r.target.trim().isEmpty
+      ? tr('no group', 'senza gruppo')
+      : '"${r.target}"';
   return switch (r.action) {
-    RuleAction.hideGroup => 'Nascondi i gruppi il cui nome $how $p',
-    RuleAction.hideChannel => 'Nascondi i canali il cui nome $how $p',
-    RuleAction.renameGroup => 'I gruppi il cui nome $how $p diventano $to',
-    RuleAction.moveChannel => 'Sposta in $to i canali il cui nome $how $p',
+    RuleAction.hideGroup => tr(
+      'Hide the groups whose name $how $p',
+      'Nascondi i gruppi il cui nome $how $p',
+    ),
+    RuleAction.hideChannel => tr(
+      'Hide the channels whose name $how $p',
+      'Nascondi i canali il cui nome $how $p',
+    ),
+    RuleAction.renameGroup => tr(
+      'The groups whose name $how $p become $to',
+      'I gruppi il cui nome $how $p diventano $to',
+    ),
+    RuleAction.moveChannel => tr(
+      'Move to $to the channels whose name $how $p',
+      'Sposta in $to i canali il cui nome $how $p',
+    ),
   };
 }
 
@@ -98,9 +113,12 @@ class _RulesEditorState extends State<RulesEditor> {
     await Clipboard.setData(ClipboardData(text: text));
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Scelte e regole copiate: incollale in un\'altra playlist',
+          tr(
+            'Choices and rules copied: paste them into another playlist',
+            'Scelte e regole copiate: incollale in un\'altra playlist',
+          ),
         ),
       ),
     );
@@ -109,16 +127,16 @@ class _RulesEditorState extends State<RulesEditor> {
   static bool get _desktop =>
       Platform.isLinux || Platform.isMacOS || Platform.isWindows;
 
-  static const _jsonType = XTypeGroup(
-    label: 'Regole di Palinsestra (JSON)',
-    extensions: ['json'],
+  static XTypeGroup get _jsonType => XTypeGroup(
+    label: tr('Palinsestra rules (JSON)', 'Regole di Palinsestra (JSON)'),
+    extensions: const ['json'],
   );
 
   /// Saves choices and rules to a JSON file (same text as "Copy").
   Future<void> _saveFile() async {
     final loc = await getSaveLocation(
       suggestedName: 'regole.json',
-      acceptedTypeGroups: const [_jsonType],
+      acceptedTypeGroups: [_jsonType],
     );
     if (loc == null) return;
     final text = await widget.library.exportChoices(widget.sourceId);
@@ -126,34 +144,47 @@ class _RulesEditorState extends State<RulesEditor> {
     try {
       await File(loc.path).writeAsString(text, flush: true);
       messenger?.showSnackBar(
-        SnackBar(content: Text('Salvate in ${loc.path}')),
+        SnackBar(
+          content: Text(tr('Saved in ${loc.path}', 'Salvate in ${loc.path}')),
+        ),
       );
     } on FileSystemException catch (e) {
       messenger?.showSnackBar(
-        SnackBar(content: Text('Salvataggio non riuscito: ${e.message}')),
+        SnackBar(
+          content: Text(
+            tr(
+              'Save failed: ${e.message}',
+              'Salvataggio non riuscito: ${e.message}',
+            ),
+          ),
+        ),
       );
     }
   }
 
   Future<void> _openFile() async {
-    final file = await openFile(acceptedTypeGroups: const [_jsonType]);
+    final file = await openFile(acceptedTypeGroups: [_jsonType]);
     if (file == null) return;
     final String text;
     try {
       text = await file.readAsString();
     } on Object {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('File illeggibile')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(tr('Unreadable file', 'File illeggibile'))),
+        );
       }
       return;
     }
-    await _apply(text.trim(), from: 'Nel file');
+    await _apply(text.trim(), from: tr('In the file', 'Nel file'));
   }
 
   Future<void> _paste() async {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
-    await _apply(data?.text?.trim() ?? '', from: 'Negli appunti');
+    await _apply(
+      data?.text?.trim() ?? '',
+      from: tr('In the clipboard', 'Negli appunti'),
+    );
   }
 
   /// Replaces choices and rules with [text] (`palinsestra-regole` JSON), after
@@ -162,26 +193,34 @@ class _RulesEditorState extends State<RulesEditor> {
     if (!mounted) return;
     final messenger = ScaffoldMessenger.of(context);
     if (text.isEmpty) {
-      messenger.showSnackBar(SnackBar(content: Text('$from non c\'è niente')));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(tr('$from there is nothing', '$from non c\'è niente')),
+        ),
+      );
       return;
     }
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Incollare le regole?'),
-        content: const Text(
-          'Scelte e regole di questa playlist verranno sostituite da quelle '
-          'copiate. Puoi sempre tornare indietro dalla scheda Cronologia.',
+        title: Text(tr('Paste the rules?', 'Incollare le regole?')),
+        content: Text(
+          tr(
+            'The choices and rules of this playlist will be replaced by the '
+                'copied ones. You can always go back from the History tab.',
+            'Scelte e regole di questa playlist verranno sostituite da quelle '
+                'copiate. Puoi sempre tornare indietro dalla scheda Cronologia.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Sostituisci'),
+            child: Text(tr('Replace', 'Sostituisci')),
           ),
         ],
       ),
@@ -189,7 +228,9 @@ class _RulesEditorState extends State<RulesEditor> {
     if (ok != true) return;
     try {
       await widget.library.importChoices(widget.sourceId, text);
-      messenger.showSnackBar(const SnackBar(content: Text('Regole incollate')));
+      messenger.showSnackBar(
+        SnackBar(content: Text(tr('Rules pasted', 'Regole incollate'))),
+      );
       await _reload();
     } on FormatException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -204,9 +245,14 @@ class _RulesEditorState extends State<RulesEditor> {
       padding: const EdgeInsets.all(16),
       children: [
         Text(
-          'Le regole si riapplicano da sole a ogni aggiornamento, in ordine '
-          'dall\'alto: ognuna vede il risultato delle precedenti. La playlist '
-          'originale non viene toccata.',
+          tr(
+            'The rules apply again by themselves at every update, from the '
+                'top down: each one sees the result of the previous ones. The '
+                'original playlist is not touched.',
+            'Le regole si riapplicano da sole a ogni aggiornamento, in ordine '
+                'dall\'alto: ognuna vede il risultato delle precedenti. La playlist '
+                'originale non viene toccata.',
+          ),
           style: Theme.of(context).textTheme.bodySmall,
         ),
         const SizedBox(height: 12),
@@ -218,42 +264,47 @@ class _RulesEditorState extends State<RulesEditor> {
               autofocus: true,
               onPressed: _edit,
               icon: const Icon(Icons.add),
-              label: const Text('Aggiungi regola'),
+              label: Text(tr('Add rule', 'Aggiungi regola')),
             ),
             OutlinedButton.icon(
               onPressed: _copy,
               icon: const Icon(Icons.copy),
-              label: const Text('Copia regole'),
+              label: Text(tr('Copy rules', 'Copia regole')),
             ),
             OutlinedButton.icon(
               onPressed: _paste,
               icon: const Icon(Icons.paste),
-              label: const Text('Incolla regole'),
+              label: Text(tr('Paste rules', 'Incolla regole')),
             ),
             if (_desktop) ...[
               OutlinedButton.icon(
                 key: const Key('rules-save-file'),
                 onPressed: _saveFile,
                 icon: const Icon(Icons.save_alt),
-                label: const Text('Salva su file…'),
+                label: Text(tr('Save to file…', 'Salva su file…')),
               ),
               OutlinedButton.icon(
                 key: const Key('rules-open-file'),
                 onPressed: _openFile,
                 icon: const Icon(Icons.file_open_outlined),
-                label: const Text('Apri da file…'),
+                label: Text(tr('Open from file…', 'Apri da file…')),
               ),
             ],
           ],
         ),
         const SizedBox(height: 12),
         if (rules.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 24),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 24),
             child: Text(
-              'Nessuna regola. Esempi: nascondi i gruppi che contengono '
-              '"XXX", rinomina "ITA | SPORT" in "Sport", sposta i canali che '
-              'contengono "TG" in "Notizie".',
+              tr(
+                'No rules. Examples: hide the groups that contain “XXX”, rename '
+                    '“ITA | SPORT” to “Sport”, move the channels that contain “TG” '
+                    'to “News”.',
+                'Nessuna regola. Esempi: nascondi i gruppi che contengono '
+                    '"XXX", rinomina "ITA | SPORT" in "Sport", sposta i canali che '
+                    'contengono "TG" in "Notizie".',
+              ),
             ),
           ),
         for (var i = 0; i < rules.length; i++)
@@ -268,7 +319,12 @@ class _RulesEditorState extends State<RulesEditor> {
               ),
               subtitle: rules[i].isValid
                   ? null
-                  : const Text('Testo non valido: la regola non fa nulla'),
+                  : Text(
+                      tr(
+                        'Text not valid: the rule does nothing',
+                        'Testo non valido: la regola non fa nulla',
+                      ),
+                    ),
               onTap: () => _edit(i),
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
@@ -281,17 +337,17 @@ class _RulesEditorState extends State<RulesEditor> {
                     ]),
                   ),
                   IconButton(
-                    tooltip: 'Su',
+                    tooltip: tr('Up', 'Su'),
                     onPressed: i == 0 ? null : () => _move(i, -1),
                     icon: const Icon(Icons.arrow_upward),
                   ),
                   IconButton(
-                    tooltip: 'Giù',
+                    tooltip: tr('Down', 'Giù'),
                     onPressed: i == rules.length - 1 ? null : () => _move(i, 1),
                     icon: const Icon(Icons.arrow_downward),
                   ),
                   IconButton(
-                    tooltip: 'Elimina',
+                    tooltip: tr('Delete', 'Elimina'),
                     onPressed: () => _save([...rules]..removeAt(i)),
                     icon: const Icon(Icons.delete_outline),
                   ),
@@ -342,7 +398,11 @@ class _RuleDialogState extends State<RuleDialog> {
   Widget build(BuildContext context) {
     final rule = _rule;
     return AlertDialog(
-      title: Text(widget.initial == null ? 'Nuova regola' : 'Modifica regola'),
+      title: Text(
+        widget.initial == null
+            ? tr('New rule', 'Nuova regola')
+            : tr('Edit rule', 'Modifica regola'),
+      ),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
@@ -353,23 +413,30 @@ class _RuleDialogState extends State<RuleDialog> {
               DropdownButtonFormField<RuleAction>(
                 isExpanded: true,
                 initialValue: _action,
-                decoration: const InputDecoration(labelText: 'Cosa fare'),
-                items: const [
+                decoration: InputDecoration(
+                  labelText: tr('What to do', 'Cosa fare'),
+                ),
+                items: [
                   DropdownMenuItem(
                     value: RuleAction.hideGroup,
-                    child: Text('Nascondi gruppi'),
+                    child: Text(tr('Hide groups', 'Nascondi gruppi')),
                   ),
                   DropdownMenuItem(
                     value: RuleAction.hideChannel,
-                    child: Text('Nascondi canali'),
+                    child: Text(tr('Hide channels', 'Nascondi canali')),
                   ),
                   DropdownMenuItem(
                     value: RuleAction.renameGroup,
-                    child: Text('Rinomina gruppi'),
+                    child: Text(tr('Rename groups', 'Rinomina gruppi')),
                   ),
                   DropdownMenuItem(
                     value: RuleAction.moveChannel,
-                    child: Text('Sposta canali in un gruppo'),
+                    child: Text(
+                      tr(
+                        'Move channels to a group',
+                        'Sposta canali in un gruppo',
+                      ),
+                    ),
                   ),
                 ],
                 onChanged: (v) => setState(() => _action = v ?? _action),
@@ -380,18 +447,29 @@ class _RuleDialogState extends State<RuleDialog> {
                 initialValue: _mode,
                 decoration: InputDecoration(
                   labelText: _action.onGroup
-                      ? 'Quando il nome del gruppo'
-                      : 'Quando il nome del canale',
+                      ? tr('When the group name', 'Quando il nome del gruppo')
+                      : tr(
+                          'When the channel name',
+                          'Quando il nome del canale',
+                        ),
                 ),
-                items: const [
-                  DropdownMenuItem(
+                items: [
+                  const DropdownMenuItem(
                     value: MatchMode.contains,
                     child: Text('contiene'),
                   ),
-                  DropdownMenuItem(value: MatchMode.equals, child: Text('è')),
+                  const DropdownMenuItem(
+                    value: MatchMode.equals,
+                    child: Text('è'),
+                  ),
                   DropdownMenuItem(
                     value: MatchMode.regex,
-                    child: Text('corrisponde all\'espressione regolare'),
+                    child: Text(
+                      tr(
+                        'matches the regular expression',
+                        'corrisponde all\'espressione regolare',
+                      ),
+                    ),
                   ),
                 ],
                 onChanged: (v) => setState(() => _mode = v ?? _mode),
@@ -400,8 +478,11 @@ class _RuleDialogState extends State<RuleDialog> {
               TextField(
                 key: const Key('rule-pattern'),
                 controller: _pattern,
-                decoration: const InputDecoration(
-                  labelText: 'Testo (maiuscole indifferenti)',
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'Text (case ignored)',
+                    'Testo (maiuscole indifferenti)',
+                  ),
                 ),
                 onChanged: (_) => setState(() {}),
               ),
@@ -412,9 +493,18 @@ class _RuleDialogState extends State<RuleDialog> {
                   controller: _target,
                   decoration: InputDecoration(
                     labelText: _action == RuleAction.renameGroup
-                        ? 'Nuovo nome (vuoto = senza gruppo)'
-                        : 'Gruppo di destinazione (vuoto = senza gruppo)',
-                    helperText: 'Usa "|" per i sottogruppi, es. Italia | Sport',
+                        ? tr(
+                            'New name (empty = no group)',
+                            'Nuovo nome (vuoto = senza gruppo)',
+                          )
+                        : tr(
+                            'Destination group (empty = no group)',
+                            'Gruppo di destinazione (vuoto = senza gruppo)',
+                          ),
+                    helperText: tr(
+                      'Use “|” for subgroups, e.g. Italy | Sport',
+                      'Usa "|" per i sottogruppi, es. Italia | Sport',
+                    ),
                   ),
                 ),
               ],
@@ -432,14 +522,22 @@ class _RuleDialogState extends State<RuleDialog> {
                       return const SizedBox.shrink();
                     }
                     if (!rule.isValid) {
-                      return const Text('Espressione non valida');
+                      return Text(
+                        tr('Invalid expression', 'Espressione non valida'),
+                      );
                     }
                     return Text(
                       hits.isEmpty
-                          ? 'Nessun gruppo corrisponde, per ora'
-                          : 'Gruppi che corrispondono (${hits.length}): '
-                                '${hits.take(6).join(', ')}'
-                                '${hits.length > 6 ? '…' : ''}',
+                          ? tr(
+                              'No group matches, for now',
+                              'Nessun gruppo corrisponde, per ora',
+                            )
+                          : tr(
+                              'Matching groups (${hits.length}): ${hits.take(6).join(', ')}${hits.length > 6 ? '…' : ''}',
+                              'Gruppi che corrispondono (${hits.length}): '
+                                  '${hits.take(6).join(', ')}'
+                                  '${hits.length > 6 ? '…' : ''}',
+                            ),
                       style: Theme.of(context).textTheme.bodySmall,
                     );
                   },
@@ -452,11 +550,11 @@ class _RuleDialogState extends State<RuleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           onPressed: rule.isValid ? () => Navigator.pop(context, rule) : null,
-          child: const Text('Salva'),
+          child: Text(tr('Save', 'Salva')),
         ),
       ],
     );
@@ -504,11 +602,15 @@ class _SourceHistoryState extends State<SourceHistory> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Versioni', style: theme.textTheme.titleMedium),
+        Text(tr('Versions', 'Versioni'), style: theme.textTheme.titleMedium),
         const SizedBox(height: 4),
-        const Text(
-          'Ogni modifica si salva da sola: puoi vedere che cosa è cambiato e '
-          'tornare indietro quando vuoi.',
+        Text(
+          tr(
+            'Every change is saved by itself: you can see what changed and '
+                'go back whenever you like.',
+            'Ogni modifica si salva da sola: puoi vedere che cosa è cambiato e '
+                'tornare indietro quando vuoi.',
+          ),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -520,19 +622,29 @@ class _SourceHistoryState extends State<SourceHistory> {
                 key: const Key('history-content'),
                 onPressed: () => _open(HistoryScope.editor, source!),
                 icon: const Icon(Icons.history),
-                label: const Text('Contenuto della playlist'),
+                label: Text(
+                  tr('Contents of the playlist', 'Contenuto della playlist'),
+                ),
               ),
             if (source != null)
               FilledButton.tonalIcon(
                 key: const Key('history-settings'),
                 onPressed: () => _open(HistoryScope.playlist, source),
                 icon: const Icon(Icons.tune),
-                label: const Text('Impostazioni, gruppi e regole'),
+                label: Text(
+                  tr(
+                    'Settings, groups and rules',
+                    'Impostazioni, gruppi e regole',
+                  ),
+                ),
               ),
           ],
         ),
         const SizedBox(height: 24),
-        Text('Aggiornamenti', style: theme.textTheme.titleMedium),
+        Text(
+          tr('Updates', 'Aggiornamenti'),
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 4),
         FutureBuilder(
           future: _changes,
@@ -540,9 +652,13 @@ class _SourceHistoryState extends State<SourceHistory> {
             final list = snap.data;
             if (list == null) return const LinearProgressIndicator();
             if (list.isEmpty) {
-              return const Text(
-                'Ancora nessun cambiamento: qui vedrai i canali aggiunti, '
-                'tolti o modificati a ogni aggiornamento.',
+              return Text(
+                tr(
+                  'No changes yet: here you will see the channels added, removed '
+                      'or changed at every update.',
+                  'Ancora nessun cambiamento: qui vedrai i canali aggiunti, '
+                      'tolti o modificati a ogni aggiornamento.',
+                ),
               );
             }
             return Column(children: [for (final r in list) _ChangeTile(r)]);
@@ -555,10 +671,15 @@ class _SourceHistoryState extends State<SourceHistory> {
 
 /// Summary of an update, e.g. `+3 · −1 · 2 links changed`.
 String summarizeChanges(PlaylistChanges c) => [
-  if (c.added > 0) '+${c.added} nuovi',
-  if (c.removed > 0) '−${c.removed} tolti',
-  if (c.urlChanged > 0) '${c.urlChanged} link cambiati',
-  if (c.groupChanged > 0) '${c.groupChanged} spostati di gruppo',
+  if (c.added > 0) tr('+${c.added} new', '+${c.added} nuovi'),
+  if (c.removed > 0) tr('−${c.removed} removed', '−${c.removed} tolti'),
+  if (c.urlChanged > 0)
+    tr('${c.urlChanged} links changed', '${c.urlChanged} link cambiati'),
+  if (c.groupChanged > 0)
+    tr(
+      '${c.groupChanged} moved to another group',
+      '${c.groupChanged} spostati di gruppo',
+    ),
 ].join(' · ');
 
 class _ChangeTile extends StatelessWidget {
@@ -586,16 +707,23 @@ class _ChangeTile extends StatelessWidget {
             }),
             title: Text(d.title),
             subtitle: Text(switch (d.kind) {
-              ChangeKind.added => 'Nuovo',
-              ChangeKind.removed => 'Tolto',
-              ChangeKind.url => 'Link cambiato',
-              ChangeKind.group =>
+              ChangeKind.added => tr('New', 'Nuovo'),
+              ChangeKind.removed => tr('Removed', 'Tolto'),
+              ChangeKind.url => tr('Link changed', 'Link cambiato'),
+              ChangeKind.group => tr(
+                'From “${d.before ?? 'no group'}” to “${d.after ?? 'no group'}”',
                 'Da "${d.before ?? 'senza gruppo'}" a '
                     '"${d.after ?? 'senza gruppo'}"',
+              ),
             }),
           ),
         if (more > 0)
-          ListTile(dense: true, title: Text('… e altri $more cambiamenti')),
+          ListTile(
+            dense: true,
+            title: Text(
+              tr('… and $more more changes', '… e altri $more cambiamenti'),
+            ),
+          ),
       ],
     );
   }

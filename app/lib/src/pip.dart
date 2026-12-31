@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/language.dart';
 
 import 'engine_slot.dart';
 import 'media_library.dart';
@@ -79,25 +80,41 @@ class PipSession extends ChangeNotifier {
 
   /// Why [c] cannot be in a tile (`null` = it can).
   static String? unfit(ChannelNode c) => MediaLibrary.isMedia(c)
-      ? 'Film e serie si vedono solo nel riquadro grande'
+      ? tr(
+          'Films and series can only be watched in the main view',
+          'Film e serie si vedono solo nel riquadro grande',
+        )
       : c.primary.drm != null
-      ? 'I canali protetti si vedono solo nel riquadro grande'
+      ? tr(
+          'Protected channels can only be watched in the main view',
+          'I canali protetti si vedono solo nel riquadro grande',
+        )
       : _official(OfficialVideo.of(c.primary.entry.streamUrl));
 
   static String? _official(OfficialVideo? v) => v == null
       ? null
-      : 'I canali di ${v.service.label} si vedono solo nel riquadro grande';
+      : tr(
+          '${v.service.label} channels can only be watched in the main view',
+          'I canali di ${v.service.label} si vedono solo nel riquadro grande',
+        );
 
   /// WorldLiveTV channels too, which only turn out to be YouTube when opened.
   String? _unfitMain(ChannelNode c) => unfit(c) ?? _official(main.official);
 
-  static const _full =
-      'Ci sono già quattro riquadri: chiudine uno per aprirne un altro';
+  static String get _full => tr(
+    'There are already four tiles: close one to open another',
+    'Ci sono già quattro riquadri: chiudine uno per aprirne un altro',
+  );
 
   /// Opens [c] in a tile. Returns the reason if it cannot.
   Future<String?> add(ChannelNode c) async {
     if (main.channel?.key == c.key) return shrink();
-    if (tileOf(c) != null) return '${c.name} è già in un riquadro';
+    if (tileOf(c) != null) {
+      return tr(
+        '${c.name} is already in a tile',
+        '${c.name} è già in un riquadro',
+      );
+    }
     if (unfit(c) case final why?) return why;
     if (isFull) return _full;
     // The PIN before the tile: otherwise it would stay there empty.
@@ -111,10 +128,15 @@ class PipSession extends ChangeNotifier {
   /// The main channel becomes a tile and leaves its place to another.
   Future<String?> shrink() async {
     final c = main.channel;
-    if (c == null) return 'Scegli prima un canale';
+    if (c == null) {
+      return tr('Choose a channel first', 'Scegli prima un canale');
+    }
     if (_unfitMain(c) case final why?) return why;
     if (main.replayTitle != null) {
-      return 'Un programma in replay si vede solo nel riquadro grande';
+      return tr(
+        'A catch-up programme can only be watched in the main view',
+        'Un programma in replay si vede solo nel riquadro grande',
+      );
     }
     if (isFull) return _full;
     await main.setPaused(false);
@@ -134,7 +156,10 @@ class PipSession extends ChangeNotifier {
         : _unfitMain(old) ??
               (main.replayTitle == null
                   ? null
-                  : 'Un programma in replay si vede solo nel riquadro grande');
+                  : tr(
+                      'A catch-up programme can only be watched in the main view',
+                      'Un programma in replay si vede solo nel riquadro grande',
+                    ));
     if (why != null) {
       await main.stop();
     } else {
@@ -143,12 +168,16 @@ class PipSession extends ChangeNotifier {
     if (!_tiles.contains(tile)) return null;
     _exchange(tile);
     if (tile.channel == null) _remove(tile);
-    return why == null ? null : '$why: ho chiuso ${old!.name}';
+    return why == null
+        ? null
+        : tr('$why: ${old!.name} was closed', '$why: ho chiuso ${old.name}');
   }
 
   /// Swaps with the next tile: pressing again goes round.
   Future<String?> swapNext() {
-    if (_tiles.isEmpty) return Future.value('Nessun riquadro aperto');
+    if (_tiles.isEmpty) {
+      return Future.value(tr('No tile open', 'Nessun riquadro aperto'));
+    }
     final i = _next % _tiles.length;
     _next = i + 1;
     return swap(i);
@@ -224,8 +253,11 @@ class PipSession extends ChangeNotifier {
         tile._held = true;
         tile.playback.hold(
           c,
-          '${v.source.name} permette ${_streams(max)} alla volta, e '
-          '${max == 1 ? 'è già in uso' : 'sono già in uso'}',
+          tr(
+            '${v.source.name} allows ${_streams(max)} at a time, and ${max == 1 ? 'it is already in use' : 'they are already in use'}',
+            '${v.source.name} permette ${_streams(max)} alla volta, e '
+                '${max == 1 ? 'è già in uso' : 'sono già in uso'}',
+          ),
         );
         return;
       }
@@ -233,7 +265,9 @@ class PipSession extends ChangeNotifier {
     await tile.playback.play(c, variant: v);
   }
 
-  static String _streams(int n) => n == 1 ? 'un solo flusso' : '$n flussi';
+  static String _streams(int n) => n == 1
+      ? tr('only one stream', 'un solo flusso')
+      : tr('$n streams', '$n flussi');
 
   /// Who provides the stream: the same Xtream account even from different
   /// playlists, or the same playlist.
@@ -263,8 +297,12 @@ class PipSession extends ChangeNotifier {
   /// streams.
   String? _refusal(PipTile tile, ChannelVariant v) => _sharing(tile, v) == 0
       ? null
-      : '${v.source.name} non dà questo flusso insieme agli altri: forse ha '
-            'un limite di collegamenti';
+      : tr(
+          '${v.source.name} does not give this stream together with the '
+              'others: perhaps it limits connections',
+          '${v.source.name} non dà questo flusso insieme agli altri: forse ha '
+              'un limite di collegamenti',
+        );
 
   bool _rescuing = false;
 
@@ -296,8 +334,12 @@ class PipSession extends ChangeNotifier {
     guilty._held = true;
     guilty.playback.hold(
       guilty.channel!,
-      '${v.source.name} ha chiuso il canale grande per aprire questo: forse '
-      'permette un solo flusso alla volta',
+      tr(
+        '${v.source.name} closed the main channel to open this one: perhaps '
+            'it allows only one stream at a time',
+        '${v.source.name} ha chiuso il canale grande per aprire questo: forse '
+            'permette un solo flusso alla volta',
+      ),
     );
     // A moment, for the source to notice that the slot is free.
     Timer(const Duration(seconds: 1), () {

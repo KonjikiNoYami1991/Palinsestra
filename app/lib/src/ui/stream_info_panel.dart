@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../playback.dart';
 import '../stream_stats.dart';
@@ -82,20 +83,29 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
     return [
       ('Playlist', v.source.name),
       if (all.length > 1)
-        ('Variante', '${all.indexOf(v) + 1} di ${all.length}: ${v.label}'),
-      if (scheme.isNotEmpty) ('Protocollo', scheme.toUpperCase()),
+        (
+          tr('Variant', 'Variante'),
+          tr(
+            '${all.indexOf(v) + 1} of ${all.length}: ${v.label}',
+            '${all.indexOf(v) + 1} di ${all.length}: ${v.label}',
+          ),
+        ),
+      if (scheme.isNotEmpty)
+        (tr('Protocol', 'Protocollo'), scheme.toUpperCase()),
       ('VPN', _vpn(v)),
     ];
   }
 
   String _vpn(ChannelVariant v) {
     if (ServerVpn.ofStream(v.entry.streamUrl) != null) {
-      return 'decisa dal server';
+      return tr('decided by the server', 'decisa dal server');
     }
     final vpn = widget.vpn;
     if (vpn == null) return StreamStats.missing;
     final profile = vpn.profileOf(v.route);
-    return profile == null ? 'no, rete normale' : 'sì, «${profile.name}»';
+    return profile == null
+        ? tr('no, normal network', 'no, rete normale')
+        : tr('yes, “${profile.name}”', 'sì, «${profile.name}»');
   }
 
   @override
@@ -139,7 +149,7 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
       clipBehavior: Clip.antiAlias,
       child: Semantics(
         container: true,
-        label: 'Informazioni tecniche',
+        label: tr('Technical information', 'Informazioni tecniche'),
         child: SizedBox(
           width: StreamInfoPanel.width * widget.columns,
           child: SingleChildScrollView(
@@ -157,19 +167,19 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Info tecniche',
+                          tr('Technical info', 'Info tecniche'),
                           style: t.titleMedium?.copyWith(color: Colors.white),
                         ),
                       ),
                       if (tv)
-                        const Text(
-                          'Indietro chiude',
-                          style: TextStyle(color: Colors.white70),
+                        Text(
+                          tr('Back closes', 'Indietro chiude'),
+                          style: const TextStyle(color: Colors.white70),
                         ),
                       if (!tv && widget.onLink != null)
                         IconButton(
                           key: const Key('stream-info-link'),
-                          tooltip: 'Mostra link',
+                          tooltip: tr('Show link', 'Mostra link'),
                           color: Colors.white,
                           onPressed: widget.onLink,
                           icon: const Icon(Icons.link, size: 20),
@@ -177,7 +187,7 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
                       if (!tv)
                         IconButton(
                           key: const Key('stream-info-copy'),
-                          tooltip: 'Copia',
+                          tooltip: tr('Copy', 'Copia'),
                           color: Colors.white,
                           onPressed: () => Clipboard.setData(
                             ClipboardData(
@@ -193,7 +203,7 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
                       if (!tv)
                         IconButton(
                           key: const Key('stream-info-close'),
-                          tooltip: 'Chiudi (I)',
+                          tooltip: tr('Close (I)', 'Chiudi (I)'),
                           color: Colors.white,
                           onPressed: () =>
                               widget.playback.showStats.value = false,
@@ -202,7 +212,12 @@ class _StreamInfoPanelState extends State<StreamInfoPanel> {
                     ],
                   ),
                   if (flow.isEmpty)
-                    const Text('Il canale non è ancora partito'),
+                    Text(
+                      tr(
+                        'The channel has not started yet',
+                        'Il canale non è ancora partito',
+                      ),
+                    ),
                   if (widget.columns == 2)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,

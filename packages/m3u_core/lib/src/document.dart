@@ -214,7 +214,7 @@ class M3uDocument {
   /// Moves a channel to position [newIndex] among the channels.
   void moveEntry(M3uEntry entry, int newIndex) {
     if (!nodes.remove(entry)) {
-      throw ArgumentError('Il canale non appartiene a questo documento');
+      throw ArgumentError('The channel does not belong to this document');
     }
     addEntry(entry, index: newIndex);
   }

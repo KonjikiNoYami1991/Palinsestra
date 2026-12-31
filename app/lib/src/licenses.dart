@@ -3,6 +3,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:storage_core/language.dart';
 
 import 'license_data.dart';
 
@@ -24,7 +25,10 @@ void registerNativeLicenses([AssetBundle? bundle]) {
       yield LicenseEntryWithLineBreaks(
         [c.name],
         [
-          'Licenza: ${c.license}. Incluso in: ${c.platforms}.',
+          tr(
+            'Licence: ${c.license}. Included in: ${c.platforms}.',
+            'Licenza: ${c.license}. Incluso in: ${c.platforms}.',
+          ),
           ...texts,
         ].join('\n\n'),
       );

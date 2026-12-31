@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart' show LibraryStore;
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'device_sync.dart';
 
@@ -60,8 +61,11 @@ abstract final class AppBackup {
   static void stage(String folder, DataDir data) {
     final library = File(_in(folder, _library));
     if (!library.existsSync()) {
-      throw const FormatException(
-        'Qui non c\'è un backup di Palinsestra (manca $_library)',
+      throw FormatException(
+        tr(
+          'There is no Palinsestra backup here ($_library is missing)',
+          'Qui non c\'è un backup di Palinsestra (manca $_library)',
+        ),
       );
     }
     final part = Directory('${_staged(data)}.part');
@@ -77,7 +81,12 @@ abstract final class AppBackup {
       LibraryStore.open(_in(part.path, _library)).close();
     } on Object {
       part.deleteSync(recursive: true);
-      throw const FormatException('Il backup è rovinato o di un\'altra app');
+      throw FormatException(
+        tr(
+          'The backup is damaged or belongs to another app',
+          'Il backup è rovinato o di un\'altra app',
+        ),
+      );
     }
     final staged = Directory(_staged(data));
     if (staged.existsSync()) staged.deleteSync(recursive: true);

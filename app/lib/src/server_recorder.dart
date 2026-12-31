@@ -5,6 +5,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
+import 'package:storage_core/language.dart';
 
 /// App channel that comes from a Palinsestra Server.
 typedef ServerChannel = ({Uri base, String channelId, String sourceId});
@@ -83,12 +84,12 @@ final class ServerRecorder {
   static ChannelNode asChannel(ServerRecording r) {
     final title = r.title.replaceAll(RegExp(r'[\x00-\x1f]+'), ' ');
     final seconds = r.stop.difference(r.start).inSeconds;
-    return LibraryBuilder(const LibraryRules())
+    return const LibraryBuilder(LibraryRules())
         .build([
           LoadedPlaylist(
-            const PlaylistSource(
+            PlaylistSource(
               id: 'registrazioni-server',
-              name: 'Registrazioni del server',
+              name: tr('Recordings of the server', 'Registrazioni del server'),
               kind: SourceKind.file,
               location: '',
             ),

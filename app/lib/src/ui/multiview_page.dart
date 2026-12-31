@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import '../multiview.dart';
@@ -141,13 +142,19 @@ class MultiviewPage extends StatelessWidget {
             actions: [
               IconButton(
                 key: const Key('multiview-pick'),
-                tooltip: 'Canale del riquadro ${session.selected + 1} (Invio)',
+                tooltip: tr(
+                  'Channel of tile ${session.selected + 1} (Enter)',
+                  'Canale del riquadro ${session.selected + 1} (Invio)',
+                ),
                 onPressed: () => _pick(context),
                 icon: const Icon(Icons.list),
               ),
               PopupMenuButton<MultiviewLayout>(
                 key: const Key('multiview-layout'),
-                tooltip: 'Disposizione: ${session.layout.label}',
+                tooltip: tr(
+                  'Layout: ${session.layout.label}',
+                  'Disposizione: ${session.layout.label}',
+                ),
                 icon: const Icon(Icons.dashboard_outlined),
                 onSelected: (l) => session.layout = l,
                 itemBuilder: (_) => [
@@ -158,11 +165,15 @@ class MultiviewPage extends StatelessWidget {
                       child: Text(l.label),
                     ),
                   const PopupMenuDivider(),
-                  const PopupMenuItem<MultiviewLayout>(
+                  PopupMenuItem<MultiviewLayout>(
                     enabled: false,
                     child: Text(
-                      'Ogni riquadro usa un decoder e una connessione:\n'
-                      'alcuni provider ne permettono una sola.',
+                      tr(
+                        'Every tile uses a decoder and a connection:\nsome providers allow '
+                            'only one.',
+                        'Ogni riquadro usa un decoder e una connessione:\n'
+                            'alcuni provider ne permettono una sola.',
+                      ),
                     ),
                   ),
                 ],
@@ -254,9 +265,12 @@ class _Tile extends StatelessWidget {
     final audio = session.audioTile == index;
     final scheme = Theme.of(context).colorScheme;
     final label = channel == null
-        ? 'Riquadro ${index + 1}: vuoto'
-        : 'Riquadro ${index + 1}: ${channel.name}'
-              '${audio ? ', con audio' : ''}';
+        ? tr('Tile ${index + 1}: empty', 'Riquadro ${index + 1}: vuoto')
+        : tr(
+            'Tile ${index + 1}: ${channel.name}${audio ? ', with audio' : ''}',
+            'Riquadro ${index + 1}: ${channel.name}'
+                '${audio ? ', con audio' : ''}',
+          );
     return Semantics(
       key: Key('multiview-tile-$index'),
       button: true,
@@ -266,16 +280,27 @@ class _Tile extends StatelessWidget {
       child: ContextArea(
         items: () => [
           contextItem(
-            channel == null ? 'Scegli un canale…' : 'Cambia canale…',
+            channel == null
+                ? tr('Choose a channel…', 'Scegli un canale…')
+                : tr('Change channel…', 'Cambia canale…'),
             onPick,
           ),
           if (channel != null) ...[
-            contextItem('Ascolta questo', () => session.select(index)),
-            contextItem('Ingrandisci o rimpicciolisci', () {
-              session.select(index);
-              session.toggleMaximized();
-            }),
-            contextItem('Svuota il riquadro', () => unawaited(p.stop())),
+            contextItem(
+              tr('Listen to this one', 'Ascolta questo'),
+              () => session.select(index),
+            ),
+            contextItem(
+              tr('Enlarge or shrink', 'Ingrandisci o rimpicciolisci'),
+              () {
+                session.select(index);
+                session.toggleMaximized();
+              },
+            ),
+            contextItem(
+              tr('Empty the tile', 'Svuota il riquadro'),
+              () => unawaited(p.stop()),
+            ),
           ],
         ],
         child: GestureDetector(
@@ -309,7 +334,7 @@ class _Tile extends StatelessWidget {
                       ),
                       onPressed: onPick,
                       icon: const Icon(Icons.add),
-                      label: const Text('Scegli un canale'),
+                      label: Text(tr('Choose a channel', 'Scegli un canale')),
                     ),
                   ),
                 if (p.state == PlaybackState.opening)
@@ -388,7 +413,7 @@ class _ChannelPickerState extends State<_ChannelPicker> {
         ? all
         : ChannelSearch(_query, normalizer: normalizer).rank(all);
     return AlertDialog(
-      title: const Text('Scegli il canale'),
+      title: Text(tr('Choose the channel', 'Scegli il canale')),
       content: SizedBox(
         width: 420,
         height: 480,
@@ -397,9 +422,12 @@ class _ChannelPickerState extends State<_ChannelPicker> {
             TextField(
               key: const Key('multiview-search'),
               autofocus: true,
-              decoration: const InputDecoration(
-                hintText: 'Cerca canale, gruppo o numero',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: tr(
+                  'Search channel, group or number',
+                  'Cerca canale, gruppo o numero',
+                ),
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (v) => setState(() => _query = v),
               onSubmitted: (_) {
@@ -427,7 +455,7 @@ class _ChannelPickerState extends State<_ChannelPicker> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
       ],
     );

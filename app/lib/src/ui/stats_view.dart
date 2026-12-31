@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'health_view.dart' show healthLabel;
@@ -45,10 +46,15 @@ class _StatsViewState extends State<StatsView> {
       }
       final s = snap.data;
       if (s == null) {
-        return const Center(
+        return Center(
           child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text('La playlist non è ancora stata caricata'),
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              tr(
+                'The playlist has not been loaded yet',
+                'La playlist non è ancora stata caricata',
+              ),
+            ),
           ),
         );
       }
@@ -66,84 +72,127 @@ class _StatsViewState extends State<StatsView> {
           children: [
             Expanded(
               child: Text(
-                '${s.total} voci, ${s.visible} in libreria'
-                '${s.hidden > 0 ? ', ${s.hidden} escluse dalle tue scelte' : ''}',
+                tr(
+                  '${s.total} entries, ${s.visible} in the library${s.hidden > 0 ? ', ${s.hidden} escluse dalle tue scelte' : ''}',
+                  '${s.total} voci, ${s.visible} in libreria'
+                      '${s.hidden > 0 ? ', ${s.hidden} escluse dalle tue scelte' : ''}',
+                ),
                 style: theme.textTheme.titleMedium,
               ),
             ),
             IconButton(
-              tooltip: 'Ricalcola',
+              tooltip: tr('Recalculate', 'Ricalcola'),
               icon: const Icon(Icons.refresh),
               onPressed: () => setState(() => _stats = _load()),
             ),
           ],
         ),
         Text(
-          'Conteggi sulla playlist originale. La qualità è quella scritta nel '
-          'nome, non misurata.',
+          tr(
+            'Counts on the original playlist. The quality is the one written '
+                'in the name, not measured.',
+            'Conteggi sulla playlist originale. La qualità è quella scritta nel '
+                'nome, non misurata.',
+          ),
           style: theme.textTheme.bodySmall,
         ),
-        _Section('Completezza dei dati', [
-          _Bar('Con id della guida (tvg-id)', s.withTvgId, s.total),
-          _Bar('Con logo', s.withLogo, s.total),
-          _Bar('Con numero di canale', s.withChannelNumber, s.total),
-          _Bar('Con archivio (catch-up)', s.withCatchup, s.total),
+        _Section(tr('Completeness of the data', 'Completezza dei dati'), [
+          _Bar(
+            tr('With a guide id (tvg-id)', 'Con id della guida (tvg-id)'),
+            s.withTvgId,
+            s.total,
+          ),
+          _Bar(tr('With a logo', 'Con logo'), s.withLogo, s.total),
+          _Bar(
+            tr('With a channel number', 'Con numero di canale'),
+            s.withChannelNumber,
+            s.total,
+          ),
+          _Bar(
+            tr('With an archive (catch-up)', 'Con archivio (catch-up)'),
+            s.withCatchup,
+            s.total,
+          ),
         ]),
-        _Section('Qualità indicata nel nome', [
+        _Section(tr('Quality given in the name', 'Qualità indicata nel nome'), [
           for (final q in StreamQuality.values)
             if ((s.quality[q] ?? 0) > 0) _Bar(q.label, s.quality[q]!, s.total),
         ]),
-        _Section('Tipo di contenuto', [
+        _Section(tr('Type of content', 'Tipo di contenuto'), [
           for (final k in StreamKind.values)
             if ((s.kinds[k] ?? 0) > 0) _Bar(k.label, s.kinds[k]!, s.total),
         ]),
-        _Section('Indirizzi', [
+        _Section(tr('Addresses', 'Indirizzi'), [
           for (final p in StreamProtocol.values)
             if ((s.protocols[p] ?? 0) > 0)
               _Bar(p.label, s.protocols[p]!, s.total),
-          _Line('Server diversi', '${s.servers}'),
+          _Line(tr('Different servers', 'Server diversi'), '${s.servers}'),
           _Line(
-            'Indirizzi ripetuti',
+            tr('Repeated addresses', 'Indirizzi ripetuti'),
             s.repeatedUrls == 0
-                ? 'nessuno'
-                : '${s.repeatedUrls} (vedi la scheda Doppioni)',
+                ? tr('none', 'nessuno')
+                : tr(
+                    '${s.repeatedUrls} (see the Duplicates tab)',
+                    '${s.repeatedUrls} (vedi la scheda Doppioni)',
+                  ),
           ),
           if (s.withHeaders > 0)
-            _Line('Con intestazioni proprie (User-Agent…)', '${s.withHeaders}'),
+            _Line(
+              tr(
+                'With their own headers (User-Agent…)',
+                'Con intestazioni proprie (User-Agent…)',
+              ),
+              '${s.withHeaders}',
+            ),
           if (s.withDrm > 0)
             _Line(
-              'Con licenza DRM dichiarata',
-              '${s.withDrm} (serve una licenza regolare)',
-            ),
-        ]),
-        if (s.health.isNotEmpty)
-          _Section('Ultimi controlli di salute', [
-            for (final MapEntry(:key, :value) in s.health.entries)
-              _Bar(healthLabel(key), value, s.total),
-          ]),
-        _Section('Gruppi (${s.groups.length})', [
-          for (final g in groups)
-            _Bar(
-              g.name ?? 'Senza gruppo',
-              g.total,
-              s.total,
-              trailing: g.visible == g.total
-                  ? null
-                  : '${g.visible} in libreria',
-            ),
-          if (s.groups.length > _topGroups)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton(
-                onPressed: () => setState(() => _allGroups = !_allGroups),
-                child: Text(
-                  _allGroups
-                      ? 'Mostra solo i più grandi'
-                      : 'Mostra tutti i ${s.groups.length} gruppi',
-                ),
+              tr('With a declared DRM licence', 'Con licenza DRM dichiarata'),
+              tr(
+                '${s.withDrm} (a regular licence is needed)',
+                '${s.withDrm} (serve una licenza regolare)',
               ),
             ),
         ]),
+        if (s.health.isNotEmpty)
+          _Section(tr('Last health checks', 'Ultimi controlli di salute'), [
+            for (final MapEntry(:key, :value) in s.health.entries)
+              _Bar(healthLabel(key), value, s.total),
+          ]),
+        _Section(
+          tr('Groups (${s.groups.length})', 'Gruppi (${s.groups.length})'),
+          [
+            for (final g in groups)
+              _Bar(
+                g.name ?? tr('No group', 'Senza gruppo'),
+                g.total,
+                s.total,
+                trailing: g.visible == g.total
+                    ? null
+                    : tr(
+                        '${g.visible} in the library',
+                        '${g.visible} in libreria',
+                      ),
+              ),
+            if (s.groups.length > _topGroups)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () => setState(() => _allGroups = !_allGroups),
+                  child: Text(
+                    _allGroups
+                        ? tr(
+                            'Show only the largest',
+                            'Mostra solo i più grandi',
+                          )
+                        : tr(
+                            'Show all ${s.groups.length} groups',
+                            'Mostra tutti i ${s.groups.length} gruppi',
+                          ),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -186,7 +235,10 @@ class _Bar extends StatelessWidget {
     final f = total == 0 ? 0.0 : count / total;
     final extra = trailing == null ? '' : ' · $trailing';
     return Semantics(
-      label: '$label: $count su $total, ${percent(f)}$extra',
+      label: tr(
+        '$label: $count of $total, ${percent(f)}$extra',
+        '$label: $count su $total, ${percent(f)}$extra',
+      ),
       excludeSemantics: true,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),

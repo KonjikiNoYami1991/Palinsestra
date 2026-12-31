@@ -6,13 +6,18 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
 import 'package:media_kit_video/media_kit_video.dart'
     show defaultEnterNativeFullscreen, defaultExitNativeFullscreen;
+import 'package:storage_core/language.dart';
 
 /// What to say when the desktop does not let the app stay on top: on Linux with
 /// Wayland, and with tiling window managers.
-const onTopHelp =
-    'Qui è il desktop a decidere quali finestre stanno sopra. Di solito: tasto '
-    'destro sulla barra del titolo, poi "Sempre in primo piano". Con Sway, '
-    'Hyprland o i3: rendi la finestra flottante.';
+String get onTopHelp => tr(
+  'Here the desktop decides which windows stay on top. Usually: '
+      'right click on the title bar, then “Always on top”. With Sway, '
+      'Hyprland or i3: make the window floating.',
+  'Qui è il desktop a decidere quali finestre stanno sopra. Di solito: tasto '
+      'destro sulla barra del titolo, poi "Sempre in primo piano". Con Sway, '
+      'Hyprland o i3: rendi la finestra flottante.',
+);
 
 /// Look of the title bar, which remains the system's.
 @immutable

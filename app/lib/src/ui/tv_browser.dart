@@ -8,6 +8,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
@@ -165,7 +166,7 @@ class TvBrowserState extends State<TvBrowser> {
       if (g.unit != null) {
         yield _Entry(
           _Kind.everything,
-          'Tutti',
+          tr('All', 'Tutti'),
           depth: depth + 1,
           icon: Icons.format_list_numbered,
           count: lib.everythingOf(g).length,
@@ -180,15 +181,21 @@ class TvBrowserState extends State<TvBrowser> {
     _groups = [
       const _Entry(_Kind.menu, 'Menù', icon: Icons.menu),
       if (widget.onManage != null)
-        const _Entry(_Kind.manage, 'Gestisci', icon: Icons.tune),
+        _Entry(_Kind.manage, tr('Manage', 'Gestisci'), icon: Icons.tune),
       _Entry(
         _Kind.search,
-        lib.query.isEmpty ? 'Cerca un canale' : 'Cerca: ${lib.query}',
+        lib.query.isEmpty
+            ? tr('Search a channel', 'Cerca un canale')
+            : tr('Search: ${lib.query}', 'Cerca: ${lib.query}'),
         icon: Icons.search,
       ),
       if (lib.query.isNotEmpty)
-        const _Entry(_Kind.clear, 'Togli la ricerca', icon: Icons.close),
-      const _Entry(_Kind.all, 'Tutti i canali', icon: Icons.apps),
+        _Entry(
+          _Kind.clear,
+          tr('Clear the search', 'Togli la ricerca'),
+          icon: Icons.close,
+        ),
+      _Entry(_Kind.all, tr('All channels', 'Tutti i canali'), icon: Icons.apps),
       for (final l in lib.favoriteLists)
         _Entry(
           _Kind.favorites,
@@ -361,7 +368,9 @@ class TvBrowserState extends State<TvBrowser> {
     if (_channels.isNotEmpty) setState(() => _onGroups = false);
   }
 
-  final _focus = FocusNode(debugLabel: 'Elenco dei canali');
+  final _focus = FocusNode(
+    debugLabel: tr('List of channels', 'Elenco dei canali'),
+  );
   void focus() => _focus.requestFocus();
 
   int _page = 6;
@@ -427,10 +436,16 @@ class TvBrowserState extends State<TvBrowser> {
                             ? Center(
                                 child: Text(
                                   lib.loading
-                                      ? 'Caricamento…'
+                                      ? tr('Loading…', 'Caricamento…')
                                       : lib.query.isEmpty
-                                      ? 'Nessun canale qui'
-                                      : 'Nessun canale trovato',
+                                      ? tr(
+                                          'No channels here',
+                                          'Nessun canale qui',
+                                        )
+                                      : tr(
+                                          'No channels found',
+                                          'Nessun canale trovato',
+                                        ),
                                 ),
                               )
                             : _rows(
@@ -480,8 +495,11 @@ class TvBrowserState extends State<TvBrowser> {
                         const SizedBox(height: 8),
                         _Plate(
                           child: Text(
-                            'Per l\'ordine della TV (LCN): Gestisci, la '
-                            'playlist, poi Paese e regione',
+                            tr(
+                              'For the TV order (LCN): Manage, the playlist, then Country and region',
+                              'Per l\'ordine della TV (LCN): Gestisci, la '
+                                  'playlist, poi Paese e regione',
+                            ),
                             style: t.bodySmall,
                           ),
                         ),
@@ -490,10 +508,16 @@ class TvBrowserState extends State<TvBrowser> {
                       _Plate(
                         child: Text(
                           _onGroups
-                              ? 'OK o →  canali'
-                                    '${widget.onClose == null ? '' : '  ·  Indietro  video'}'
-                              : 'OK  guarda  ·  tieni premuto OK  opzioni  ·  '
-                                    '←  gruppi',
+                              ? tr(
+                                  'OK or →  channels${widget.onClose == null ? '' : '  ·  Indietro  video'}',
+                                  'OK o →  canali'
+                                      '${widget.onClose == null ? '' : '  ·  Indietro  video'}',
+                                )
+                              : tr(
+                                  'OK  watch  ·  hold OK  options  ·  ←  groups',
+                                  'OK  guarda  ·  tieni premuto OK  opzioni  ·  '
+                                      '←  gruppi',
+                                ),
                           style: t.bodySmall,
                         ),
                       ),
@@ -639,27 +663,32 @@ class TvBrowserState extends State<TvBrowser> {
           ),
         ),
         if (locked)
-          Icon(Icons.lock, size: 18, color: color, semanticLabel: 'Bloccato'),
+          Icon(
+            Icons.lock,
+            size: 18,
+            color: color,
+            semanticLabel: tr('Blocked', 'Bloccato'),
+          ),
         if (c.geoBlocked)
           Icon(
             Icons.public_off,
             size: 18,
             color: color,
-            semanticLabel: 'Bloccato per Paese',
+            semanticLabel: tr('Blocked by country', 'Bloccato per Paese'),
           ),
         if (lib.isFavorite(c.key))
           Icon(
             Icons.star,
             size: 18,
             color: color,
-            semanticLabel: 'Tra i preferiti',
+            semanticLabel: tr('In the favourites', 'Tra i preferiti'),
           ),
         if (widget.playback.channel?.key == c.key)
           Icon(
             Icons.play_arrow,
             size: 20,
             color: color,
-            semanticLabel: 'In visione',
+            semanticLabel: tr('Now watching', 'In visione'),
           ),
       ],
     );
@@ -677,7 +706,7 @@ class TvBrowserState extends State<TvBrowser> {
         if (c.protection.explanation case final why?)
           Text(why, style: t.bodySmall, maxLines: 2),
         if (now == null)
-          Text('Nessuna guida', style: t.bodySmall)
+          Text(tr('No guide', 'Nessuna guida'), style: t.bodySmall)
         else ...[
           const SizedBox(height: 4),
           Text(
@@ -704,7 +733,10 @@ class TvBrowserState extends State<TvBrowser> {
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Dopo: ${formatSpan(next.start, next.stop)}  ${next.title}',
+              tr(
+                'Next: ${formatSpan(next.start, next.stop)}  ${next.title}',
+                'Dopo: ${formatSpan(next.start, next.stop)}  ${next.title}',
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: t.bodySmall,
@@ -734,7 +766,10 @@ class TvProgress extends StatelessWidget {
           .toDouble(),
       minHeight: 4,
       borderRadius: BorderRadius.circular(2),
-      semanticsLabel: 'Avanzamento del programma',
+      semanticsLabel: tr(
+        'Progress of the programme',
+        'Avanzamento del programma',
+      ),
     );
   }
 }

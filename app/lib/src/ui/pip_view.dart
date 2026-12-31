@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/rendering.dart' show RenderStack;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../pip.dart';
 import '../pip_layout.dart';
@@ -113,11 +114,13 @@ class _TileState extends State<_Tile> {
     return showContextMenu(context, at, [
       PopupMenuItem(
         value: _swap,
-        child: const Text('Scambia con il canale grande'),
+        child: Text(
+          tr('Swap with the main channel', 'Scambia con il canale grande'),
+        ),
       ),
       PopupMenuItem(
         value: () => widget.session.close(widget.tile),
-        child: const Text('Chiudi il riquadro'),
+        child: Text(tr('Close the tile', 'Chiudi il riquadro')),
       ),
       const PopupMenuDivider(),
       for (final c in PipCorner.values)
@@ -193,9 +196,11 @@ class _TileState extends State<_Tile> {
                   type: MaterialType.transparency,
                   child: Semantics(
                     button: true,
-                    label:
-                        'Riquadro ${widget.index + 1}: $name. '
-                        'Scambia con il canale grande',
+                    label: tr(
+                      'Tile ${widget.index + 1}: $name. Swap with the main channel',
+                      'Riquadro ${widget.index + 1}: $name. '
+                          'Scambia con il canale grande',
+                    ),
                     child: InkWell(
                       key: Key('pip-${widget.index}'),
                       onTap: _swap,
@@ -224,7 +229,7 @@ class _TileState extends State<_Tile> {
                             Semantics(
                               liveRegion: true,
                               child: Text(
-                                '$name: ${_player.message ?? 'non disponibile'}',
+                                '$name: ${_player.message ?? tr('not available', 'non disponibile')}',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 12,
@@ -239,7 +244,7 @@ class _TileState extends State<_Tile> {
                               ),
                               onPressed: () =>
                                   widget.session.retry(widget.tile),
-                              child: const Text('Prova lo stesso'),
+                              child: Text(tr('Try anyway', 'Prova lo stesso')),
                             ),
                           ],
                         ),
@@ -277,7 +282,10 @@ class _TileState extends State<_Tile> {
                     duration: const Duration(milliseconds: 150),
                     child: IconButton(
                       key: Key('pip-close-${widget.index}'),
-                      tooltip: 'Chiudi il riquadro di $name',
+                      tooltip: tr(
+                        'Close the tile of $name',
+                        'Chiudi il riquadro di $name',
+                      ),
                       color: Colors.white,
                       onPressed: () => widget.session.close(widget.tile),
                       icon: const DecoratedBox(

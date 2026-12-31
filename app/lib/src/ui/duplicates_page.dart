@@ -4,6 +4,7 @@
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 
@@ -73,7 +74,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
       SnackBar(
         content: Text(what),
         action: SnackBarAction(
-          label: 'Annulla',
+          label: tr('Undo', 'Annulla'),
           onPressed: () async {
             await _lib.setHidden(keys, false);
             await _reload();
@@ -89,9 +90,9 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: const Text('Tenuti separati'),
+        content: Text(tr('Kept separate', 'Tenuti separati')),
         action: SnackBarAction(
-          label: 'Annulla',
+          label: tr('Undo', 'Annulla'),
           onPressed: () async {
             await _lib.setDuplicateDismissed(d.id, false);
             await _reload();
@@ -111,7 +112,9 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     final body = sets == null
         ? const Center(child: CircularProgressIndicator())
         : sets.isEmpty
-        ? const Center(child: Text('Nessun doppione trovato.'))
+        ? Center(
+            child: Text(tr('No duplicates found.', 'Nessun doppione trovato.')),
+          )
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -119,18 +122,32 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${sets.length} gruppi di doppioni, '
-                      '${certain.length} certi. Le playlist originali non '
-                      'vengono modificate: le voci nascoste si possono '
-                      'rimostrare.',
+                      tr(
+                        '${sets.length} groups of duplicates, ${certain.length} certain. '
+                            'The original playlists are not changed: hidden entries can be '
+                            'shown again.',
+                        '${sets.length} gruppi di doppioni, '
+                            '${certain.length} certi. Le playlist originali non '
+                            'vengono modificate: le voci nascoste si possono '
+                            'rimostrare.',
+                      ),
                     ),
                   ),
                   if (certain.isNotEmpty)
                     FilledButton.tonal(
-                      onPressed: () => _hide({
-                        for (final d in certain) ...d.extras,
-                      }, 'Doppioni certi nascosti'),
-                      child: const Text('Nascondi tutti i certi'),
+                      onPressed: () => _hide(
+                        {for (final d in certain) ...d.extras},
+                        tr(
+                          'Certain duplicates hidden',
+                          'Doppioni certi nascosti',
+                        ),
+                      ),
+                      child: Text(
+                        tr(
+                          'Hide all the certain ones',
+                          'Nascondi tutti i certi',
+                        ),
+                      ),
                     ),
                 ],
               ),
@@ -138,7 +155,10 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               for (final d in sets)
                 _DuplicateCard(
                   set: d,
-                  onHide: () => _hide(d.extras, 'Doppioni nascosti'),
+                  onHide: () => _hide(
+                    d.extras,
+                    tr('Duplicates hidden', 'Doppioni nascosti'),
+                  ),
                   onDismiss: () => _dismiss(d),
                 ),
             ],
@@ -146,7 +166,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     if (widget.embedded) return body;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Pulizia doppioni'),
+        title: Text(tr('Duplicate cleanup', 'Pulizia doppioni')),
         actions: [
           TextButton.icon(
             onPressed: () async {
@@ -154,7 +174,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
               await _reload();
             },
             icon: const Icon(Icons.visibility_off_outlined),
-            label: Text('Nascosti ($_hidden)'),
+            label: Text(tr('Hidden ($_hidden)', 'Nascosti ($_hidden)')),
           ),
           const SizedBox(width: 8),
         ],
@@ -176,9 +196,15 @@ class _DuplicateCard extends StatelessWidget {
   final VoidCallback onDismiss;
 
   static String reasonLabel(DuplicateReason r) => switch (r) {
-    DuplicateReason.sameUrl => 'Stesso indirizzo',
-    DuplicateReason.sameTvgId => 'Stesso canale (tvg-id) in più gruppi',
-    DuplicateReason.similarName => 'Nome simile: da verificare',
+    DuplicateReason.sameUrl => tr('Same address', 'Stesso indirizzo'),
+    DuplicateReason.sameTvgId => tr(
+      'Same channel (tvg-id) in several groups',
+      'Stesso canale (tvg-id) in più gruppi',
+    ),
+    DuplicateReason.similarName => tr(
+      'Similar name: to be checked',
+      'Nome simile: da verificare',
+    ),
   };
 
   @override
@@ -221,7 +247,7 @@ class _DuplicateCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onDismiss,
-                  child: const Text('Tieni separati'),
+                  child: Text(tr('Keep separate', 'Tieni separati')),
                 ),
                 const SizedBox(width: 8),
                 // For similar ones it is an explicit choice of the user, entry
@@ -230,8 +256,11 @@ class _DuplicateCard extends StatelessWidget {
                   onPressed: set.extras.isEmpty ? null : onHide,
                   child: Text(
                     set.reason.isCertain
-                        ? 'Nascondi doppioni'
-                        : 'Sono lo stesso: nascondi',
+                        ? tr('Hide duplicates', 'Nascondi doppioni')
+                        : tr(
+                            'They are the same: hide',
+                            'Sono lo stesso: nascondi',
+                          ),
                   ),
                 ),
               ],
@@ -251,7 +280,7 @@ Future<void> showHiddenVariants(
 ) => showDialog<void>(
   context: context,
   builder: (context) => AlertDialog(
-    title: const Text('Voci nascoste'),
+    title: Text(tr('Hidden entries', 'Voci nascoste')),
     content: SizedBox(
       width: 480,
       height: 360,
@@ -260,7 +289,7 @@ Future<void> showHiddenVariants(
     actions: [
       FilledButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Chiudi'),
+        child: Text(tr('Close', 'Chiudi')),
       ),
     ],
   ),
@@ -300,7 +329,9 @@ class _HiddenListState extends State<HiddenList> {
     final items = _items;
     if (items == null) return const Center(child: CircularProgressIndicator());
     if (items.isEmpty) {
-      return const Center(child: Text('Nessuna voce nascosta.'));
+      return Center(
+        child: Text(tr('No hidden entries.', 'Nessuna voce nascosta.')),
+      );
     }
     return ListView(
       children: [
@@ -314,7 +345,7 @@ class _HiddenListState extends State<HiddenList> {
                 await widget.library.setHidden({i.key}, false);
                 await _reload();
               },
-              child: const Text('Rimostra'),
+              child: Text(tr('Show again', 'Rimostra')),
             ),
           ),
       ],

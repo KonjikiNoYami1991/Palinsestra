@@ -11,6 +11,7 @@ import 'package:flutter/gestures.dart'
 import 'package:library_core/library_core.dart'
     show ChannelNode, ChannelVariant, Protection;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 import '../local_recorder.dart';
@@ -203,7 +204,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   FocusNode get _controls =>
       widget.controls ??
       (_ownControls ??= FocusNode(
-        debugLabel: 'Comandi del lettore',
+        debugLabel: tr('Player controls', 'Comandi del lettore'),
         canRequestFocus: false,
         skipTraversal: true,
       ));
@@ -521,7 +522,10 @@ class _PlayerPaneState extends State<PlayerPane> {
               Semantics(
                 label: p.channel == null
                     ? null
-                    : 'Video: tocca per mostrare o nascondere i controlli',
+                    : tr(
+                        'Video: tap to show or hide the controls',
+                        'Video: tocca per mostrare o nascondere i controlli',
+                      ),
                 child: TouchGestures(
                   playback: p,
                   enabled: widget.gestures && !_locked,
@@ -654,7 +658,7 @@ class _PlayerPaneState extends State<PlayerPane> {
                               _poke();
                             },
                             icon: const Icon(Icons.lock),
-                            label: const Text('Sblocca i tocchi'),
+                            label: Text(tr('Unlock touch', 'Sblocca i tocchi')),
                           ),
                         ),
                       ),
@@ -700,23 +704,34 @@ class _PlayerPaneState extends State<PlayerPane> {
         if (p.channel != null && !tiny)
           button(
             'player-screenshot',
-            'Salva il fotogramma (S)',
+            tr('Save the frame (S)', 'Salva il fotogramma (S)'),
             Icons.photo_camera_outlined,
             () => takeScreenshot(context, p),
           ),
         if ((widget.touchLock || TouchScope.of(context)) &&
             widget.fullscreen &&
             p.channel != null)
-          button('player-lock', 'Blocca i tocchi', Icons.lock_open, () {
-            setState(() => _locked = true);
-            _poke();
-          }),
+          button(
+            'player-lock',
+            tr('Lock touch', 'Blocca i tocchi'),
+            Icons.lock_open,
+            () {
+              setState(() => _locked = true);
+              _poke();
+            },
+          ),
         if (widget.onToggleOnTop case final toggle? when !widget.mini && !tiny)
           button(
             'player-on-top',
             widget.onTop
-                ? 'Non tenere più la finestra in primo piano (A)'
-                : 'Finestra sempre in primo piano (A)',
+                ? tr(
+                    'Stop keeping the window on top (A)',
+                    'Non tenere più la finestra in primo piano (A)',
+                  )
+                : tr(
+                    'Window always on top (A)',
+                    'Finestra sempre in primo piano (A)',
+                  ),
             widget.onTop ? Icons.push_pin : Icons.push_pin_outlined,
             toggle,
             selected: widget.onTop,
@@ -728,7 +743,10 @@ class _PlayerPaneState extends State<PlayerPane> {
                 !widget.fullscreen)
           button(
             'player-detach',
-            'Apri in una finestra a parte (W)',
+            tr(
+              'Open in a separate window (W)',
+              'Apri in una finestra a parte (W)',
+            ),
             Icons.open_in_new,
             detach,
           ),
@@ -737,8 +755,14 @@ class _PlayerPaneState extends State<PlayerPane> {
           button(
             'player-mini',
             widget.mini
-                ? 'Torna alla finestra normale (Esc)'
-                : 'Mini lettore in primo piano (P)',
+                ? tr(
+                    'Back to the normal window (Esc)',
+                    'Torna alla finestra normale (Esc)',
+                  )
+                : tr(
+                    'Mini player on top (P)',
+                    'Mini lettore in primo piano (P)',
+                  ),
             widget.mini ? Icons.open_in_full : Icons.branding_watermark,
             toggle,
           ),
@@ -746,8 +770,11 @@ class _PlayerPaneState extends State<PlayerPane> {
           button(
             'player-fullscreen',
             widget.fullscreen
-                ? 'Esci dallo schermo intero (Esc)'
-                : 'Schermo intero (F)',
+                ? tr(
+                    'Leave full screen (Esc)',
+                    'Esci dallo schermo intero (Esc)',
+                  )
+                : tr('Full screen (F)', 'Schermo intero (F)'),
             widget.fullscreen ? Icons.fullscreen_exit : Icons.fullscreen,
             widget.onToggleFullscreen,
           ),
@@ -770,8 +797,8 @@ class _Stopped extends StatelessWidget {
       children: [
         Text(
           (pip?.tiles.isNotEmpty ?? false)
-              ? 'Scegli il canale grande'
-              : 'Scegli un canale',
+              ? tr('Choose the main channel', 'Scegli il canale grande')
+              : tr('Choose a channel', 'Scegli un canale'),
           style: const TextStyle(color: _soft),
         ),
         if (playback.previous case final p?
@@ -782,7 +809,7 @@ class _Stopped extends StatelessWidget {
             onPressed: () => playback.play(p),
             icon: const Icon(Icons.play_arrow),
             label: Text(
-              'Riprendi ${p.name}',
+              tr('Resume ${p.name}', 'Riprendi ${p.name}'),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -819,7 +846,7 @@ class _VolumeHint extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            playback.muted ? 'Muto' : '${playback.volume.round()}%',
+            playback.muted ? tr('Mute', 'Muto') : '${playback.volume.round()}%',
             style: const TextStyle(color: Colors.white),
           ),
         ],
@@ -982,7 +1009,12 @@ class _InfoBar extends StatelessWidget {
         if (tv)
           const TvClock()
         else
-          _button('osd-close', 'Nascondi la barra (O)', Icons.close, onClose),
+          _button(
+            'osd-close',
+            tr('Hide the bar (O)', 'Nascondi la barra (O)'),
+            Icons.close,
+            onClose,
+          ),
       ],
     );
     final content = SingleChildScrollView(
@@ -1030,7 +1062,7 @@ class _InfoBar extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: playback.retryNow,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Riprova ora'),
+                label: Text(tr('Try again now', 'Riprova ora')),
               ),
             TransportBar(
               leading: leading,
@@ -1117,7 +1149,12 @@ class _InfoBar extends StatelessWidget {
                   key: const Key('still-watching'),
                   style: TextButton.styleFrom(foregroundColor: Colors.white),
                   onPressed: playback.idleCheck.activity,
-                  child: const Text('Stai ancora guardando? Sì, continua'),
+                  child: Text(
+                    tr(
+                      'Are you still watching? Yes, go on',
+                      'Stai ancora guardando? Sì, continua',
+                    ),
+                  ),
                 ),
               ListenableBuilder(
                 listenable: timer,
@@ -1133,14 +1170,16 @@ class _InfoBar extends StatelessWidget {
                     if (failed)
                       _button(
                         'player-retry',
-                        'Riprova ora',
+                        tr('Try again now', 'Riprova ora'),
                         Icons.refresh,
                         playback.retryNow,
                       )
                     else
                       _button(
                         'player-pause',
-                        playback.paused ? 'Riprendi (K)' : 'Pausa (K)',
+                        playback.paused
+                            ? tr('Resume (K)', 'Riprendi (K)')
+                            : tr('Pause (K)', 'Pausa (K)'),
                         playback.paused ? Icons.play_arrow : Icons.pause,
                         playback.state == PlaybackState.playing
                             ? () => playback.setPaused(!playback.paused)
@@ -1150,14 +1189,17 @@ class _InfoBar extends StatelessWidget {
                         when episodes && m.neighbour(-1) != null)
                       _button(
                         'player-episode-before',
-                        'Episodio precedente',
+                        tr('Previous episode', 'Episodio precedente'),
                         Icons.skip_previous,
                         () => m.playNeighbour(-1),
                       ),
                     if (zap != null && box.maxWidth >= 280)
                       _button(
                         'osd-channel-minus',
-                        'Canale precedente (PagSu)',
+                        tr(
+                          'Previous channel (PgUp)',
+                          'Canale precedente (PagSu)',
+                        ),
                         Icons.remove,
                         () => zap(-1),
                       ),
@@ -1177,20 +1219,25 @@ class _InfoBar extends StatelessWidget {
                         when episodes && m.neighbour(1) != null)
                       _button(
                         'player-episode-after',
-                        'Prossimo episodio',
+                        tr('Next episode', 'Prossimo episodio'),
                         Icons.skip_next,
                         () => m.playNeighbour(1),
                       ),
                     if (zap != null && box.maxWidth >= 280)
                       _button(
                         'osd-channel-plus',
-                        'Canale successivo (PagGiù)',
+                        tr('Next channel (PgDn)', 'Canale successivo (PagGiù)'),
                         Icons.add,
                         () => zap(1),
                       ),
                     _button(
                       'player-mute',
-                      playback.muted ? 'Riattiva l\'audio (M)' : 'Muto (M)',
+                      playback.muted
+                          ? tr(
+                              'Turn the audio back on (M)',
+                              'Riattiva l\'audio (M)',
+                            )
+                          : tr('Mute (M)', 'Muto (M)'),
                       playback.muted ? Icons.volume_off : Icons.volume_up,
                       playback.toggleMute,
                     ),
@@ -1222,9 +1269,12 @@ class _InfoBar extends StatelessWidget {
         if (group != null && group.isNotEmpty) group,
         if (variant.source.name.isNotEmpty) variant.source.name,
       ],
-      if (variant.geoBlocked && i == null) 'bloccato per Paese',
-      if (variant.protection == Protection.protected) 'protetto (DRM)',
-      if (vpn?.profileOf(variant.route) case final p?) 'VPN «${p.name}»',
+      if (variant.geoBlocked && i == null)
+        tr('blocked by country', 'bloccato per Paese'),
+      if (variant.protection == Protection.protected)
+        tr('protected (DRM)', 'protetto (DRM)'),
+      if (vpn?.profileOf(variant.route) case final p?)
+        tr('VPN “${p.name}”', 'VPN «${p.name}»'),
     ].join(' · ');
     Widget line(String key, String text, Color color) => Padding(
       padding: const EdgeInsets.only(top: 2),
@@ -1240,9 +1290,12 @@ class _InfoBar extends StatelessWidget {
       if (i != null)
         line(
           'osd-variant',
-          'Variante ${i + 1} di ${channel.variants.length}: ${variant.label}'
-              // Written, not only coloured: it is a fallback.
-              '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+          tr(
+            'Variant ${i + 1} of ${channel.variants.length}: ${variant.label}${failoverAt == null ? '' : ' · fallback at ${_Programme._hm(failoverAt)}'}',
+            'Variante ${i + 1} di ${channel.variants.length}: ${variant.label}'
+                // Written, not only coloured: it is a fallback.
+                '${failoverAt == null ? '' : ' · ripiego alle ${_Programme._hm(failoverAt)}'}',
+          ),
           Colors.white,
         ),
       if (where.isNotEmpty) line('osd-where', where, _soft),
@@ -1263,10 +1316,13 @@ class _InfoBar extends StatelessWidget {
           if (zap != null)
             _Stepper(
               name: 'channel',
-              before: 'Canale precedente (PagSu)',
-              after: 'Canale successivo (PagGiù)',
+              before: tr(
+                'Previous channel (PgUp)',
+                'Canale precedente (PagSu)',
+              ),
+              after: tr('Next channel (PgDn)', 'Canale successivo (PagGiù)'),
               onStep: zap,
-              child: const Text('Canale'),
+              child: Text(tr('Channel', 'Canale')),
             ),
           ?variants,
         ],
@@ -1280,12 +1336,12 @@ class _InfoBar extends StatelessWidget {
     if (channel == null || i == null) return null;
     return _Stepper(
       name: 'variant',
-      before: 'Variante precedente',
-      after: 'Variante successiva (Q)',
+      before: tr('Previous variant', 'Variante precedente'),
+      after: tr('Next variant (Q)', 'Variante successiva (Q)'),
       onStep: (d) => unawaited(playback.stepVariant(d)),
       child: PopupMenuButton<ChannelVariant>(
         key: const Key('osd-variants'),
-        tooltip: 'Scegli la variante',
+        tooltip: tr('Choose the variant', 'Scegli la variante'),
         onSelected: (v) => unawaited(playback.play(channel, variant: v)),
         itemBuilder: (_) => [
           for (final (n, v) in channel.variants.indexed)
@@ -1302,7 +1358,10 @@ class _InfoBar extends StatelessWidget {
             children: [
               Flexible(
                 child: Text(
-                  'Variante ${i + 1}/${channel.variants.length}',
+                  tr(
+                    'Variant ${i + 1}/${channel.variants.length}',
+                    'Variante ${i + 1}/${channel.variants.length}',
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -1324,13 +1383,16 @@ class _InfoBar extends StatelessWidget {
         children: [
           const Icon(Icons.replay, size: 16, color: _soft),
           Text(
-            'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
+            tr(
+              'Catch-up: ${title.isEmpty ? '(untitled)' : title}',
+              'Replay: ${title.isEmpty ? '(senza titolo)' : title}',
+            ),
             style: const TextStyle(color: _soft),
           ),
           TextButton(
             key: const Key('replay-live'),
             onPressed: () => playback.play(channel),
-            child: const Text('Torna alla diretta'),
+            child: Text(tr('Back to live', 'Torna alla diretta')),
           ),
         ],
       ),
@@ -1342,16 +1404,20 @@ class _InfoBar extends StatelessWidget {
           spacing: 8,
           children: [
             const Icon(Icons.visibility, size: 16, color: _amber),
-            const Text(
-              'Stai ancora guardando? Senza risposta la riproduzione '
-              'si ferma tra un minuto.',
-              style: TextStyle(color: _amber),
+            Text(
+              tr(
+                'Are you still watching? Without an answer playback stops in one '
+                    'minute.',
+                'Stai ancora guardando? Senza risposta la riproduzione '
+                    'si ferma tra un minuto.',
+              ),
+              style: const TextStyle(color: _amber),
             ),
             TextButton(
               key: const Key('still-watching'),
               style: TextButton.styleFrom(foregroundColor: Colors.white),
               onPressed: playback.idleCheck.activity,
-              child: const Text('Sì, continua'),
+              child: Text(tr('Yes, go on', 'Sì, continua')),
             ),
           ],
         ),
@@ -1373,14 +1439,17 @@ class _InfoBar extends StatelessWidget {
     if (pip != null && onPip != null)
       _button(
         'player-pip',
-        'Riduci in un riquadro e guarda altro (Y)',
+        tr(
+          'Shrink into a tile and watch something else (Y)',
+          'Riduci in un riquadro e guarda altro (Y)',
+        ),
         Icons.picture_in_picture_alt,
         onPip,
       ),
     if (pip case final s? when s.tiles.isNotEmpty)
       _button(
         'player-pip-swap',
-        'Scambia col riquadro (X)',
+        tr('Swap with the tile (X)', 'Scambia col riquadro (X)'),
         Icons.swap_horiz,
         () async {
           final text = await s.swapNext();
@@ -1389,7 +1458,10 @@ class _InfoBar extends StatelessWidget {
       ),
     _button(
       'player-tracks',
-      'Audio, sottotitoli e immagine (T)',
+      tr(
+        'Audio, subtitles and picture (T)',
+        'Audio, sottotitoli e immagine (T)',
+      ),
       Icons.subtitles_outlined,
       () => showTracksDialog(context, playback, settings: settings),
     ),
@@ -1401,14 +1473,14 @@ class _InfoBar extends StatelessWidget {
         style: TextButton.styleFrom(foregroundColor: Colors.white),
         onPressed: _toggleStats,
         icon: const Icon(Icons.analytics_outlined),
-        label: const Text('Info tecniche'),
+        label: Text(tr('Technical info', 'Info tecniche')),
       )
     else if (!TvScope.of(context))
       _button(
         'player-stats',
         playback.showStats.value
-            ? 'Chiudi le info tecniche (I)'
-            : 'Info tecniche (I)',
+            ? tr('Close the technical info (I)', 'Chiudi le info tecniche (I)')
+            : tr('Technical info (I)', 'Info tecniche (I)'),
         Icons.analytics_outlined,
         _toggleStats,
       ),
@@ -1573,7 +1645,7 @@ class _EpisodeButtons extends StatelessWidget {
         if (before != null)
           IconButton(
             key: const Key('player-episode-before'),
-            tooltip: 'Episodio precedente',
+            tooltip: tr('Previous episode', 'Episodio precedente'),
             color: Colors.white,
             onPressed: () => m.playNeighbour(-1),
             icon: const Icon(Icons.skip_previous),
@@ -1584,7 +1656,12 @@ class _EpisodeButtons extends StatelessWidget {
             style: TextButton.styleFrom(foregroundColor: Colors.white),
             onPressed: () => m.playNeighbour(1),
             icon: const Icon(Icons.skip_next),
-            label: Text('Prossimo: S${e.season} E${e.number}'),
+            label: Text(
+              tr(
+                'Next: S${e.season} E${e.number}',
+                'Prossimo: S${e.season} E${e.number}',
+              ),
+            ),
           ),
       ],
     );
@@ -1611,7 +1688,11 @@ class _RecordButton extends StatelessWidget {
           on ? Icons.stop : Icons.fiber_manual_record,
           color: Colors.redAccent,
         ),
-        label: Text(on ? 'Ferma la registrazione' : 'Registra'),
+        label: Text(
+          on
+              ? tr('Stop the recording', 'Ferma la registrazione')
+              : tr('Record', 'Registra'),
+        ),
       );
     },
   );
@@ -1664,7 +1745,9 @@ class _Programme extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  current ? p.title : 'Dopo: ${p.title}',
+                  current
+                      ? p.title
+                      : tr('Next: ${p.title}', 'Dopo: ${p.title}'),
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: current ? 16 : 14,
@@ -1675,7 +1758,9 @@ class _Programme extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Text(
-                left == null ? time : '$time · ancora $left min',
+                left == null
+                    ? time
+                    : tr('$time · $left min left', '$time · ancora $left min'),
                 style: const TextStyle(
                   color: _soft,
                   fontFeatures: [FontFeature.tabularFigures()],
@@ -1702,7 +1787,10 @@ class _Programme extends StatelessWidget {
                 minHeight: 4,
                 borderRadius: BorderRadius.circular(2),
                 backgroundColor: Colors.white24,
-                semanticsLabel: 'Avanzamento del programma',
+                semanticsLabel: tr(
+                  'Progress of the programme',
+                  'Avanzamento del programma',
+                ),
               ),
             ),
         ],
@@ -1740,8 +1828,11 @@ class _SleepButton extends StatelessWidget {
       return PopupMenuButton<String>(
         key: const Key('sleep-timer'),
         tooltip: timer.active
-            ? 'Timer di spegnimento: ${formatRemaining(timer.remaining)}'
-            : 'Timer di spegnimento',
+            ? tr(
+                'Sleep timer: ${formatRemaining(timer.remaining)}',
+                'Timer di spegnimento: ${formatRemaining(timer.remaining)}',
+              )
+            : tr('Sleep timer', 'Timer di spegnimento'),
         icon: Icon(
           timer.active ? Icons.bedtime : Icons.bedtime_outlined,
           color: Colors.white,
@@ -1765,23 +1856,36 @@ class _SleepButton extends StatelessWidget {
         },
         itemBuilder: (_) => [
           for (final m in sleepChoices)
-            PopupMenuItem(value: '$m', child: Text('Tra $m minuti')),
+            PopupMenuItem(
+              value: '$m',
+              child: Text(tr('In $m minutes', 'Tra $m minuti')),
+            ),
           if (end != null && end.isAfter(DateTime.now().toUtc()))
             PopupMenuItem(
               value: 'end',
-              child: Text('A fine programma (${_Programme._hm(end)})'),
+              child: Text(
+                tr(
+                  'At the end of the programme (${_Programme._hm(end)})',
+                  'A fine programma (${_Programme._hm(end)})',
+                ),
+              ),
             ),
-          const PopupMenuItem(value: 'custom', child: Text('Scegli tu…')),
+          PopupMenuItem(
+            value: 'custom',
+            child: Text(tr('You choose…', 'Scegli tu…')),
+          ),
           const PopupMenuDivider(),
           CheckedPopupMenuItem(
             value: 'close',
             checked: timer.action == SleepAction.closeApp,
-            child: const Text("Alla fine chiudi l'app"),
+            child: Text(
+              tr('At the end close the app', "Alla fine chiudi l'app"),
+            ),
           ),
           if (timer.active)
-            const PopupMenuItem(
+            PopupMenuItem(
               value: 'cancel',
-              child: Text('Annulla il timer'),
+              child: Text(tr('Cancel the timer', 'Annulla il timer')),
             ),
         ],
       );
@@ -1803,11 +1907,14 @@ class _SleepStatus extends StatelessWidget {
       if (!timer.active) return const SizedBox.shrink();
       final left = formatRemaining(timer.remaining);
       final what = timer.action == SleepAction.closeApp
-          ? "l'app si chiude"
-          : 'la riproduzione si ferma';
+          ? tr('the app closes', "l'app si chiude")
+          : tr('playback stops', 'la riproduzione si ferma');
       final text = timer.atProgrammeEnd
-          ? 'A fine programma $what (tra $left)'
-          : 'Tra $left $what';
+          ? tr(
+              'At the end of the programme $what (in $left)',
+              'A fine programma $what (tra $left)',
+            )
+          : tr('In $left $what', 'Tra $left $what');
       return Semantics(
         liveRegion: timer.warning,
         child: Wrap(
@@ -1828,13 +1935,13 @@ class _SleepStatus extends StatelessWidget {
                 key: const Key('sleep-snooze'),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: timer.snooze,
-                child: const Text('Rimanda di 15 min'),
+                child: Text(tr('Postpone 15 min', 'Rimanda di 15 min')),
               ),
               TextButton(
                 key: const Key('sleep-cancel'),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: timer.cancel,
-                child: const Text('Annulla'),
+                child: Text(tr('Cancel', 'Annulla')),
               ),
             ],
           ],
@@ -1868,16 +1975,18 @@ class _MinutesDialogState extends State<_MinutesDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Timer di spegnimento'),
+    title: Text(tr('Sleep timer', 'Timer di spegnimento')),
     content: TextField(
       key: const Key('sleep-minutes'),
       controller: _field,
       autofocus: true,
       keyboardType: TextInputType.number,
       decoration: InputDecoration(
-        labelText: 'Minuti',
-        helperText: 'Da 1 a 720',
-        errorText: _value == null ? 'Scrivi un numero da 1 a 720' : null,
+        labelText: tr('Minutes', 'Minuti'),
+        helperText: tr('From 1 to 720', 'Da 1 a 720'),
+        errorText: _value == null
+            ? tr('Type a number from 1 to 720', 'Scrivi un numero da 1 a 720')
+            : null,
       ),
       onChanged: (_) => setState(() {}),
       onSubmitted: (_) {
@@ -1887,11 +1996,11 @@ class _MinutesDialogState extends State<_MinutesDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         onPressed: _value == null ? null : () => Navigator.pop(context, _value),
-        child: const Text('Avvia'),
+        child: Text(tr('Start', 'Avvia')),
       ),
     ],
   );
@@ -1911,7 +2020,9 @@ class VolumeButton extends StatelessWidget {
     children: [
       IconButton(
         key: const Key('player-mute'),
-        tooltip: playback.muted ? 'Togli il muto (M)' : 'Muto (M)',
+        tooltip: playback.muted
+            ? tr('Unmute (M)', 'Togli il muto (M)')
+            : tr('Mute (M)', 'Muto (M)'),
         color: Colors.white,
         onPressed: playback.toggleMute,
         icon: Icon(

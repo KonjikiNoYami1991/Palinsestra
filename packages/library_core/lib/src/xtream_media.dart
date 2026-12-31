@@ -7,6 +7,7 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'credentials.dart';
 import 'model.dart';
@@ -152,8 +153,11 @@ final class XtreamMedia {
         : '';
     final login = XtreamLogin.fromLink(link) ?? XtreamLogin.fromServer(link);
     if (login == null) {
-      throw const XtreamException(
-        'Mancano le credenziali: aggiungile dal gestore delle playlist',
+      throw XtreamException(
+        tr(
+          'The login is missing: add it from the playlist manager',
+          'Mancano le credenziali: aggiungile dal gestore delle playlist',
+        ),
       );
     }
     return login;
@@ -170,14 +174,31 @@ final class XtreamMedia {
     } on XtreamException {
       rethrow;
     } on TimeoutException {
-      throw const XtreamException('Il server non risponde in tempo');
+      throw XtreamException(
+        tr(
+          'The server does not answer in time',
+          'Il server non risponde in tempo',
+        ),
+      );
     } on HandshakeException {
-      throw const XtreamException('Certificato HTTPS del server non valido');
+      throw XtreamException(
+        tr(
+          'Invalid HTTPS certificate of the server',
+          'Certificato HTTPS del server non valido',
+        ),
+      );
     } on Object catch (e) {
       if (e is! IOException && e is! OSError) {
-        throw const XtreamException('Risposta del server non valida');
+        throw XtreamException(
+          tr(
+            'Invalid answer from the server',
+            'Risposta del server non valida',
+          ),
+        );
       }
-      throw const XtreamException('Server non raggiungibile');
+      throw XtreamException(
+        tr('Server unreachable', 'Server non raggiungibile'),
+      );
     } finally {
       client.close(force: true);
     }
@@ -198,14 +219,22 @@ final class XtreamMedia {
     final response = await request.close().timeout(const Duration(minutes: 2));
     if (response.statusCode != HttpStatus.ok) {
       throw XtreamException(
-        'Il server risponde con un errore: HTTP ${response.statusCode}',
+        tr(
+          'The server answers with an error: HTTP ${response.statusCode}',
+          'Il server risponde con un errore: HTTP ${response.statusCode}',
+        ),
       );
     }
     final out = BytesBuilder(copy: false);
     await for (final chunk in response.timeout(const Duration(seconds: 60))) {
       out.add(chunk);
       if (out.length > max) {
-        throw const XtreamException('Risposta del server troppo grande');
+        throw XtreamException(
+          tr(
+            'The server\'s answer is too large',
+            'Risposta del server troppo grande',
+          ),
+        );
       }
     }
     return out.takeBytes();
@@ -217,7 +246,12 @@ final class XtreamMedia {
     final data = xtreamJson(body);
     if (data is! Map) {
       if (data is List && data.isEmpty) return const MediaDetails();
-      throw const XtreamException('Scheda non disponibile su questo server');
+      throw XtreamException(
+        tr(
+          'Details not available on this server',
+          'Scheda non disponibile su questo server',
+        ),
+      );
     }
     Map<Object?, Object?> map(Object? v) => v is Map ? v : const {};
     final info = map(data['info']);
@@ -297,7 +331,9 @@ final class XtreamMedia {
           id: id,
           season: season,
           number: number,
-          title: xtreamText(e['title']) ?? 'Episodio $number',
+          title:
+              xtreamText(e['title']) ??
+              tr('Episode $number', 'Episodio $number'),
           plot: xtreamText(info['plot']),
           image: xtreamImage(info['movie_image']),
           duration: _duration(info),
@@ -309,7 +345,10 @@ final class XtreamMedia {
       for (final n in seasons.keys.toList()..sort())
         MediaSeason(
           n,
-          names[n] ?? (n == 0 ? 'Speciali' : 'Stagione $n'),
+          names[n] ??
+              (n == 0
+                  ? tr('Specials', 'Speciali')
+                  : tr('Season $n', 'Stagione $n')),
           seasons[n]!..sort((a, b) => a.number.compareTo(b.number)),
         ),
     ];

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:storage_core/language.dart';
+
 /// Kind of track that can be chosen while watching.
 enum TrackKind { video, audio, subtitle }
 
@@ -37,9 +39,14 @@ class MediaTrack {
     final parts = [
       if (height case final h? when h > 0) '${h}p',
       if (bitrate case final b? when b > 0)
-        '${(b / 1e6).toStringAsFixed(1).replaceAll('.', ',')} Mbit/s',
+        tr(
+          '${(b / 1e6).toStringAsFixed(1)} Mbit/s',
+          '${(b / 1e6).toStringAsFixed(1).replaceAll('.', ',')} Mbit/s',
+        ),
     ];
-    return parts.isEmpty ? 'Qualità ${index + 1}' : parts.join(' · ');
+    return parts.isEmpty
+        ? tr('Quality ${index + 1}', 'Qualità ${index + 1}')
+        : parts.join(' · ');
   }
 
   /// Name to show: full language name, title and codec when available.
@@ -49,7 +56,9 @@ class MediaTrack {
       ?lang,
       if (title case final t? when t.isNotEmpty && t != lang) t,
     ];
-    final name = parts.isEmpty ? 'Traccia ${index + 1}' : parts.join(' · ');
+    final name = parts.isEmpty
+        ? tr('Track ${index + 1}', 'Traccia ${index + 1}')
+        : parts.join(' · ');
     return codec == null ? name : '$name ($codec)';
   }
 }
@@ -150,12 +159,13 @@ List<String> languageCodes(String? code) {
 
 /// How to fit the picture to the available space.
 enum VideoAspect {
-  auto('Automatico'),
-  wide('16:9'),
-  classic('4:3'),
-  fill('Riempi (ritaglia)'),
-  stretch('Allarga (deforma)');
+  auto(('Automatic', 'Automatico')),
+  wide(('16:9', '16:9')),
+  classic(('4:3', '4:3')),
+  fill(('Fill (crop)', 'Riempi (ritaglia)')),
+  stretch(('Stretch (distort)', 'Allarga (deforma)'));
 
-  const VideoAspect(this.label);
-  final String label;
+  const VideoAspect(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 }

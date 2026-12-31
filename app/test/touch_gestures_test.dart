@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/touch_gestures.dart';
 
 import 'helpers.dart';
 
-ChannelNode _channel() => LibraryBuilder()
+ChannelNode _channel() => const LibraryBuilder()
     .build([
       LoadedPlaylist(
         const PlaylistSource(

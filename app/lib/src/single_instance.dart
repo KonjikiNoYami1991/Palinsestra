@@ -9,6 +9,7 @@ import 'dart:math';
 import 'package:backend_core/backend_core.dart' show isRemoteUrl;
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart' show ForeignList;
+import 'package:storage_core/language.dart';
 
 /// Only one Palinsestra per data folder: two together would do recordings and
 /// updates twice.
@@ -107,7 +108,12 @@ final class SingleInstance {
         await socket.flush();
         onOpen?.call(m['open'] as String?);
       } on Object catch (e) {
-        debugPrint('Richiesta di apertura ignorata: ${e.runtimeType}');
+        debugPrint(
+          tr(
+            'Request to open ignored: ${e.runtimeType}',
+            'Richiesta di apertura ignorata: ${e.runtimeType}',
+          ),
+        );
       } finally {
         socket.destroy();
       }

@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/language.dart';
 
 import 'health_run.dart';
 import 'guide_data.dart';
@@ -754,28 +755,44 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String location,
   }) async {
     final text = directDownloadUrl(location.trim());
-    if (text.isEmpty) return 'Scrivi un link o il percorso di un file';
+    if (text.isEmpty) {
+      return tr(
+        'Type a link or the path of a file',
+        'Scrivi un link o il percorso di un file',
+      );
+    }
     final isUrl = isRemoteUrl(text);
     if (!isUrl) {
       if (text.contains('://')) {
-        return 'Il link deve iniziare con http, https, ftp o webdav';
+        return tr(
+          'The link must start with http, https, ftp or webdav',
+          'Il link deve iniziare con http, https, ftp o webdav',
+        );
       }
       if (!File(text).isAbsolute || !File(text).existsSync()) {
-        return 'File non trovato: serve il percorso completo';
+        return tr(
+          'File not found: the full path is needed',
+          'File non trovato: serve il percorso completo',
+        );
       }
     } else if ((Uri.tryParse(text)?.host ?? '').isEmpty) {
-      return 'Link non valido';
+      return tr('Invalid link', 'Link non valido');
     }
     final title = name.trim().isEmpty ? _defaultName(text) : name.trim();
-    if (AppServices.isPlaylistGuide(title)) return 'Nome non ammesso';
+    if (AppServices.isPlaylistGuide(title)) {
+      return tr('Name not allowed', 'Nome non ammesso');
+    }
     final extracted = isUrl ? extractCredentials(text) : null;
     final saved = extracted?.template ?? text;
     final all = await backend.guides();
     if (all.any((g) => g.name == title)) {
-      return 'C\'è già una guida con questo nome: scegline un altro';
+      return tr(
+        'There is already a guide with this name: choose another one',
+        'C\'è già una guida con questo nome: scegline un altro',
+      );
     }
     if (all.any((g) => g.feed?.location == saved)) {
-      return 'Questa guida c\'è già';
+      return tr('This guide is already there', 'Questa guida c\'è già');
     }
     if (extracted?.credentials case final c?) {
       await backend.credentials.write(AppServices.epgCredentialKey(title), c);
@@ -1136,7 +1153,11 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<void> importChoices(String sourceId, String text) async {
     final choices = SourceChoices.decode(sourceId, text);
     _apply(
-      await backend.setChoices(sourceId, choices, label: 'Importazione regole'),
+      await backend.setChoices(
+        sourceId,
+        choices,
+        label: tr('Rules import', 'Importazione regole'),
+      ),
     );
   }
 
@@ -1229,7 +1250,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// New favourites list; returns its id.
   Future<int> createFavoriteList(String name) async {
     final r = await backend.createFavoriteList(
-      name.trim().isEmpty ? 'Preferiti' : name.trim(),
+      name.trim().isEmpty ? tr('Favourites', 'Preferiti') : name.trim(),
     );
     _setFavorites(r.favorites);
     return r.id;
@@ -1255,7 +1276,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final listId =
         _favoriteList ??
         _favorites.lists.firstOrNull?.id ??
-        await createFavoriteList('Preferiti');
+        await createFavoriteList(tr('Favourites', 'Preferiti'));
     if (_favorites.channels[listId]?.contains(channel.key) ?? false) {
       await removeFavorite(listId, channel);
     } else {
@@ -1428,7 +1449,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       }
       notifyListeners();
     } on Object catch (e) {
-      debugPrint('Guida non disponibile: $e');
+      debugPrint(tr('Guide not available: $e', 'Guida non disponibile: $e'));
     } finally {
       _fetching = false;
     }
@@ -1501,7 +1522,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     try {
       await vault.prune(await backend.credentialKeys());
     } on Object catch (e) {
-      debugPrint('Pulizia del portachiavi non riuscita: $e');
+      debugPrint(
+        tr(
+          'Keychain cleanup failed: $e',
+          'Pulizia del portachiavi non riuscita: $e',
+        ),
+      );
     }
   }
 

@@ -4,48 +4,98 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/services.dart';
+import 'package:storage_core/language.dart';
 
 /// Main screen actions with customisable keys (keyboard, remote control, media
 /// keypads).
 enum AppAction {
-  channelUp('Canale successivo'),
-  channelDown('Canale precedente'),
-  variantNext('Variante successiva del canale'),
-  variantPrevious('Variante precedente del canale'),
-  lastChannel('Ultimo canale guardato (e ritorno)'),
-  playPause("Pausa e ripresa, o riprendi l'ultimo canale"),
-  rewind('Indietro di 10 secondi'),
-  forward('Avanti di 10 secondi'),
-  live('Torna in diretta'),
-  record('Registra il canale, o ferma la registrazione'),
-  recordings('Registrazioni'),
-  movies('Film e serie'),
-  stop('Ferma il canale'),
-  guide('Guida a griglia'),
-  favorite('Canale in visione nei/fuori dai preferiti'),
-  fullscreen('Schermo intero'),
-  miniPlayer('Mini lettore sempre in primo piano'),
-  stats('Info tecniche del canale'),
-  tracks('Audio, sottotitoli e immagine'),
-  aspect("Adattamento dell'immagine"),
-  mute('Muto'),
-  volumeUp('Volume su'),
-  volumeDown('Volume giù'),
-  info('Mostra o nascondi la barra del canale'),
-  screenshot('Salva il fotogramma come immagine'),
-  multiview('Multiview: più canali insieme'),
-  pip('Riduci il canale in un riquadro (PiP)'),
-  pipSwap('Scambia il canale grande con il riquadro'),
-  pipClose("Chiudi l'ultimo riquadro"),
-  alwaysOnTop('Finestra sempre in primo piano, sì o no'),
-  detach('Apri il canale in una finestra a parte (e ritorno)'),
-  groupsColumn('Mostra o nascondi la colonna dei gruppi'),
-  channelsColumn('Mostra o nascondi la colonna dei canali'),
-  quickMenu('Menù rapido'),
-  help('Elenco delle scorciatoie');
+  channelUp(('Next channel', 'Canale successivo')),
+  channelDown(('Previous channel', 'Canale precedente')),
+  variantNext((
+    'Next variant of the channel',
+    'Variante successiva del canale',
+  )),
+  variantPrevious((
+    'Previous variant of the channel',
+    'Variante precedente del canale',
+  )),
+  lastChannel((
+    'Last channel watched (and back)',
+    'Ultimo canale guardato (e ritorno)',
+  )),
+  playPause((
+    'Pause and resume, or resume the last channel',
+    "Pausa e ripresa, o riprendi l'ultimo canale",
+  )),
+  rewind(('Back 10 seconds', 'Indietro di 10 secondi')),
+  forward(('Forward 10 seconds', 'Avanti di 10 secondi')),
+  live(('Back to live', 'Torna in diretta')),
+  record((
+    'Record the channel, or stop the recording',
+    'Registra il canale, o ferma la registrazione',
+  )),
+  recordings(('Recordings', 'Registrazioni')),
+  movies(('Films and series', 'Film e serie')),
+  stop(('Stop the channel', 'Ferma il canale')),
+  guide(('Grid guide', 'Guida a griglia')),
+  favorite((
+    'Current channel in/out of the favourites',
+    'Canale in visione nei/fuori dai preferiti',
+  )),
+  fullscreen(('Full screen', 'Schermo intero')),
+  miniPlayer((
+    'Mini player always on top',
+    'Mini lettore sempre in primo piano',
+  )),
+  stats(('Technical info of the channel', 'Info tecniche del canale')),
+  tracks(('Audio, subtitles and picture', 'Audio, sottotitoli e immagine')),
+  aspect(('Picture fit', "Adattamento dell'immagine")),
+  mute(('Mute', 'Muto')),
+  volumeUp(('Volume up', 'Volume su')),
+  volumeDown(('Volume down', 'Volume giù')),
+  info((
+    'Show or hide the channel bar',
+    'Mostra o nascondi la barra del canale',
+  )),
+  screenshot((
+    'Save the frame as an image',
+    'Salva il fotogramma come immagine',
+  )),
+  multiview((
+    'Multiview: several channels together',
+    'Multiview: più canali insieme',
+  )),
+  pip((
+    'Shrink the channel into a tile (PiP)',
+    'Riduci il canale in un riquadro (PiP)',
+  )),
+  pipSwap((
+    'Swap the main channel with the tile',
+    'Scambia il canale grande con il riquadro',
+  )),
+  pipClose(('Close the last tile', "Chiudi l'ultimo riquadro")),
+  alwaysOnTop((
+    'Window always on top, on or off',
+    'Finestra sempre in primo piano, sì o no',
+  )),
+  detach((
+    'Open the channel in a separate window (and back)',
+    'Apri il canale in una finestra a parte (e ritorno)',
+  )),
+  groupsColumn((
+    'Show or hide the groups column',
+    'Mostra o nascondi la colonna dei gruppi',
+  )),
+  channelsColumn((
+    'Show or hide the channels column',
+    'Mostra o nascondi la colonna dei canali',
+  )),
+  quickMenu(('Quick menu', 'Menù rapido')),
+  help(('List of shortcuts', 'Elenco delle scorciatoie'));
 
-  const AppAction(this.label);
-  final String label;
+  const AppAction(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// Default keys of each action.
@@ -223,14 +273,14 @@ bool isTypingKey(LogicalKeyboardKey key) =>
 String keyName(LogicalKeyboardKey key) =>
     _names[key] ??
     (key.keyId & ~0xFFFFFFFF == _namelessPlane
-        ? 'Tasto ${key.keyId & 0xFFFFFFFF}'
+        ? tr('Key ${key.keyId & 0xFFFFFFFF}', 'Tasto ${key.keyId & 0xFFFFFFFF}')
         : key.keyLabel.isEmpty
         ? (key.debugName ?? '?')
         : key.keyLabel);
 
 final _names = {
-  LogicalKeyboardKey.pageDown: 'PagGiù',
-  LogicalKeyboardKey.pageUp: 'PagSu',
+  LogicalKeyboardKey.pageDown: tr('PgDn', 'PagGiù'),
+  LogicalKeyboardKey.pageUp: tr('PgUp', 'PagSu'),
   LogicalKeyboardKey.channelUp: 'CH+',
   LogicalKeyboardKey.channelDown: 'CH−',
   LogicalKeyboardKey.mediaTrackNext: '⏭',
@@ -243,34 +293,34 @@ final _names = {
   LogicalKeyboardKey.mediaFastForward: '⏩',
   LogicalKeyboardKey.mediaRecord: '⏺',
   LogicalKeyboardKey.backspace: 'Backspace',
-  LogicalKeyboardKey.colorF0Red: 'Rosso',
-  LogicalKeyboardKey.colorF1Green: 'Verde',
-  LogicalKeyboardKey.colorF2Yellow: 'Giallo',
-  LogicalKeyboardKey.colorF3Blue: 'Blu',
-  LogicalKeyboardKey.guide: 'Guida',
+  LogicalKeyboardKey.colorF0Red: tr('Red', 'Rosso'),
+  LogicalKeyboardKey.colorF1Green: tr('Green', 'Verde'),
+  LogicalKeyboardKey.colorF2Yellow: tr('Yellow', 'Giallo'),
+  LogicalKeyboardKey.colorF3Blue: tr('Blue', 'Blu'),
+  LogicalKeyboardKey.guide: tr('Guide', 'Guida'),
   LogicalKeyboardKey.info: 'Info',
-  LogicalKeyboardKey.contextMenu: '☰ Menù',
-  LogicalKeyboardKey.tvContentsMenu: 'Menù dei contenuti',
-  LogicalKeyboardKey.mediaTopMenu: 'Menù principale',
+  LogicalKeyboardKey.contextMenu: tr('☰ Menu', '☰ Menù'),
+  LogicalKeyboardKey.tvContentsMenu: tr('Contents menu', 'Menù dei contenuti'),
+  LogicalKeyboardKey.mediaTopMenu: tr('Main menu', 'Menù principale'),
   LogicalKeyboardKey.gameButtonStart: 'Start',
-  LogicalKeyboardKey.mediaLast: 'Canale di prima',
-  LogicalKeyboardKey.mediaSkipForward: 'Salta avanti',
-  LogicalKeyboardKey.mediaSkipBackward: 'Salta indietro',
+  LogicalKeyboardKey.mediaLast: tr('Previous channel', 'Canale di prima'),
+  LogicalKeyboardKey.mediaSkipForward: tr('Skip forward', 'Salta avanti'),
+  LogicalKeyboardKey.mediaSkipBackward: tr('Skip back', 'Salta indietro'),
   LogicalKeyboardKey.mediaAudioTrack: 'Audio',
-  LogicalKeyboardKey.browserFavorites: 'Preferiti',
-  LogicalKeyboardKey.dvr: 'Registrazioni',
+  LogicalKeyboardKey.browserFavorites: tr('Favourites', 'Preferiti'),
+  LogicalKeyboardKey.dvr: tr('Recordings', 'Registrazioni'),
   LogicalKeyboardKey.tv: 'TV',
-  LogicalKeyboardKey.goBack: 'Indietro',
+  LogicalKeyboardKey.goBack: tr('Back', 'Indietro'),
   LogicalKeyboardKey.select: 'OK',
-  LogicalKeyboardKey.lastNumberRedial: 'Richiama',
+  LogicalKeyboardKey.lastNumberRedial: tr('Recall', 'Richiama'),
   LogicalKeyboardKey.zoomToggle: 'Zoom',
-  LogicalKeyboardKey.closedCaptionToggle: 'Sottotitoli',
-  LogicalKeyboardKey.subtitle: 'Sottotitoli',
-  LogicalKeyboardKey.audioVolumeMute: 'Muto',
+  LogicalKeyboardKey.closedCaptionToggle: tr('Subtitles', 'Sottotitoli'),
+  LogicalKeyboardKey.subtitle: tr('Subtitles', 'Sottotitoli'),
+  LogicalKeyboardKey.audioVolumeMute: tr('Mute', 'Muto'),
   LogicalKeyboardKey.audioVolumeUp: 'Vol+',
   LogicalKeyboardKey.audioVolumeDown: 'Vol−',
   LogicalKeyboardKey.add: '+',
-  LogicalKeyboardKey.numpadAdd: 'Tastierino +',
+  LogicalKeyboardKey.numpadAdd: tr('Keypad +', 'Tastierino +'),
   LogicalKeyboardKey.minus: '−',
-  LogicalKeyboardKey.numpadSubtract: 'Tastierino −',
+  LogicalKeyboardKey.numpadSubtract: tr('Keypad −', 'Tastierino −'),
 };

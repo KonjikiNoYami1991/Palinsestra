@@ -20,6 +20,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'drm.dart';
 import 'protection.dart';
@@ -138,9 +139,12 @@ class WltvException implements Exception {
     'internal',
   }.contains(code);
 
-  static const _noRequests =
-      'Per i canali WorldLiveTV manca un pezzo di Python ("requests"): '
-      'rilancia il comando d\'installazione di Palinsestra';
+  static String get _noRequests => tr(
+    'For the WorldLiveTV channels a piece of Python (“requests”) is '
+        'missing: run Palinsestra\'s installation command again',
+    'Per i canali WorldLiveTV manca un pezzo di Python ("requests"): '
+        'rilancia il comando d\'installazione di Palinsestra',
+  );
 
   /// Text for the user starting from the code (and from the technical detail).
   static String describe(String code, String detail) {
@@ -149,30 +153,67 @@ class WltvException implements Exception {
       return _noRequests;
     }
     return switch (code) {
-      'invalid_url' => 'Link WorldLiveTV non riconosciuto',
-      'other_addon' =>
+      'invalid_url' => tr(
+        'WorldLiveTV link not recognised',
+        'Link WorldLiveTV non riconosciuto',
+      ),
+      'other_addon' => tr(
+        'In Kodi this channel opens with another add-on: Palinsestra cannot '
+            'open it',
         'Questo canale in Kodi si apre con un altro componente: Palinsestra '
             'non può aprirlo',
-      'not_allowed' => 'Hai escluso questa emittente dai canali WorldLiveTV',
-      'not_found' =>
+      ),
+      'not_allowed' => tr(
+        'You left this station out of the WorldLiveTV channels',
+        'Hai escluso questa emittente dai canali WorldLiveTV',
+      ),
+      'not_found' => tr(
+        'The WorldLiveTV channel is not available right now',
         'Il canale WorldLiveTV non è disponibile in questo momento',
-      'wrong_country' =>
+      ),
+      'wrong_country' => tr(
+        'This channel broadcasts only to its own country, and you appear '
+            'to be elsewhere (it also happens with a VPN on)',
         'Questo canale trasmette solo verso il suo Paese, e da qui risulti '
             'altrove (succede anche con una VPN accesa)',
-      'timeout' => 'Il sito del canale non ha risposto in tempo',
-      'not_installed' =>
+      ),
+      'timeout' => tr(
+        'The channel\'s website did not answer in time',
+        'Il sito del canale non ha risposto in tempo',
+      ),
+      'not_installed' => tr(
+        'Still downloading the WorldLiveTV component: it takes a minute, '
+            'only the first time',
         'Sto ancora scaricando il componente WorldLiveTV: ci vuole un minuto, '
             'solo la prima volta',
-      'update_failed' =>
+      ),
+      'update_failed' => tr(
+        'The WorldLiveTV component was not downloaded: check the Internet '
+            'connection',
         'Il componente WorldLiveTV non si è scaricato: controlla la '
             'connessione a Internet',
-      'busy' => 'Troppi canali WorldLiveTV aperti insieme',
-      'broadcaster_error' || 'crash' =>
+      ),
+      'busy' => tr(
+        'Too many WorldLiveTV channels open together',
+        'Troppi canali WorldLiveTV aperti insieme',
+      ),
+      'broadcaster_error' || 'crash' => tr(
+        'The channel\'s website gave an answer the WorldLiveTV component '
+            'does not understand',
         'Il sito del canale ha dato una risposta che il componente '
             'WorldLiveTV non capisce',
+      ),
       'unavailable' =>
-        detail.isEmpty ? 'Il componente WorldLiveTV non risponde' : detail,
-      _ => 'Il componente WorldLiveTV ha avuto un problema',
+        detail.isEmpty
+            ? tr(
+                'The WorldLiveTV component does not answer',
+                'Il componente WorldLiveTV non risponde',
+              )
+            : detail,
+      _ => tr(
+        'The WorldLiveTV component had a problem',
+        'Il componente WorldLiveTV ha avuto un problema',
+      ),
     };
   }
 
@@ -217,9 +258,12 @@ class WltvClient implements PluginResolver, WltvCatalog {
     if (status == 200) {
       final stream = ResolvedStream.fromJson(body);
       if (stream.url.isEmpty) {
-        throw const WltvException(
+        throw WltvException(
           'internal',
-          'Il componente WorldLiveTV ha risposto male',
+          tr(
+            'The WorldLiveTV component gave a bad answer',
+            'Il componente WorldLiveTV ha risposto male',
+          ),
         );
       }
       ProtectionMemory.current.learn(url, protected: stream.drm != null);
@@ -227,9 +271,12 @@ class WltvClient implements PluginResolver, WltvCatalog {
       return stream;
     }
     if (status == 401) {
-      throw const WltvException(
+      throw WltvException(
         'unavailable',
-        'Il componente WorldLiveTV rifiuta il collegamento',
+        tr(
+          'The WorldLiveTV component refuses the connection',
+          'Il componente WorldLiveTV rifiuta il collegamento',
+        ),
       );
     }
     throw WltvException.fromJson(body);
@@ -298,19 +345,34 @@ class WltvClient implements PluginResolver, WltvCatalog {
   /// missing.
   Future<String?> problem() async {
     final (status, body) = await _get(base.replace(path: '/health'));
-    if (status != 200) return 'Il componente WorldLiveTV non risponde';
+    if (status != 200) {
+      return tr(
+        'The WorldLiveTV component does not answer',
+        'Il componente WorldLiveTV non risponde',
+      );
+    }
     if (body['requests'] == false) {
       return WltvException._noRequests;
     }
     if (body['python_ok'] == false) {
-      return 'Il Python di questo computer è troppo vecchio per i canali '
-          'WorldLiveTV: rilancia il comando d\'installazione di Palinsestra';
+      return tr(
+        'The Python on this computer is too old for the WorldLiveTV channels: '
+            'run Palinsestra\'s installation command again',
+        'Il Python di questo computer è troppo vecchio per i canali '
+            'WorldLiveTV: rilancia il comando d\'installazione di Palinsestra',
+      );
     }
     if (body['addon'] == null) {
       final why = body['update_error'];
       return why == null
-          ? 'Sto ancora scaricando il componente WorldLiveTV: riprova tra poco'
-          : 'Il componente WorldLiveTV non si scarica ($why)';
+          ? tr(
+              'Still downloading the WorldLiveTV component: try again shortly',
+              'Sto ancora scaricando il componente WorldLiveTV: riprova tra poco',
+            )
+          : tr(
+              'The WorldLiveTV component does not download ($why)',
+              'Il componente WorldLiveTV non si scarica ($why)',
+            );
     }
     unawaited(_learnBroadcasters());
     return null;
@@ -348,9 +410,12 @@ class WltvClient implements PluginResolver, WltvCatalog {
         decoded is Map<String, Object?> ? decoded : <String, Object?>{},
       );
     } on TimeoutException {
-      throw const WltvException(
+      throw WltvException(
         'timeout',
-        'Il componente WorldLiveTV non ha risposto',
+        tr(
+          'The WorldLiveTV component did not answer',
+          'Il componente WorldLiveTV non ha risposto',
+        ),
       );
     } on IOException {
       throw _unreachable;
@@ -358,16 +423,22 @@ class WltvClient implements PluginResolver, WltvCatalog {
       // On Windows a refused connection can arrive like this.
       throw _unreachable;
     } on FormatException {
-      throw const WltvException(
+      throw WltvException(
         'internal',
-        'Il componente WorldLiveTV ha risposto male',
+        tr(
+          'The WorldLiveTV component gave a bad answer',
+          'Il componente WorldLiveTV ha risposto male',
+        ),
       );
     }
   }
 
-  static const _unreachable = WltvException(
+  static WltvException get _unreachable => WltvException(
     'unavailable',
-    'Il componente WorldLiveTV non risponde',
+    tr(
+      'The WorldLiveTV component does not answer',
+      'Il componente WorldLiveTV non risponde',
+    ),
   );
 
   void close() => _client.close(force: true);
@@ -552,10 +623,8 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     return own == _startedWith ? null : own ?? '';
   }
 
-  static final _vpnDown = WltvException(
-    'unavailable',
-    const VpnDownException().message,
-  );
+  static WltvException get _vpnDown =>
+      WltvException('unavailable', VpnDownException().message);
 
   Future<WltvClient> _ensureStarted() async {
     for (final t in [
@@ -625,7 +694,10 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     if (spare case (final p, final c)?) return _adopt(p, c);
     _lastError = switch (failure) {
       WltvException(:final message) => message,
-      _ => 'Python 3 non trovato: serve per i canali WorldLiveTV',
+      _ => tr(
+        'Python 3 not found: it is needed for the WorldLiveTV channels',
+        'Python 3 non trovato: serve per i canali WorldLiveTV',
+      ),
     };
     throw WltvException('unavailable', _lastError!);
   }
@@ -678,18 +750,28 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
         await stderrDone.timeout(const Duration(seconds: 2), onTimeout: () {});
         if (ready.isCompleted) return;
         final hint = errors.any((l) => l.contains('No module named'))
-            ? 'Il componente WorldLiveTV non è completo: rilancia il comando '
-                  'd\'installazione di Palinsestra'
-            : 'Il componente WorldLiveTV si è chiuso all\'avvio (codice $code)';
+            ? tr(
+                'The WorldLiveTV component is incomplete: run Palinsestra\'s installation '
+                    'command again',
+                'Il componente WorldLiveTV non è completo: rilancia il comando '
+                    'd\'installazione di Palinsestra',
+              )
+            : tr(
+                'The WorldLiveTV component closed on start (code $code)',
+                'Il componente WorldLiveTV si è chiuso all\'avvio (codice $code)',
+              );
         ready.completeError(WltvException('unavailable', hint));
       }),
     );
     try {
       return await ready.future.timeout(config.startTimeout);
     } on TimeoutException {
-      throw const WltvException(
+      throw WltvException(
         'unavailable',
-        'Il componente WorldLiveTV non è partito in tempo',
+        tr(
+          'The WorldLiveTV component did not start in time',
+          'Il componente WorldLiveTV non è partito in tempo',
+        ),
       );
     }
   }

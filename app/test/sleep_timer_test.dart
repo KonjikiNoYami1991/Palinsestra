@@ -10,7 +10,7 @@ import 'package:palinsestra/src/sleep_timer.dart';
 
 import 'helpers.dart';
 
-ChannelNode _channel() => LibraryBuilder()
+ChannelNode _channel() => const LibraryBuilder()
     .build([
       LoadedPlaylist(
         const PlaylistSource(

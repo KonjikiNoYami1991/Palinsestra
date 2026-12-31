@@ -4,6 +4,7 @@
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import '../parental.dart';
@@ -11,11 +12,11 @@ import 'number_pad.dart';
 import 'touch_scope.dart';
 
 /// Unlock durations offered (`null`: until the app closes).
-const _unlockChoices = <(String, Duration?)>[
-  ('30 minuti', Duration(minutes: 30)),
-  ('1 ora', Duration(hours: 1)),
-  ('3 ore', Duration(hours: 3)),
-  ("Fino alla chiusura dell'app", null),
+List<(String, Duration?)> get _unlockChoices => <(String, Duration?)>[
+  (tr('30 minutes', '30 minuti'), const Duration(minutes: 30)),
+  (tr('1 hour', '1 ora'), const Duration(hours: 1)),
+  (tr('3 hours', '3 ore'), const Duration(hours: 3)),
+  (tr('Until the app closes', "Fino alla chiusura dell'app"), null),
 ];
 
 /// PIN field: digits only, hidden, 4 to 8.
@@ -78,7 +79,7 @@ class _PinFieldState extends State<_PinField> {
     ],
     decoration: InputDecoration(
       labelText: widget.label,
-      helperText: 'Da 4 a 8 cifre',
+      helperText: tr('From 4 to 8 digits', 'Da 4 a 8 cifre'),
       errorText: widget.error,
     ),
     onSubmitted: widget.onSubmitted,
@@ -132,7 +133,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
     } else {
       setState(() {
         _busy = false;
-        _error = 'PIN sbagliato';
+        _error = tr('Wrong PIN', 'PIN sbagliato');
         _pin.clear();
       });
     }
@@ -140,7 +141,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Controllo parentale'),
+    title: Text(tr('Parental control', 'Controllo parentale')),
     scrollable: true,
     content: SizedBox(
       width: 400,
@@ -161,7 +162,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
           const SizedBox(height: 16),
           DropdownMenu<int>(
             key: const Key('parental-duration'),
-            label: const Text('Sblocca per'),
+            label: Text(tr('Unlock for', 'Sblocca per')),
             expandedInsets: EdgeInsets.zero,
             initialSelection: _choice,
             onSelected: (v) => setState(() => _choice = v ?? _choice),
@@ -176,12 +177,12 @@ class _UnlockDialogState extends State<_UnlockDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context, false),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         key: const Key('parental-unlock'),
         onPressed: _busy ? null : _submit,
-        child: const Text('Sblocca'),
+        child: Text(tr('Unlock', 'Sblocca')),
       ),
     ],
   );
@@ -206,17 +207,25 @@ class ParentalSection extends StatelessWidget {
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Attivo: i canali bloccati chiedono il PIN.'),
+              Text(
+                tr(
+                  'Active: blocked channels ask for the PIN.',
+                  'Attivo: i canali bloccati chiedono il PIN.',
+                ),
+              ),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 key: const Key('parental-open'),
                 onPressed: () => askUnlock(
                   context,
                   parental,
-                  reason: 'Serve il PIN per cambiare il controllo parentale.',
+                  reason: tr(
+                    'The PIN is needed to change parental control.',
+                    'Serve il PIN per cambiare il controllo parentale.',
+                  ),
                 ),
                 icon: const Icon(Icons.lock_open),
-                label: const Text('Sblocca con il PIN…'),
+                label: Text(tr('Unlock with the PIN…', 'Sblocca con il PIN…')),
               ),
             ],
           )
@@ -258,20 +267,32 @@ class _ParentalFormState extends State<_ParentalForm> {
   Future<void> _savePin() async {
     final pin = _newPin.text;
     if (!ParentalControl.validPin(pin)) {
-      setState(() => _pinError = 'Il PIN deve avere da 4 a 8 cifre');
+      setState(
+        () => _pinError = tr(
+          'The PIN must have 4 to 8 digits',
+          'Il PIN deve avere da 4 a 8 cifre',
+        ),
+      );
       return;
     }
     if (pin != _confirm.text) {
-      setState(() => _pinError = 'I due PIN non coincidono');
+      setState(
+        () => _pinError = tr(
+          'The two PINs do not match',
+          'I due PIN non coincidono',
+        ),
+      );
       return;
     }
     final wasEnabled = p.enabled;
     final ok = await p.setPin(pin, current: wasEnabled ? _current.text : null);
     if (!mounted) return;
     setState(() {
-      _pinError = ok ? null : 'PIN attuale sbagliato';
+      _pinError = ok ? null : tr('Wrong current PIN', 'PIN attuale sbagliato');
       _pinNote = ok
-          ? (wasEnabled ? 'PIN cambiato' : 'PIN impostato: blocchi attivi')
+          ? (wasEnabled
+                ? tr('PIN changed', 'PIN cambiato')
+                : tr('PIN set: blocks active', 'PIN impostato: blocchi attivi'))
           : null;
       if (ok) {
         for (final c in [_newPin, _confirm, _current]) {
@@ -288,8 +309,15 @@ class _ParentalFormState extends State<_ParentalForm> {
     final ok = await p.removePin(_current.text);
     if (!mounted) return;
     setState(() {
-      _pinError = ok ? null : 'Scrivi il PIN attuale per toglierlo';
-      _pinNote = ok ? 'Controllo parentale spento' : null;
+      _pinError = ok
+          ? null
+          : tr(
+              'Type the current PIN to remove it',
+              'Scrivi il PIN attuale per toglierlo',
+            );
+      _pinNote = ok
+          ? tr('Parental control off', 'Controllo parentale spento')
+          : null;
       _current.clear();
     });
   }
@@ -308,12 +336,24 @@ class _ParentalFormState extends State<_ParentalForm> {
     );
     final until = p.unlockedUntil;
     final status = !p.enabled
-        ? 'Spento: imposta un PIN per attivarlo.'
+        ? tr(
+            'Off: set a PIN to activate it.',
+            'Spento: imposta un PIN per attivarlo.',
+          )
         : until == null
-        ? 'Attivo: i canali bloccati chiedono il PIN.'
+        ? tr(
+            'Active: blocked channels ask for the PIN.',
+            'Attivo: i canali bloccati chiedono il PIN.',
+          )
         : until.year == 9999
-        ? "Sbloccato fino alla chiusura dell'app."
-        : 'Sbloccato fino alle ${_hm(until)}.';
+        ? tr(
+            'Unlocked until the app closes.',
+            "Sbloccato fino alla chiusura dell'app.",
+          )
+        : tr(
+            'Unlocked until ${_hm(until)}.',
+            'Sbloccato fino alle ${_hm(until)}.',
+          );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -324,20 +364,28 @@ class _ParentalFormState extends State<_ParentalForm> {
             child: TextButton.icon(
               onPressed: p.lockNow,
               icon: const Icon(Icons.lock_outline),
-              label: const Text('Blocca adesso'),
+              label: Text(tr('Block now', 'Blocca adesso')),
             ),
           ),
-        heading(p.enabled ? 'Cambia o togli il PIN' : 'Imposta un PIN'),
-        if (p.enabled) _PinField(controller: _current, label: 'PIN attuale'),
+        heading(
+          p.enabled
+              ? tr('Change or remove the PIN', 'Cambia o togli il PIN')
+              : tr('Set a PIN', 'Imposta un PIN'),
+        ),
+        if (p.enabled)
+          _PinField(
+            controller: _current,
+            label: tr('Current PIN', 'PIN attuale'),
+          ),
         _PinField(
           controller: _newPin,
           fieldKey: const Key('parental-new-pin'),
-          label: p.enabled ? 'Nuovo PIN' : 'PIN',
+          label: p.enabled ? tr('New PIN', 'Nuovo PIN') : 'PIN',
         ),
         _PinField(
           controller: _confirm,
           fieldKey: const Key('parental-confirm-pin'),
-          label: 'Ripeti il PIN',
+          label: tr('Repeat the PIN', 'Ripeti il PIN'),
           error: _pinError,
         ),
         if (_pinNote case final note?)
@@ -351,29 +399,43 @@ class _ParentalFormState extends State<_ParentalForm> {
             if (p.enabled)
               TextButton(
                 onPressed: _removePin,
-                child: const Text('Togli il PIN'),
+                child: Text(tr('Remove the PIN', 'Togli il PIN')),
               ),
             FilledButton.tonal(
               key: const Key('parental-save-pin'),
               onPressed: _savePin,
-              child: Text(p.enabled ? 'Cambia PIN' : 'Imposta PIN'),
+              child: Text(
+                p.enabled
+                    ? tr('Change PIN', 'Cambia PIN')
+                    : tr('Set PIN', 'Imposta PIN'),
+              ),
             ),
           ],
         ),
-        const Text(
-          'Il PIN non si recupera: se lo dimentichi, cancella il file '
-          '"parental.json" nella cartella dei dati (i blocchi si perdono).',
+        Text(
+          tr(
+            'The PIN cannot be recovered: if you forget it, delete the file '
+                '“parental.json” in the data folder (the blocks are lost).',
+            'Il PIN non si recupera: se lo dimentichi, cancella il file '
+                '"parental.json" nella cartella dei dati (i blocchi si perdono).',
+          ),
         ),
         if (p.enabled) ...[
-          heading('Gruppi per adulti'),
+          heading(tr('Adult groups', 'Gruppi per adulti')),
           SwitchListTile(
             key: const Key('parental-hide-adult'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Nascondi i gruppi per adulti'),
+            title: Text(
+              tr('Hide the adult groups', 'Nascondi i gruppi per adulti'),
+            ),
             subtitle: Text(
-              'Riconosciuti da parole come '
-              '${ParentalControl.adultKeywords.take(5).join(', ')}… '
-              'Spento: restano visibili ma chiedono il PIN.',
+              tr(
+                'Recognised by words like ${ParentalControl.adultKeywords.take(5).join(', ')}… '
+                    'Off: they stay visible but ask for the PIN.',
+                'Riconosciuti da parole come '
+                    '${ParentalControl.adultKeywords.take(5).join(', ')}… '
+                    'Spento: restano visibili ma chiedono il PIN.',
+              ),
             ),
             value: p.hideAdult,
             onChanged: (v) => p.hideAdult = v,
@@ -382,11 +444,17 @@ class _ParentalFormState extends State<_ParentalForm> {
             key: const Key('parental-keywords'),
             controller: _keywords,
             decoration: InputDecoration(
-              labelText: 'Altre parole (separate da virgole)',
-              helperText: 'Parole intere, maiuscole indifferenti',
+              labelText: tr(
+                'Other words (separated by commas)',
+                'Altre parole (separate da virgole)',
+              ),
+              helperText: tr(
+                'Whole words, case ignored',
+                'Parole intere, maiuscole indifferenti',
+              ),
               suffixIcon: IconButton(
                 key: const Key('parental-keywords-save'),
-                tooltip: 'Applica le parole',
+                tooltip: tr('Apply the words', 'Applica le parole'),
                 onPressed: _saveKeywords,
                 icon: const Icon(Icons.check),
               ),
@@ -394,7 +462,7 @@ class _ParentalFormState extends State<_ParentalForm> {
             onSubmitted: (_) => _saveKeywords(),
           ),
           if (widget.library.sources.length > 1) ...[
-            heading('Playlist bloccate'),
+            heading(tr('Blocked playlists', 'Playlist bloccate')),
             for (final s in widget.library.sources)
               CheckboxListTile(
                 key: Key('parental-source-${s.id}'),
@@ -406,7 +474,7 @@ class _ParentalFormState extends State<_ParentalForm> {
               ),
           ],
           if (lib != null) ...[
-            heading('Gruppi bloccati'),
+            heading(tr('Blocked groups', 'Gruppi bloccati')),
             for (final g in _allGroups(lib.root))
               CheckboxListTile(
                 contentPadding: EdgeInsets.only(
@@ -415,18 +483,26 @@ class _ParentalFormState extends State<_ParentalForm> {
                 dense: true,
                 title: Text(g.name),
                 subtitle: p.isAdultGroup(g)
-                    ? const Text('Per adulti: già bloccato')
+                    ? Text(
+                        tr(
+                          'For adults: already blocked',
+                          'Per adulti: già bloccato',
+                        ),
+                      )
                     : null,
                 value: p.isGroupLocked(g),
                 onChanged: (v) => p.setGroupLocked(g, v ?? false),
               ),
-            heading('Canali bloccati'),
+            heading(tr('Blocked channels', 'Canali bloccati')),
             TextField(
               key: const Key('parental-search'),
               controller: _search,
-              decoration: const InputDecoration(
-                labelText: 'Cerca un canale da bloccare',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Search a channel to block',
+                  'Cerca un canale da bloccare',
+                ),
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (_) => setState(() {}),
             ),

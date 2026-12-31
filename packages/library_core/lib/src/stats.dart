@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'drm.dart';
 import 'duplicates.dart' show streamUrlKey;
@@ -44,13 +45,14 @@ enum StreamQuality {
 
 /// What the entry looks like, from its address and attributes.
 enum StreamKind {
-  live('Dirette'),
-  movie('Film'),
-  series('Serie'),
-  radio('Radio');
+  live(('Live', 'Dirette')),
+  movie(('Film', 'Film')),
+  series(('Series', 'Serie')),
+  radio(('Radio', 'Radio'));
 
-  const StreamKind(this.label);
-  final String label;
+  const StreamKind(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 
   static final _videoFile = RegExp(
     r'\.(mp4|mkv|avi|mov|m4v|wmv|webm)$',
@@ -74,13 +76,14 @@ enum StreamKind {
 
 /// Protocol of the address.
 enum StreamProtocol {
-  https('HTTPS'),
-  http('HTTP'),
-  plugin('Kodi (plugin://)'),
-  other('Altro (RTMP, UDP, RTSP…)');
+  https(('HTTPS', 'HTTPS')),
+  http(('HTTP', 'HTTP')),
+  plugin(('Kodi (plugin://)', 'Kodi (plugin://)')),
+  other(('Other (RTMP, UDP, RTSP…)', 'Altro (RTMP, UDP, RTSP…)'));
 
-  const StreamProtocol(this.label);
-  final String label;
+  const StreamProtocol(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 
   static StreamProtocol of(M3uEntry e) {
     final u = e.streamUrl.toLowerCase();

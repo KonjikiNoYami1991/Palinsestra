@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'sync.dart';
 
@@ -77,11 +78,15 @@ final class ServerLink {
   }) async {
     final parsed = parseAddress(address);
     if (parsed == null) {
-      throw const ServerLinkException('Indirizzo del server non valido');
+      throw ServerLinkException(
+        tr('Invalid server address', 'Indirizzo del server non valido'),
+      );
     }
     final secret = token.trim().isEmpty ? parsed.token ?? '' : token.trim();
     if (secret.isEmpty || secret.contains(RegExp(r'[^\x21-\x7e]'))) {
-      throw const ServerLinkException('Token mancante o non valido');
+      throw ServerLinkException(
+        tr('Token missing or not valid', 'Token mancante o non valido'),
+      );
     }
     return _talk(timeout, (c) => _connect(c, parsed.base, secret));
   }
@@ -113,11 +118,18 @@ final class ServerLink {
       // 503: right token, the server is still loading the playlists.
       if (playlistCode != HttpStatus.ok &&
           playlistCode != HttpStatus.serviceUnavailable) {
-        throw const ServerLinkException('Il server non riconosce il token');
+        throw ServerLinkException(
+          tr(
+            'The server does not recognise the token',
+            'Il server non riconosce il token',
+          ),
+        );
       }
     }
     if (player.isEmpty) {
-      throw const ServerLinkException('Risposta del server non valida');
+      throw ServerLinkException(
+        tr('Invalid answer from the server', 'Risposta del server non valida'),
+      );
     }
     return ServerLink._(
       base
@@ -179,7 +191,9 @@ final class ServerPairing {
   }) {
     final parsed = ServerLink.parseAddress(address);
     if (parsed == null) {
-      throw const ServerLinkException('Indirizzo del server non valido');
+      throw ServerLinkException(
+        tr('Invalid server address', 'Indirizzo del server non valido'),
+      );
     }
     return _talk(timeout, (client) async {
       await _checkServer(client, parsed.base);
@@ -198,9 +212,13 @@ final class ServerPairing {
           data['key'] as String,
         );
       }
-      throw const ServerLinkException(
-        'Il server è di una versione che non collega con il codice: '
-        'aggiornalo, oppure usa il token',
+      throw ServerLinkException(
+        tr(
+          'The server\'s version cannot link with a code: update it, or '
+              'use the token',
+          'Il server è di una versione che non collega con il codice: '
+              'aggiornalo, oppure usa il token',
+        ),
       );
     });
   }
@@ -212,10 +230,17 @@ final class ServerPairing {
   }) => _talk(timeout, (client) async {
     final (status, data) = await _send(client, base.resolve('tv/pair/$_key'));
     if (status == HttpStatus.notFound) {
-      throw const ServerLinkException('Il codice è scaduto: chiedine un altro');
+      throw ServerLinkException(
+        tr(
+          'The code has expired: ask for another one',
+          'Il codice è scaduto: chiedine un altro',
+        ),
+      );
     }
     if (status != HttpStatus.ok || data is! Map) {
-      throw const ServerLinkException('Risposta del server non valida');
+      throw ServerLinkException(
+        tr('Invalid answer from the server', 'Risposta del server non valida'),
+      );
     }
     final token = data['token'], control = data['control'];
     if (token is! String || token.isEmpty) return null;
@@ -239,9 +264,19 @@ Future<T> _talk<T>(
   try {
     return await body(client).timeout(timeout * 2);
   } on TimeoutException {
-    throw const ServerLinkException('Il server non risponde in tempo');
+    throw ServerLinkException(
+      tr(
+        'The server does not answer in time',
+        'Il server non risponde in tempo',
+      ),
+    );
   } on HandshakeException {
-    throw const ServerLinkException('Certificato HTTPS del server non valido');
+    throw ServerLinkException(
+      tr(
+        'Invalid HTTPS certificate of the server',
+        'Certificato HTTPS del server non valido',
+      ),
+    );
   } on IOException {
     throw _unreachable;
   } on OSError {
@@ -252,8 +287,11 @@ Future<T> _talk<T>(
   }
 }
 
-const _unreachable = ServerLinkException(
-  'Server non raggiungibile: controlla indirizzo e porta',
+ServerLinkException get _unreachable => ServerLinkException(
+  tr(
+    'Server unreachable: check address and port',
+    'Server non raggiungibile: controlla indirizzo e porta',
+  ),
 );
 
 /// Before sending a token, check who you are talking to.
@@ -262,13 +300,19 @@ Future<void> _checkServer(HttpClient client, Uri base) async {
   if (code == HttpStatus.forbidden &&
       health is Map &&
       health['error'] == 'not_local') {
-    throw const ServerLinkException(
-      'Il server accetta solo dispositivi della rete locale',
+    throw ServerLinkException(
+      tr(
+        'The server accepts only devices of the local network',
+        'Il server accetta solo dispositivi della rete locale',
+      ),
     );
   }
   if (code != HttpStatus.ok || health is! Map || !health.containsKey('ready')) {
-    throw const ServerLinkException(
-      'A questo indirizzo non risponde un server Palinsestra',
+    throw ServerLinkException(
+      tr(
+        'No Palinsestra server answers at this address',
+        'A questo indirizzo non risponde un server Palinsestra',
+      ),
     );
   }
 }
@@ -513,40 +557,52 @@ final class ServerAdmin {
     for (final j in await _ask(method, path, body)) ?ServerRecording._of(j),
   ];
 
-  Future<List<Object?>> _ask(String method, String path, [Object? body]) =>
-      _talk(timeout, (client) async {
-        if (token.isEmpty || token.contains(RegExp(r'[^\x21-\x7e]'))) {
-          throw const ServerLinkException(
-            'Token mancante o non valido',
-            unauthorized: true,
-          );
-        }
-        await _checkServer(client, base);
-        final (code, data) = await _send(
-          client,
-          base.resolve('v1/$path'),
-          token: token,
-          method: method,
-          body: body,
-        );
-        if (code == HttpStatus.unauthorized) {
-          throw const ServerLinkException(
-            'Il server non accetta il token: per registrare serve quello di '
-            'amministrazione',
-            unauthorized: true,
-          );
-        }
-        if (code >= 200 && code < 300 && data is List) return data;
-        final message = data is Map ? data['message'] : null;
-        if (message is! String) {
-          throw const ServerLinkException('Risposta del server non valida');
-        }
-        throw ServerLinkException(
-          message.startsWith('channel:')
-              ? 'Il server non ha più questo canale: aggiorna la playlist'
-              : message,
-        );
-      });
+  Future<List<Object?>> _ask(
+    String method,
+    String path, [
+    Object? body,
+  ]) => _talk(timeout, (client) async {
+    if (token.isEmpty || token.contains(RegExp(r'[^\x21-\x7e]'))) {
+      throw ServerLinkException(
+        tr('Token missing or not valid', 'Token mancante o non valido'),
+        unauthorized: true,
+      );
+    }
+    await _checkServer(client, base);
+    final (code, data) = await _send(
+      client,
+      base.resolve('v1/$path'),
+      token: token,
+      method: method,
+      body: body,
+    );
+    if (code == HttpStatus.unauthorized) {
+      throw ServerLinkException(
+        tr(
+          'The server does not accept the token: to record the administration '
+              'one is needed',
+          'Il server non accetta il token: per registrare serve quello di '
+              'amministrazione',
+        ),
+        unauthorized: true,
+      );
+    }
+    if (code >= 200 && code < 300 && data is List) return data;
+    final message = data is Map ? data['message'] : null;
+    if (message is! String) {
+      throw ServerLinkException(
+        tr('Invalid answer from the server', 'Risposta del server non valida'),
+      );
+    }
+    throw ServerLinkException(
+      message.startsWith('channel:')
+          ? tr(
+              'The server no longer has this channel: update the playlist',
+              'Il server non ha più questo canale: aggiorna la playlist',
+            )
+          : message,
+    );
+  });
 }
 
 /// State shared among the devices of whoever uses the same players' token.
@@ -588,7 +644,12 @@ final class ServerSync {
           );
           if (code == HttpStatus.ok) return next;
         }
-        throw const ServerLinkException('Il server è occupato: riprovo dopo');
+        throw ServerLinkException(
+          tr(
+            'The server is busy: trying again later',
+            'Il server è occupato: riprovo dopo',
+          ),
+        );
       });
 
   static (int, SyncState) _read(int code, Object? data) {
@@ -598,17 +659,28 @@ final class ServerSync {
       return (data['rev'] as int, SyncState.fromJson(data['state']));
     }
     throw switch (code) {
-      HttpStatus.unauthorized => const ServerLinkException(
-        'Il server non riconosce il token: collegalo di nuovo',
+      HttpStatus.unauthorized => ServerLinkException(
+        tr(
+          'The server does not recognise the token: link it again',
+          'Il server non riconosce il token: collegalo di nuovo',
+        ),
         unauthorized: true,
       ),
-      HttpStatus.notFound => const ServerLinkException(
-        'Il server è di una versione che non sincronizza: aggiornalo',
+      HttpStatus.notFound => ServerLinkException(
+        tr(
+          'The server\'s version cannot synchronise: update it',
+          'Il server è di una versione che non sincronizza: aggiornalo',
+        ),
       ),
-      HttpStatus.requestEntityTooLarge => const ServerLinkException(
-        'Preferiti e promemoria sono troppi per il server',
+      HttpStatus.requestEntityTooLarge => ServerLinkException(
+        tr(
+          'Favourites and reminders are too many for the server',
+          'Preferiti e promemoria sono troppi per il server',
+        ),
       ),
-      _ => const ServerLinkException('Risposta del server non valida'),
+      _ => ServerLinkException(
+        tr('Invalid answer from the server', 'Risposta del server non valida'),
+      ),
     };
   }
 }
@@ -648,7 +720,12 @@ final class ServerViewing {
       body: send ? {'entries': entries, 'list': list} : null,
     );
     if (code != HttpStatus.ok || data is! Map) {
-      throw const ServerLinkException('Il server non tiene i film visti');
+      throw ServerLinkException(
+        tr(
+          'The server does not keep the watched films',
+          'Il server non tiene i film visti',
+        ),
+      );
     }
     List<Map<String, Object?>> read(String key) => switch (data[key]) {
       final List<Object?> l => l.whereType<Map<String, Object?>>().toList(),
@@ -695,7 +772,8 @@ final class ServerVpnChoice {
   final List<({String id, String name})> profiles;
 
   String nameOf(String? id) =>
-      profiles.where((p) => p.id == id).firstOrNull?.name ?? 'rete normale';
+      profiles.where((p) => p.id == id).firstOrNull?.name ??
+      tr('normal network', 'rete normale');
 
   static ServerVpnChoice? _of(String level, Object? j) => switch (j) {
     {
@@ -771,12 +849,21 @@ final class ServerVpn {
       final choice = ServerVpnChoice._of(level, data);
       if (code == HttpStatus.ok && choice != null) return choice;
       throw ServerLinkException(switch (code) {
-        HttpStatus.notFound =>
+        HttpStatus.notFound => tr(
+          'The server does not know this channel, or its version has no '
+              'VPN: update the playlist and the server',
           'Il server non conosce questo canale, o è di una versione senza '
               'VPN: aggiorna la playlist e il server',
-        HttpStatus.unauthorized => 'Il server non riconosce il token',
+        ),
+        HttpStatus.unauthorized => tr(
+          'The server does not recognise the token',
+          'Il server non riconosce il token',
+        ),
         _ when data is Map && data['message'] is String => '${data['message']}',
-        _ => 'Risposta del server non valida',
+        _ => tr(
+          'Invalid answer from the server',
+          'Risposta del server non valida',
+        ),
       });
     },
   );

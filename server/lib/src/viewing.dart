@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'json_file.dart';
 
@@ -50,7 +51,7 @@ final class ViewingStates {
 
   File _file(String? owner) => renamedFile(
     '${_dir.path}/watched-${owner ?? 'all'}.json',
-    '${_dir.path}/visti-${owner ?? 'tutti'}.json',
+    '${_dir.path}/visti-${owner ?? tr('all', 'tutti')}.json',
   );
 
   Map<String, Map<String, Map<String, Object?>>> _of(String? owner) =>

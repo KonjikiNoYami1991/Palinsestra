@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'list_library.dart';
 import 'remote_view.dart';
@@ -90,7 +91,9 @@ class ListRecords {
         return url;
       }
     }
-    throw const RemoteRefused('Indirizzo della playlist non valido');
+    throw RemoteRefused(
+      tr('Invalid playlist address', 'Indirizzo della playlist non valido'),
+    );
   }
 
   static String? _name(ListRecord r) => switch (r['name']) {

@@ -4,6 +4,7 @@
 import 'dart:convert';
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Protection systems, with the name used by browsers and Kodi.
 enum DrmSystem {
@@ -231,7 +232,7 @@ DrmInfo? drmOf(M3uEntry entry) {
         return (out, unknown);
       }
     } on FormatException {
-      return (const [], 'dati non leggibili');
+      return (const [], tr('unreadable data', 'dati non leggibili'));
     }
   }
   if (props['drm_legacy'] case final text?) {

@@ -8,6 +8,8 @@ import 'dart:io';
 import 'model.dart';
 import 'wltv.dart';
 
+import 'package:storage_core/language.dart';
+
 /// What is known about a channel's DRM **before** opening it, from the best
 /// case to the worst.
 enum Protection {
@@ -48,10 +50,16 @@ enum Protection {
   /// Text for the user (`null` = nothing to say).
   String? get explanation => switch (this) {
     free => null,
-    maybe => 'Forse protetto (DRM): si scopre la prima volta che lo apri',
-    protected =>
+    maybe => tr(
+      'Perhaps protected (DRM): it is found out the first time you open it',
+      'Forse protetto (DRM): si scopre la prima volta che lo apri',
+    ),
+    protected => tr(
+      'Protected (DRM): it plays only where the official module is present, '
+          'it is not recorded',
       'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, '
           'non si registra',
+    ),
   };
 }
 

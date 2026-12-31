@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../playback.dart';
 
@@ -113,7 +114,7 @@ class _TransportBarState extends State<TransportBar> {
     );
     final stop = button(
       'player-stop',
-      'Ferma (.)',
+      tr('Stop (.)', 'Ferma (.)'),
       Icons.stop,
       // It does not go through [_do]: afterwards, this bar is gone.
       null,
@@ -123,7 +124,9 @@ class _TransportBarState extends State<TransportBar> {
       if (playing)
         button(
           'player-pause',
-          p.paused ? 'Riprendi (K)' : 'Pausa (K)',
+          p.paused
+              ? tr('Resume (K)', 'Riprendi (K)')
+              : tr('Pause (K)', 'Pausa (K)'),
           p.paused ? Icons.play_arrow : Icons.pause,
           () => p.setPaused(!p.paused),
         ),
@@ -131,13 +134,13 @@ class _TransportBarState extends State<TransportBar> {
       if (playing) ...[
         button(
           'player-rewind',
-          'Indietro di 10 secondi (J)',
+          tr('Back 10 seconds (J)', 'Indietro di 10 secondi (J)'),
           Icons.replay_10,
           canSeek ? () => p.seekBy(const Duration(seconds: -10)) : null,
         ),
         button(
           'player-forward',
-          'Avanti di 10 secondi (L)',
+          tr('Forward 10 seconds (L)', 'Avanti di 10 secondi (L)'),
           Icons.forward_10,
           canSeek ? () => p.seekBy(const Duration(seconds: 10)) : null,
         ),
@@ -147,7 +150,12 @@ class _TransportBarState extends State<TransportBar> {
     final label = t == null
         ? null
         : t.live
-        ? (late ? 'In differita di ${formatClock(t.behind)}' : 'In diretta')
+        ? (late
+              ? tr(
+                  '${formatClock(t.behind)} behind live',
+                  'In differita di ${formatClock(t.behind)}',
+                )
+              : tr('Live', 'In diretta'))
         : '${formatClock(t.position)} / ${formatClock(t.end)}';
     final end = [
       if (label != null)
@@ -160,7 +168,7 @@ class _TransportBarState extends State<TransportBar> {
           key: const Key('player-live'),
           style: TextButton.styleFrom(foregroundColor: Colors.white),
           onPressed: () => _do(p.goLive),
-          child: const Text('Torna in diretta'),
+          child: Text(tr('Back to live', 'Torna in diretta')),
         ),
       ...widget.trailing,
     ];
@@ -186,8 +194,11 @@ class _TransportBarState extends State<TransportBar> {
           max: max,
           value: value.clamp(min, max),
           semanticFormatterCallback: (v) => t.live
-              ? '${formatClock(Duration(seconds: (max - v).round()))} '
-                    'dietro la diretta'
+              ? tr(
+                  '${formatClock(Duration(seconds: (max - v).round()))} behind live',
+                  '${formatClock(Duration(seconds: (max - v).round()))} '
+                      'dietro la diretta',
+                )
               : formatClock(Duration(seconds: v.round())),
           onChanged: (v) => setState(() => _drag = v),
           onChangeEnd: (v) => _do(() async {

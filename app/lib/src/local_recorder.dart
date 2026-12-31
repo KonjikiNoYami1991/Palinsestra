@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'server_recorder.dart' show programmeEnd;
@@ -110,7 +111,7 @@ class LocalRecorder extends ChangeNotifier {
       titleFor: _titleFor,
       free: _free,
       checkEvery: checkEvery,
-      offMessage: 'Palinsestra era chiusa',
+      offMessage: tr('Palinsestra was closed', 'Palinsestra era chiusa'),
       onChange: _changed,
     );
     _auto = AutoRecorder(
@@ -217,7 +218,9 @@ class LocalRecorder extends ChangeNotifier {
     String? title,
   }) {
     final c = channelOf(node);
-    if (c == null) throw StateError('canale sconosciuto');
+    if (c == null) {
+      throw StateError(tr('unknown channel', 'canale sconosciuto'));
+    }
     return _recorder.add(
       channelId: c.id,
       channel: node.name,
@@ -270,8 +273,12 @@ class LocalRecorder extends ChangeNotifier {
         .firstOrNull;
     return other == null
         ? null
-        : 'Alla stessa ora registro anche "${other.title}" su '
-              '${other.channel}: servono due collegamenti insieme';
+        : tr(
+            'At the same time “${other.title}” on ${other.channel} is being '
+                'recorded too: two connections together are needed',
+            'Alla stessa ora registro anche "${other.title}" su '
+                '${other.channel}: servono due collegamenti insieme',
+          );
   }
 
   Future<void> stop(Recording r) => _recorder.stop(r);
@@ -320,7 +327,12 @@ class LocalRecorder extends ChangeNotifier {
     try {
       data = jsonDecode(text);
     } on FormatException {
-      throw const FormatException('Non è un file di regole di Palinsestra');
+      throw FormatException(
+        tr(
+          'Not a Palinsestra rules file',
+          'Non è un file di regole di Palinsestra',
+        ),
+      );
     }
     final n = await _auto.import(
       data,
@@ -329,7 +341,10 @@ class LocalRecorder extends ChangeNotifier {
         // A rule for channels that are all missing would record everywhere.
         if (known.isEmpty && r.channelIds.isNotEmpty && r.groups.isEmpty) {
           throw FormatException(
-            'La regola «${r.name}» è per canali che qui non ci sono',
+            tr(
+              'The rule “${r.name}” is for channels that are not here',
+              'La regola «${r.name}» è per canali che qui non ci sono',
+            ),
           );
         }
         return RecordRule.fromJson({
@@ -349,11 +364,11 @@ class LocalRecorder extends ChangeNotifier {
   ChannelNode asChannel(Recording r) {
     final title = r.title.replaceAll(RegExp(r'[\r\n]+'), ' ');
     final path = fileOf(r)!.path;
-    final library = LibraryBuilder(const LibraryRules()).build([
+    final library = const LibraryBuilder(LibraryRules()).build([
       LoadedPlaylist(
-        const PlaylistSource(
+        PlaylistSource(
           id: recordingSource,
-          name: 'Registrazioni',
+          name: tr('Recordings', 'Registrazioni'),
           kind: SourceKind.file,
           location: '',
         ),

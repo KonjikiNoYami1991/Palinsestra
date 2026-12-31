@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:library_core/library_core.dart' show SecretStore, countryOfVpn;
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 /// An imported configuration (WireGuard or OpenVPN), without the keys.
 final class VpnProfile {
@@ -148,7 +149,13 @@ base class VpnException implements Exception {
 
 /// The configuration is good but wants user name and password.
 final class VpnLoginNeeded extends VpnException {
-  const VpnLoginNeeded() : super('Servono nome utente e password della VPN');
+  VpnLoginNeeded()
+    : super(
+        tr(
+          'The user name and password of the VPN are needed',
+          'Servono nome utente e password della VPN',
+        ),
+      );
 }
 
 /// The app's VPNs: it imports the configuration files and decides what goes
@@ -312,9 +319,12 @@ class VpnService {
       _profiles.clear();
       _rules.clear();
       _everything = null;
-      _problem =
-          'Non riesco a leggere le impostazioni della VPN: importa di nuovo '
-          'i file. Intanto si usa la rete normale';
+      _problem = tr(
+        'Cannot read the VPN settings: import the files again. Meanwhile '
+            'the normal network is used',
+        'Non riesco a leggere le impostazioni della VPN: importa di nuovo '
+            'i file. Intanto si usa la rete normale',
+      );
       return;
     }
     // Whoever does not block would use the normal network until the program is
@@ -333,7 +343,7 @@ class VpnService {
   }) async {
     final secret = _VpnSecret(config, username, password);
     final about = await _check(secret);
-    if (about['login'] == true) throw const VpnLoginNeeded();
+    if (about['login'] == true) throw VpnLoginNeeded();
     final id = List.generate(
       16,
       (_) => Random.secure().nextInt(16).toRadixString(16),
@@ -361,10 +371,18 @@ class VpnService {
     try {
       await _secrets.write('$_secretPrefix${p.id}', secret.encode());
     } on Object catch (e) {
-      log?.call('Portachiavi non disponibile (${e.runtimeType})');
-      _problem =
-          'Portachiavi non disponibile: "${p.name}" vale solo finché '
-          'Palinsestra resta aperto';
+      log?.call(
+        tr(
+          'Keychain not available (${e.runtimeType})',
+          'Portachiavi non disponibile (${e.runtimeType})',
+        ),
+      );
+      _problem = tr(
+        'Keychain not available: “${p.name}” lasts only while Palinsestra '
+            'stays open',
+        'Portachiavi non disponibile: "${p.name}" vale solo finché '
+            'Palinsestra resta aperto',
+      );
     }
   }
 
@@ -392,8 +410,12 @@ class VpnService {
       );
     } on Object {
       throw VpnException(
-        'Le chiavi di "${p.name}" non sono nel portachiavi: importa di nuovo '
-        'il file',
+        tr(
+          'The keys of “${p.name}” are not in the keychain: import the file '
+              'again',
+          'Le chiavi di "${p.name}" non sono nel portachiavi: importa di nuovo '
+              'il file',
+        ),
       );
     }
   }
@@ -403,7 +425,12 @@ class VpnService {
     try {
       process = await _spawn(secret, check: true);
     } on ProcessException {
-      throw const VpnException('Il componente della VPN non parte');
+      throw VpnException(
+        tr(
+          'The VPN component does not start',
+          'Il componente della VPN non parte',
+        ),
+      );
     }
     try {
       await for (final m in _messages(process)) {
@@ -411,13 +438,23 @@ class VpnService {
           case {'event': 'checked'}:
             return m;
           case {'event': 'error', 'message': final String message}:
-            throw VpnException('Configurazione non valida: $message');
+            throw VpnException(
+              tr(
+                'Invalid configuration: $message',
+                'Configurazione non valida: $message',
+              ),
+            );
         }
       }
     } finally {
       process.kill();
     }
-    throw const VpnException('Il componente della VPN non risponde');
+    throw VpnException(
+      tr(
+        'The VPN component does not answer',
+        'Il componente della VPN non risponde',
+      ),
+    );
   }
 
   /// Removes a configuration and the rules that use it.
@@ -431,7 +468,12 @@ class VpnService {
     try {
       await _secrets.delete('$_secretPrefix$id');
     } on Object catch (e) {
-      log?.call('Portachiavi non disponibile (${e.runtimeType})');
+      log?.call(
+        tr(
+          'Keychain not available (${e.runtimeType})',
+          'Portachiavi non disponibile (${e.runtimeType})',
+        ),
+      );
     }
   }
 
@@ -526,21 +568,27 @@ class VpnService {
   Future<String?> _connect(String id) async {
     await _sync();
     final runner = _runners[id];
-    if (runner == null) return 'La VPN non c\'è più';
+    if (runner == null) {
+      return tr('The VPN is no longer there', 'La VPN non c\'è più');
+    }
     runner.send({'connect': true});
     final limit = DateTime.now().add(const Duration(seconds: 40));
     while (DateTime.now().isBefore(limit)) {
       await Future<void>.delayed(const Duration(milliseconds: 200));
-      if (_runners[id] != runner) return 'Prova interrotta';
+      if (_runners[id] != runner) {
+        return tr('Test interrupted', 'Prova interrotta');
+      }
       switch (runner.state) {
         case VpnState.up:
           return null;
         case VpnState.failed:
-          return runner.problem ?? 'Collegamento non riuscito';
+          return runner.problem ??
+              tr('Connection failed', 'Collegamento non riuscito');
         default:
       }
     }
-    return runner.problem ?? 'Il server non risponde';
+    return runner.problem ??
+        tr('The server does not answer', 'Il server non risponde');
   }
 
   /// Starts and stops the support programs according to the rules, and sends
@@ -604,8 +652,12 @@ class VpnService {
 
     if (_leakyNoProxy()) {
       return fail(
-        'La variabile no_proxy di questo computer farebbe uscire alcuni canali '
-        'senza VPN: toglila e riapri l\'app',
+        tr(
+          'The no_proxy variable of this computer would let some channels '
+              'out without the VPN: remove it and reopen the app',
+          'La variabile no_proxy di questo computer farebbe uscire alcuni canali '
+              'senza VPN: toglila e riapri l\'app',
+        ),
       );
     }
     final Process process;
@@ -614,7 +666,12 @@ class VpnService {
     } on VpnException catch (e) {
       return fail(e.message);
     } on ProcessException {
-      return fail('Il componente della VPN non parte');
+      return fail(
+        tr(
+          'The VPN component does not start',
+          'Il componente della VPN non parte',
+        ),
+      );
     }
     if (r.stopped) {
       process.kill();
@@ -646,7 +703,7 @@ class VpnService {
               direct: m['direct'] == true,
             );
           case {'event': 'error', 'message': final String message}:
-            fail('VPN non partita: $message');
+            fail(tr('VPN not started: $message', 'VPN non partita: $message'));
         }
       },
       onDone: () {
@@ -656,7 +713,10 @@ class VpnService {
         r
           ..release()
           ..state = VpnState.connecting
-          ..problem = 'Il componente della VPN si è chiuso: lo riavvio';
+          ..problem = tr(
+            'The VPN component closed: restarting it',
+            'Il componente della VPN si è chiuso: lo riavvio',
+          );
         notifyListeners();
         unawaited(_sendRoutes());
         r.restart = Timer(
@@ -712,7 +772,9 @@ class VpnService {
   }) async {
     final helper = _helper;
     if (helper == null) {
-      throw const VpnException('Manca il componente della VPN');
+      throw VpnException(
+        tr('The VPN component is missing', 'Manca il componente della VPN'),
+      );
     }
     final process = await Process.start(helper, const []);
     process.stdin.done.ignore();

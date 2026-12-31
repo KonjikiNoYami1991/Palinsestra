@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'backend.dart';
 import 'remote_view.dart';
@@ -63,7 +64,12 @@ class ListHistory {
     try {
       await _backend.recordOrder(_user(), _look());
     } on Object catch (e) {
-      log?.call('Cronologia dell\'ordine non salvata: ${e.runtimeType}');
+      log?.call(
+        tr(
+          'History of the order not saved: ${e.runtimeType}',
+          'Cronologia dell\'ordine non salvata: ${e.runtimeType}',
+        ),
+      );
     }
   }
 
@@ -87,7 +93,9 @@ class ListHistory {
   /// Restores version [version]. Returns what to tell whoever asked, if it did
   /// not go as they expect.
   Future<String?> restore(HistoryScope scope, String? id, int version) async {
-    const gone = RemoteRefused('Questa versione non c\'è più');
+    final gone = RemoteRefused(
+      tr('This version is no longer there', 'Questa versione non c\'è più'),
+    );
     switch (scope) {
       case HistoryScope.editor:
         if (await _backend.restoreEditor(id!, version) == null) throw gone;
@@ -96,8 +104,12 @@ class ListHistory {
         final done = await _backend.restorePlaylist(id!, version);
         if (done == null) throw gone;
         return done.keptLink
-            ? 'Il link è rimasto quello di adesso: quello di allora portava a '
-                  'un altro server, che avrebbe ricevuto la password di questo.'
+            ? tr(
+                'The link stayed the current one: the old one led to another server, '
+                    'which would have received the password of this one.',
+                'Il link è rimasto quello di adesso: quello di allora portava a '
+                    'un altro server, che avrebbe ricevuto la password di questo.',
+              )
             : null;
       case HistoryScope.order:
         await flush();
@@ -141,7 +153,9 @@ class ListHistory {
     final id = data['id'];
     if (id is! String) return (HistoryScope.order, null);
     if (!view.library.sources.any((s) => s.id == id)) {
-      throw const RemoteRefused('Questa playlist non c\'è più');
+      throw RemoteRefused(
+        tr('This playlist is no longer there', 'Questa playlist non c\'è più'),
+      );
     }
     return (
       data['of'] == 'content' ? HistoryScope.editor : HistoryScope.playlist,
@@ -151,7 +165,9 @@ class ListHistory {
 
   static int _version(Map<String, Object?> data) => switch (data['version']) {
     final int v => v,
-    _ => throw const RemoteRefused('Questa versione non c\'è più'),
+    _ => throw RemoteRefused(
+      tr('This version is no longer there', 'Questa versione non c\'è più'),
+    ),
   };
 
   /// `/api/history`: the versions, most recent first.
@@ -186,7 +202,11 @@ class ListHistory {
   Future<Map<String, Object?>> compared(Map<String, Object?> data) async {
     final (scope, id) = _target(data);
     final d = await compare(scope, id, _version(data));
-    if (d == null) throw const RemoteRefused('Questa versione non c\'è più');
+    if (d == null) {
+      throw RemoteRefused(
+        tr('This version is no longer there', 'Questa versione non c\'è più'),
+      );
+    }
     return {
       'total': d.total,
       'items': [
@@ -201,7 +221,9 @@ class ListHistory {
     final (scope, id) = _target(data);
     if (await restore(scope, id, _version(data)) case final note?) {
       // The page only shows errors: the rest is fine anyway.
-      throw RemoteRefused('Fatto, ma non tutto. $note');
+      throw RemoteRefused(
+        tr('Done, but not everything. $note', 'Fatto, ma non tutto. $note'),
+      );
     }
   }
 

@@ -3,6 +3,7 @@
 
 import 'package:flutter/widgets.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'playback.dart';
 
@@ -28,14 +29,15 @@ class MultiviewSupport {
 
 /// Tile layouts.
 enum MultiviewLayout {
-  two(2, 'Due affiancati'),
-  three(3, 'Uno grande e due piccoli'),
-  four(4, 'Griglia 2×2'),
-  onePlusThree(4, 'Uno grande e tre piccoli');
+  two(2, ('Two side by side', 'Due affiancati')),
+  three(3, ('One large and two small', 'Uno grande e due piccoli')),
+  four(4, ('2×2 grid', 'Griglia 2×2')),
+  onePlusThree(4, ('One large and three small', 'Uno grande e tre piccoli'));
 
-  const MultiviewLayout(this.tiles, this.label);
+  const MultiviewLayout(this.tiles, this._label);
   final int tiles;
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// Several channels together: one player per tile, each with its own retries

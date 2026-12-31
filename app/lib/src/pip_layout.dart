@@ -4,16 +4,19 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:storage_core/language.dart';
+
 /// Corner of the video where the tiles are.
 enum PipCorner {
-  topLeft('In alto a sinistra', left: true, top: true),
-  topRight('In alto a destra', left: false, top: true),
-  bottomLeft('In basso a sinistra', left: true, top: false),
-  bottomRight('In basso a destra', left: false, top: false);
+  topLeft(('Top left', 'In alto a sinistra'), left: true, top: true),
+  topRight(('Top right', 'In alto a destra'), left: false, top: true),
+  bottomLeft(('Bottom left', 'In basso a sinistra'), left: true, top: false),
+  bottomRight(('Bottom right', 'In basso a destra'), left: false, top: false);
 
-  const PipCorner(this.label, {required this.left, required this.top});
+  const PipCorner(this._label, {required this.left, required this.top});
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
   final bool left;
   final bool top;
 
@@ -25,13 +28,14 @@ enum PipCorner {
 
 /// Width of the tiles, as a fraction of the video's.
 enum PipSize {
-  small('Piccoli', 0.18),
-  medium('Medi', 0.25),
-  large('Grandi', 0.33);
+  small(('Small', 'Piccoli'), 0.18),
+  medium(('Medium', 'Medi'), 0.25),
+  large(('Large', 'Grandi'), 0.33);
 
-  const PipSize(this.label, this.share);
+  const PipSize(this._label, this.share);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
   final double share;
 }
 

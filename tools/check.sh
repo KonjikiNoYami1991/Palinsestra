@@ -10,6 +10,9 @@
 # program (vpn/, in Go) uses gofmt, go vet and go test.
 # With CI=true the formatting is not corrected: an unformatted file makes the check fail.
 set -uo pipefail
+# The tests look for the Italian texts, whatever the language of the computer
+# (those of the English ones set the language by themselves).
+export PALINSESTRA_LANG=it
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -gt 0 ]; then pkgs=("$@"); else
   pkgs=(); for p in "$ROOT"/packages/*/pubspec.yaml; do [ -f "$p" ] && pkgs+=("$(basename "$(dirname "$p")")"); done

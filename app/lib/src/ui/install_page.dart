@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:backend_core/backend_core.dart' show DownloadServer;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 import '../remote_lists.dart';
@@ -15,14 +16,23 @@ import 'pick_file.dart';
 
 /// Where to install Palinsestra.
 enum InstallWhere {
-  androidTv('Android TV, Google TV o box', Icons.tv, 'android'),
-  fireTv('Fire TV', Icons.cast, 'android'),
-  lg('TV LG', Icons.connected_tv, 'lg'),
-  phone('Telefono o tablet Android', Icons.smartphone, 'android');
+  androidTv(
+    ('Android TV, Google TV or box', 'Android TV, Google TV o box'),
+    Icons.tv,
+    'android',
+  ),
+  fireTv(('Fire TV', 'Fire TV'), Icons.cast, 'android'),
+  lg(('LG TV', 'TV LG'), Icons.connected_tv, 'lg'),
+  phone(
+    ('Android phone or tablet', 'Telefono o tablet Android'),
+    Icons.smartphone,
+    'android',
+  );
 
-  const InstallWhere(this.label, this.icon, this.kind);
+  const InstallWhere(this._label, this.icon, this.kind);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
   final IconData icon;
 
   /// Kind of file and device ([InstallPackage.kind]).
@@ -30,28 +40,68 @@ enum InstallWhere {
 
   /// What to do on the TV before starting.
   List<String> get steps => switch (this) {
-    androidTv => const [
-      'Sulla TV apri Impostazioni › Sistema › Informazioni e premi OK sette '
-          'volte su «Build sistema operativo».',
-      'Torna indietro ed entra in «Opzioni sviluppatore».',
-      'Accendi «Debug wireless» ed entraci. Se non c\'è, accendi «Debug USB» '
-          '(o «Debug di rete»).',
-      'Con «Debug wireless» scegli «Associa dispositivo con codice di '
-          'accoppiamento» e lascia il codice sullo schermo.',
+    androidTv => [
+      tr(
+        'On the TV open Settings › System › About and press OK seven times '
+            'on “Android TV OS build”.',
+        'Sulla TV apri Impostazioni › Sistema › Informazioni e premi OK sette '
+            'volte su «Build sistema operativo».',
+      ),
+      tr(
+        'Go back and enter “Developer options”.',
+        'Torna indietro ed entra in «Opzioni sviluppatore».',
+      ),
+      tr(
+        'Turn on “Wireless debugging” and enter it. If it is not there, '
+            'turn on “USB debugging” (or “Network debugging”).',
+        'Accendi «Debug wireless» ed entraci. Se non c\'è, accendi «Debug USB» '
+            '(o «Debug di rete»).',
+      ),
+      tr(
+        'With “Wireless debugging” choose “Pair device with pairing code” '
+            'and leave the code on the screen.',
+        'Con «Debug wireless» scegli «Associa dispositivo con codice di '
+            'accoppiamento» e lascia il codice sullo schermo.',
+      ),
     ],
-    fireTv => const [
-      'Sulla Fire TV apri Impostazioni › La mia Fire TV › Informazioni e premi '
-          'OK sette volte sulla prima voce, il nome del dispositivo.',
-      'Torna indietro ed entra in «Opzioni sviluppatore».',
-      'Accendi «Debug ADB». Se «Opzioni sviluppatore» non ha questa voce, è '
-          'una Fire TV nuova con Vega OS: lì le app Android non vanno.',
+    fireTv => [
+      tr(
+        'On the Fire TV open Settings › My Fire TV › About and press OK '
+            'seven times on the first entry, the name of the device.',
+        'Sulla Fire TV apri Impostazioni › La mia Fire TV › Informazioni e premi '
+            'OK sette volte sulla prima voce, il nome del dispositivo.',
+      ),
+      tr(
+        'Go back and enter “Developer options”.',
+        'Torna indietro ed entra in «Opzioni sviluppatore».',
+      ),
+      tr(
+        'Turn on “ADB debugging”. If “Developer options” does not have '
+            'this entry, it is a new Fire TV with Vega OS: Android apps do '
+            'not work there.',
+        'Accendi «Debug ADB». Se «Opzioni sviluppatore» non ha questa voce, è '
+            'una Fire TV nuova con Vega OS: lì le app Android non vanno.',
+      ),
     ],
-    lg => const [
-      'Crea un account gratuito su webostv.developer.lge.com.',
-      'Sulla TV apri il negozio delle app, installa «Developer Mode» ed entra '
-          'con quell\'account.',
-      'Accendi «Dev Mode Status»: la TV si riavvia.',
-      'Riapri «Developer Mode», accendi «Key Server» e lascia l\'app aperta.',
+    lg => [
+      tr(
+        'Create a free account on webostv.developer.lge.com.',
+        'Crea un account gratuito su webostv.developer.lge.com.',
+      ),
+      tr(
+        'On the TV open the app store, install “Developer Mode” and sign '
+            'in with that account.',
+        'Sulla TV apri il negozio delle app, installa «Developer Mode» ed entra '
+            'con quell\'account.',
+      ),
+      tr(
+        'Turn on “Dev Mode Status”: the TV restarts.',
+        'Accendi «Dev Mode Status»: la TV si riavvia.',
+      ),
+      tr(
+        'Reopen “Developer Mode”, turn on “Key Server” and leave the app open.',
+        'Riapri «Developer Mode», accendi «Key Server» e lascia l\'app aperta.',
+      ),
     ],
     phone => const [],
   };
@@ -181,7 +231,11 @@ class _InstallPageState extends State<InstallPage> {
       if (!popped && !_installer.stage.busy) _pick(null);
     },
     child: Scaffold(
-      appBar: AppBar(title: Text(_where?.label ?? 'Installa su una TV')),
+      appBar: AppBar(
+        title: Text(
+          _where?.label ?? tr('Install on a TV', 'Installa su una TV'),
+        ),
+      ),
       body: ListenableBuilder(
         listenable: _installer,
         builder: (context, _) => Align(
@@ -199,9 +253,13 @@ class _InstallPageState extends State<InstallPage> {
   );
 
   List<Widget> _choices() => [
-    const Text(
-      'Mette Palinsestra su una TV o su un telefono attraverso la rete di '
-      'casa: niente chiavette e niente comandi da scrivere. Dove la vuoi?',
+    Text(
+      tr(
+        'It puts Palinsestra on a TV or a phone through the home network: '
+            'no USB sticks and no commands to type. Where do you want it?',
+        'Mette Palinsestra su una TV o su un telefono attraverso la rete di '
+            'casa: niente chiavette e niente comandi da scrivere. Dove la vuoi?',
+      ),
     ),
     const SizedBox(height: 12),
     for (final w in InstallWhere.values)
@@ -228,11 +286,18 @@ class _InstallPageState extends State<InstallPage> {
     }
     final target = _target;
     return [
-      Text('1. Prepara la TV', style: text.titleMedium),
+      Text(
+        tr('1. Prepare the TV', '1. Prepara la TV'),
+        style: text.titleMedium,
+      ),
       const SizedBox(height: 8),
-      const Text(
-        'La TV dev\'essere accesa e nella stessa rete. I nomi delle voci '
-        'cambiano un po\' da una marca all\'altra.',
+      Text(
+        tr(
+          'The TV must be on and on the same network. The names of the entries '
+              'change a little from one brand to another.',
+          'La TV dev\'essere accesa e nella stessa rete. I nomi delle voci '
+              'cambiano un po\' da una marca all\'altra.',
+        ),
       ),
       for (final (i, s) in where.steps.indexed)
         Padding(
@@ -240,7 +305,7 @@ class _InstallPageState extends State<InstallPage> {
           child: Text('${String.fromCharCode(97 + i)}) $s'),
         ),
       const SizedBox(height: 20),
-      Text('2. Scegli la TV', style: text.titleMedium),
+      Text(tr('2. Choose the TV', '2. Scegli la TV'), style: text.titleMedium),
       const SizedBox(height: 8),
       for (final t in _targets)
         ListTile(
@@ -251,23 +316,27 @@ class _InstallPageState extends State<InstallPage> {
                 ? Icons.radio_button_checked
                 : Icons.radio_button_unchecked,
           ),
-          title: Text(t.name.isEmpty ? 'TV trovata' : t.name),
+          title: Text(t.name.isEmpty ? tr('TV found', 'TV trovata') : t.name),
           subtitle: Text(t.address),
           enabled: !stage.busy,
           onTap: () => setState(() => _chosen = t.address),
         ),
       if (_targets.isEmpty)
-        const Row(
+        Row(
           spacing: 12,
           children: [
-            SizedBox.square(
+            const SizedBox.square(
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2),
             ),
             Expanded(
               child: Text(
-                'Aspetto la TV: compare qui da sola appena finisci i passi '
-                'qui sopra.',
+                tr(
+                  'Waiting for the TV: it appears here by itself as soon as you '
+                      'finish the steps above.',
+                  'Aspetto la TV: compare qui da sola appena finisci i passi '
+                      'qui sopra.',
+                ),
               ),
             ),
           ],
@@ -275,7 +344,7 @@ class _InstallPageState extends State<InstallPage> {
       _manual(),
       if (target != null) ...[
         const SizedBox(height: 20),
-        Text('3. Installa', style: text.titleMedium),
+        Text(tr('3. Install', '3. Installa'), style: text.titleMedium),
         const SizedBox(height: 8),
         ..._last(context, target),
       ],
@@ -303,14 +372,20 @@ class _InstallPageState extends State<InstallPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'File pronti: ${[for (final p in _installer.packages)
-            if (p.kind == _where!.kind) '${p.label} (${p.version})'].join(', ')}',
+          tr(
+            'Files ready: ${[for (final p in _installer.packages)
+              if (p.kind == _where!.kind) '${p.label} (${p.version})'].join(', ')}',
+            'File pronti: ${[for (final p in _installer.packages)
+              if (p.kind == _where!.kind) '${p.label} (${p.version})'].join(', ')}',
+          ),
         ),
         TextButton.icon(
           key: const Key('install-file'),
           onPressed: _installer.stage.busy ? null : _addFile,
           icon: const Icon(Icons.folder_open),
-          label: const Text('Aggiungi o sostituisci un file…'),
+          label: Text(
+            tr('Add or replace a file…', 'Aggiungi o sostituisci un file…'),
+          ),
         ),
         if (_fileProblem case final problem?)
           Semantics(liveRegion: true, child: Text(problem)),
@@ -324,9 +399,12 @@ class _InstallPageState extends State<InstallPage> {
           child: TextField(
             key: const Key('install-address'),
             controller: _address,
-            decoration: const InputDecoration(
-              labelText: 'Indirizzo IP della TV',
-              helperText: 'Lo trovi nelle impostazioni di rete della TV',
+            decoration: InputDecoration(
+              labelText: tr('IP address of the TV', 'Indirizzo IP della TV'),
+              helperText: tr(
+                'You find it in the TV\'s network settings',
+                'Lo trovi nelle impostazioni di rete della TV',
+              ),
               hintText: '192.168.1.50',
             ),
             onSubmitted: (value) {
@@ -341,7 +419,12 @@ class _InstallPageState extends State<InstallPage> {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton(
             onPressed: () => setState(() => _byHand = true),
-            child: const Text('Non la trova? Scrivi l\'indirizzo'),
+            child: Text(
+              tr(
+                'Not found? Type the address',
+                'Non la trova? Scrivi l\'indirizzo',
+              ),
+            ),
           ),
         );
 
@@ -351,11 +434,15 @@ class _InstallPageState extends State<InstallPage> {
     final lg = t.kind == 'lg';
     return [
       if (lg && !t.keys)
-        const Padding(
-          padding: EdgeInsets.only(bottom: 8),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
           child: Text(
-            'La TV c\'è, ma «Key Server» è spento: accendilo in «Developer '
-            'Mode» e lascia l\'app aperta.',
+            tr(
+              'The TV is there, but “Key Server” is off: turn it on in “Developer '
+                  'Mode” and leave the app open.',
+              'La TV c\'è, ma «Key Server» è spento: accendilo in «Developer '
+                  'Mode» e lascia l\'app aperta.',
+            ),
           ),
         ),
       if (pairing || lg)
@@ -368,10 +455,18 @@ class _InstallPageState extends State<InstallPage> {
               ? TextInputType.visiblePassword
               : TextInputType.number,
           decoration: InputDecoration(
-            labelText: lg ? '«Passphrase» sulla TV' : 'Codice sulla TV',
+            labelText: lg
+                ? tr('“Passphrase” on the TV', '«Passphrase» sulla TV')
+                : tr('Code on the TV', 'Codice sulla TV'),
             helperText: lg
-                ? 'Sei caratteri: maiuscole e minuscole contano'
-                : 'Le sei cifre del riquadro di accoppiamento',
+                ? tr(
+                    'Six characters: upper and lower case matter',
+                    'Sei caratteri: maiuscole e minuscole contano',
+                  )
+                : tr(
+                    'The six digits of the pairing box',
+                    'Le sei cifre del riquadro di accoppiamento',
+                  ),
           ),
           onSubmitted: (_) => busy ? null : _install(t),
         ),
@@ -383,12 +478,15 @@ class _InstallPageState extends State<InstallPage> {
             controller: _pairPort,
             enabled: !busy,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Porta',
-              helperText:
-                  'Nel riquadro con il codice, le cifre dopo i due punti '
-                  'dell\'indirizzo. Se il riquadro è aperto, di solito la '
-                  'trovo da sola',
+            decoration: InputDecoration(
+              labelText: tr('Port', 'Porta'),
+              helperText: tr(
+                'In the box with the code, the digits after the colon of the address. '
+                    'If the box is open, it is usually found by itself',
+                'Nel riquadro con il codice, le cifre dopo i due punti '
+                    'dell\'indirizzo. Se il riquadro è aperto, di solito la '
+                    'trovo da sola',
+              ),
             ),
           ),
         ),
@@ -396,9 +494,17 @@ class _InstallPageState extends State<InstallPage> {
         SwitchListTile(
           key: const Key('install-off'),
           contentPadding: EdgeInsets.zero,
-          title: const Text('Alla fine spegni il debug sulla TV'),
-          subtitle: const Text(
-            'Acceso, chiunque sia nella tua rete potrebbe provare a entrarci.',
+          title: Text(
+            tr(
+              'At the end turn debugging off on the TV',
+              'Alla fine spegni il debug sulla TV',
+            ),
+          ),
+          subtitle: Text(
+            tr(
+              'While it is on, anyone on your network could try to get in.',
+              'Acceso, chiunque sia nella tua rete potrebbe provare a entrarci.',
+            ),
           ),
           value: _off,
           onChanged: busy ? null : (on) => setState(() => _off = on),
@@ -410,7 +516,7 @@ class _InstallPageState extends State<InstallPage> {
           key: const Key('install-go'),
           onPressed: busy ? null : () => _install(t),
           icon: const Icon(Icons.download),
-          label: const Text('Installa Palinsestra'),
+          label: Text(tr('Install Palinsestra', 'Installa Palinsestra')),
         ),
       ),
     ];
@@ -418,22 +524,35 @@ class _InstallPageState extends State<InstallPage> {
 
   Widget _progress() {
     final (message, value) = switch (_installer.stage) {
-      InstallStage.pairing => ('Abbino la TV…', null),
+      InstallStage.pairing => (tr('Pairing the TV…', 'Abbino la TV…'), null),
       InstallStage.authorize => (
-        'Guarda la TV: chiede se consentire il debug. Scegli «Consenti» (o '
-            '«OK»).',
+        tr(
+          'Look at the TV: it asks whether to allow debugging. Choose “Allow” '
+              '(or “OK”).',
+          'Guarda la TV: chiede se consentire il debug. Scegli «Consenti» (o '
+              '«OK»).',
+        ),
         null,
       ),
       InstallStage.send => (
-        'Copio Palinsestra sulla TV: ${_installer.percent}%',
+        tr(
+          'Copying Palinsestra to the TV: ${_installer.percent}%',
+          'Copio Palinsestra sulla TV: ${_installer.percent}%',
+        ),
         _installer.percent / 100,
       ),
       InstallStage.install => (
-        'La TV la sta installando: può volerci qualche minuto…',
+        tr(
+          'The TV is installing it: it may take a few minutes…',
+          'La TV la sta installando: può volerci qualche minuto…',
+        ),
         null,
       ),
-      InstallStage.off => ('Spengo il debug…', null),
-      _ => ('Mi collego alla TV…', null),
+      InstallStage.off => (
+        tr('Turning debugging off…', 'Spengo il debug…'),
+        null,
+      ),
+      _ => (tr('Connecting to the TV…', 'Mi collego alla TV…'), null),
     };
     return Padding(
       padding: const EdgeInsets.only(top: 16),
@@ -459,35 +578,53 @@ class _InstallPageState extends State<InstallPage> {
       Semantics(
         liveRegion: true,
         child: Text(
-          '${r.updated ? 'Aggiornata' : 'Installata'}! 🎉',
+          '${r.updated ? tr('Updated', 'Aggiornata') : tr('Installed', 'Installata')}! 🎉',
           key: const Key('install-done'),
           style: text.headlineSmall,
         ),
       ),
       const SizedBox(height: 8),
       Text(
-        '${r.name.isEmpty ? 'La TV' : r.name} ha Palinsestra ${r.version}'
-        '${r.opened ? ', già aperta sullo schermo' : ': la trovi tra le app'}.'
-        '${r.updated ? ' Liste e preferenze sono rimaste.' : ''}',
+        tr(
+          '${r.name.isEmpty ? 'The TV' : r.name} has Palinsestra ${r.version}${r.opened ? ', already open on the screen' : ': you find it among the apps'}.${r.updated ? ' Lists and preferences are still there.' : ''}',
+          '${r.name.isEmpty ? 'La TV' : r.name} ha Palinsestra ${r.version}'
+              '${r.opened ? ', già aperta sullo schermo' : ': la trovi tra le app'}.'
+              '${r.updated ? ' Liste e preferenze sono rimaste.' : ''}',
+        ),
       ),
       const SizedBox(height: 16),
       if (lg)
-        const Text(
-          'Adesso in «Developer Mode» spegni «Key Server», ma lascia acceso '
-          '«Dev Mode Status»: se lo spegni, la TV toglie Palinsestra.\n\n'
-          'LG fa durare questa modalità 1000 ore, circa 41 giorni. Prima che '
-          'scada apri «Developer Mode» e premi «EXTEND»: se scade, la TV '
-          'toglie l\'app e va installata di nuovo.',
+        Text(
+          tr(
+            'Now in “Developer Mode” turn “Key Server” off, but leave “Dev '
+                'Mode Status” on: if you turn it off, the TV removes Palinsestra.\n\nLG '
+                'makes this mode last 1000 hours, about 41 days. Before it expires '
+                'open “Developer Mode” and press “EXTEND”: if it expires, the '
+                'TV removes the app and it must be installed again.',
+            'Adesso in «Developer Mode» spegni «Key Server», ma lascia acceso '
+                '«Dev Mode Status»: se lo spegni, la TV toglie Palinsestra.\n\n'
+                'LG fa durare questa modalità 1000 ore, circa 41 giorni. Prima che '
+                'scada apri «Developer Mode» e premi «EXTEND»: se scade, la TV '
+                'toglie l\'app e va installata di nuovo.',
+          ),
         )
       else if (r.off)
-        const Text(
-          'Il debug sulla TV è spento: ho controllato che non risponda più.',
+        Text(
+          tr(
+            'Debugging on the TV is off: it was checked that it no longer answers.',
+            'Il debug sulla TV è spento: ho controllato che non risponda più.',
+          ),
         )
       else
         Text(
-          '${_off ? 'Non sono riuscita a spegnere il debug. ' : ''}'
-          'Sulla TV torna in «Opzioni sviluppatore» e spegni «Debug wireless» '
-          '(o «Debug USB», «Debug ADB»): lasciarlo acceso è un rischio.',
+          tr(
+            '${_off ? 'Debugging could not be turned off. ' : ''}On the TV '
+                'go back to “Developer options” and turn off “Wireless debugging” '
+                '(or “USB debugging”, “ADB debugging”): leaving it on is a risk.',
+            '${_off ? 'Non sono riuscita a spegnere il debug. ' : ''}'
+                'Sulla TV torna in «Opzioni sviluppatore» e spegni «Debug wireless» '
+                '(o «Debug USB», «Debug ADB»): lasciarlo acceso è un rischio.',
+          ),
           key: const Key('install-turn-off'),
           style: TextStyle(color: Theme.of(context).colorScheme.error),
         ),
@@ -499,11 +636,16 @@ class _InstallPageState extends State<InstallPage> {
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Fine'),
+            child: Text(tr('Done', 'Fine')),
           ),
           OutlinedButton(
             onPressed: () => _pick(null),
-            child: const Text('Installa su un altro dispositivo'),
+            child: Text(
+              tr(
+                'Install on another device',
+                'Installa su un altro dispositivo',
+              ),
+            ),
           ),
         ],
       ),
@@ -512,18 +654,27 @@ class _InstallPageState extends State<InstallPage> {
 
   List<Widget> _file(BuildContext context) => [
     Text(
-      'Serve il file di Palinsestra',
+      tr('The Palinsestra file is needed', 'Serve il file di Palinsestra'),
       style: Theme.of(context).textTheme.titleMedium,
     ),
     const SizedBox(height: 8),
     Text(
       _where!.kind == 'lg'
-          ? 'Per le TV LG è il file .ipk. Lo scegli una volta sola: poi lo '
-                'tengo io.'
-          : 'Per Android e Fire TV è il file .apk. Vanno bene '
-                'palinsestra-standard.apk (da Android 10) e '
-                'palinsestra-legacy.apk (Android 8 e 9): aggiungili tutti e '
-                'due e scelgo io quello giusto.',
+          ? tr(
+              'For LG TVs it is the .ipk file. You choose it only once: then '
+                  'it is kept here.',
+              'Per le TV LG è il file .ipk. Lo scegli una volta sola: poi lo '
+                  'tengo io.',
+            )
+          : tr(
+              'For Android and Fire TV it is the .apk file. palinsestra-standard.apk '
+                  '(from Android 10) and palinsestra-legacy.apk (Android 8 and 9) '
+                  'are fine: add them both and the right one is chosen for you.',
+              'Per Android e Fire TV è il file .apk. Vanno bene '
+                  'palinsestra-standard.apk (da Android 10) e '
+                  'palinsestra-legacy.apk (Android 8 e 9): aggiungili tutti e '
+                  'due e scelgo io quello giusto.',
+            ),
     ),
     const SizedBox(height: 12),
     Align(
@@ -532,7 +683,7 @@ class _InstallPageState extends State<InstallPage> {
         key: const Key('install-file'),
         onPressed: _addFile,
         icon: const Icon(Icons.folder_open),
-        label: const Text('Scegli il file…'),
+        label: Text(tr('Choose the file…', 'Scegli il file…')),
       ),
     ),
     if (_fileProblem ?? _installer.problem case final problem?)
@@ -592,31 +743,51 @@ class _PhonePartState extends State<_PhonePart> {
     final urls = _urls;
     if (urls == null) return const LinearProgressIndicator();
     if (urls.isEmpty) {
-      return const Text('Questo dispositivo non è collegato a una rete.');
+      return Text(
+        tr(
+          'This device is not connected to a network.',
+          'Questo dispositivo non è collegato a una rete.',
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 16,
       children: [
-        const Text(
-          'Sul telefono o sul tablet, collegato alla stessa rete, inquadra il '
-          'codice con la fotocamera. Poi segui la pagina che si apre.',
+        Text(
+          tr(
+            'On the phone or tablet, connected to the same network, point '
+                'the camera at the code. Then follow the page that opens.',
+            'Sul telefono o sul tablet, collegato alla stessa rete, inquadra il '
+                'codice con la fotocamera. Poi segui la pagina che si apre.',
+          ),
         ),
         LinkCode(urls.first),
-        const Text('Oppure scrivi nel browser:'),
+        Text(tr('Or type in the browser:', 'Oppure scrivi nel browser:')),
         SelectableText(
           urls.join('  o  '),
           key: const Key('install-url'),
           style: Theme.of(context).textTheme.headlineSmall,
         ),
-        const Text(
-          'Lo stesso indirizzo funziona anche nell\'app «Downloader» di una '
-          'Fire TV o di un box, senza accendere il debug: serve solo il '
-          'permesso di installare app da «Downloader».\n\n'
-          'Tieni aperta questa pagina finché il file non è arrivato.',
+        Text(
+          tr(
+            'The same address also works in the “Downloader” app of a Fire '
+                'TV or a box, without turning debugging on: it only needs the '
+                'permission to install apps from “Downloader”.\n\nKeep this page '
+                'open until the file has arrived.',
+            'Lo stesso indirizzo funziona anche nell\'app «Downloader» di una '
+                'Fire TV o di un box, senza accendere il debug: serve solo il '
+                'permesso di installare app da «Downloader».\n\n'
+                'Tieni aperta questa pagina finché il file non è arrivato.',
+          ),
         ),
         if (AppFolders.mobile)
-          const Text('Non bloccare lo schermo nel frattempo.'),
+          Text(
+            tr(
+              'Do not lock the screen in the meantime.',
+              'Non bloccare lo schermo nel frattempo.',
+            ),
+          ),
       ],
     );
   }

@@ -19,10 +19,10 @@ import 'package:storage_core/storage_core.dart';
 
 import 'helpers.dart';
 
-ChannelNode _node(String url) => LibraryBuilder()
+ChannelNode _node(String url) => const LibraryBuilder()
     .build([
       LoadedPlaylist(
-        PlaylistSource(
+        const PlaylistSource(
           id: 's',
           name: 'Prova',
           kind: SourceKind.file,

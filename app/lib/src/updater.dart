@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:storage_core/language.dart';
 
 import 'settings.dart';
 
@@ -241,8 +242,11 @@ class AppUpdater extends ChangeNotifier {
       final access = await _githubLogin(environment);
       final fetched = await git([...access, 'fetch', '--quiet']);
       if (fetched.exitCode != 0) {
-        throw const _UpdateProblem(
-          'Non riesco a controllare: verifica la rete e l\'accesso a GitHub.',
+        throw _UpdateProblem(
+          tr(
+            'Cannot check: verify the network and the access to GitHub.',
+            'Non riesco a controllare: verifica la rete e l\'accesso a GitHub.',
+          ),
         );
       }
       // If the published history has been rewritten, the installed copy no
@@ -269,7 +273,10 @@ class AppUpdater extends ChangeNotifier {
       ]);
       if (log.exitCode != 0) {
         throw _UpdateProblem(
-          'La cartella ${origin.source} non corrisponde più a questa copia.',
+          tr(
+            'The folder ${origin.source} no longer matches this copy.',
+            'La cartella ${origin.source} non corrisponde più a questa copia.',
+          ),
         );
       }
       final found = const LineSplitter()
@@ -289,9 +296,15 @@ class AppUpdater extends ChangeNotifier {
       if (quiet) return _to(before);
       _fail(switch (e) {
         _UpdateProblem(:final text) => text,
-        ProcessException() => 'Serve Git, e non lo trovo.',
-        TimeoutException() => 'GitHub non risponde: riprova più tardi.',
-        _ => 'Controllo non riuscito.',
+        ProcessException() => tr(
+          'Git is needed, and it was not found.',
+          'Serve Git, e non lo trovo.',
+        ),
+        TimeoutException() => tr(
+          'GitHub does not answer: try again later.',
+          'GitHub non risponde: riprova più tardi.',
+        ),
+        _ => tr('Check failed.', 'Controllo non riuscito.'),
       });
     }
   }
@@ -379,8 +392,13 @@ class AppUpdater extends ChangeNotifier {
         }),
       );
     } on Object catch (e) {
-      debugPrint('Aggiornamento non avviato: $e');
-      _fail('Non riesco ad avviare l\'aggiornamento.');
+      debugPrint(tr('Update not started: $e', 'Aggiornamento non avviato: $e'));
+      _fail(
+        tr(
+          'Cannot start the update.',
+          'Non riesco ad avviare l\'aggiornamento.',
+        ),
+      );
     }
   }
 
@@ -411,7 +429,7 @@ class AppUpdater extends ChangeNotifier {
       final line = lines.lastWhere((l) => RegExp('^[✗X] ').hasMatch(l));
       return line.substring(2);
     } on Object {
-      return 'L\'aggiornamento non è riuscito.';
+      return tr('The update failed.', 'L\'aggiornamento non è riuscito.');
     }
   }
 

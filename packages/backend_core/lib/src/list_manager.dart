@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:epg_core/epg_core.dart' show EpgSource;
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'backend.dart';
 import 'list_library.dart';
@@ -54,7 +55,12 @@ class ListManager {
     var work = _done[op];
     if (work == null) {
       if (_busy) {
-        throw const RemoteRefused('Sto ancora facendo la modifica di prima');
+        throw RemoteRefused(
+          tr(
+            'Still making the previous change',
+            'Sto ancora facendo la modifica di prima',
+          ),
+        );
       }
       _busy = true;
       work = action(data)
@@ -80,7 +86,12 @@ class ListManager {
       try {
         await view.follow();
       } on Object catch (e) {
-        log?.call('Numeri LCN non aggiornati: ${e.runtimeType}');
+        log?.call(
+          tr(
+            'LCN numbers not updated: ${e.runtimeType}',
+            'Numeri LCN non aggiornati: ${e.runtimeType}',
+          ),
+        );
       }
       _followed = library.library;
       _following = false;
@@ -146,8 +157,8 @@ class ListManager {
           },
           'where': switch (s.kind) {
             SourceKind.url => Uri.tryParse(s.location)?.host ?? '',
-            SourceKind.file => 'File sul dispositivo',
-            SourceKind.derived => 'Playlist derivata',
+            SourceKind.file => tr('File on the device', 'File sul dispositivo'),
+            SourceKind.derived => tr('Derived playlist', 'Playlist derivata'),
           },
           'enabled': s.enabled,
           'count': library.statusOf(s.id)?.entries,
@@ -168,8 +179,11 @@ class ListManager {
   static String _link(Map<String, Object?> data) {
     final url = _text(data, 'url');
     if (!isRemoteUrl(directDownloadUrl(url))) {
-      throw const RemoteRefused(
-        'Il link deve cominciare con http://, https://, ftp:// o ftps://',
+      throw RemoteRefused(
+        tr(
+          'The link must start with http://, https://, ftp:// or ftps://',
+          'Il link deve cominciare con http://, https://, ftp:// o ftps://',
+        ),
       );
     }
     return url;
@@ -182,17 +196,23 @@ class ListManager {
   ) {
     final parsed = XtreamLogin.parse(server);
     if (parsed == null) {
-      throw const RemoteRefused('Indirizzo del server non valido');
+      throw RemoteRefused(
+        tr('Invalid server address', 'Indirizzo del server non valido'),
+      );
     }
     if (username.isEmpty || password.isEmpty) {
-      throw const RemoteRefused('Servono utente e password');
+      throw RemoteRefused(
+        tr('User and password are needed', 'Servono utente e password'),
+      );
     }
     return XtreamLogin(parsed.base, username, password);
   }
 
   PlaylistSource _find(Map<String, Object?> data) =>
       library.sources.where((s) => s.id == data['id']).firstOrNull ??
-      (throw const RemoteRefused('Questa playlist non c\'è più'));
+      (throw RemoteRefused(
+        tr('This playlist is no longer there', 'Questa playlist non c\'è più'),
+      ));
 
   // ------------------------------------------------------- settings of one
 
@@ -221,7 +241,10 @@ class ListManager {
             {'name': g.name, 'mine': true, ..._guideState(g)}
           else if (g.name.split(':')[1] == s.id)
             {
-              'name': 'Dalla playlist ${names[s.id]}',
+              'name': tr(
+                'From the playlist ${names[s.id]}',
+                'Dalla playlist ${names[s.id]}',
+              ),
               'mine': false,
               ..._guideState(g),
             },
@@ -239,8 +262,11 @@ class ListManager {
   ) async {
     final all = library.library;
     if (!s.enabled || all == null) {
-      throw const RemoteRefused(
-        'Accendi la playlist e aspetta che sia caricata, poi riprova',
+      throw RemoteRefused(
+        tr(
+          'Turn the playlist on and wait until it is loaded, then try again',
+          'Accendi la playlist e aspetta che sia caricata, poi riprova',
+        ),
       );
     }
     final doc = documentAsSeen(
@@ -251,7 +277,12 @@ class ListManager {
     );
     final count = doc.entries.length;
     if (count == 0) {
-      throw const RemoteRefused('Non c\'è nessun canale visibile da esportare');
+      throw RemoteRefused(
+        tr(
+          'There is no visible channel to export',
+          'Non c\'è nessun canale visibile da esportare',
+        ),
+      );
     }
     final clean = withoutCredentials(doc);
     return {
@@ -276,11 +307,18 @@ class ListManager {
         ? view.channelTarget(_find(data).id, group, key)
         : null;
     if (found == null) {
-      throw const RemoteRefused('Questo canale non si vede: prima mostralo');
+      throw RemoteRefused(
+        tr(
+          'This channel is hidden: show it first',
+          'Questo canale non si vede: prima mostralo',
+        ),
+      );
     }
     final n = data['number'];
     if (n != null && (n is! int || n < 1 || n > 99999)) {
-      throw const RemoteRefused('Il numero va da 1 a 99999');
+      throw RemoteRefused(
+        tr('The number goes from 1 to 99999', 'Il numero va da 1 a 99999'),
+      );
     }
     library.setNumbers({
       for (final MapEntry(key: k, :value) in library.numbers.entries)
@@ -298,11 +336,16 @@ class ListManager {
       if (data['rules'] case final List<Object?> all)
         for (final r in all.take(200))
           SourceRule.fromJson(r) ??
-              (throw const RemoteRefused('Regola non valida')),
+              (throw RemoteRefused(tr('Invalid rule', 'Regola non valida'))),
     ];
     for (final r in rules) {
       if (!r.isValid || r.pattern.length > 500 || r.target.length > 200) {
-        throw const RemoteRefused('Il testo della regola non è valido');
+        throw RemoteRefused(
+          tr(
+            'The text of the rule is not valid',
+            'Il testo della regola non è valido',
+          ),
+        );
       }
     }
     await library.setSourceRules(_find(data).id, rules);
@@ -314,7 +357,9 @@ class ListManager {
     if (remove.isNotEmpty) {
       if (!(await library.guides()).any((g) => g.name == remove) ||
           AppServices.isPlaylistGuide(remove)) {
-        throw const RemoteRefused('Questa guida non c\'è più');
+        throw RemoteRefused(
+          tr('This guide is no longer there', 'Questa guida non c\'è più'),
+        );
       }
       return library.removeGuide(remove);
     }
@@ -355,8 +400,11 @@ class ListManager {
       final password = _text(data, 'password', 200);
       // A new server must not receive the old one's password.
       if (server.isNotEmpty && (username.isEmpty || password.isEmpty)) {
-        throw const RemoteRefused(
-          'Se cambi il server scrivi anche utente e password',
+        throw RemoteRefused(
+          tr(
+            'If you change the server type user and password too',
+            'Se cambi il server scrivi anche utente e password',
+          ),
         );
       }
       if (server.isNotEmpty || username.isNotEmpty || password.isNotEmpty) {
@@ -378,7 +426,7 @@ class ListManager {
     }
     final every = data['every'], agent = data['agent'];
     if (every is int && (every < 0 || every > 60 * 24 * 90)) {
-      throw const RemoteRefused('Intervallo non valido');
+      throw RemoteRefused(tr('Invalid interval', 'Intervallo non valido'));
     }
     await library.editSource(
       PlaylistSource(
@@ -459,7 +507,12 @@ class ListManager {
     // It can take long: the page follows the progress by itself.
     unawaited(
       library.refreshNow(sourceId: id).catchError((Object e) {
-        log?.call('Aggiornamento non riuscito: ${e.runtimeType}');
+        log?.call(
+          tr(
+            'Update failed: ${e.runtimeType}',
+            'Aggiornamento non riuscito: ${e.runtimeType}',
+          ),
+        );
       }),
     );
   }

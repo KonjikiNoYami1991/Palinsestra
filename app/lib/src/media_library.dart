@@ -9,6 +9,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'playback.dart';
@@ -298,7 +299,12 @@ class MediaLibrary extends ChangeNotifier {
         }
       }
     } on Object catch (e) {
-      debugPrint('Film già visti non leggibili: $e');
+      debugPrint(
+        tr(
+          'Watched films cannot be read: $e',
+          'Film già visti non leggibili: $e',
+        ),
+      );
     }
     return m;
   }
@@ -392,7 +398,14 @@ class MediaLibrary extends ChangeNotifier {
         }
       }
     } on Object catch (e) {
-      if (!_disposed) debugPrint('Film del server: ${e.runtimeType}');
+      if (!_disposed) {
+        debugPrint(
+          tr(
+            'Films of the server: ${e.runtimeType}',
+            'Film del server: ${e.runtimeType}',
+          ),
+        );
+      }
     }
     if (_disposed) return;
     notifyListeners();
@@ -458,7 +471,12 @@ class MediaLibrary extends ChangeNotifier {
 
   PlaylistSource _need(String id) =>
       source(id) ??
-      (throw const XtreamException('Questa playlist è spenta o eliminata'));
+      (throw XtreamException(
+        tr(
+          'This playlist is off or deleted',
+          'Questa playlist è spenta o eliminata',
+        ),
+      ));
 
   /// Downloads the catalogue of [s] if it is missing or old (or if [force]).
   /// `true` if it has changed.
@@ -485,7 +503,7 @@ class MediaLibrary extends ChangeNotifier {
     } on XtreamException catch (e) {
       _errors[s.id] = e.message;
     } on Object {
-      _errors[s.id] = 'Catalogo non disponibile';
+      _errors[s.id] = tr('Catalogue not available', 'Catalogo non disponibile');
     } finally {
       _loading.remove(s.id);
       notifyListeners();
@@ -857,7 +875,9 @@ class MediaLibrary extends ChangeNotifier {
     try {
       await _play(_Playing(episodeEntry(series, e), series, p.queue), false);
     } on XtreamException catch (e) {
-      debugPrint('Episodio non apribile: $e');
+      debugPrint(
+        tr('Episode cannot be opened: $e', 'Episodio non apribile: $e'),
+      );
     }
   }
 

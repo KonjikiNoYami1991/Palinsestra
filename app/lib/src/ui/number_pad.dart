@@ -4,6 +4,7 @@
 import 'dart:math' show min;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 /// On-screen keypad for digit-only fields (channel numbers, PIN): with a finger
 /// no keyboard is needed, not even the system's.
@@ -75,15 +76,21 @@ class NumberPad extends StatelessWidget {
                 key(
                   'clear',
                   () => _set('', 0),
-                  child: const Icon(Icons.clear, semanticLabel: 'Svuota'),
+                  child: Icon(
+                    Icons.clear,
+                    semanticLabel: tr('Clear', 'Svuota'),
+                  ),
                 ),
                 key('0', () => _type('0')),
                 key(
                   'erase',
                   _erase,
-                  child: const Icon(
+                  child: Icon(
                     Icons.backspace_outlined,
-                    semanticLabel: "Cancella l'ultima cifra",
+                    semanticLabel: tr(
+                      'Delete the last digit',
+                      "Cancella l'ultima cifra",
+                    ),
                   ),
                 ),
               ],

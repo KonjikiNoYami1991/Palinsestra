@@ -7,6 +7,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'reminders.dart';
@@ -201,14 +202,24 @@ class DeviceSync extends ChangeNotifier {
         _soon();
       }
       final now = DateTime.now();
-      _status =
-          'Ultimo allineamento alle '
-          '${now.hour}:${now.minute.toString().padLeft(2, '0')}';
+      _status = tr(
+        'Last synchronised at ${now.hour}:${now.minute.toString().padLeft(2, '0')}',
+        'Ultimo allineamento alle '
+            '${now.hour}:${now.minute.toString().padLeft(2, '0')}',
+      );
     } on ServerLinkException catch (e) {
       _status = e.message;
     } on Object catch (e) {
-      debugPrint('Sincronizzazione non riuscita: ${e.runtimeType}');
-      _status = 'Sincronizzazione non riuscita: riprovo più tardi';
+      debugPrint(
+        tr(
+          'Synchronisation failed: ${e.runtimeType}',
+          'Sincronizzazione non riuscita: ${e.runtimeType}',
+        ),
+      );
+      _status = tr(
+        'Synchronisation failed: it will try again later',
+        'Sincronizzazione non riuscita: riprovo più tardi',
+      );
     }
     if (!_closed) notifyListeners();
   }

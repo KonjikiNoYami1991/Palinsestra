@@ -3,6 +3,7 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../settings.dart';
 
@@ -44,7 +45,12 @@ class _NetworkFieldsState extends State<NetworkFields> {
     final ok = t.isEmpty || AppSettings.validUserAgent(t);
     if (ok) widget.settings.userAgent = t.isEmpty ? null : t;
     setState(
-      () => _agentError = ok ? null : 'Solo lettere senza accenti e simboli',
+      () => _agentError = ok
+          ? null
+          : tr(
+              'Only letters without accents and symbols',
+              'Solo lettere senza accenti e simboli',
+            ),
     );
   }
 
@@ -54,7 +60,9 @@ class _NetworkFieldsState extends State<NetworkFields> {
     children: [
       DropdownMenu<int>(
         key: const Key('settings-network-timeout'),
-        label: const Text('Attesa per collegarsi'),
+        label: Text(
+          tr('Time to wait when connecting', 'Attesa per collegarsi'),
+        ),
         width: 300,
         initialSelection: widget.settings.networkTimeout,
         onSelected: (v) {
@@ -62,7 +70,7 @@ class _NetworkFieldsState extends State<NetworkFields> {
         },
         dropdownMenuEntries: [
           for (final s in AppSettings.networkTimeoutChoices)
-            DropdownMenuEntry(value: s, label: '$s secondi'),
+            DropdownMenuEntry(value: s, label: tr('$s seconds', '$s secondi')),
         ],
       ),
       const SizedBox(height: 16),
@@ -73,9 +81,12 @@ class _NetworkFieldsState extends State<NetworkFields> {
         keyboardType: TextInputType.url,
         autocorrect: false,
         decoration: InputDecoration(
-          labelText: 'Proxy HTTP (facoltativo)',
+          labelText: tr('HTTP proxy (optional)', 'Proxy HTTP (facoltativo)'),
           hintText: '192.168.1.5:3128',
-          helperText: 'La rete di casa resta diretta',
+          helperText: tr(
+            'The home network stays direct',
+            'La rete di casa resta diretta',
+          ),
           helperMaxLines: 3,
           errorText: _proxyError,
           errorMaxLines: 3,
@@ -88,9 +99,12 @@ class _NetworkFieldsState extends State<NetworkFields> {
         onChanged: _setAgent,
         autocorrect: false,
         decoration: InputDecoration(
-          labelText: 'User-Agent (facoltativo)',
+          labelText: tr('User-Agent (optional)', 'User-Agent (facoltativo)'),
           hintText: 'Palinsestra',
-          helperText: 'Le playlist con un User-Agent loro tengono quello',
+          helperText: tr(
+            'Playlists with their own User-Agent keep it',
+            'Le playlist con un User-Agent loro tengono quello',
+          ),
           helperMaxLines: 3,
           errorText: _agentError,
           errorMaxLines: 3,

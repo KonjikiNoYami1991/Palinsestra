@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart'
     show DrmSystem, OfficialKind, OfficialVideo;
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'audio_output.dart';
 import 'playback.dart';
@@ -161,7 +162,7 @@ class DrmHost {
   Future<void> openBrowser(Uri address) async {
     if (Platform.isAndroid) {
       if (await channel.invokeMethod<bool>('open', '$address') ?? false) return;
-      throw StateError('nessuna app lo apre');
+      throw StateError(tr('no app opens it', 'nessuna app lo apre'));
     }
     final (command, args) = Platform.isWindows
         ? ('rundll32', ['url.dll,FileProtocolHandler', '$address'])
@@ -257,7 +258,9 @@ final class DrmEngine implements PlaybackEngine {
   /// A clear address never goes through here.
   @override
   Future<void> open(String url, {Map<String, String> headers = const {}}) =>
-      throw UnsupportedError('Solo canali protetti');
+      throw UnsupportedError(
+        tr('Protected channels only', 'Solo canali protetti'),
+      );
 
   Future<void> openProtected(DrmSession session) async {
     final turn = ++_opened;
@@ -269,8 +272,12 @@ final class DrmEngine implements PlaybackEngine {
     if (turn != _opened) return;
     if (where == DrmPlace.nowhere) {
       return _fail(
-        'Canale protetto da ${session.drm.label}: su questo sistema non si '
-        'può vedere',
+        tr(
+          'Channel protected by ${session.drm.label}: it cannot be watched '
+              'on this system',
+          'Canale protetto da ${session.drm.label}: su questo sistema non si '
+              'può vedere',
+        ),
       );
     }
     await _show(where, turn);
@@ -292,8 +299,12 @@ final class DrmEngine implements PlaybackEngine {
     }
     if (where == DrmPlace.nowhere) {
       return _fail(
-        'I canali di ${video.service.label} su questo sistema non si possono '
-        'aprire da qui: l\'indirizzo è in «Mostra link»',
+        tr(
+          '${video.service.label} channels cannot be opened from here on '
+              'this system: the address is under “Show link”',
+          'I canali di ${video.service.label} su questo sistema non si possono '
+              'aprire da qui: l\'indirizzo è in «Mostra link»',
+        ),
       );
     }
     if (where != DrmPlace.outside) return _show(where, turn);
@@ -312,7 +323,12 @@ final class DrmEngine implements PlaybackEngine {
         if (turn == _opened) await _show(DrmPlace.embedded, turn);
         return;
       }
-      _fail('Non riesco ad aprire ${video.service.label}');
+      _fail(
+        tr(
+          'Could not open ${video.service.label}',
+          'Non riesco ad aprire ${video.service.label}',
+        ),
+      );
     }
   }
 
@@ -350,7 +366,14 @@ final class DrmEngine implements PlaybackEngine {
       gateway = await (_starting ??= _start());
     } on Object {
       _starting = null;
-      if (turn == _opened) _fail('Il lettore ${_kind()} non parte');
+      if (turn == _opened) {
+        _fail(
+          tr(
+            'The ${_kind()} player does not start',
+            'Il lettore ${_kind()} non parte',
+          ),
+        );
+      }
       return;
     }
     if (turn != _opened) return;
@@ -389,7 +412,12 @@ final class DrmEngine implements PlaybackEngine {
         await showBrowser();
       } on Object {
         if (turn == _opened) {
-          _fail('Non riesco ad aprire il browser, che serve per questo canale');
+          _fail(
+            tr(
+              'Could not open the browser, which this channel needs',
+              'Non riesco ad aprire il browser, che serve per questo canale',
+            ),
+          );
         }
         return;
       }
@@ -399,8 +427,14 @@ final class DrmEngine implements PlaybackEngine {
       if (turn == _opened && !gateway.connected) {
         _fail(
           browser
-              ? 'La pagina del canale non si è aperta'
-              : 'Il lettore ${_kind()} non risponde',
+              ? tr(
+                  'The channel page did not open',
+                  'La pagina del canale non si è aperta',
+                )
+              : tr(
+                  'The ${_kind()} player does not answer',
+                  'Il lettore ${_kind()} non risponde',
+                ),
           retry: true,
         );
       }
@@ -410,8 +444,8 @@ final class DrmEngine implements PlaybackEngine {
   bool _shownOfficial = false;
 
   String _kind() => switch (_official) {
-    final v? => 'di ${v.service.label}',
-    _ => 'dei canali protetti',
+    final v? => tr('for ${v.service.label}', 'di ${v.service.label}'),
+    _ => tr('for protected channels', 'dei canali protetti'),
   };
 
   Future<DrmGateway> _start() async {
@@ -467,14 +501,26 @@ final class DrmEngine implements PlaybackEngine {
           unawaited(host.closeWindow());
           _fail(
             inWindow.value
-                ? 'La finestra del canale è stata chiusa'
-                : 'La pagina del canale nel browser è stata chiusa',
+                ? tr(
+                    'The channel window was closed',
+                    'La finestra del canale è stata chiusa',
+                  )
+                : tr(
+                    'The channel page in the browser was closed',
+                    'La pagina del canale nel browser è stata chiusa',
+                  ),
           );
         } else if (place.value == DrmPlace.embedded) {
           // The frame is removed: the next attempt creates a new one.
           place.value = null;
           onTop.value = false;
-          _fail('Il lettore ${_kind()} si è chiuso', retry: true);
+          _fail(
+            tr(
+              'The ${_kind()} player closed',
+              'Il lettore ${_kind()} si è chiuso',
+            ),
+            retry: true,
+          );
         }
       // The official player is there: from here on it does the talking (ads,
       // notices).
@@ -497,8 +543,12 @@ final class DrmEngine implements PlaybackEngine {
         _tracks = e;
       case 'refused':
         _fail(
-          'La playlist porta chiavi che chi trasmette non ha pubblicato: '
-          'questo canale va visto con una licenza regolare',
+          tr(
+            'The playlist carries keys the broadcaster has not published: '
+                'this channel must be watched with a proper licence',
+            'La playlist porta chiavi che chi trasmette non ha pubblicato: '
+                'questo canale va visto con una licenza regolare',
+          ),
         );
       case 'error':
         _onError((e['code'] as num?)?.toInt() ?? 0, e['status']);
@@ -508,16 +558,35 @@ final class DrmEngine implements PlaybackEngine {
   String _officialProblem(String why) {
     final v = _official!, name = v.service.label;
     return switch (why) {
-      'offline' => 'Il canale $name adesso non trasmette',
-      'ended' => 'La trasmissione su $name è finita',
-      'missing' => 'Il video su $name non c\'è più, o è privato',
-      'embedding' =>
+      'offline' => tr(
+        'The $name channel is not broadcasting right now',
+        'Il canale $name adesso non trasmette',
+      ),
+      'ended' => tr(
+        'The broadcast on $name is over',
+        'La trasmissione su $name è finita',
+      ),
+      'missing' => tr(
+        'The video on $name is no longer there, or is private',
+        'Il video su $name non c\'è più, o è privato',
+      ),
+      'embedding' => tr(
+        'The broadcaster does not allow watching it outside $name: open '
+            'it there',
         'Chi trasmette non lo lascia vedere fuori da $name: aprilo lì',
-      'network' => '$name non risponde',
+      ),
+      'network' => tr('$name does not answer', '$name non risponde'),
       _ =>
         v.kind == OfficialKind.live
-            ? 'Il canale $name non parte: forse adesso non trasmette'
-            : 'Il lettore di $name non riesce ad aprirlo',
+            ? tr(
+                'The $name channel does not start: perhaps it is not broadcasting '
+                    'right now',
+                'Il canale $name non parte: forse adesso non trasmette',
+              )
+            : tr(
+                'The $name player cannot open it',
+                'Il lettore di $name non riesce ad aprirlo',
+              ),
     };
   }
 
@@ -547,8 +616,11 @@ final class DrmEngine implements PlaybackEngine {
         return;
       }
       return _fail(
-        'Manca il modulo ${session.drm.label} ufficiale'
-        '${place.value == DrmPlace.browser ? ': prova con Chrome, Edge o Firefox come browser predefinito' : ' su questo dispositivo'}',
+        tr(
+          'The official ${session.drm.label} module is missing${place.value == DrmPlace.browser ? ': try with Chrome, Edge or Firefox as the default browser' : ' on this device'}',
+          'Manca il modulo ${session.drm.label} ufficiale'
+              '${place.value == DrmPlace.browser ? ': prova con Chrome, Edge o Firefox come browser predefinito' : ' su questo dispositivo'}',
+        ),
       );
     }
     _fail(
@@ -726,24 +798,61 @@ final class DrmEngine implements PlaybackEngine {
 
 /// Shaka Player codes in plain words.
 String describeDrmError(int code, int? status) => switch (code) {
-  6007 when status == 401 || status == 403 =>
+  6007 when status == 401 || status == 403 => tr(
+    'Licence denied: the service says you do not have access to this '
+        'channel',
     'Licenza negata: il servizio dice che non hai accesso a questo canale',
-  6007 => 'Il server delle licenze non risponde${_code(status)}',
-  6008 => 'Il server delle licenze ha mandato una risposta non valida',
-  6012 => 'Manca l\'indirizzo della licenza per il DRM usato da questo canale',
-  6014 => 'La licenza di questo canale è scaduta',
-  6015 => 'Il servizio vuole un certificato che la playlist non contiene',
-  4012 =>
+  ),
+  6007 => tr(
+    'The licence server does not answer${_code(status)}',
+    'Il server delle licenze non risponde${_code(status)}',
+  ),
+  6008 => tr(
+    'The licence server sent an invalid response',
+    'Il server delle licenze ha mandato una risposta non valida',
+  ),
+  6012 => tr(
+    'The licence address for the DRM used by this channel is missing',
+    'Manca l\'indirizzo della licenza per il DRM usato da questo canale',
+  ),
+  6014 => tr(
+    'The licence of this channel has expired',
+    'La licenza di questo canale è scaduta',
+  ),
+  6015 => tr(
+    'The service wants a certificate the playlist does not contain',
+    'Il servizio vuole un certificato che la playlist non contiene',
+  ),
+  4012 => tr(
+    'Quality not allowed by the DRM module of this device or by the screen',
     'Qualità non permessa dal modulo DRM di questo dispositivo o dallo schermo',
-  >= 6000 && < 7000 =>
+  ),
+  >= 6000 && < 7000 => tr(
+    'The DRM module could not open the channel (code $code)',
     'Il modulo DRM non è riuscito ad aprire il canale (codice $code)',
-  >= 4000 && < 5000 => 'Formato del canale protetto non gestito (codice $code)',
-  >= 3000 && < 4000 => 'Il video protetto non è leggibile (codice $code)',
-  1001 when status == 401 || status == 403 =>
+  ),
+  >= 4000 && < 5000 => tr(
+    'Protected channel format not supported (code $code)',
+    'Formato del canale protetto non gestito (codice $code)',
+  ),
+  >= 3000 && < 4000 => tr(
+    'The protected video cannot be read (code $code)',
+    'Il video protetto non è leggibile (codice $code)',
+  ),
+  1001 when status == 401 || status == 403 => tr(
+    'The source does not give access to this channel',
     'La sorgente non dà accesso a questo canale',
-  >= 1000 && < 2000 => 'La sorgente del canale non risponde${_code(status)}',
-  _ => 'Canale protetto non disponibile (codice $code)',
+  ),
+  >= 1000 && < 2000 => tr(
+    'The channel source does not answer${_code(status)}',
+    'La sorgente del canale non risponde${_code(status)}',
+  ),
+  _ => tr(
+    'Protected channel not available (code $code)',
+    'Canale protetto non disponibile (codice $code)',
+  ),
 };
 
-String _code(int? status) =>
-    status == null || status == 0 ? '' : ' (codice $status)';
+String _code(int? status) => status == null || status == 0
+    ? ''
+    : tr(' (code $status)', ' (codice $status)');

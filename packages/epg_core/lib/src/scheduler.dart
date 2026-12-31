@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:storage_core/storage_core.dart'
     show FtpException, NetworkOptions, RetryBackoff;
+import 'package:storage_core/language.dart';
 
 import 'store.dart';
 import 'updater.dart';
@@ -50,8 +51,8 @@ final class EpgRefreshEvent {
 
   @override
   String toString() =>
-      'EpgRefreshEvent(aggiornate: $updated, errori: ${errors.keys}, '
-      'eliminati: $pruned)';
+      'EpgRefreshEvent(updated: $updated, errors: ${errors.keys}, pruned: '
+      '$pruned)';
 }
 
 /// Keeps the guide up to date: it reads the configured sources
@@ -263,16 +264,27 @@ final class EpgScheduler {
     var text = switch (e) {
       EpgHttpException(:final statusCode) => 'HTTP $statusCode',
       FtpException() => e.toString(),
-      TimeoutException() => 'Nessun dato dal server',
-      SocketException(:final message, :final osError) =>
+      TimeoutException() => tr(
+        'No data from the server',
+        'Nessun dato dal server',
+      ),
+      SocketException(:final message, :final osError) => tr(
+        'Network: ${osError?.message ?? message}',
         'Rete: ${osError?.message ?? message}',
+      ),
       // On Windows a refused connection can arrive like this.
-      OSError(:final message) => 'Rete: $message',
-      HandshakeException() => 'Errore TLS/certificato',
+      OSError(:final message) => tr('Network: $message', 'Rete: $message'),
+      HandshakeException() => tr(
+        'TLS/certificate error',
+        'Errore TLS/certificato',
+      ),
       HttpException(:final message) => 'HTTP: $message',
       FileSystemException(:final message, :final osError) =>
         'File: ${osError?.message ?? message}',
-      FormatException(:final message) => 'XMLTV non valido: $message',
+      FormatException(:final message) => tr(
+        'Invalid XMLTV: $message',
+        'XMLTV non valido: $message',
+      ),
       StateError(:final message) => message,
       _ => e.runtimeType.toString(),
     };

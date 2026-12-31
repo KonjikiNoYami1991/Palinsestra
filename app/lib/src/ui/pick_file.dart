@@ -7,6 +7,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 
@@ -26,7 +27,7 @@ class BrowseButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    tooltip: 'Scegli un file',
+    tooltip: tr('Choose a file', 'Scegli un file'),
     icon: const Icon(Icons.folder_open),
     onPressed: () async {
       final path = await pickFile(label, extensions);
@@ -42,7 +43,8 @@ Future<String?> pickFile(String label, List<String> extensions) async {
     acceptedTypeGroups: [
       // Phones filter by type and not by extension: everything is shown there.
       if (!AppFolders.mobile) XTypeGroup(label: label, extensions: extensions),
-      if (!AppFolders.mobile) const XTypeGroup(label: 'Tutti i file'),
+      if (!AppFolders.mobile)
+        XTypeGroup(label: tr('All files', 'Tutti i file')),
     ],
   );
   if (file == null || !AppFolders.mobile) return file?.path;

@@ -4,6 +4,7 @@
 import 'dart:io' show Platform;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../audio_output.dart';
 import '../playback.dart';
@@ -87,7 +88,9 @@ class _TracksDialogState extends State<_TracksDialog> {
       title: Text(label),
     );
     return AlertDialog(
-      title: const Text('Audio, sottotitoli e immagine'),
+      title: Text(
+        tr('Audio, subtitles and picture', 'Audio, sottotitoli e immagine'),
+      ),
       scrollable: true,
       content: SizedBox(
         width: 420,
@@ -96,7 +99,7 @@ class _TracksDialogState extends State<_TracksDialog> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (video.length > 1) ...[
-              heading('Qualità'),
+              heading(tr('Quality', 'Qualità')),
               RadioGroup<String?>(
                 groupValue: _video,
                 onChanged: (id) => _choose(TrackKind.video, id),
@@ -112,8 +115,14 @@ class _TracksDialogState extends State<_TracksDialog> {
             if (audio.length < 2)
               Text(
                 audio.isEmpty
-                    ? 'Nessuna traccia audio dichiarata'
-                    : "Una sola traccia: ${audio.single.label(0)}",
+                    ? tr(
+                        'No audio track declared',
+                        'Nessuna traccia audio dichiarata',
+                      )
+                    : tr(
+                        'One track only: ${audio.single.label(0)}',
+                        "Una sola traccia: ${audio.single.label(0)}",
+                      ),
               )
             else
               RadioGroup<String?>(
@@ -130,27 +139,32 @@ class _TracksDialogState extends State<_TracksDialog> {
               const SizedBox(height: 12),
               AudioOutputMenu(settings: s),
             ],
-            heading('Sottotitoli'),
+            heading(tr('Subtitles', 'Sottotitoli')),
             if (subtitles.isEmpty)
-              const Text('Questo canale non ha sottotitoli')
+              Text(
+                tr(
+                  'This channel has no subtitles',
+                  'Questo canale non ha sottotitoli',
+                ),
+              )
             else
               RadioGroup<String?>(
                 groupValue: _subtitle,
                 onChanged: (id) => _choose(TrackKind.subtitle, id),
                 child: Column(
                   children: [
-                    option(TrackKind.subtitle, null, 'Nessuno'),
+                    option(TrackKind.subtitle, null, tr('None', 'Nessuno')),
                     for (final (i, s) in subtitles.indexed)
                       option(TrackKind.subtitle, s.id, s.label(i)),
                   ],
                 ),
               ),
-            heading('Immagine'),
+            heading(tr('Picture', 'Immagine')),
             ValueListenableBuilder(
               valueListenable: widget.playback.aspect,
               builder: (context, aspect, _) => DropdownMenu<VideoAspect>(
                 key: const Key('track-aspect'),
-                label: const Text('Adattamento (R)'),
+                label: Text(tr('Fit (R)', 'Adattamento (R)')),
                 expandedInsets: EdgeInsets.zero,
                 initialSelection: aspect,
                 onSelected: (v) {
@@ -168,7 +182,7 @@ class _TracksDialogState extends State<_TracksDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
       ],
     );
@@ -182,20 +196,43 @@ class AudioOutputMenu extends StatelessWidget {
   final AppSettings settings;
 
   static String _about(AudioOutput o) => switch (o) {
-    AudioOutput.auto when Platform.isMacOS =>
+    AudioOutput.auto when Platform.isMacOS => tr(
+      'It reduces 5.1 to stereo if fewer speakers are needed. To fill '
+          'the surround with stereo channels choose 5.1 or 7.1',
       'Riduce un 5.1 allo stereo se servono meno casse. Per riempire il '
           'surround con i canali stereo scegli 5.1 o 7.1',
-    AudioOutput.auto when !fullAudio =>
+    ),
+    AudioOutput.auto when !fullAudio => tr(
+      'If the channel has more audio than the speakers, it reduces it',
       'Se il canale ha più audio delle casse, lo riduce',
-    AudioOutput.auto =>
+    ),
+    AudioOutput.auto => tr(
+      'It adapts to the speakers: reduces 5.1 to stereo, and fills the '
+          'surround if the channel is stereo',
       'Si adatta alle casse: riduce un 5.1 allo stereo, e riempie il surround '
           'se il canale è stereo',
-    AudioOutput.original =>
+    ),
+    AudioOutput.original => tr(
+      'It reduces if fewer speakers are needed, but does not fill the '
+          'extra ones',
       'Riduce se servono meno casse, ma non riempie quelle in più',
-    AudioOutput.mono => 'Tutto su un solo canale',
-    AudioOutput.stereo => 'Sempre due casse, o le cuffie',
-    _ when !fullAudio => 'Qui le casse in più restano mute con i canali stereo',
-    _ => 'Riempie anche con i canali stereo',
+    ),
+    AudioOutput.mono => tr(
+      'Everything on a single channel',
+      'Tutto su un solo canale',
+    ),
+    AudioOutput.stereo => tr(
+      'Always two speakers, or headphones',
+      'Sempre due casse, o le cuffie',
+    ),
+    _ when !fullAudio => tr(
+      'Here the extra speakers stay silent with stereo channels',
+      'Qui le casse in più restano mute con i canali stereo',
+    ),
+    _ => tr(
+      'It fills with stereo channels too',
+      'Riempie anche con i canali stereo',
+    ),
   };
 
   @override
@@ -206,7 +243,7 @@ class AudioOutputMenu extends StatelessWidget {
       children: [
         DropdownMenu<AudioOutput>(
           key: const Key('audio-output'),
-          label: const Text('Uscita audio'),
+          label: Text(tr('Audio output', 'Uscita audio')),
           expandedInsets: EdgeInsets.zero,
           initialSelection: settings.audioOutput,
           onSelected: (v) {
@@ -228,10 +265,20 @@ class AudioOutputMenu extends StatelessWidget {
           SwitchListTile(
             key: const Key('audio-passthrough'),
             contentPadding: EdgeInsets.zero,
-            title: const Text('Dolby e DTS al sintoamplificatore'),
-            subtitle: const Text(
-              'Li manda compressi (HDMI o ottico). Il volume si regola '
-              'dall\'amplificatore, e su Windows e Mac le altre app restano mute',
+            title: Text(
+              tr(
+                'Dolby and DTS to the AV receiver',
+                'Dolby e DTS al sintoamplificatore',
+              ),
+            ),
+            subtitle: Text(
+              tr(
+                'It sends them compressed (HDMI or optical). The volume is set '
+                    'on the amplifier, and on Windows and Mac the other apps stay '
+                    'silent',
+                'Li manda compressi (HDMI o ottico). Il volume si regola '
+                    'dall\'amplificatore, e su Windows e Mac le altre app restano mute',
+              ),
             ),
             value: settings.audioPassthrough,
             onChanged: (on) => settings.audioPassthrough = on,

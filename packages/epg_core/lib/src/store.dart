@@ -6,6 +6,7 @@ import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'model.dart';
 
@@ -30,8 +31,8 @@ final class EpgImportStats {
 
   @override
   String toString() =>
-      'EpgImportStats(canali: $channels, programmi: $programmes, '
-      'duplicati: $duplicates, fini ricavate: $inferredStops)';
+      'EpgImportStats(channels: $channels, programmes: $programmes, '
+      'duplicates: $duplicates, inferred ends: $inferredStops)';
 }
 
 /// Type of a configured EPG source.
@@ -124,7 +125,7 @@ final class EpgSource {
   final DateTime? fileModified;
 
   @override
-  String toString() => 'EpgSource($name, priorità $priority)';
+  String toString() => 'EpgSource($name, priority $priority)';
 }
 
 /// Programme on air and next of a channel.
@@ -182,7 +183,12 @@ final class EpgStore {
   void _migrate() {
     final version = _db.select('PRAGMA user_version').first.columnAt(0) as int;
     if (version > schemaVersion) {
-      throw StateError('Archivio EPG di una versione più recente ($version)');
+      throw StateError(
+        tr(
+          'EPG archive from a newer version ($version)',
+          'Archivio EPG di una versione più recente ($version)',
+        ),
+      );
     }
     if (version == schemaVersion) return;
     _transaction(() {

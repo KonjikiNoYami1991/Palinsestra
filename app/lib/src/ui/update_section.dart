@@ -2,17 +2,25 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../license_data.dart' show appVersion, sourceCodeUrl;
 import '../updater.dart';
 
-const _building =
-    'Preparo la versione nuova: può volerci qualche minuto. Intanto puoi '
-    'continuare a guardare.';
-const _ready =
-    'La versione nuova è pronta. Si installa appena chiudi Palinsestra.';
+String get _building => tr(
+  'Preparing the new version: it may take a few minutes. Meanwhile '
+      'you can keep watching.',
+  'Preparo la versione nuova: può volerci qualche minuto. Intanto puoi '
+      'continuare a guardare.',
+);
+String get _ready => tr(
+  'The new version is ready. It installs as soon as you close Palinsestra.',
+  'La versione nuova è pronta. Si installa appena chiudi Palinsestra.',
+);
 
-String _count(int n) => n == 1 ? 'una modifica' : '$n modifiche';
+String _count(int n) => n == 1
+    ? tr('one change', 'una modifica')
+    : tr('$n changes', '$n modifiche');
 
 String _date(DateTime t) {
   final l = t.toLocal();
@@ -23,9 +31,15 @@ String _date(DateTime t) {
 
 /// The script's steps, in order: download, tools, compile.
 (int, String) _step(String? step) => switch (step) {
-  'build' => (3, 'Compilo la versione nuova: è la parte più lunga'),
-  'tools' => (2, 'Preparo gli strumenti'),
-  _ => (1, 'Scarico le novità'),
+  'build' => (
+    3,
+    tr(
+      'Building the new version: this is the longest part',
+      'Compilo la versione nuova: è la parte più lunga',
+    ),
+  ),
+  'tools' => (2, tr('Preparing the tools', 'Preparo gli strumenti')),
+  _ => (1, tr('Downloading what is new', 'Scarico le novità')),
 };
 
 /// Updates button in the toolbar: always visible, with a dot when there is
@@ -42,7 +56,7 @@ class UpdateButton extends StatelessWidget {
     if (u == null) {
       return IconButton(
         key: const Key('update-button'),
-        tooltip: 'Aggiornamenti',
+        tooltip: tr('Updates', 'Aggiornamenti'),
         onPressed: () => showUpdateDialog(context, null),
         icon: const Icon(Icons.system_update_alt),
       );
@@ -52,11 +66,23 @@ class UpdateButton extends StatelessWidget {
       builder: (context, _) => IconButton(
         key: const Key('update-button'),
         tooltip: switch (u.stage) {
-          UpdateStage.available => 'C\'è una versione nuova di Palinsestra',
-          UpdateStage.building => 'Preparo la versione nuova…',
-          UpdateStage.ready => 'Versione nuova pronta: riavvia per usarla',
-          UpdateStage.failed => 'Aggiornamento non riuscito',
-          _ => 'Aggiornamenti',
+          UpdateStage.available => tr(
+            'There is a new version of Palinsestra',
+            'C\'è una versione nuova di Palinsestra',
+          ),
+          UpdateStage.building => tr(
+            'Preparing the new version…',
+            'Preparo la versione nuova…',
+          ),
+          UpdateStage.ready => tr(
+            'New version ready: restart to use it',
+            'Versione nuova pronta: riavvia per usarla',
+          ),
+          UpdateStage.failed => tr(
+            'Update failed',
+            'Aggiornamento non riuscito',
+          ),
+          _ => tr('Updates', 'Aggiornamenti'),
         },
         onPressed: () => openUpdates(context, u),
         icon: u.stage == UpdateStage.building
@@ -98,15 +124,23 @@ class UpdateNotice extends StatelessWidget {
     listenable: updater,
     builder: (context, _) {
       final text = switch (updater.stage) {
-        UpdateStage.available =>
+        UpdateStage.available => tr(
+          'There is a new version of Palinsestra (${_count(updater.changes.length)}).',
           'C\'è una versione nuova di Palinsestra '
               '(${_count(updater.changes.length)}).',
+        ),
         UpdateStage.building => _building,
         UpdateStage.ready => _ready,
-        UpdateStage.failed => 'Aggiornamento non riuscito: ${updater.problem}',
+        UpdateStage.failed => tr(
+          'Update failed: ${updater.problem}',
+          'Aggiornamento non riuscito: ${updater.problem}',
+        ),
         _ =>
           updater.justUpdated
-              ? '✓ Palinsestra è aggiornata: stai usando la versione nuova.'
+              ? tr(
+                  '✓ Palinsestra is up to date: you are using the new version.',
+                  '✓ Palinsestra è aggiornata: stai usando la versione nuova.',
+                )
               : null,
       };
       if (text == null || updater.dismissed) return const SizedBox.shrink();
@@ -138,8 +172,10 @@ class UpdateNotice extends StatelessWidget {
                   TextButton(
                     onPressed: updater.dismiss,
                     child: Text(switch (updater.stage) {
-                      UpdateStage.building || UpdateStage.failed => 'Nascondi',
-                      UpdateStage.available || UpdateStage.ready => 'Più tardi',
+                      UpdateStage.building ||
+                      UpdateStage.failed => tr('Hide', 'Nascondi'),
+                      UpdateStage.available ||
+                      UpdateStage.ready => tr('Later', 'Più tardi'),
                       _ => 'Ok',
                     }),
                   ),
@@ -147,19 +183,19 @@ class UpdateNotice extends StatelessWidget {
                     TextButton(
                       key: const Key('update-details'),
                       onPressed: () => showUpdateDialog(context, updater),
-                      child: const Text('Che cosa fare'),
+                      child: Text(tr('What to do', 'Che cosa fare')),
                     ),
                   if (updater.stage == UpdateStage.available)
                     TextButton(
                       key: const Key('update-install'),
                       onPressed: updater.install,
-                      child: const Text('Aggiorna'),
+                      child: Text(tr('Update', 'Aggiorna')),
                     ),
                   if (updater.stage == UpdateStage.ready)
                     TextButton(
                       key: const Key('update-restart'),
                       onPressed: updater.restart,
-                      child: const Text('Riavvia adesso'),
+                      child: Text(tr('Restart now', 'Riavvia adesso')),
                     ),
                 ],
               ),
@@ -176,13 +212,13 @@ Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Aggiornamenti'),
+        title: Text(tr('Updates', 'Aggiornamenti')),
         scrollable: true,
         content: SizedBox(width: 480, child: UpdateSection(updater: updater)),
         actions: [
           FilledButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Chiudi'),
+            child: Text(tr('Close', 'Chiudi')),
           ),
         ],
       ),
@@ -202,10 +238,15 @@ class UpdateSection extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Questa copia non sa da dove viene, quindi non può controllare '
-            'né aggiornarsi da sola. Installala una volta con il comando '
-            'della guida: da lì in poi avvisa lei e si aggiorna con un clic.',
+          Text(
+            tr(
+              'This copy does not know where it comes from, so it cannot check '
+                  'nor update itself. Install it once with the command in the guide: '
+                  'from then on it tells you and updates with one click.',
+              'Questa copia non sa da dove viene, quindi non può controllare '
+                  'né aggiornarsi da sola. Installala una volta con il comando '
+                  'della guida: da lì in poi avvisa lei e si aggiorna con un clic.',
+            ),
           ),
           const SizedBox(height: 8),
           const SelectableText(
@@ -221,16 +262,33 @@ class UpdateSection extends StatelessWidget {
             u.stage == UpdateStage.checking || u.stage == UpdateStage.building;
         final status = switch (u.stage) {
           UpdateStage.unknown =>
-            u.justUpdated ? '✓ Appena aggiornata: è la versione nuova.' : null,
-          UpdateStage.checking => 'Controllo se c\'è una versione nuova…',
-          UpdateStage.current => '✓ Hai già l\'ultima versione.',
-          UpdateStage.available =>
+            u.justUpdated
+                ? tr(
+                    '✓ Just updated: this is the new version.',
+                    '✓ Appena aggiornata: è la versione nuova.',
+                  )
+                : null,
+          UpdateStage.checking => tr(
+            'Checking for a new version…',
+            'Controllo se c\'è una versione nuova…',
+          ),
+          UpdateStage.current => tr(
+            '✓ You already have the latest version.',
+            '✓ Hai già l\'ultima versione.',
+          ),
+          UpdateStage.available => tr(
+            'There is a new version${u.latest == null ? '' : ', del ${_date(u.latest!)}'}, '
+                'with ${_count(u.changes.length)}:',
             'C\'è una versione nuova'
                 '${u.latest == null ? '' : ', del ${_date(u.latest!)}'}, '
                 'con ${_count(u.changes.length)}:',
+          ),
           UpdateStage.building => _building,
           UpdateStage.ready => '✓ $_ready',
-          UpdateStage.failed => 'Non è riuscito: ${u.problem}',
+          UpdateStage.failed => tr(
+            'It failed: ${u.problem}',
+            'Non è riuscito: ${u.problem}',
+          ),
         };
         final (number, doing) = _step(u.step);
         final minutes = u.buildingSince == null
@@ -240,22 +298,35 @@ class UpdateSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Versione installata: '
-              '${u.origin.date == null ? '' : 'del ${_date(u.origin.date!)} '}'
-              '(${u.origin.commit.substring(0, 7)})',
+              tr(
+                'Installed version: ${u.origin.date == null ? '' : 'del ${_date(u.origin.date!)} '}(${u.origin.commit.substring(0, 7)})',
+                'Versione installata: '
+                    '${u.origin.date == null ? '' : 'del ${_date(u.origin.date!)} '}'
+                    '(${u.origin.commit.substring(0, 7)})',
+              ),
               key: const Key('update-installed'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             if (u.checkedAt case final t?)
               Text(
-                'Ultimo controllo: ${_date(t)}',
+                tr('Last check: ${_date(t)}', 'Ultimo controllo: ${_date(t)}'),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             SwitchListTile(
               key: const Key('settings-check-updates'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Controlla da sola se c\'è una versione nuova'),
-              subtitle: const Text('All\'apertura e ogni 6 ore, su GitHub'),
+              title: Text(
+                tr(
+                  'Check for a new version by itself',
+                  'Controlla da sola se c\'è una versione nuova',
+                ),
+              ),
+              subtitle: Text(
+                tr(
+                  'On start and every 6 hours, on GitHub',
+                  'All\'apertura e ogni 6 ore, su GitHub',
+                ),
+              ),
               value: u.settings.checkUpdates,
               onChanged: (on) => u.settings.checkUpdates = on,
             ),
@@ -269,21 +340,33 @@ class UpdateSection extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'Passo $number di 3: $doing'
-                  '${minutes > 0 ? ' · al lavoro da $minutes min' : ''}',
+                  tr(
+                    'Step $number of 3: $doing${minutes > 0 ? ' · al lavoro da $minutes min' : ''}',
+                    'Passo $number di 3: $doing'
+                        '${minutes > 0 ? ' · al lavoro da $minutes min' : ''}',
+                  ),
                 ),
               ),
             ],
             if (u.stage == UpdateStage.available) ...[
               for (final c in u.changes.take(5)) Text('• $c'),
               if (u.changes.length > 5)
-                Text('… e altre ${u.changes.length - 5}'),
+                Text(
+                  tr(
+                    '… and ${u.changes.length - 5} more',
+                    '… e altre ${u.changes.length - 5}',
+                  ),
+                ),
               const SizedBox(height: 8),
             ],
             if (u.stage == UpdateStage.failed) ...[
-              const Text(
-                'La versione che stai usando è rimasta com\'era. Puoi '
-                'riprovare; se continua a non riuscire, dal terminale:',
+              Text(
+                tr(
+                  'The version you are using has stayed as it was. You can try again; '
+                      'if it keeps failing, from the terminal:',
+                  'La versione che stai usando è rimasta com\'era. Puoi '
+                      'riprovare; se continua a non riuscire, dal terminale:',
+                ),
               ),
               SelectableText(u.command),
               const SizedBox(height: 8),
@@ -299,7 +382,9 @@ class UpdateSection extends StatelessWidget {
                     onPressed: u.install,
                     icon: const Icon(Icons.system_update_alt),
                     label: Text(
-                      u.stage == UpdateStage.failed ? 'Riprova' : 'Aggiorna',
+                      u.stage == UpdateStage.failed
+                          ? tr('Try again', 'Riprova')
+                          : tr('Update', 'Aggiorna'),
                     ),
                   ),
                 if (u.stage == UpdateStage.ready)
@@ -307,14 +392,14 @@ class UpdateSection extends StatelessWidget {
                     key: const Key('settings-update-restart'),
                     onPressed: u.restart,
                     icon: const Icon(Icons.restart_alt),
-                    label: const Text('Riavvia adesso'),
+                    label: Text(tr('Restart now', 'Riavvia adesso')),
                   )
                 else
                   OutlinedButton.icon(
                     key: const Key('settings-update-check'),
                     onPressed: busy ? null : u.check,
                     icon: const Icon(Icons.refresh),
-                    label: const Text('Controlla adesso'),
+                    label: Text(tr('Check now', 'Controlla adesso')),
                   ),
               ],
             ),
@@ -334,16 +419,25 @@ class MobileUpdateInfo extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(
-        'Versione installata: $appVersion',
+        tr(
+          'Installed version: $appVersion',
+          'Versione installata: $appVersion',
+        ),
         key: const Key('update-installed'),
         style: Theme.of(context).textTheme.titleSmall,
       ),
       const SizedBox(height: 8),
-      const Text(
-        'Qui Palinsestra non si aggiorna da sola e non può controllare se '
-        'c\'è una versione nuova. Per aggiornarla installa il file nuovo '
-        'sopra questa: dall\'app del computer o dal server, con «Installa su '
-        'una TV o un telefono». Liste, preferiti e impostazioni restano.',
+      Text(
+        tr(
+          'Here Palinsestra does not update itself and cannot check for '
+              'a new version. To update it install the new file over this one: '
+              'from the computer app or from the server, with “Install on a '
+              'TV or a phone”. Lists, favourites and settings stay.',
+          'Qui Palinsestra non si aggiorna da sola e non può controllare se '
+              'c\'è una versione nuova. Per aggiornarla installa il file nuovo '
+              'sopra questa: dall\'app del computer o dal server, con «Installa su '
+              'una TV o un telefono». Liste, preferiti e impostazioni restano.',
+        ),
       ),
     ],
   );

@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'changes.dart';
 import 'choices.dart';
@@ -85,7 +86,10 @@ final class LibraryStore {
     final version = _db.select('PRAGMA user_version').first.columnAt(0) as int;
     if (version > schemaVersion) {
       throw StateError(
-        'Archivio libreria di una versione più recente ($version)',
+        tr(
+          'Library archive from a newer version ($version)',
+          'Archivio libreria di una versione più recente ($version)',
+        ),
       );
     }
     if (version == schemaVersion) return;
@@ -344,7 +348,7 @@ final class LibraryStore {
         HistoryScope.playlist,
         r['source_id'] as String,
         time(r),
-        'Prima di: ${r['label']}',
+        tr('Before: ${r['label']}', 'Prima di: ${r['label']}'),
         [utf8.encode('{"choices":${r['json']}}')],
       );
     }
@@ -398,14 +402,17 @@ final class LibraryStore {
       saveSource(
         PlaylistSource(
           id: id,
-          name: 'Unione: ${members.map((m) => names[m]).join(' + ')}',
+          name: tr(
+            'Merge: ${members.map((m) => names[m]).join(' + ')}',
+            'Unione: ${members.map((m) => names[m]).join(' + ')}',
+          ),
           kind: SourceKind.derived,
           location: '',
         ),
       );
       _writeDerived(
         DerivedState.empty(id, [for (final m in members) ParentLink(m)]),
-        label: 'Creata',
+        label: tr('Created', 'Creata'),
       );
       for (final m in members) {
         _db.execute('UPDATE source SET enabled = 0 WHERE id = ?', [m]);
@@ -433,11 +440,20 @@ final class LibraryStore {
       sources().where((s) => s.id == id).firstOrNull;
 
   static String _describe(PlaylistSource? old, PlaylistSource s) {
-    if (old == null) return 'Aggiunta';
-    if (old.location != s.location) return 'Cambiato il link';
-    if (old.name != s.name) return 'Cambiato il nome in «${s.name}»';
-    if (old.enabled != s.enabled) return s.enabled ? 'Accesa' : 'Spenta';
-    return 'Impostazioni della playlist';
+    if (old == null) return tr('Added', 'Aggiunta');
+    if (old.location != s.location) {
+      return tr('Link changed', 'Cambiato il link');
+    }
+    if (old.name != s.name) {
+      return tr(
+        'Name changed to “${s.name}”',
+        'Cambiato il nome in «${s.name}»',
+      );
+    }
+    if (old.enabled != s.enabled) {
+      return s.enabled ? tr('On', 'Accesa') : tr('Off', 'Spenta');
+    }
+    return tr('Playlist settings', 'Impostazioni della playlist');
   }
 
   void _writeSource(PlaylistSource s) {
@@ -573,7 +589,13 @@ final class LibraryStore {
       final st = derivedState(child);
       if (st == null) continue;
       st.detachParent(id, remove: removeFromChildren[child] ?? const {});
-      _writeDerived(st, label: 'Tolta una playlist di partenza');
+      _writeDerived(
+        st,
+        label: tr(
+          'A parent playlist removed',
+          'Tolta una playlist di partenza',
+        ),
+      );
     }
     _db.execute('DELETE FROM derived_parent WHERE parent_id = ?', [id]);
     _db.execute('DELETE FROM derived_parent WHERE child_id = ?', [id]);
@@ -613,13 +635,24 @@ final class LibraryStore {
     required List<ParentLink> parents,
     bool follow = true,
   }) {
-    if (parents.isEmpty) throw ArgumentError('Serve almeno una madre');
+    if (parents.isEmpty) {
+      throw ArgumentError(
+        tr('At least one parent is needed', 'Serve almeno una madre'),
+      );
+    }
     _transaction(() {
       final known = {for (final s in sources()) s.id};
-      if (known.contains(id)) throw ArgumentError('Id già usato: $id');
+      if (known.contains(id)) {
+        throw ArgumentError(tr('Id already used: $id', 'Id già usato: $id'));
+      }
       for (final p in parents) {
         if (!known.contains(p.parentId)) {
-          throw ArgumentError('Madre sconosciuta: ${p.parentId}');
+          throw ArgumentError(
+            tr(
+              'Unknown parent: ${p.parentId}',
+              'Madre sconosciuta: ${p.parentId}',
+            ),
+          );
         }
       }
       final last = _db
@@ -637,7 +670,7 @@ final class LibraryStore {
       );
       _writeDerived(
         DerivedState.empty(id, parents, follow: follow),
-        label: 'Creata',
+        label: tr('Created', 'Creata'),
       );
     });
   }
@@ -697,7 +730,7 @@ final class LibraryStore {
   /// for it, [alone] if it deserves a version all of its own.
   void saveDerivedState(
     DerivedState st, {
-    String label = 'Modifica',
+    String? label,
     bool auto = false,
     bool alone = false,
   }) {
@@ -707,11 +740,21 @@ final class LibraryStore {
         ...parents,
         st.sourceId: st.parentIds,
       })) {
-        throw ArgumentError('Collegamento circolare: ${p.parentId}');
+        throw ArgumentError(
+          tr(
+            'Circular link: ${p.parentId}',
+            'Collegamento circolare: ${p.parentId}',
+          ),
+        );
       }
     }
     _transaction(
-      () => _writeDerived(st, label: label, auto: auto, alone: alone),
+      () => _writeDerived(
+        st,
+        label: label ?? tr('Edit', 'Modifica'),
+        auto: auto,
+        alone: alone,
+      ),
     );
   }
 
@@ -811,7 +854,11 @@ final class LibraryStore {
     final n = name.trim();
     if (n.isEmpty) throw ArgumentError.value(name, 'name', 'vuoto');
     if (sources.isEmpty) {
-      throw ArgumentError.value(sources, 'sources', 'nessuna playlist');
+      throw ArgumentError.value(
+        sources,
+        'sources',
+        tr('no playlists', 'nessuna playlist'),
+      );
     }
     return _transaction(() {
       final int pid;
@@ -947,13 +994,15 @@ final class LibraryStore {
 
   /// Replaces the filter of source [sourceId] (hidden entries included). The
   /// previous state goes in the history of choices with [label].
-  void setSourceFilter(
-    String sourceId,
-    SourceFilter filter, {
-    String label = 'Scelta di gruppi e canali',
-  }) => _transaction(
-    () => _tracked(sourceId, label, () => _writeFilter(sourceId, filter)),
-  );
+  void setSourceFilter(String sourceId, SourceFilter filter, {String? label}) =>
+      _transaction(
+        () => _tracked(
+          sourceId,
+          label ??
+              tr('Choice of groups and channels', 'Scelta di gruppi e canali'),
+          () => _writeFilter(sourceId, filter),
+        ),
+      );
 
   void _writeFilter(String sourceId, SourceFilter filter) {
     for (final t in ['source_filter', 'filter_group', 'hidden_variant']) {
@@ -986,17 +1035,23 @@ final class LibraryStore {
   void setHidden(Iterable<VariantKey> variants, bool hidden) =>
       _transaction(() {
         for (final id in {for (final v in variants) v.sourceId}) {
-          _tracked(id, hidden ? 'Voci nascoste' : 'Voci rimostrate', () {
-            for (final v in variants.where((v) => v.sourceId == id)) {
-              _db.execute(
-                hidden
-                    ? 'INSERT OR IGNORE INTO hidden_variant VALUES (?, ?, ?)'
-                    : 'DELETE FROM hidden_variant '
-                          'WHERE source_id = ? AND title = ? AND ordinal = ?',
-                _vkArgs(v),
-              );
-            }
-          });
+          _tracked(
+            id,
+            hidden
+                ? tr('Hidden entries', 'Voci nascoste')
+                : tr('Entries shown again', 'Voci rimostrate'),
+            () {
+              for (final v in variants.where((v) => v.sourceId == id)) {
+                _db.execute(
+                  hidden
+                      ? 'INSERT OR IGNORE INTO hidden_variant VALUES (?, ?, ?)'
+                      : 'DELETE FROM hidden_variant '
+                            'WHERE source_id = ? AND title = ? AND ordinal = ?',
+                  _vkArgs(v),
+                );
+              }
+            },
+          );
         }
       });
 
@@ -1037,9 +1092,13 @@ final class LibraryStore {
   void setSourceRules(
     String sourceId,
     List<SourceRule> rules, {
-    String label = 'Regole automatiche',
+    String? label,
   }) => _transaction(
-    () => _tracked(sourceId, label, () => _writeRules(sourceId, rules)),
+    () => _tracked(
+      sourceId,
+      label ?? tr('Automatic rules', 'Regole automatiche'),
+      () => _writeRules(sourceId, rules),
+    ),
   );
 
   void _writeRules(String sourceId, List<SourceRule> rules) {
@@ -1066,21 +1125,19 @@ final class LibraryStore {
 
   /// Matches (id) or unmatches (`null`) entries to the guide; the previous
   /// state of each source touched goes in the history of choices.
-  void setEpgLinks(
-    Map<VariantKey, String?> links, {
-    String label = 'Abbinamenti alla guida',
-  }) => _transaction(() {
-    for (final id in {for (final k in links.keys) k.sourceId}) {
-      _tracked(
-        id,
-        label,
-        () => _writeEpgLinks({
-          for (final MapEntry(:key, :value) in links.entries)
-            if (key.sourceId == id) key: value,
-        }),
-      );
-    }
-  });
+  void setEpgLinks(Map<VariantKey, String?> links, {String? label}) =>
+      _transaction(() {
+        for (final id in {for (final k in links.keys) k.sourceId}) {
+          _tracked(
+            id,
+            label ?? tr('Matches to the guide', 'Abbinamenti alla guida'),
+            () => _writeEpgLinks({
+              for (final MapEntry(:key, :value) in links.entries)
+                if (key.sourceId == id) key: value,
+            }),
+          );
+        }
+      });
 
   void _writeEpgLinks(Map<VariantKey, String?> links) {
     for (final MapEntry(key: k, value: id) in links.entries) {
@@ -1166,21 +1223,23 @@ final class LibraryStore {
 
   /// Replaces all the choices (restore or import); the previous state stays in
   /// the history, so this can be undone too.
-  void setChoices(
-    String sourceId,
-    SourceChoices choices, {
-    String label = 'Ripristino',
-  }) => _transaction(
-    () => _tracked(sourceId, label, alone: true, () {
-      _writeFilter(sourceId, choices.filter);
-      _writeRules(sourceId, choices.rules);
-      _db.execute('DELETE FROM epg_link WHERE source_id = ?', [sourceId]);
-      _writeEpgLinks({
-        for (final MapEntry(:key, :value) in choices.epgLinks.entries)
-          if (key.sourceId == sourceId) key: value,
-      });
-    }),
-  );
+  void setChoices(String sourceId, SourceChoices choices, {String? label}) =>
+      _transaction(
+        () => _tracked(
+          sourceId,
+          label ?? tr('Restore', 'Ripristino'),
+          alone: true,
+          () {
+            _writeFilter(sourceId, choices.filter);
+            _writeRules(sourceId, choices.rules);
+            _db.execute('DELETE FROM epg_link WHERE source_id = ?', [sourceId]);
+            _writeEpgLinks({
+              for (final MapEntry(:key, :value) in choices.epgLinks.entries)
+                if (key.sourceId == sourceId) key: value,
+            });
+          },
+        ),
+      );
 
   /// Puts back the settings and choices of version [versionId]; `false` if it
   /// no longer exists.
@@ -1273,7 +1332,10 @@ final class LibraryStore {
     history.record(
       scope,
       user,
-      label ?? (before == null ? 'Com\'era prima' : _whatMoved(before, after)),
+      label ??
+          (before == null
+              ? tr('As it was before', 'Com\'era prima')
+              : _whatMoved(before, after)),
       before: before,
       after: after,
       auto: before == null,
@@ -1281,12 +1343,12 @@ final class LibraryStore {
     );
   });
 
-  static const _orderParts = {
-    'sources': 'Ordine delle playlist',
-    'groups': 'Ordine dei gruppi',
-    'channels': 'Ordine dei canali',
-    'numbers': 'Numeri dei canali',
-    'sorts': 'Ordine LCN',
+  static Map<String, String> get _orderParts => {
+    'sources': tr('Order of the playlists', 'Ordine delle playlist'),
+    'groups': tr('Order of the groups', 'Ordine dei gruppi'),
+    'channels': tr('Channel order', 'Ordine dei canali'),
+    'numbers': tr('Channel numbers', 'Numeri dei canali'),
+    'sorts': tr('LCN order', 'Ordine LCN'),
   };
 
   static List<String> _moved(String before, String after) {
@@ -1302,7 +1364,7 @@ final class LibraryStore {
 
   static String _whatMoved(String before, String after) {
     final parts = _moved(before, after);
-    return parts.isEmpty ? 'Ordine' : parts.join(', ');
+    return parts.isEmpty ? tr('Order', 'Ordine') : parts.join(', ');
   }
 
   /// Whether the entries in common between [before] and [after] are in a
@@ -1343,10 +1405,13 @@ final class LibraryStore {
   });
 
   static String _restored(DateTime? t) {
-    if (t == null) return 'Ripristinata una versione';
+    if (t == null) return tr('A version restored', 'Ripristinata una versione');
     String two(int n) => '$n'.padLeft(2, '0');
-    return 'Ripristinata la versione del ${t.day}/${t.month}/${t.year} '
-        '${two(t.hour)}:${two(t.minute)}';
+    return tr(
+      'Restored the version of ${t.day}/${t.month}/${t.year} ${two(t.hour)}:${two(t.minute)}',
+      'Ripristinata la versione del ${t.day}/${t.month}/${t.year} '
+          '${two(t.hour)}:${two(t.minute)}',
+    );
   }
 
   /// What the restore of version [id] is called in the history.
@@ -1443,9 +1508,15 @@ final class LibraryStore {
       final Map<String, Object?> a,
       final Map<String, Object?> b,
     )) {
-      String every(Object? s) => s is int ? 'ogni ${s ~/ 60} minuti' : 'mai';
+      String every(Object? s) => s is int
+          ? tr('every ${s ~/ 60} minutes', 'ogni ${s ~/ 60} minuti')
+          : 'mai';
       if (a['name'] != b['name']) {
-        yield VersionChange(changed, 'Nome', '«${a['name']}» → «${b['name']}»');
+        yield VersionChange(
+          changed,
+          tr('Name', 'Nome'),
+          '«${a['name']}» → «${b['name']}»',
+        );
       }
       if (a['location'] != b['location']) {
         yield const VersionChange(changed, 'Link');
@@ -1453,18 +1524,21 @@ final class LibraryStore {
       if (a['enabled'] != b['enabled']) {
         yield VersionChange(
           changed,
-          b['enabled'] == true ? 'Accesa' : 'Spenta',
+          b['enabled'] == true ? tr('On', 'Accesa') : tr('Off', 'Spenta'),
         );
       }
       if (a['refresh'] != b['refresh']) {
         yield VersionChange(
           changed,
-          'Aggiornamento',
+          tr('Update', 'Aggiornamento'),
           '${every(a['refresh'])} → ${every(b['refresh'])}',
         );
       }
       if (a['adaptive'] != b['adaptive']) {
-        yield const VersionChange(changed, 'Aggiornamento adattivo');
+        yield VersionChange(
+          changed,
+          tr('Adaptive update', 'Aggiornamento adattivo'),
+        );
       }
       if (a['userAgent'] != b['userAgent']) {
         yield const VersionChange(changed, 'User-Agent');
@@ -1472,36 +1546,40 @@ final class LibraryStore {
     }
     final a = SourceChoices.fromJson('', before['choices']);
     final b = SourceChoices.fromJson('', after['choices']);
-    String group(String key) =>
-        key.isEmpty ? 'Senza gruppo' : key.replaceAll('\u001f', ' › ');
+    String group(String key) => key.isEmpty
+        ? tr('No group', 'Senza gruppo')
+        : key.replaceAll('\u001f', ' › ');
     yield* VersionDiff.sets(
       a.filter.excludedGroups.map(group),
       b.filter.excludedGroups.map(group),
-      'gruppo nascosto',
+      tr('group hidden', 'gruppo nascosto'),
     );
     yield* VersionDiff.sets(
       a.filter.excludedVariants.map((v) => v.title),
       b.filter.excludedVariants.map((v) => v.title),
-      'canale nascosto',
+      tr('channel hidden', 'canale nascosto'),
     );
     if (a.filter.newGroups != b.filter.newGroups) {
-      yield const VersionChange(changed, 'Gruppi nuovi');
+      yield VersionChange(changed, tr('New groups', 'Gruppi nuovi'));
     }
     yield* VersionDiff.sets(
       a.rules.map((r) => r.pattern),
       b.rules.map((r) => r.pattern),
-      'regola automatica',
+      tr('automatic rule', 'regola automatica'),
     );
     if (a.rules.length == b.rules.length && a.rules.isNotEmpty) {
       if (jsonEncode([for (final r in a.rules) r.toJson()]) !=
           jsonEncode([for (final r in b.rules) r.toJson()])) {
-        yield const VersionChange(changed, 'Regole automatiche');
+        yield VersionChange(
+          changed,
+          tr('Automatic rules', 'Regole automatiche'),
+        );
       }
     }
     yield* VersionDiff.sets(
       a.epgLinks.entries.map((e) => '${e.key.title} → ${e.value}'),
       b.epgLinks.entries.map((e) => '${e.key.title} → ${e.value}'),
-      'abbinamento alla guida',
+      tr('match to the guide', 'abbinamento alla guida'),
     );
   }
 
@@ -1510,9 +1588,9 @@ final class LibraryStore {
     Map<String, Object?> after,
   ) sync* {
     if (_reordered(before['sources'], after['sources'])) {
-      yield const VersionChange(
+      yield VersionChange(
         VersionChangeKind.changed,
-        'Ordine delle playlist',
+        tr('Order of the playlists', 'Ordine delle playlist'),
       );
     }
     for (final part in ['groups', 'channels', 'numbers', 'sorts']) {
@@ -1521,18 +1599,26 @@ final class LibraryStore {
       for (final k in {...a.keys, ...b.keys}) {
         if (jsonEncode(a[k]) == jsonEncode(b[k])) continue;
         final where = '$k'.isEmpty
-            ? 'Primo livello'
+            ? tr('Top level', 'Primo livello')
             : '$k'.replaceAll('\u001f', ' › ');
         yield part == 'numbers'
             ? VersionChange(
                 VersionChangeKind.changed,
                 _channelName(where),
-                'numero ${a[k] ?? 'della playlist'} → '
-                '${b[k] ?? 'della playlist'}',
+                tr(
+                  'number ${a[k] ?? "from the playlist"} → ${b[k] ?? "from the playlist"}',
+                  'numero ${a[k] ?? 'della playlist'} → '
+                      '${b[k] ?? 'della playlist'}',
+                ),
               )
             : VersionChange(
                 VersionChangeKind.changed,
-                part == 'sorts' ? 'Ordine LCN di una playlist' : where,
+                part == 'sorts'
+                    ? tr(
+                        'LCN order of a playlist',
+                        'Ordine LCN di una playlist',
+                      )
+                    : where,
                 part == 'sorts' ? null : _orderParts[part]!.toLowerCase(),
               );
       }

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:palinsestra_server/palinsestra_server.dart';
+import 'package:storage_core/language.dart';
 
 /// Usage: `palinsestra_server [serve|healthcheck]` (default: `serve`).
 Future<void> main(List<String> args) async {
@@ -17,17 +18,32 @@ Future<void> main(List<String> args) async {
       case ['healthcheck']:
         exit(await _healthy() ? 0 : 1);
       default:
-        stderr.writeln('Uso: palinsestra_server [serve|healthcheck]');
+        stderr.writeln(
+          tr(
+            'Usage: palinsestra_server [serve|healthcheck]',
+            'Uso: palinsestra_server [serve|healthcheck]',
+          ),
+        );
         exit(64);
     }
   } on FormatException catch (e) {
-    stderr.writeln('Configurazione non valida: ${e.message}');
+    stderr.writeln(
+      tr(
+        'Invalid configuration: ${e.message}',
+        'Configurazione non valida: ${e.message}',
+      ),
+    );
     exit(78);
   } on FileSystemException catch (e) {
     stderr.writeln('${e.message} ${e.path ?? ''}');
     exit(74);
   } on SocketException catch (e) {
-    stderr.writeln('Porta non disponibile: ${e.message}');
+    stderr.writeln(
+      tr(
+        'Port not available: ${e.message}',
+        'Porta non disponibile: ${e.message}',
+      ),
+    );
     exit(69);
   }
 }
@@ -52,9 +68,19 @@ Future<void> _serve() async {
     hub: StreamHub(resolver: _resolver()),
     log: _log,
   );
-  _log('Palinsestra Server in ascolto sulla porta ${server.port}');
+  _log(
+    tr(
+      'Palinsestra Server listening on port ${server.port}',
+      'Palinsestra Server in ascolto sulla porta ${server.port}',
+    ),
+  );
   if (config.token == null) {
-    _log('Token di amministrazione in ${tokenFile.path}');
+    _log(
+      tr(
+        'Administration token in ${tokenFile.path}',
+        'Token di amministrazione in ${tokenFile.path}',
+      ),
+    );
   }
   // `docker stop` and systemd send SIGTERM.
   final stop = Completer<void>();
@@ -65,7 +91,7 @@ Future<void> _serve() async {
   ProcessSignal.sigint.watch().listen(ask);
   if (!Platform.isWindows) ProcessSignal.sigterm.watch().listen(ask);
   await stop.future;
-  _log('Chiusura…');
+  _log(tr('Closing…', 'Chiusura…'));
   await server.close();
   exit(0);
 }
@@ -76,7 +102,12 @@ PluginResolver? _resolver() {
   if (url.isEmpty) return null;
   final uri = Uri.tryParse(url);
   if (uri == null || !url.startsWith(RegExp('https?://')) || uri.host.isEmpty) {
-    throw const FormatException('PALINSESTRA_WLTV_URL: indirizzo non valido');
+    throw FormatException(
+      tr(
+        'PALINSESTRA_WLTV_URL: invalid address',
+        'PALINSESTRA_WLTV_URL: indirizzo non valido',
+      ),
+    );
   }
   final token = Platform.environment['PALINSESTRA_WLTV_TOKEN']?.trim() ?? '';
   return WltvClient(uri, token);

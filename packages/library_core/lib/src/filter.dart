@@ -133,6 +133,6 @@ class SourceFilter {
 
   @override
   String toString() =>
-      'SourceFilter(gruppi esclusi: ${excludedGroups.length}, '
-      'voci escluse: ${excludedVariants.length}, nuovi: ${newGroups.name})';
+      'SourceFilter(excluded groups: ${excludedGroups.length}, excluded '
+      'entries: ${excludedVariants.length}, new: ${newGroups.name})';
 }

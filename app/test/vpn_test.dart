@@ -307,7 +307,7 @@ cat >/dev/null
       final engine = FakeEngine();
       final p = PlaybackController(engine);
       addTearDown(p.dispose);
-      final channel = LibraryBuilder()
+      final channel = const LibraryBuilder()
           .build([
             LoadedPlaylist(
               const PlaylistSource(

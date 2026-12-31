@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart' show Protection, XtreamLogin;
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
@@ -141,13 +142,17 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     super.dispose();
   }
 
-  static String _channels(Object? n) => n == 1 ? '1 canale' : '$n canali';
+  static String _channels(Object? n) =>
+      n == 1 ? tr('1 channel', '1 canale') : tr('$n channels', '$n canali');
 
   static String _about(_Json list, bool loading) => switch (list) {
-    {'enabled': false} => 'Spenta',
+    {'enabled': false} => tr('Off', 'Spenta'),
     {'error': final String error} => error,
     {'count': final int n} => _channels(n),
-    _ => loading ? 'Si sta caricando…' : 'Non ancora caricata',
+    _ =>
+      loading
+          ? tr('Loading…', 'Si sta caricando…')
+          : tr('Not loaded yet', 'Non ancora caricata'),
   };
 
   Future<_Json> _call(String path, [_Json? data]) => widget.call(path, data);
@@ -257,7 +262,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         action: undo == null
             ? null
             : SnackBarAction(
-                label: 'Annulla',
+                label: tr('Undo', 'Annulla'),
                 onPressed: () => unawaited(_change(undo.path, undo.data)),
               ),
       ),
@@ -317,26 +322,35 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   }
 
   void _refresh(_Json list) => unawaited(
-    _change('refresh', {'id': list['id']}, done: 'Aggiorno «${list['name']}»…'),
+    _change('refresh', {
+      'id': list['id'],
+    }, done: tr('Updating “${list['name']}”…', 'Aggiorno «${list['name']}»…')),
   );
 
   /// Channel number; empty goes back to the list's or the LCN's.
   Future<void> _number(_Row row) async {
     final text = await askText(
       context,
-      title: 'Numero di «${row.name}»',
+      title: tr('Number of “${row.name}”', 'Numero di «${row.name}»'),
       initial: row.number == null ? '' : '${row.number}',
-      help: 'Da 1 a 99999. Vuoto = il numero di prima.',
+      help: tr(
+        'From 1 to 99999. Empty = the previous number.',
+        'Da 1 a 99999. Vuoto = il numero di prima.',
+      ),
       keyboard: TextInputType.number,
     );
     if (text == null || !mounted) return;
     final n = int.tryParse(text);
     if (n == null && text.isNotEmpty) {
-      _say('Il numero va da 1 a 99999');
+      _say(tr('The number goes from 1 to 99999', 'Il numero va da 1 a 99999'));
       return;
     }
     unawaited(
-      _change('number', _where({'key': row.key, 'number': n}), done: 'Salvato'),
+      _change(
+        'number',
+        _where({'key': row.key, 'number': n}),
+        done: tr('Saved', 'Salvato'),
+      ),
     );
   }
 
@@ -358,7 +372,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       _change(
         path,
         data,
-        done: 'Spostato «${row.name}»',
+        done: tr('“${row.name}” moved', 'Spostato «${row.name}»'),
         // The previous place can only be known by looking at the whole list.
         undo: searching ? null : (path: backPath, data: back),
       ),
@@ -384,7 +398,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   String _vpnName(Object? id) =>
       switch (_vpns.where((p) => p.id == id).firstOrNull) {
         final p? => 'VPN ${p.name}',
-        _ => 'rete normale',
+        _ => tr('normal network', 'rete normale'),
       };
 
   /// "Goes through" of a playlist, a group or a channel.
@@ -393,7 +407,9 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     final picked = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Da dove passa «${row.name}»'),
+        title: Text(
+          tr('What “${row.name}” goes through', 'Da dove passa «${row.name}»'),
+        ),
         scrollable: true,
         content: RadioGroup<String>(
           groupValue: row.ruled ? row.vpn ?? normal : inherit,
@@ -402,21 +418,27 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               if (_vpn?['on'] == false)
-                const Text(
-                  'Le VPN adesso sono spente: la scelta vale quando si '
-                  'riaccendono.',
+                Text(
+                  tr(
+                    'VPNs are off now: the choice applies when they are turned back on.',
+                    'Le VPN adesso sono spente: la scelta vale quando si '
+                        'riaccendono.',
+                  ),
                 ),
               for (final (value, label) in [
                 (
                   inherit,
                   _atChannels
-                      ? 'Come il gruppo'
+                      ? tr('Like the group', 'Come il gruppo')
                       : _atLists
-                      ? 'Come tutto il resto '
-                            '(${_vpnName(_vpn?['everything'])})'
-                      : 'Come la playlist',
+                      ? tr(
+                          'Like everything else (${_vpnName(_vpn?['everything'])})',
+                          'Come tutto il resto '
+                              '(${_vpnName(_vpn?['everything'])})',
+                        )
+                      : tr('Like the playlist', 'Come la playlist'),
                 ),
-                (normal, 'Rete normale'),
+                (normal, tr('Normal network', 'Rete normale')),
                 for (final p in _vpns) (p.id, 'VPN ${p.name}'),
               ])
                 RadioListTile(
@@ -430,7 +452,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
         ],
       ),
@@ -450,7 +472,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           'inherit': true
         else
           'vpn': picked == normal ? null : picked,
-      }, done: 'Fatto'),
+      }, done: tr('Done', 'Fatto')),
     );
   }
 
@@ -470,33 +492,51 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         title: row.name,
         entries: () => [
           if (!_atChannels && (_atLists || row.on != false))
-            MenuCommand('Apri', () => _open(row)),
+            MenuCommand(tr('Open', 'Apri'), () => _open(row)),
           if (row.on case final on?)
             MenuCommand(
               _atLists
-                  ? (on ? 'Spegni' : 'Accendi')
-                  : (on ? 'Nascondi' : 'Mostra'),
+                  ? (on ? tr('Turn off', 'Spegni') : tr('Turn on', 'Accendi'))
+                  : (on ? tr('Hide', 'Nascondi') : tr('Show', 'Mostra')),
               () => _toggle(row, !on),
             ),
           if (whole && _rows.length > 1)
-            MenuCommand('Sposta con le frecce', () => _grab(row)),
+            MenuCommand(
+              tr('Move with the arrows', 'Sposta con le frecce'),
+              () => _grab(row),
+            ),
           if (i > 0 || !whole)
-            MenuCommand('Porta in cima', () => _move(row, 0)),
+            MenuCommand(
+              tr('Take to the top', 'Porta in cima'),
+              () => _move(row, 0),
+            ),
           if (i < _total - 1 || !whole)
-            MenuCommand('Porta in fondo', () => _move(row, -1)),
+            MenuCommand(
+              tr('Take to the bottom', 'Porta in fondo'),
+              () => _move(row, -1),
+            ),
           if (_vpns.isNotEmpty && row.on != false)
-            MenuCommand('Passa da…', () => _chooseWay(row)),
+            MenuCommand(
+              tr('Goes through…', 'Passa da…'),
+              () => _chooseWay(row),
+            ),
           if (_atChannels && _full && row.on != false)
-            MenuCommand('Numero…', () => _number(row)),
+            MenuCommand(tr('Number…', 'Numero…'), () => _number(row)),
           if (list != null) ...[
             if (_full) ...[
               if (row.on == true)
-                MenuCommand('Aggiorna adesso', () => _refresh(list)),
-              MenuCommand('Altre impostazioni…', () => _settings(list)),
+                MenuCommand(
+                  tr('Update now', 'Aggiorna adesso'),
+                  () => _refresh(list),
+                ),
+              MenuCommand(
+                tr('Other settings…', 'Altre impostazioni…'),
+                () => _settings(list),
+              ),
             ],
             if (_state?['export'] == true && row.on == true)
               MenuCommand(
-                'Esporta su file…',
+                tr('Export to file…', 'Esporta su file…'),
                 () => showListExport(
                   context,
                   widget.call,
@@ -504,10 +544,10 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   '${list['name']}',
                 ),
               ),
-            MenuCommand('Modifica…', () => _edit(list)),
+            MenuCommand(tr('Edit…', 'Modifica…'), () => _edit(list)),
             if (_state?['history'] == true)
-              MenuCommand('Cronologia…', () => _history(list)),
-            MenuCommand('Togli…', () => _remove(list)),
+              MenuCommand(tr('History…', 'Cronologia…'), () => _history(list)),
+            MenuCommand(tr('Remove…', 'Togli…'), () => _remove(list)),
           ],
         ],
       ),
@@ -613,8 +653,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         ),
         subtitle: _note(row),
         trailing: switch (row.on) {
-          true => Text(_atLists ? 'Accesa' : 'Visibile'),
-          false => Text(_atLists ? 'Spenta' : 'Nascosto'),
+          true => Text(
+            _atLists ? tr('On', 'Accesa') : tr('Visible', 'Visibile'),
+          ),
+          false => Text(
+            _atLists ? tr('Off', 'Spenta') : tr('Hidden', 'Nascosto'),
+          ),
           null => null,
         },
       ),
@@ -623,10 +667,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
 
   static String? _marks(_Json channel) {
     final marks = [
-      if (channel['geo'] == true) 'Bloccato per Paese',
+      if (channel['geo'] == true)
+        tr('Blocked by country', 'Bloccato per Paese'),
       ?Protection.fromCode(channel['drm'] as String?).mark,
-      if (channel['variants'] case final int n) '$n versioni',
-      if (channel['nolcn'] == true) 'Senza numero LCN',
+      if (channel['variants'] case final int n)
+        tr('$n versions', '$n versioni'),
+      if (channel['nolcn'] == true)
+        tr('Without an LCN number', 'Senza numero LCN'),
     ];
     return marks.isEmpty ? null : marks.join(' · ');
   }
@@ -634,7 +681,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   Widget? _note(_Row row) {
     final text = [
       ?row.note,
-      if (row.ruled && _vpns.isNotEmpty) 'Passa da: ${_vpnName(row.vpn)}',
+      if (row.ruled && _vpns.isNotEmpty)
+        tr(
+          'Goes through: ${_vpnName(row.vpn)}',
+          'Passa da: ${_vpnName(row.vpn)}',
+        ),
     ].join(' · ');
     if (text.isEmpty) return null;
     return Text(
@@ -672,8 +723,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               call: _call,
               list: list?['id'] as String?,
               title: list == null
-                  ? 'Cronologia dell\'ordine'
-                  : 'Cronologia di «${list['name']}»',
+                  ? tr('History of the order', 'Cronologia dell\'ordine')
+                  : tr(
+                      'History of “${list['name']}”',
+                      'Cronologia di «${list['name']}»',
+                    ),
             ),
           ),
         )
@@ -686,13 +740,16 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       builder: (_) => _ListDialog(list: list, guide: _state?['guide'] == true),
     );
     if (data == null || !mounted) return;
-    _say('Controllo la lista…');
+    _say(tr('Checking the list…', 'Controllo la lista…'));
     await _change(
       list == null ? 'add' : 'edit',
       {...data, 'id': ?list?['id']},
       done: list == null
-          ? 'Aggiunta: apri la lista per scegliere i gruppi'
-          : 'Salvato',
+          ? tr(
+              'Added: open the list to choose the groups',
+              'Aggiunta: apri la lista per scegliere i gruppi',
+            )
+          : tr('Saved', 'Salvato'),
     );
   }
 
@@ -700,21 +757,30 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Togliere «${list['name']}»?'),
+        title: Text(
+          tr('Remove “${list['name']}”?', 'Togliere «${list['name']}»?'),
+        ),
         content: Text(
           widget.name == null
-              ? 'Sparisce da questo dispositivo, con le scelte fatte su gruppi '
-                    'e canali.'
-              : 'Sparisce da ${widget.name}, non da questa app.',
+              ? tr(
+                  'It disappears from this device, with the choices made about groups '
+                      'and channels.',
+                  'Sparisce da questo dispositivo, con le scelte fatte su gruppi '
+                      'e canali.',
+                )
+              : tr(
+                  'It disappears from ${widget.name}, not from this app.',
+                  'Sparisce da ${widget.name}, non da questa app.',
+                ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Togli'),
+            child: Text(tr('Remove', 'Togli')),
           ),
         ],
       ),
@@ -742,19 +808,26 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       appBar: AppBar(
         title: Text(
           widget.title ??
-              (widget.name == null ? 'Gestisci' : 'Playlist su ${widget.name}'),
+              (widget.name == null
+                  ? tr('Manage', 'Gestisci')
+                  : tr(
+                      'Playlists on ${widget.name}',
+                      'Playlist su ${widget.name}',
+                    )),
         ),
         actions: [
           if (_state?['history'] == true && (_atLists || list != null))
             IconButton(
               key: const ValueKey('device-history'),
-              tooltip: _atLists ? 'Cronologia dell\'ordine' : 'Cronologia',
+              tooltip: _atLists
+                  ? tr('History of the order', 'Cronologia dell\'ordine')
+                  : tr('History', 'Cronologia'),
               icon: const Icon(Icons.history),
               onPressed: () => _history(list),
             ),
           if (_atLists)
             IconButton(
-              tooltip: 'Aggiorna tutte',
+              tooltip: tr('Update all', 'Aggiorna tutte'),
               icon: const Icon(Icons.refresh),
               onPressed: _state == null || _state?['loading'] == true
                   ? null
@@ -763,25 +836,25 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           if (_atList && list != null) ...[
             if (_full) ...[
               IconButton(
-                tooltip: 'Aggiorna adesso',
+                tooltip: tr('Update now', 'Aggiorna adesso'),
                 icon: const Icon(Icons.refresh),
                 onPressed: _state?['loading'] == true
                     ? null
                     : () => _refresh(list),
               ),
               IconButton(
-                tooltip: 'Altre impostazioni',
+                tooltip: tr('Other settings', 'Altre impostazioni'),
                 icon: const Icon(Icons.tune),
                 onPressed: () => _settings(list),
               ),
             ],
             IconButton(
-              tooltip: 'Modifica',
+              tooltip: tr('Edit', 'Modifica'),
               icon: const Icon(Icons.edit_outlined),
               onPressed: () => _edit(list),
             ),
             IconButton(
-              tooltip: 'Togli',
+              tooltip: tr('Remove', 'Togli'),
               icon: const Icon(Icons.delete_outline),
               onPressed: () => _remove(list),
             ),
@@ -799,7 +872,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           ? FloatingActionButton.extended(
               onPressed: _edit,
               icon: const Icon(Icons.add),
-              label: const Text('Aggiungi playlist'),
+              label: Text(tr('Add playlist', 'Aggiungi playlist')),
             )
           : null,
       body: Column(
@@ -824,7 +897,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   ),
                   OutlinedButton(
                     onPressed: _load,
-                    child: const Text('Riprova'),
+                    child: Text(tr('Try again', 'Riprova')),
                   ),
                 ],
               ),
@@ -839,7 +912,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 onChanged: (sort) => _change('sort', {
                   'id': list['id'],
                   'sort': sort,
-                }, done: 'Ordine cambiato'),
+                }, done: tr('Order changed', 'Ordine cambiato')),
               ),
             ),
           if (!_atLists && (q.isNotEmpty || _of > 11))
@@ -847,9 +920,9 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: TextField(
                 controller: _search,
-                decoration: const InputDecoration(
-                  labelText: 'Cerca',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  labelText: tr('Search', 'Cerca'),
+                  prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: _typed,
               ),
@@ -866,14 +939,18 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                       onPressed: () =>
                           _change('show', _where({'q': q, 'shown': true})),
                       child: Text(
-                        q.isEmpty ? 'Mostra tutti' : 'Mostra trovati',
+                        q.isEmpty
+                            ? tr('Show all', 'Mostra tutti')
+                            : tr('Show found', 'Mostra trovati'),
                       ),
                     ),
                     OutlinedButton(
                       onPressed: () =>
                           _change('show', _where({'q': q, 'shown': false})),
                       child: Text(
-                        q.isEmpty ? 'Nascondi tutti' : 'Nascondi trovati',
+                        q.isEmpty
+                            ? tr('Hide all', 'Nascondi tutti')
+                            : tr('Hide found', 'Nascondi trovati'),
                       ),
                     ),
                   ],
@@ -882,9 +959,9 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                       onPressed: () => _change(
                         'place',
                         _where({'reset': true}),
-                        done: 'Ordine originale',
+                        done: tr('Original order', 'Ordine originale'),
                       ),
-                      child: const Text('Ordine originale'),
+                      child: Text(tr('Original order', 'Ordine originale')),
                     ),
                 ],
               ),
@@ -895,10 +972,19 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: Text(
                 _moving != null
-                    ? '↑ ↓ sposta · OK lascia qui · Indietro annulla'
+                    ? tr(
+                        '↑ ↓ move · OK leave here · Back cancel',
+                        '↑ ↓ sposta · OK lascia qui · Indietro annulla',
+                      )
                     : _atChannels
-                    ? 'OK sposta, nascondi, numero e altre scelte · Indietro torna'
-                    : 'OK apre · → sposta e altre scelte · Indietro torna',
+                    ? tr(
+                        'OK move, hide, number and other choices · Back return',
+                        'OK sposta, nascondi, numero e altre scelte · Indietro torna',
+                      )
+                    : tr(
+                        'OK open · → move and other choices · Back return',
+                        'OK apre · → sposta e altre scelte · Indietro torna',
+                      ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ),
@@ -922,13 +1008,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         ListTile(
           autofocus: _rows.isEmpty,
           leading: const Icon(Icons.add),
-          title: const Text('Aggiungi una playlist'),
+          title: Text(tr('Add a playlist', 'Aggiungi una playlist')),
           onTap: _edit,
         ),
       if (tv && _state?['history'] == true && _rows.isNotEmpty)
         ListTile(
           leading: const Icon(Icons.history),
-          title: const Text('Cronologia dell\'ordine'),
+          title: Text(tr('History of the order', 'Cronologia dell\'ordine')),
           onTap: _history,
         ),
       for (final e in widget.entries)
@@ -951,12 +1037,18 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             _loading || _error != null
                 ? ''
                 : _atLists
-                ? 'Nessuna playlist su questo dispositivo.'
+                ? tr(
+                    'No playlists on this device.',
+                    'Nessuna playlist su questo dispositivo.',
+                  )
                 : _list?['enabled'] == false
-                ? 'Accendi la playlist per scegliere gruppi e canali.'
+                ? tr(
+                    'Turn the playlist on to choose groups and channels.',
+                    'Accendi la playlist per scegliere gruppi e canali.',
+                  )
                 : q.isEmpty
-                ? 'Qui non c\'è niente.'
-                : 'Nessun risultato.',
+                ? tr('There is nothing here.', 'Qui non c\'è niente.')
+                : tr('No results.', 'Nessun risultato.'),
             textAlign: TextAlign.center,
           ),
         ),
@@ -975,7 +1067,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               padding: const EdgeInsets.all(16),
               child: OutlinedButton(
                 onPressed: () => _load(more: true),
-                child: Text('Mostra altri (${_rows.length} di $_total)'),
+                child: Text(
+                  tr(
+                    'Show more (${_rows.length} of $_total)',
+                    'Mostra altri (${_rows.length} di $_total)',
+                  ),
+                ),
               ),
             )
           : null,
@@ -995,10 +1092,10 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           ? ReorderableDragStartListener(
               index: i,
               child: Tooltip(
-                message: 'Trascina per spostare',
+                message: tr('Drag to move', 'Trascina per spostare'),
                 child: Icon(
                   Icons.drag_indicator,
-                  semanticLabel: 'Trascina ${row.name}',
+                  semanticLabel: tr('Drag ${row.name}', 'Trascina ${row.name}'),
                 ),
               ),
             )
@@ -1018,16 +1115,19 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             ),
           MenuAnchor(
             builder: (context, menu, _) => IconButton(
-              tooltip: 'Sposta e altre scelte: ${row.name}',
+              tooltip: tr(
+                'Move and other choices: ${row.name}',
+                'Sposta e altre scelte: ${row.name}',
+              ),
               icon: const Icon(Icons.more_vert),
               onPressed: () => menu.isOpen ? menu.close() : menu.open(),
             ),
             menuChildren: [
               for (final (label, to, on) in [
-                ('In cima', 0, i > 0 || !whole),
-                ('Su', i - 1, whole && i > 0),
-                ('Giù', i + 1, whole && i < _rows.length - 1),
-                ('In fondo', -1, i < _total - 1 || !whole),
+                (tr('To the top', 'In cima'), 0, i > 0 || !whole),
+                (tr('Up', 'Su'), i - 1, whole && i > 0),
+                (tr('Down', 'Giù'), i + 1, whole && i < _rows.length - 1),
+                (tr('To the bottom', 'In fondo'), -1, i < _total - 1 || !whole),
               ])
                 if (on)
                   MenuItemButton(
@@ -1037,12 +1137,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               if (_vpns.isNotEmpty && row.on != false)
                 MenuItemButton(
                   onPressed: () => _chooseWay(row),
-                  child: const Text('Passa da…'),
+                  child: Text(tr('Goes through…', 'Passa da…')),
                 ),
               if (_atChannels && _full && row.on != false)
                 MenuItemButton(
                   onPressed: () => _number(row),
-                  child: const Text('Numero…'),
+                  child: Text(tr('Number…', 'Numero…')),
                 ),
             ],
           ),
@@ -1125,7 +1225,11 @@ class _SortFieldState extends State<_SortField> {
     final note = _peeked != null
         ? none[_peeked]
         : country != null && country.items.length < 2
-        ? country.note ?? 'Per questo paese ci sono solo i numeri nazionali.'
+        ? country.note ??
+              tr(
+                'For this country there are only the national numbers.',
+                'Per questo paese ci sono solo i numeri nazionali.',
+              )
         : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1135,23 +1239,30 @@ class _SortFieldState extends State<_SortField> {
           key: ValueKey('country $first'),
           initialValue: first,
           isExpanded: true,
-          decoration: const InputDecoration(
-            labelText: 'Ordine e numeri dei canali',
+          decoration: InputDecoration(
+            labelText: tr(
+              'Order and numbers of the channels',
+              'Ordine e numeri dei canali',
+            ),
           ),
           items: [
-            const DropdownMenuItem(
+            DropdownMenuItem(
               value: 'list',
-              child: Text('Come nella lista'),
+              child: Text(tr('As in the list', 'Come nella lista')),
             ),
             for (final (i, c) in countries.indexed)
               DropdownMenuItem(
                 value: 'c:$i',
-                child: Text('Numeri LCN: ${c.name}'),
+                child: Text(
+                  tr('LCN numbers: ${c.name}', 'Numeri LCN: ${c.name}'),
+                ),
               ),
             for (final name in none.keys)
               DropdownMenuItem(
                 value: 'n:$name',
-                child: Text('$name (senza numerazione)'),
+                child: Text(
+                  tr('$name (no numbering)', '$name (senza numerazione)'),
+                ),
               ),
           ],
           onChanged: (v) {
@@ -1174,12 +1285,14 @@ class _SortFieldState extends State<_SortField> {
             key: ValueKey('region ${widget.value}'),
             initialValue: widget.value,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Nazionale o regione'),
+            decoration: InputDecoration(
+              labelText: tr('National or region', 'Nazionale o regione'),
+            ),
             items: [
               for (final (i, o) in country.items.indexed)
                 DropdownMenuItem(
                   value: o.sort,
-                  child: Text(i == 0 ? 'Nazionale' : o.name),
+                  child: Text(i == 0 ? tr('National', 'Nazionale') : o.name),
                 ),
             ],
             onChanged: (v) {
@@ -1280,7 +1393,11 @@ class _ListDialogState extends State<_ListDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(_new ? 'Aggiungi una playlist' : 'Modifica la playlist'),
+    title: Text(
+      _new
+          ? tr('Add a playlist', 'Aggiungi una playlist')
+          : tr('Edit the playlist', 'Modifica la playlist'),
+    ),
     scrollable: true,
     content: SizedBox(
       width: 440,
@@ -1298,28 +1415,43 @@ class _ListDialogState extends State<_ListDialog> {
               onSelectionChanged: (s) => setState(() => _type = s.first),
             )
           else if (_type != 'other')
-            const Text(
-              'Indirizzi e password salvati non si possono rileggere: lascia '
-              'vuoto ciò che non cambia.',
+            Text(
+              tr(
+                'Saved addresses and passwords cannot be read back: leave empty '
+                    'what does not change.',
+                'Indirizzi e password salvati non si possono rileggere: lascia '
+                    'vuoto ciò che non cambia.',
+              ),
             ),
           if (_type == 'm3u')
             _field(
               'url',
-              'Link della playlist',
+              tr('Playlist link', 'Link della playlist'),
               hint: 'https://…',
               onChanged: _pasted,
             ),
           if (_type == 'xtream') ...[
             _field('server', 'Server', hint: 'tv.esempio.it:8080'),
-            _field('username', 'Utente'),
+            _field('username', tr('User', 'Utente')),
             _field('password', 'Password', secret: true),
           ],
-          _field('name', _new ? 'Nome (facoltativo)' : 'Nome'),
+          _field(
+            'name',
+            _new
+                ? tr('Name (optional)', 'Nome (facoltativo)')
+                : tr('Name', 'Nome'),
+          ),
           if (widget.guide && _type != 'other')
             _field(
               'guide',
-              'Link della guida XMLTV (facoltativo)',
-              hint: 'Di solito lo dice la lista',
+              tr(
+                'Link of the XMLTV guide (optional)',
+                'Link della guida XMLTV (facoltativo)',
+              ),
+              hint: tr(
+                'The list usually says it',
+                'Di solito lo dice la lista',
+              ),
             ),
         ],
       ),
@@ -1327,9 +1459,12 @@ class _ListDialogState extends State<_ListDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
-      FilledButton(onPressed: _done, child: Text(_new ? 'Aggiungi' : 'Salva')),
+      FilledButton(
+        onPressed: _done,
+        child: Text(_new ? tr('Add', 'Aggiungi') : tr('Save', 'Salva')),
+      ),
     ],
   );
 }

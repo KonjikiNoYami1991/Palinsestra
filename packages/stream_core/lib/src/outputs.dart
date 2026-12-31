@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 /// A channel of the library with the identifier used in the addresses.
 final class ServedChannel {
@@ -62,12 +63,19 @@ final class ServedChannel {
     return all.every((v) => v.drm != null) ? notRecordedDrm : notRecordedLink;
   }
 
-  static const notRecordedDrm =
-      'Canale protetto (DRM): si può solo guardare, non registrare';
-  static const notRecordedOfficial =
-      'È su YouTube o Twitch: si guarda col lettore ufficiale, non si registra';
-  static const notRecordedLink =
-      'Il collegamento di questo canale non si può aprire da qui';
+  static String get notRecordedDrm => tr(
+    'Protected channel (DRM): it can only be watched, not recorded',
+    'Canale protetto (DRM): si può solo guardare, non registrare',
+  );
+  static String get notRecordedOfficial => tr(
+    'It is on YouTube or Twitch: it plays in the official player and '
+        'is not recorded',
+    'È su YouTube o Twitch: si guarda col lettore ufficiale, non si registra',
+  );
+  static String get notRecordedLink => tr(
+    'The link of this channel cannot be opened from here',
+    'Il collegamento di questo canale non si può aprire da qui',
+  );
 
   /// On YouTube or Twitch: it is neither relayed nor recorded, the viewer opens
   /// it with the official player.

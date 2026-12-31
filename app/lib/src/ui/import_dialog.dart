@@ -4,6 +4,7 @@
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'touch_scope.dart';
@@ -22,11 +23,20 @@ Future<bool> showImportChoice(
   final current = await library.sourceFilter(sourceId);
   if (!context.mounted) return false;
   if (preview == null) {
-    final error = library.errors[sourceId] ?? 'playlist non disponibile';
+    final error =
+        library.errors[sourceId] ??
+        tr('playlist not available', 'playlist non disponibile');
     if (isNew) await library.removeSource(sourceId);
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('Impossibile leggere la playlist: $error')),
+        SnackBar(
+          content: Text(
+            tr(
+              'The playlist cannot be read: $error',
+              'Impossibile leggere la playlist: $error',
+            ),
+          ),
+        ),
       );
     }
     return false;
@@ -225,7 +235,11 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     final theme = Theme.of(context);
     final rows = _rows;
     return AlertDialog(
-      title: Text(widget.isNew ? 'Cosa importare' : 'Gruppi e canali'),
+      title: Text(
+        widget.isNew
+            ? tr('What to import', 'Cosa importare')
+            : tr('Groups and channels', 'Gruppi e canali'),
+      ),
       content: SizedBox(
         width: 720,
         height: 620,
@@ -246,10 +260,15 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
                     slivers: [
                       if (!fixed) SliverToBoxAdapter(child: header),
                       if (rows.isEmpty)
-                        const SliverToBoxAdapter(
+                        SliverToBoxAdapter(
                           child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text('Niente con queste parole.'),
+                            padding: const EdgeInsets.all(24),
+                            child: Text(
+                              tr(
+                                'Nothing with these words.',
+                                'Niente con queste parole.',
+                              ),
+                            ),
                           ),
                         )
                       else
@@ -274,11 +293,17 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(widget.isNew ? 'Non importare' : 'Annulla'),
+          child: Text(
+            widget.isNew
+                ? tr('Do not import', 'Non importare')
+                : tr('Cancel', 'Annulla'),
+          ),
         ),
         FilledButton(
           onPressed: _busy ? null : _confirm,
-          child: Text('Importa ${_sel.selectedCount}'),
+          child: Text(
+            tr('Import ${_sel.selectedCount}', 'Importa ${_sel.selectedCount}'),
+          ),
         ),
       ],
     );
@@ -288,11 +313,19 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     spacing: 8,
     crossAxisAlignment: WrapCrossAlignment.center,
     children: [
-      const Text('Gruppi nuovi negli aggiornamenti:'),
+      Text(
+        tr('New groups in the updates:', 'Gruppi nuovi negli aggiornamenti:'),
+      ),
       SegmentedButton<NewGroupPolicy>(
-        segments: const [
-          ButtonSegment(value: NewGroupPolicy.include, label: Text('Importa')),
-          ButtonSegment(value: NewGroupPolicy.exclude, label: Text('Ignora')),
+        segments: [
+          ButtonSegment(
+            value: NewGroupPolicy.include,
+            label: Text(tr('Import', 'Importa')),
+          ),
+          ButtonSegment(
+            value: NewGroupPolicy.exclude,
+            label: Text(tr('Ignore', 'Ignora')),
+          ),
         ],
         selected: {_newGroups},
         onSelectionChanged: (s) => setState(() => _newGroups = s.first),
@@ -319,8 +352,12 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '$_fresh nuove · $_present già presenti · $_similar simili '
-          '(stesso nome, da verificare)',
+          tr(
+            '$_fresh new · $_present already present · $_similar similar (same '
+                'name, to be checked)',
+            '$_fresh nuove · $_present già presenti · $_similar simili '
+                '(stesso nome, da verificare)',
+          ),
           style: theme.textTheme.bodyMedium,
         ),
         if (_present > 0)
@@ -330,9 +367,17 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             controlAffinity: ListTileControlAffinity.leading,
             value: skipping,
             onChanged: (v) => _skipPresent(v ?? false),
-            title: const Text('Salta i canali già presenti'),
-            subtitle: const Text(
-              'Stesso indirizzo o stesso tvg-id di un canale che hai già',
+            title: Text(
+              tr(
+                'Skip the channels already present',
+                'Salta i canali già presenti',
+              ),
+            ),
+            subtitle: Text(
+              tr(
+                'Same address or same tvg-id as a channel you already have',
+                'Stesso indirizzo o stesso tvg-id di un canale che hai già',
+              ),
             ),
           ),
         const SizedBox(height: 8),
@@ -341,12 +386,15 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
           controller: _query,
           decoration: InputDecoration(
             hintText: _findChannels
-                ? 'Cerca tra i canali'
-                : 'Cerca tra i gruppi (es. italia sport)',
+                ? tr('Search among the channels', 'Cerca tra i canali')
+                : tr(
+                    'Search among the groups (e.g. italy sport)',
+                    'Cerca tra i gruppi (es. italia sport)',
+                  ),
             prefixIcon: const Icon(Icons.search),
             suffixIcon: _searching
                 ? IconButton(
-                    tooltip: 'Svuota la ricerca',
+                    tooltip: tr('Clear the search', 'Svuota la ricerca'),
                     onPressed: () => _relist(_query.clear),
                     icon: const Icon(Icons.close),
                   )
@@ -363,9 +411,12 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Gruppi')),
-                ButtonSegment(value: true, label: Text('Canali')),
+              segments: [
+                ButtonSegment(
+                  value: false,
+                  label: Text(tr('Groups', 'Gruppi')),
+                ),
+                const ButtonSegment(value: true, label: Text('Canali')),
               ],
               selected: {_findChannels},
               onSelectionChanged: (s) => _relist(() => _findChannels = s.first),
@@ -374,30 +425,42 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
               FilledButton.tonal(
                 key: const Key('import-only'),
                 onPressed: n == 0 ? null : () => _only(rows),
-                child: Text('Solo questi $n'),
+                child: Text(tr('Only these $n', 'Solo questi $n')),
               ),
             OutlinedButton(
               key: const Key('import-all'),
               onPressed: n == 0 ? null : () => _applyListed(PickAction.include),
-              child: Text(_searching ? 'Aggiungi questi' : 'Tutti'),
+              child: Text(
+                _searching
+                    ? tr('Add these', 'Aggiungi questi')
+                    : tr('All', 'Tutti'),
+              ),
             ),
             OutlinedButton(
               key: const Key('import-none'),
               onPressed: n == 0 ? null : () => _applyListed(PickAction.exclude),
-              child: Text(_searching ? 'Togli questi' : 'Nessuno'),
+              child: Text(
+                _searching
+                    ? tr('Remove these', 'Togli questi')
+                    : tr('None', 'Nessuno'),
+              ),
             ),
             OutlinedButton(
               key: const Key('import-invert'),
               onPressed: n == 0 ? null : () => _applyListed(PickAction.invert),
-              child: const Text('Inverti'),
+              child: Text(tr('Invert', 'Inverti')),
             ),
           ],
         ),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Text(
-            'Per un intervallo: spunta il primo, poi Maiusc+clic sull\'ultimo '
-            '(o il menù a destra).',
+            tr(
+              'For a range: tick the first, then Shift+click on the last (or '
+                  'the menu on the right).',
+              'Per un intervallo: spunta il primo, poi Maiusc+clic sull\'ultimo '
+                  '(o il menù a destra).',
+            ),
             style: theme.textTheme.bodySmall,
           ),
         ),
@@ -407,14 +470,16 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   }
 
   Widget _rowMenu(_Row r, String name) => PopupMenuButton<VoidCallback>(
-    tooltip: 'Scelte rapide per $name',
+    tooltip: tr('Quick choices for $name', 'Scelte rapide per $name'),
     icon: const Icon(Icons.more_vert, size: 18),
     onSelected: (f) => f(),
     itemBuilder: (_) => [
       PopupMenuItem(
         value: () => _only([r]),
         child: Text(
-          r.item == null ? 'Solo questo gruppo' : 'Solo questo canale',
+          r.item == null
+              ? tr('Only this group', 'Solo questo gruppo')
+              : tr('Only this channel', 'Solo questo canale'),
         ),
       ),
       PopupMenuItem(
@@ -422,8 +487,14 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
         value: () => _applyRange(r),
         child: Text(
           _anchorOn
-              ? 'Aggiungi dall\'ultimo spuntato fino a qui'
-              : 'Togli dall\'ultimo tolto fino a qui',
+              ? tr(
+                  'Add from the last ticked up to here',
+                  'Aggiungi dall\'ultimo spuntato fino a qui',
+                )
+              : tr(
+                  'Remove from the last removed up to here',
+                  'Togli dall\'ultimo tolto fino a qui',
+                ),
         ),
       ),
       if (r.item == null && r.group.groups.isNotEmpty)
@@ -438,7 +509,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             }
             _expanded.addAll(r.group.allGroups.map((g) => g.pathKey));
           }),
-          child: const Text('Apri tutto il ramo'),
+          child: Text(tr('Open the whole branch', 'Apri tutto il ramo')),
         ),
     ],
   );
@@ -453,7 +524,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
         children: [
           if (!_searching)
             IconButton(
-              tooltip: open ? 'Chiudi' : 'Apri',
+              tooltip: open ? tr('Close', 'Chiudi') : tr('Open', 'Apri'),
               icon: Icon(open ? Icons.expand_more : Icons.chevron_right),
               onPressed: () => _relist(
                 () => open
@@ -473,7 +544,9 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             child: Text(r.path, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
           Text(
-            on == total || on == 0 ? '$total' : '$on di $total',
+            on == total || on == 0
+                ? '$total'
+                : tr('$on of $total', '$on di $total'),
             style: Theme.of(context).textTheme.bodySmall,
           ),
           _rowMenu(r, g.name),
@@ -487,9 +560,15 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     final (label, color) = switch (it.status) {
       // In the results one needs to know where the channel comes from.
       ImportStatus.fresh => (r.path.isEmpty ? null : r.path, null),
-      ImportStatus.present => ('già presente', theme.colorScheme.tertiary),
+      ImportStatus.present => (
+        tr('already present', 'già presente'),
+        theme.colorScheme.tertiary,
+      ),
       ImportStatus.similar => (
-        'simile a ${it.match?.name ?? '?'}',
+        tr(
+          'similar to ${it.match?.name ?? '?'}',
+          'simile a ${it.match?.name ?? '?'}',
+        ),
         theme.colorScheme.secondary,
       ),
     };

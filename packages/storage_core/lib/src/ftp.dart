@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'network.dart';
 
+import 'package:storage_core/language.dart';
+
 /// Error of an FTP server, never with the address or the credentials.
 final class FtpException implements IOException {
   const FtpException(this.message);
@@ -42,11 +44,13 @@ Future<FtpFile> ftpGet(
   final (user, password) = _login(headers);
   final path = Uri.decodeComponent(url.path).replaceFirst('/', '');
   if (path.isEmpty || path.endsWith('/')) {
-    throw const FtpException('manca il nome del file');
+    throw FtpException(
+      tr('the file name is missing', 'manca il nome del file'),
+    );
   }
   for (final s in [user, password, path]) {
     if (s.contains(RegExp(r'[\x00-\x1f]'))) {
-      throw const FtpException('caratteri non ammessi');
+      throw FtpException(tr('characters not allowed', 'caratteri non ammessi'));
     }
   }
   final c = _Control(
@@ -71,10 +75,15 @@ Future<FtpFile> ftpGet(
     if (asked.code == 331) {
       final entered = await c.send('PASS $password');
       if (entered.code != 230 && entered.code != 202) {
-        throw const FtpException('utente o password non accettati');
+        throw FtpException(
+          tr(
+            'user or password not accepted',
+            'utente o password non accettati',
+          ),
+        );
       }
     } else if (asked.code != 230) {
-      throw const FtpException('utente non accettato');
+      throw FtpException(tr('user not accepted', 'utente non accettato'));
     }
     await c.expect('TYPE I', {200});
     final date = await c.send('MDTM $path'), size = await c.send('SIZE $path');
@@ -91,8 +100,11 @@ Future<FtpFile> ftpGet(
       if (started.code != 125 && started.code != 150) {
         throw FtpException(
           started.code == 550
-              ? 'file non trovato'
-              : 'il server rifiuta il file (${started.code})',
+              ? tr('file not found', 'file non trovato')
+              : tr(
+                  'the server refuses the file (${started.code})',
+                  'il server rifiuta il file (${started.code})',
+                ),
         );
       }
       return (
@@ -175,7 +187,12 @@ final class _Control {
   Future<_Reply> send(String? command) async {
     if (command != null) _socket.add(utf8.encode('$command\r\n'));
     if (!await _next.moveNext().timeout(_timeout)) {
-      throw const FtpException('il server ha chiuso il collegamento');
+      throw FtpException(
+        tr(
+          'the server closed the connection',
+          'il server ha chiuso il collegamento',
+        ),
+      );
     }
     return _next.current;
   }
@@ -185,8 +202,14 @@ final class _Control {
     if (codes.contains(r.code)) return r;
     throw FtpException(
       command == 'AUTH TLS'
-          ? 'il server non offre il collegamento cifrato'
-          : 'risposta inattesa del server (${r.code})',
+          ? tr(
+              'the server does not offer the encrypted connection',
+              'il server non offre il collegamento cifrato',
+            )
+          : tr(
+              'unexpected answer from the server (${r.code})',
+              'risposta inattesa del server (${r.code})',
+            ),
     );
   }
 
@@ -215,7 +238,9 @@ final class _Control {
       if (m != null) port = int.parse(m[1]!) * 256 + int.parse(m[2]!);
     }
     if (port == null || port < 1 || port > 65535) {
-      throw const FtpException('risposta inattesa del server');
+      throw FtpException(
+        tr('unexpected answer from the server', 'risposta inattesa del server'),
+      );
     }
     // Through the tunnel only the other end knows the real address.
     return NetworkOptions.tunnel?.covers(_host) ?? false
@@ -235,7 +260,9 @@ final class _Control {
       // The server confirms only if it has sent everything.
       final end = await send(null);
       if (end.code != 226 && end.code != 250 || size != null && got < size) {
-        throw const FtpException('file arrivato a metà');
+        throw FtpException(
+          tr('file only half received', 'file arrivato a metà'),
+        );
       }
       await close();
     } finally {

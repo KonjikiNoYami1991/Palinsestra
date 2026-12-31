@@ -21,6 +21,7 @@ import 'package:library_core/library_core.dart'
         WltvSidecar,
         WltvSidecarConfig;
 import 'package:storage_core/storage_core.dart' show DataDir;
+import 'package:storage_core/language.dart';
 
 import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
@@ -80,14 +81,19 @@ Future<void> main(List<String> args) async {
         if (playlist != null) toOpen.value = playlist;
       };
     } on IOException catch (e) {
-      debugPrint('Controllo delle copie aperte non riuscito: $e');
+      debugPrint(
+        tr(
+          'Checking for open copies failed: $e',
+          'Controllo delle copie aperte non riuscito: $e',
+        ),
+      );
     }
   }
   // A restore chosen last time must happen while the databases are closed.
   try {
     AppBackup.applyPending(data);
   } on Object catch (e) {
-    debugPrint('Ripristino non riuscito: $e');
+    debugPrint(tr('Restore failed: $e', 'Ripristino non riuscito: $e'));
   }
   // Databases and schedulers in their own isolate; the keychain stays here.
   final secrets = SystemSecretStore();
@@ -225,7 +231,9 @@ Future<void> main(List<String> args) async {
       resolver: wltv,
     );
   } on Object catch (e) {
-    debugPrint('Registrazioni non disponibili: $e');
+    debugPrint(
+      tr('Recordings not available: $e', 'Registrazioni non disponibili: $e'),
+    );
   }
   final windows = AppFolders.mobile
       ? null
@@ -293,7 +301,10 @@ Future<void> main(List<String> args) async {
               restore: (folder) async => AppBackup.stage(folder, data),
               quit: quit,
               checkWorldLive: () async => worldLive == null
-                  ? 'Il componente WorldLiveTV non è nella cartella dell\'app'
+                  ? tr(
+                      'The WorldLiveTV component is not in the app folder',
+                      'Il componente WorldLiveTV non è nella cartella dell\'app',
+                    )
                   : await worldLive.check(),
               vpn: vpn,
               updater: updater,
@@ -400,7 +411,12 @@ Future<void> _detached(String address) async {
   try {
     link = await DetachedLink.connect(address);
   } on Object catch (e) {
-    debugPrint('Finestra principale non raggiungibile: $e');
+    debugPrint(
+      tr(
+        'Main window not reachable: $e',
+        'Finestra principale non raggiungibile: $e',
+      ),
+    );
     exit(1);
   }
   final clear = EngineSlot(MediaKitEngine());

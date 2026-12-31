@@ -61,7 +61,8 @@ class DuplicateSet {
   }
 
   @override
-  String toString() => 'DuplicateSet(${reason.name}, ${members.length} voci)';
+  String toString() =>
+      'DuplicateSet(${reason.name}, ${members.length} entries)';
 }
 
 /// Finds the library's duplicates, from the most to the least certain.

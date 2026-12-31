@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Channel logos kept on disk: downloaded once, they stay even without network.
 ///
@@ -67,7 +68,7 @@ final class LogoCache {
     final failed = _failed[url];
     if (failed != null && DateTime.now().difference(failed) < retryAfter) {
       if (saved) return file.readAsBytes();
-      throw const HttpException('Logo non disponibile');
+      throw HttpException(tr('Logo not available', 'Logo non disponibile'));
     }
     try {
       final bytes = await _download(Uri.parse(url));
@@ -115,9 +116,11 @@ final class LogoCache {
     final out = BytesBuilder(copy: false);
     await for (final chunk in response) {
       out.add(chunk);
-      if (out.length > maxLogo) throw const HttpException('Logo troppo grande');
+      if (out.length > maxLogo) {
+        throw HttpException(tr('Logo too large', 'Logo troppo grande'));
+      }
     }
-    if (out.isEmpty) throw const HttpException('Logo vuoto');
+    if (out.isEmpty) throw HttpException(tr('Empty logo', 'Logo vuoto'));
     return out.takeBytes();
   }
 
@@ -158,7 +161,9 @@ final class LogoCache {
         }
       }
     } on FileSystemException catch (e) {
-      debugPrint('Pulizia dei loghi non riuscita: $e');
+      debugPrint(
+        tr('Logo cleanup failed: $e', 'Pulizia dei loghi non riuscita: $e'),
+      );
     }
   }
 

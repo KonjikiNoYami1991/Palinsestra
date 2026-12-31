@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:storage_core/language.dart';
+
 /// A regular expression written by the user, matched in linear time.
 ///
 /// `RegExp` backtracks: a pattern such as `(a+)+$` can keep a whole isolate
@@ -18,8 +20,11 @@ final class SafePattern {
   /// Throws [FormatException] with a message for the user.
   factory SafePattern.parse(String source, {bool caseSensitive = false}) {
     if (source.length > maxLength) {
-      throw const FormatException(
-        'Espressione troppo lunga (al massimo $maxLength caratteri)',
+      throw FormatException(
+        tr(
+          'Expression too long (at most $maxLength characters)',
+          'Espressione troppo lunga (al massimo $maxLength caratteri)',
+        ),
       );
     }
     final p = _Parser(source, fold: !caseSensitive);
@@ -158,7 +163,12 @@ final class _Parser {
 
   int _new(_Node n) {
     if (nodes.length >= SafePattern._maxNodes) {
-      _fail('Espressione troppo complessa: accorcia le ripetizioni');
+      _fail(
+        tr(
+          'Expression too complex: shorten the repetitions',
+          'Espressione troppo complessa: accorcia le ripetizioni',
+        ),
+      );
     }
     nodes.add(n);
     return nodes.length - 1;
@@ -173,7 +183,9 @@ final class _Parser {
 
   int parse() {
     final f = _alternation();
-    if (_i < src.length) _fail('Parentesi chiusa di troppo');
+    if (_i < src.length) {
+      _fail(tr('One closing bracket too many', 'Parentesi chiusa di troppo'));
+    }
     _patch(f.outs, _new(_Node(_Kind.match)));
     return f.start;
   }
@@ -232,7 +244,12 @@ final class _Parser {
         min = int.parse(m[1]!);
         max = m[2] == null ? min : (m[3]!.isEmpty ? -1 : int.parse(m[3]!));
         if (max >= 0 && max < min) {
-          _fail('Ripetizione {$min,$max} al contrario');
+          _fail(
+            tr(
+              'Repetition {$min,$max} the wrong way round',
+              'Ripetizione {$min,$max} al contrario',
+            ),
+          );
         }
         _i = m.end;
       default:
@@ -243,7 +260,7 @@ final class _Parser {
     if (_i < src.length &&
         ('*+'.contains(src[_i]) ||
             RegExp(r'\{\d').matchAsPrefix(src, _i) != null)) {
-      _fail('Due ripetizioni di fila');
+      _fail(tr('Two repetitions in a row', 'Due ripetizioni di fila'));
     }
     // Copies of the same piece are built by parsing it again.
     final text = src.substring(from, atomEnd);
@@ -316,17 +333,23 @@ final class _Parser {
             _i += 2;
           } else {
             _fail(
-              'Le forme (?=…), (?!…), (?<…) non sono supportate: '
-              'per escludere qualcosa usa «Non deve contenere»',
+              tr(
+                'The forms (?=…), (?!…), (?<…) are not supported: to leave something '
+                    'out use “Must not contain”',
+                'Le forme (?=…), (?!…), (?<…) non sono supportate: '
+                    'per escludere qualcosa usa «Non deve contenere»',
+              ),
             );
           }
         }
         final f = _alternation();
-        if (_i >= src.length || src[_i] != ')') _fail('Manca una parentesi )');
+        if (_i >= src.length || src[_i] != ')') {
+          _fail(tr('A bracket ) is missing', 'Manca una parentesi )'));
+        }
         _i++;
         return f;
       case ')':
-        _fail('Parentesi chiusa di troppo');
+        _fail(tr('One closing bracket too many', 'Parentesi chiusa di troppo'));
       case '[':
         return _single(_class());
       case '.':
@@ -338,13 +361,20 @@ final class _Parser {
       case r'$':
         return _single(_Node(_Kind.lineEnd));
       case '*' || '+' || '?':
-        _fail('«$c» senza niente da ripetere');
+        _fail(
+          tr('“$c” with nothing to repeat', '«$c» senza niente da ripetere'),
+        );
       case r'\':
-        if (_i >= src.length) _fail(r'«\» alla fine');
+        if (_i >= src.length) _fail(tr('“\\” at the end', r'«\» alla fine'));
         final e = src[_i++];
         if (e == 'b') return _single(_Node(_Kind.wordEdge));
         if (RegExp('[1-9]').hasMatch(e)) {
-          _fail(r'I riferimenti \1, \2… non sono supportati');
+          _fail(
+            tr(
+              'The references \\1, \\2… are not supported',
+              r'I riferimenti \1, \2… non sono supportati',
+            ),
+          );
         }
         final (ranges, negated) = _escape(e);
         return _single(_Node(_Kind.set, ranges: ranges, negated: negated));
@@ -364,7 +394,7 @@ final class _Parser {
     'n' => (const [0x0a, 0x0a], false),
     't' => (const [0x09, 0x09], false),
     _ when RegExp('[a-zA-Z0-9]').hasMatch(e) => _fail(
-      '«\\$e» non è supportato',
+      tr('“\\$e” is not supported', '«\\$e» non è supportato'),
     ),
     _ => ([_unit(e), _unit(e)], false),
   };
@@ -380,14 +410,23 @@ final class _Parser {
     final ranges = <int>[];
     var first = true;
     while (true) {
-      if (_i >= src.length) _fail('Manca una parentesi ]');
+      if (_i >= src.length) {
+        _fail(tr('A bracket ] is missing', 'Manca una parentesi ]'));
+      }
       var c = src[_i++];
       if (c == ']' && !first) break;
       first = false;
       if (c == r'\') {
-        if (_i >= src.length) _fail(r'«\» alla fine');
+        if (_i >= src.length) _fail(tr('“\\” at the end', r'«\» alla fine'));
         final (r, neg) = _escape(src[_i++]);
-        if (neg) _fail(r'\D, \W e \S non si possono usare tra [ ]');
+        if (neg) {
+          _fail(
+            tr(
+              '\\D, \\W and \\S cannot be used between [ ]',
+              r'\D, \W e \S non si possono usare tra [ ]',
+            ),
+          );
+        }
         if (r.length != 2 || r[0] != r[1]) {
           ranges.addAll(r);
           continue;
@@ -400,7 +439,14 @@ final class _Parser {
         var h = src[_i++];
         if (h == r'\' && _i < src.length) h = src[_i++];
         final hi = _unit(h);
-        if (hi < lo) _fail('Intervallo $c-$h al contrario');
+        if (hi < lo) {
+          _fail(
+            tr(
+              'Range $c-$h the wrong way round',
+              'Intervallo $c-$h al contrario',
+            ),
+          );
+        }
         ranges
           ..add(lo)
           ..add(hi);

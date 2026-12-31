@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'backend.dart';
 import 'device_service.dart';
@@ -89,8 +90,10 @@ class ListSyncService {
   void notifyListeners() {}
 
   /// What to say about an unexpected error.
-  String problemOf(Object error) =>
-      'Playlist non sincronizzate: riprovo tra poco';
+  String problemOf(Object error) => tr(
+    'Playlists not synchronised: trying again shortly',
+    'Playlist non sincronizzate: riprovo tra poco',
+  );
 
   final DeviceService manager;
   final ListRecords records;
@@ -238,8 +241,11 @@ class ListSyncService {
             if (l is Map<String, Object?> && l['id'] is String) l,
         ],
       ),
-      _ => throw const DeviceException(
-        'Aggiorna Palinsestra su quel dispositivo per tenere uguali le playlist',
+      _ => throw DeviceException(
+        tr(
+          'Update Palinsestra on that device to keep the playlists the same',
+          'Aggiorna Palinsestra su quel dispositivo per tenere uguali le playlist',
+        ),
       ),
     };
   }
@@ -307,7 +313,12 @@ class ListSyncService {
         );
       await _save();
     } on Object catch (e) {
-      log?.call('Sincronia delle playlist: ${e.runtimeType}');
+      log?.call(
+        tr(
+          'Playlist synchronisation: ${e.runtimeType}',
+          'Sincronia delle playlist: ${e.runtimeType}',
+        ),
+      );
       link
         ..error = problemOf(e)
         ..away = false
@@ -439,7 +450,12 @@ class ListSyncService {
       );
       await tmp.rename(f.path);
     } on FileSystemException catch (e) {
-      log?.call('Sincronia delle playlist non salvata: $e');
+      log?.call(
+        tr(
+          'Playlist synchronisation not saved: $e',
+          'Sincronia delle playlist non salvata: $e',
+        ),
+      );
     }
   }
 

@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../device_manager.dart';
 
@@ -109,8 +110,8 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
     ).difference(DateTime.utc(t.year, t.month, t.day)).inDays;
     final time = '${_two(t.hour)}:${_two(t.minute)}';
     return switch (days) {
-      0 => 'Oggi, $time',
-      1 => 'Ieri, $time',
+      0 => tr('Today, $time', 'Oggi, $time'),
+      1 => tr('Yesterday, $time', 'Ieri, $time'),
       _ => '${t.day}/${t.month}/${t.year}, $time',
     };
   }
@@ -140,14 +141,19 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
               (
                 'diff',
                 Icons.difference_outlined,
-                'Che cosa è cambiato da allora',
+                tr(
+                  'What has changed since then',
+                  'Che cosa è cambiato da allora',
+                ),
               ),
-              ('restore', Icons.restore, 'Ripristina'),
+              ('restore', Icons.restore, tr('Restore', 'Ripristina')),
             ],
             (
               'name',
               Icons.bookmark_outline,
-              v['name'] == null ? 'Dai un nome' : 'Cambia nome',
+              v['name'] == null
+                  ? tr('Give a name', 'Dai un nome')
+                  : tr('Change name', 'Cambia nome'),
             ),
           ])
             ListTile(
@@ -188,16 +194,29 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
     final restore = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Dalla versione di ${_when(v).toLowerCase()} ad adesso'),
+        title: Text(
+          tr(
+            'From the version of ${_when(v).toLowerCase()} to now',
+            'Dalla versione di ${_when(v).toLowerCase()} ad adesso',
+          ),
+        ),
         content: SizedBox(
           width: 480,
           child: items.isEmpty
-              ? const Text('È uguale a quella di adesso.')
+              ? Text(
+                  tr(
+                    'It is the same as the current one.',
+                    'È uguale a quella di adesso.',
+                  ),
+                )
               : ListView(
                   shrinkWrap: true,
                   children: [
                     for (final c in items) _changeRow(c),
-                    if (more > 0) ListTile(title: Text('e altre $more')),
+                    if (more > 0)
+                      ListTile(
+                        title: Text(tr('and $more more', 'e altre $more')),
+                      ),
                   ],
                 ),
         ),
@@ -205,12 +224,12 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
           TextButton(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Chiudi'),
+            child: Text(tr('Close', 'Chiudi')),
           ),
           if (items.isNotEmpty)
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Ripristina…'),
+              child: Text(tr('Restore…', 'Ripristina…')),
             ),
         ],
       ),
@@ -220,10 +239,10 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
 
   static Widget _changeRow(_Json c) {
     final (icon, what) = switch (c['kind']) {
-      'added' => (Icons.add_circle_outline, 'Aggiunto'),
-      'removed' => (Icons.remove_circle_outline, 'Tolto'),
-      'moved' => (Icons.swap_vert, 'Spostato'),
-      _ => (Icons.edit_outlined, 'Cambiato'),
+      'added' => (Icons.add_circle_outline, tr('Added', 'Aggiunto')),
+      'removed' => (Icons.remove_circle_outline, tr('Removed', 'Tolto')),
+      'moved' => (Icons.swap_vert, tr('Moved', 'Spostato')),
+      _ => (Icons.edit_outlined, tr('Changed', 'Cambiato')),
     };
     final detail = c['detail'];
     // With the remote control's arrows a list only scrolls if its rows take the
@@ -245,26 +264,34 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Ripristinare questa versione?'),
+        title: Text(
+          tr('Restore this version?', 'Ripristinare questa versione?'),
+        ),
         content: Text(
-          '${_title(v)}, ${_when(v).toLowerCase()}.\n'
-          'Si aggiunge una versione: potrai tornare a quella di adesso.',
+          tr(
+            '${_title(v)}, ${_when(v).toLowerCase()}.\nA version is added: '
+                'you can go back to the current one.',
+            '${_title(v)}, ${_when(v).toLowerCase()}.\n'
+                'Si aggiunge una versione: potrai tornare a quella di adesso.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             autofocus: true,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Ripristina'),
+            child: Text(tr('Restore', 'Ripristina')),
           ),
         ],
       ),
     );
     if (sure != true || !mounted) return;
-    await _change('restore', {'version': v['id']}, 'Versione ripristinata');
+    await _change('restore', {
+      'version': v['id'],
+    }, tr('Version restored', 'Versione ripristinata'));
   }
 
   Future<void> _name(_Json v) async {
@@ -272,14 +299,17 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
     final name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Nome della versione'),
+        title: Text(tr('Name of the version', 'Nome della versione')),
         content: TextField(
           controller: field,
           autofocus: true,
           maxLength: 60,
-          decoration: const InputDecoration(
-            labelText: 'Nome',
-            helperText: 'Una versione con un nome non si cancella mai da sola.',
+          decoration: InputDecoration(
+            labelText: tr('Name', 'Nome'),
+            helperText: tr(
+              'A version with a name is never deleted by itself.',
+              'Una versione con un nome non si cancella mai da sola.',
+            ),
             helperMaxLines: 3,
           ),
           onSubmitted: (text) => Navigator.of(context).pop(text),
@@ -287,17 +317,20 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(field.text),
-            child: const Text('Salva'),
+            child: Text(tr('Save', 'Salva')),
           ),
         ],
       ),
     );
     if (name == null || !mounted) return;
-    await _change('keep', {'version': v['id'], 'name': name.trim()}, 'Salvato');
+    await _change('keep', {
+      'version': v['id'],
+      'name': name.trim(),
+    }, tr('Saved', 'Salvato'));
   }
 
   @override
@@ -324,16 +357,19 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
               ),
               trailing: OutlinedButton(
                 onPressed: _load,
-                child: const Text('Riprova'),
+                child: Text(tr('Try again', 'Riprova')),
               ),
             ),
           if (_hasContent)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, label: Text('Impostazioni')),
-                  ButtonSegment(value: true, label: Text('Canali')),
+                segments: [
+                  ButtonSegment(
+                    value: false,
+                    label: Text(tr('Settings', 'Impostazioni')),
+                  ),
+                  const ButtonSegment(value: true, label: Text('Canali')),
                 ],
                 selected: {_content},
                 onSelectionChanged: (v) {
@@ -350,10 +386,16 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
                 versions.isEmpty
-                    ? 'Ancora nessuna modifica: da qui in poi si tiene ogni '
-                          'versione.'
-                    : 'Ripristinare non cancella niente: aggiunge una versione.'
-                          '${widget.list != null && !_withOrder && !_content ? ' L\'ordine di gruppi e canali ha la sua cronologia, nella pagina con tutte le playlist.' : ''}',
+                    ? tr(
+                        'No changes yet: from now on every version is kept.',
+                        'Ancora nessuna modifica: da qui in poi si tiene ogni '
+                            'versione.',
+                      )
+                    : tr(
+                        'Restoring deletes nothing: it adds a version.${widget.list != null && !_withOrder && !_content ? ' The order of groups and channels has its own history, on the page with all the playlists.' : ''}',
+                        'Ripristinare non cancella niente: aggiunge una versione.'
+                            '${widget.list != null && !_withOrder && !_content ? ' L\'ordine di gruppi e canali ha la sua cronologia, nella pagina con tutte le playlist.' : ''}',
+                      ),
               ),
             ),
           for (final (i, v) in (versions ?? const <_Json>[]).indexed)
@@ -364,7 +406,9 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
               leading: Icon(v['name'] == null ? Icons.history : Icons.bookmark),
               title: Text(_title(v)),
               subtitle: Text(_about(v)),
-              trailing: v['current'] == true ? const Text('Attuale') : null,
+              trailing: v['current'] == true
+                  ? Text(tr('Current', 'Attuale'))
+                  : null,
               onTap: () => _open(v),
             ),
         ],

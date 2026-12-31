@@ -4,6 +4,7 @@
 import 'dart:math';
 
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'lcn.dart';
 import 'list_history.dart';
@@ -149,8 +150,11 @@ class RemoteView {
     }
     final preview = await library.importPreview(id);
     if (preview == null) {
-      throw const RemoteRefused(
-        'Questa playlist non si legge: aggiornala o controlla il link',
+      throw RemoteRefused(
+        tr(
+          'This playlist cannot be read: update it or check the link',
+          'Questa playlist non si legge: aggiornala o controlla il link',
+        ),
       );
     }
     _last = (id: id, at: at, preview: preview);
@@ -185,7 +189,9 @@ class RemoteView {
       pathKey.isEmpty
       ? preview.root
       : preview.root.allGroups.where((g) => g.pathKey == pathKey).firstOrNull ??
-            (throw const RemoteRefused('Questo gruppo non c\'è più'));
+            (throw RemoteRefused(
+              tr('This group is no longer there', 'Questo gruppo non c\'è più'),
+            ));
 
   /// The loose channels of a group that also has subgroups are in a row apart,
   /// with its key and the separator at the end.
@@ -208,7 +214,10 @@ class RemoteView {
           _Row(
             key: c.pathKey,
             name: switch (_renamed[id]?[c.pathKey]) {
-              final now? => '${now.name} (${c.name} nella lista)',
+              final now? => tr(
+                '${now.name} (${c.name} in the list)',
+                '${now.name} (${c.name} nella lista)',
+              ),
               _ => c.name,
             },
             count: selection.totalOf(c),
@@ -219,7 +228,9 @@ class RemoteView {
       if (own > 0)
         _Row(
           key: '$parent$_sep',
-          name: g.isRoot ? 'Senza gruppo' : '${g.name}, canali sciolti',
+          name: g.isRoot
+              ? tr('No group', 'Senza gruppo')
+              : tr('${g.name}, loose channels', '${g.name}, canali sciolti'),
           count: own,
           shown: g.items.any((i) => selection.includes(i, g)),
           items: {for (final i in g.items) i.key},
@@ -351,7 +362,7 @@ class RemoteView {
     }
     final found = _matching(all, data, (c) => c.name);
     return {
-      'name': g.isRoot ? 'Senza gruppo' : g.name,
+      'name': g.isRoot ? tr('No group', 'Senza gruppo') : g.name,
       'total': found.length,
       'of': all.length,
       'items': [
@@ -601,7 +612,11 @@ class RemoteView {
       final all = {for (final i in items) i.key};
       keys = {...?node?.variants.map((v) => v.key).where(all.contains)};
     }
-    if (keys.isEmpty) throw const RemoteRefused('Questo canale non c\'è più');
+    if (keys.isEmpty) {
+      throw RemoteRefused(
+        tr('This channel is no longer there', 'Questo canale non c\'è più'),
+      );
+    }
     final old = await library.sourceFilter(id);
     final selection = ImportSelection(preview, old)
       ..apply(on ? PickAction.include : PickAction.exclude, items: keys);
@@ -646,8 +661,11 @@ class RemoteView {
       final path = _pathOf(group);
       final node = _node(id, path);
       if (node == null || node.channels.isEmpty) {
-        throw const RemoteRefused(
-          'Questo gruppo è nascosto: mostralo e poi ordina i suoi canali',
+        throw RemoteRefused(
+          tr(
+            'This group is hidden: show it, then sort its channels',
+            'Questo gruppo è nascosto: mostralo e poi ordina i suoi canali',
+          ),
         );
       }
       final list = lists[id];
@@ -664,7 +682,11 @@ class RemoteView {
       }
       final now = [for (final c in node.channels) c.key];
       final from = now.indexWhere((k) => k.value == key);
-      if (from < 0) throw const RemoteRefused('Questo canale non c\'è più');
+      if (from < 0) {
+        throw RemoteRefused(
+          tr('This channel is no longer there', 'Questo canale non c\'è più'),
+        );
+      }
       final moved = now.removeAt(from);
       now.insert(to < 0 ? now.length : min(to, now.length), moved);
       list?.manual.add(node.pathKey);
@@ -673,8 +695,11 @@ class RemoteView {
     }
     final base = _base(id);
     if (base == null) {
-      throw const RemoteRefused(
-        'Questa playlist non ha gruppi visibili: mostrane almeno uno',
+      throw RemoteRefused(
+        tr(
+          'This playlist has no visible groups: show at least one',
+          'Questa playlist non ha gruppi visibili: mostrane almeno uno',
+        ),
       );
     }
     final parent = _parent(data);
@@ -684,12 +709,21 @@ class RemoteView {
       return;
     }
     if (key.endsWith(_sep)) {
-      throw const RemoteRefused('I canali senza gruppo restano in fondo');
+      throw RemoteRefused(
+        tr(
+          'The channels without a group stay at the bottom',
+          'I canali senza gruppo restano in fondo',
+        ),
+      );
     }
     final groups = _group(await _preview(id), parent).groups;
     final keys = {for (final c in groups) _slotKey(id, c)}.toList();
     final moving = groups.where((c) => c.pathKey == key).firstOrNull;
-    if (moving == null) throw const RemoteRefused('Questo gruppo non c\'è più');
+    if (moving == null) {
+      throw RemoteRefused(
+        tr('This group is no longer there', 'Questo gruppo non c\'è più'),
+      );
+    }
     library.setGroupOrder({
       ...library.groupOrder,
       slot: placed(
@@ -705,7 +739,7 @@ class RemoteView {
   /// removes the manual one.
   Future<void> sort(String id, String sort) async {
     if (sort != 'list' && !Lcn.isLcn(sort)) {
-      throw const RemoteRefused('Ordine non valido');
+      throw RemoteRefused(tr('Invalid order', 'Ordine non valido'));
     }
     if (sort != 'list') await lcn.update();
     final base = _base(id);

@@ -176,7 +176,7 @@ void main() {
       await check('regola');
       await tester.tap(find.text('Annulla'));
       await _wait(tester, 4);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await _wait(tester);
 
       await tester.tap(find.byTooltip('Guida (G)'));
@@ -192,9 +192,9 @@ void main() {
       await check('programma');
       await tester.tap(find.text('Chiudi'));
       await _wait(tester, 4);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await _wait(tester);
-      await tester.pageBack();
+      await tester.tap(find.byType(BackButton));
       await _wait(tester);
 
       await tester.tap(find.byTooltip('Impostazioni'));

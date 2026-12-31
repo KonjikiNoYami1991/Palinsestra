@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 
@@ -12,8 +13,13 @@ bool isCredentialError(String? error) =>
     error != null &&
     (error.contains('HTTP 401') ||
         error.contains('HTTP 403') ||
-        error.contains('non riconosce utente o password') ||
-        error.startsWith('Credenziali mancanti'));
+        error.contains(
+          tr(
+            'does not recognise user or password',
+            'non riconosce utente o password',
+          ),
+        ) ||
+        error.startsWith(tr('Missing credentials', 'Credenziali mancanti')));
 
 /// New credentials for a source: they only end up in the keychain, then the
 /// playlist is downloaded again.
@@ -69,7 +75,12 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Credenziali di ${widget.source.name}'),
+    title: Text(
+      tr(
+        'Credentials of ${widget.source.name}',
+        'Credenziali di ${widget.source.name}',
+      ),
+    ),
     scrollable: true,
     content: SizedBox(
       width: 420,
@@ -77,16 +88,22 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Restano solo nel portachiavi del sistema, mai nella playlist '
-            'né nei messaggi di errore.',
+          Text(
+            tr(
+              'They stay only in the system keychain, never in the playlist '
+                  'nor in error messages.',
+              'Restano solo nel portachiavi del sistema, mai nella playlist '
+                  'né nei messaggi di errore.',
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
             key: const Key('credentials-username'),
             controller: _user,
             autofillHints: const [AutofillHints.username],
-            decoration: const InputDecoration(labelText: 'Nome utente'),
+            decoration: InputDecoration(
+              labelText: tr('User name', 'Nome utente'),
+            ),
           ),
           TextField(
             key: const Key('credentials-password'),
@@ -95,11 +112,14 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
               labelText: 'Password',
-              helperText: 'Vuota: resta quella salvata',
+              helperText: tr(
+                'Empty: the saved one stays',
+                'Vuota: resta quella salvata',
+              ),
               suffixIcon: IconButton(
                 tooltip: _hidden
-                    ? 'Mostra la password'
-                    : 'Nascondi la password',
+                    ? tr('Show the password', 'Mostra la password')
+                    : tr('Hide the password', 'Nascondi la password'),
                 icon: Icon(_hidden ? Icons.visibility : Icons.visibility_off),
                 onPressed: () => setState(() => _hidden = !_hidden),
               ),
@@ -109,9 +129,12 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
             key: const Key('credentials-token'),
             controller: _token,
             obscureText: true,
-            decoration: const InputDecoration(
-              labelText: 'Token (facoltativo)',
-              helperText: 'Vuoto: resta quello salvato',
+            decoration: InputDecoration(
+              labelText: tr('Token (optional)', 'Token (facoltativo)'),
+              helperText: tr(
+                'Empty: the saved one stays',
+                'Vuoto: resta quello salvato',
+              ),
             ),
           ),
         ],
@@ -120,12 +143,12 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         key: const Key('credentials-save'),
         onPressed: _busy ? null : _save,
-        child: const Text('Salva e riprova'),
+        child: Text(tr('Save and try again', 'Salva e riprova')),
       ),
     ],
   );

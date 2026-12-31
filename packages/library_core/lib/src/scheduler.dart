@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:storage_core/storage_core.dart' show RetryBackoff;
 
 import 'package:m3u_core/m3u_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'derived.dart';
 import 'loader.dart';
@@ -36,8 +37,8 @@ final class RefreshEvent {
 
   @override
   String toString() =>
-      'RefreshEvent(${playlists.length} playlist, cambiate: $changed, '
-      'errori: ${errors.keys})';
+      'RefreshEvent(${playlists.length} playlists, changed: $changed, '
+      'errors: ${errors.keys})';
 }
 
 /// Keeps the library's playlists up to date.
@@ -298,7 +299,10 @@ final class RefreshScheduler {
       if (updated || meta != state.encodeMeta()) {
         store.saveDerivedState(
           state,
-          label: 'Aggiornata dalle playlist di partenza',
+          label: tr(
+            'Updated from the parent playlists',
+            'Aggiornata dalle playlist di partenza',
+          ),
           auto: true,
         );
       }

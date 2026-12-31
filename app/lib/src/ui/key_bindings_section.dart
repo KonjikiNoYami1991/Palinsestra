@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../key_bindings.dart';
 import '../settings.dart';
@@ -24,7 +25,7 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
   /// Action waiting for the key to add.
   AppAction? _waiting;
   String? _note;
-  final _capture = FocusNode(debugLabel: 'cattura tasto');
+  final _capture = FocusNode(debugLabel: tr('key capture', 'cattura tasto'));
 
   AppSettings get s => widget.settings;
 
@@ -37,7 +38,10 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
   void _wait(AppAction a) {
     setState(() {
       _waiting = a;
-      _note = 'Premi il tasto per «${a.label}» (Esc o Indietro annulla)';
+      _note = tr(
+        'Press the key for “${a.label}” (Esc or Back cancels)',
+        'Premi il tasto per «${a.label}» (Esc o Indietro annulla)',
+      );
     });
     _capture.requestFocus();
   }
@@ -50,13 +54,19 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
       if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
         _note = null;
       } else if (isReservedKey(k)) {
-        _note = '${keyName(k)} è riservato (numeri, Invio, Esc, frecce)';
+        _note = tr(
+          '${keyName(k)} is reserved (numbers, Enter, Esc, arrows)',
+          '${keyName(k)} è riservato (numeri, Invio, Esc, frecce)',
+        );
         return; // it keeps waiting for another key
       } else {
         final from = s.bindKey(a, k);
         _note = from == null
             ? '${keyName(k)}: ${a.label}'
-            : '${keyName(k)} spostato da «${from.label}» a «${a.label}»';
+            : tr(
+                '${keyName(k)} moved from “${from.label}” to “${a.label}”',
+                '${keyName(k)} spostato da «${from.label}» a «${a.label}»',
+              );
       }
       _waiting = null;
     });
@@ -82,11 +92,14 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
                 onPressed: s.customKeys
                     ? () => setState(() {
                         s.resetKeys();
-                        _note = 'Tasti predefiniti ripristinati';
+                        _note = tr(
+                          'Default keys restored',
+                          'Tasti predefiniti ripristinati',
+                        );
                       })
                     : null,
                 icon: const Icon(Icons.restart_alt),
-                label: const Text('Ripristina predefiniti'),
+                label: Text(tr('Restore defaults', 'Ripristina predefiniti')),
               ),
             ),
             const SizedBox(height: 8),
@@ -117,8 +130,10 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
                     for (final k in s.keysOf(a))
                       InputChip(
                         label: Text(keyName(k)),
-                        deleteButtonTooltipMessage:
-                            'Togli ${keyName(k)} da «${a.label}»',
+                        deleteButtonTooltipMessage: tr(
+                          'Remove ${keyName(k)} from “${a.label}”',
+                          'Togli ${keyName(k)} da «${a.label}»',
+                        ),
                         // The little cross cannot be reached with the remote
                         // control.
                         onPressed: TvScope.of(context)
@@ -128,7 +143,10 @@ class _KeyBindingsSectionState extends State<KeyBindingsSection> {
                       ),
                     IconButton(
                       key: Key('keys-add-${a.name}'),
-                      tooltip: 'Aggiungi un tasto a «${a.label}»',
+                      tooltip: tr(
+                        'Add a key to “${a.label}”',
+                        'Aggiungi un tasto a «${a.label}»',
+                      ),
                       isSelected: _waiting == a,
                       onPressed: () => _wait(a),
                       icon: const Icon(Icons.add),

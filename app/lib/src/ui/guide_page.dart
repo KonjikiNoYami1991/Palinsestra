@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart' show ChannelIndex;
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import '../local_recorder.dart';
@@ -193,12 +194,12 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
   String get _title {
     if (lib.favoriteListId case final id?) {
       final list = lib.favoriteLists.where((l) => l.id == id).firstOrNull;
-      return list?.name ?? 'Preferiti';
+      return list?.name ?? tr('Favourites', 'Preferiti');
     }
     final path = lib.groupPath;
     final base = path.isEmpty
-        ? 'Tutti i canali'
-        : [...path, if (lib.showsEverything) 'Tutti'].join(' › ');
+        ? tr('All channels', 'Tutti i canali')
+        : [...path, if (lib.showsEverything) tr('All', 'Tutti')].join(' › ');
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 
@@ -273,30 +274,35 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
   void _openGuides() => showGuidesDialog(context, lib);
 
   List<Widget> _phoneActions() => [
-    TextButton(onPressed: _goNow, child: const Text('Adesso')),
+    TextButton(onPressed: _goNow, child: Text(tr('Now', 'Adesso'))),
     IconButton(
       key: const Key('open-guide-search'),
-      tooltip: 'Cerca una trasmissione',
+      tooltip: tr('Search a programme', 'Cerca una trasmissione'),
       onPressed: _search,
       icon: const Icon(Icons.search),
     ),
     PopupMenuButton<VoidCallback>(
       key: const Key('guide-more'),
-      tooltip: 'Altro',
+      tooltip: tr('More', 'Altro'),
       onSelected: (run) => run(),
       itemBuilder: (_) => [
-        PopupMenuItem(value: _tonight, child: const Text('La sera, alle 21')),
+        PopupMenuItem(
+          value: _tonight,
+          child: Text(tr('In the evening, at 21:00', 'La sera, alle 21')),
+        ),
         PopupMenuItem(
           value: () => _scrollTime(const Duration(days: 1)),
-          child: const Text('Giorno dopo'),
+          child: Text(tr('Next day', 'Giorno dopo')),
         ),
         PopupMenuItem(
           value: () => _scrollTime(const Duration(days: -1)),
-          child: const Text('Giorno prima'),
+          child: Text(tr('Previous day', 'Giorno prima')),
         ),
         PopupMenuItem(
           value: _openGuides,
-          child: const Text('Guide TV: aggiungi o togli'),
+          child: Text(
+            tr('TV guides: add or remove', 'Guide TV: aggiungi o togli'),
+          ),
         ),
       ],
     ),
@@ -347,34 +353,46 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       skipTraversal: true,
       child: Scaffold(
         appBar: AppBar(
-          title: Text('Guida · $_title', overflow: TextOverflow.ellipsis),
+          title: Text(
+            tr('Guide · $_title', 'Guida · $_title'),
+            overflow: TextOverflow.ellipsis,
+          ),
           actions: _phone
               ? _phoneActions()
               : [
                   IconButton(
-                    tooltip: 'Indietro di 2 ore',
+                    tooltip: tr('Back 2 hours', 'Indietro di 2 ore'),
                     onPressed: () => _scrollTime(const Duration(hours: -2)),
                     icon: const Icon(Icons.chevron_left),
                   ),
-                  TextButton(onPressed: _goNow, child: const Text('Adesso')),
+                  TextButton(
+                    onPressed: _goNow,
+                    child: Text(tr('Now', 'Adesso')),
+                  ),
                   IconButton(
-                    tooltip: 'Avanti di 2 ore',
+                    tooltip: tr('Forward 2 hours', 'Avanti di 2 ore'),
                     onPressed: () => _scrollTime(const Duration(hours: 2)),
                     icon: const Icon(Icons.chevron_right),
                   ),
                   IconButton(
-                    tooltip: 'Giorno dopo',
+                    tooltip: tr('Next day', 'Giorno dopo'),
                     onPressed: () => _scrollTime(const Duration(days: 1)),
                     icon: const Icon(Icons.keyboard_double_arrow_right),
                   ),
                   IconButton(
                     key: const Key('open-guide-search'),
-                    tooltip: 'Cerca una trasmissione (Ctrl+F)',
+                    tooltip: tr(
+                      'Search a programme (Ctrl+F)',
+                      'Cerca una trasmissione (Ctrl+F)',
+                    ),
                     onPressed: _search,
                     icon: const Icon(Icons.search),
                   ),
                   IconButton(
-                    tooltip: 'Guide TV: aggiungi o togli',
+                    tooltip: tr(
+                      'TV guides: add or remove',
+                      'Guide TV: aggiungi o togli',
+                    ),
                     onPressed: _openGuides,
                     icon: const Icon(Icons.playlist_add),
                   ),
@@ -444,7 +462,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
         const Divider(height: 1),
         Expanded(
           child: channels.isEmpty
-              ? const Center(child: Text('Nessun canale'))
+              ? Center(child: Text(tr('No channels', 'Nessun canale')))
               : Listener(
                   onPointerSignal: _onPointerSignal,
                   onPointerPanZoomUpdate: (e) {
@@ -493,11 +511,11 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       _programmesOf(c, now, now.add(const Duration(days: 7)));
 
   ContextItems _channelMenu(ChannelNode c) => [
-    contextItem('Guarda ${c.name}', () => _watch(c)),
+    contextItem(tr('Watch ${c.name}', 'Guarda ${c.name}'), () => _watch(c)),
     contextItem(
       lib.listsContaining(c.key).isEmpty
-          ? 'Aggiungi ai preferiti'
-          : 'Togli dai preferiti',
+          ? tr('Add to the favourites', 'Aggiungi ai preferiti')
+          : tr('Remove from the favourites', 'Togli dai preferiti'),
       () => unawaited(lib.toggleFavorite(c)),
     ),
   ];
@@ -511,27 +529,34 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     final reminders = widget.reminders;
     return [
       contextItem(
-        live ? 'Guarda ora' : 'Guarda il canale',
+        live
+            ? tr('Watch now', 'Guarda ora')
+            : tr('Watch the channel', 'Guarda il canale'),
         () => _watch(channel),
       ),
       if (stop != null &&
           archive != null &&
           canReplay(archive.$2, p.start, now: now))
-        contextItem(live ? 'Guarda dall\'inizio' : 'Rivedi', () async {
-          final on = await widget.playback.playReplay(
-            channel,
-            title: p.title,
-            start: p.start,
-            end: stop,
-            now: now,
-          );
-          if (on && mounted) await Navigator.of(context).maybePop();
-        }),
+        contextItem(
+          live
+              ? tr('Watch from the start', 'Guarda dall\'inizio')
+              : tr('Watch again', 'Rivedi'),
+          () async {
+            final on = await widget.playback.playReplay(
+              channel,
+              title: p.title,
+              start: p.start,
+              end: stop,
+              now: now,
+            );
+            if (on && mounted) await Navigator.of(context).maybePop();
+          },
+        ),
       if (reminders != null && p.start.isAfter(now))
         contextItem(
           reminders.has(channel.key.value, p.start)
-              ? 'Togli promemoria'
-              : 'Promemoria',
+              ? tr('Remove reminder', 'Togli promemoria')
+              : tr('Reminder', 'Promemoria'),
           () {
             final reminder = Reminder(
               channelKey: channel.key.value,
@@ -549,8 +574,8 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
         programmeEnd(p).isAfter(now) &&
                 (ServerRecorder.channelOf(channel) != null ||
                     (widget.recorder?.canRecord(channel) ?? false))
-            ? 'Dettagli e registrazione…'
-            : 'Dettagli…',
+            ? tr('Details and recording…', 'Dettagli e registrazione…')
+            : tr('Details…', 'Dettagli…'),
         () => unawaited(_openProgramme(channel, p)),
       ),
     ];
@@ -575,7 +600,9 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
         final desc = p.descriptions.firstOrNull?.value;
         final cats = [for (final c in p.categories) c.value];
         return AlertDialog(
-          title: Text(p.title.isEmpty ? '(senza titolo)' : p.title),
+          title: Text(
+            p.title.isEmpty ? tr('(untitled)', '(senza titolo)') : p.title,
+          ),
           content: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: SingleChildScrollView(
@@ -637,7 +664,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Chiudi'),
+              child: Text(tr('Close', 'Chiudi')),
             ),
             if (widget.reminders case final r?
                 when p.title.trim().isNotEmpty &&
@@ -666,7 +693,11 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                       ]);
                     },
                     icon: Icon(on ? Icons.event_busy : Icons.event_repeat),
-                    label: Text(on ? 'Togli le puntate' : 'Tutte le puntate'),
+                    label: Text(
+                      on
+                          ? tr('Remove the episodes', 'Togli le puntate')
+                          : tr('All episodes', 'Tutte le puntate'),
+                    ),
                   );
                 },
               ),
@@ -690,7 +721,11 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                           ? Icons.notifications_active
                           : Icons.notifications_none,
                     ),
-                    label: Text(on ? 'Togli promemoria' : 'Promemoria'),
+                    label: Text(
+                      on
+                          ? tr('Remove reminder', 'Togli promemoria')
+                          : tr('Reminder', 'Promemoria'),
+                    ),
                   );
                 },
               ),
@@ -699,13 +734,21 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
                 key: const Key('guide-replay'),
                 onPressed: () => Navigator.pop(context, _GuideChoice.replay),
                 icon: const Icon(Icons.replay),
-                label: Text(live ? 'Dall\'inizio' : 'Rivedi'),
+                label: Text(
+                  live
+                      ? tr('From the start', 'Dall\'inizio')
+                      : tr('Watch again', 'Rivedi'),
+                ),
               ),
             FilledButton.icon(
               autofocus: TvScope.of(context),
               onPressed: () => Navigator.pop(context, _GuideChoice.live),
               icon: const Icon(Icons.play_arrow),
-              label: Text(live ? 'Guarda ora' : 'Guarda il canale'),
+              label: Text(
+                live
+                    ? tr('Watch now', 'Guarda ora')
+                    : tr('Watch the channel', 'Guarda il canale'),
+              ),
             ),
           ],
         );
@@ -836,7 +879,7 @@ class _GuideRow extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.only(left: 12),
                           child: Text(
-                            'Nessuna guida',
+                            tr('No guide', 'Nessuna guida'),
                             style: TextStyle(color: scheme.outline),
                           ),
                         ),
@@ -885,9 +928,9 @@ class _GuideRow extends StatelessWidget {
         // The programme's state is not conveyed by colour alone.
         child: Semantics(
           hint: live
-              ? 'In onda'
+              ? tr('On air', 'In onda')
               : past
-              ? 'Già trasmesso'
+              ? tr('Already broadcast', 'Già trasmesso')
               : null,
           child: ContextArea(
             longPress: true,
@@ -1068,7 +1111,10 @@ class _PictureInGuideState extends State<_PictureInGuide> {
       if (!_open) {
         return FloatingActionButton.small(
           key: const Key('pip-open'),
-          tooltip: 'Mostra il video (${channel.name})',
+          tooltip: tr(
+            'Show the video (${channel.name})',
+            'Mostra il video (${channel.name})',
+          ),
           onPressed: () => setState(() => _open = true),
           child: const Icon(Icons.picture_in_picture_alt),
         );
@@ -1101,7 +1147,7 @@ class _PictureInGuideState extends State<_PictureInGuide> {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Riduci il video',
+                      tooltip: tr('Shrink the video', 'Riduci il video'),
                       color: Colors.white,
                       onPressed: () => setState(() => _open = false),
                       icon: const Icon(Icons.close_fullscreen),

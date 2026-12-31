@@ -7,6 +7,7 @@ import 'dart:typed_data';
 
 import 'package:xml/xml.dart';
 import 'package:xml/xml_events.dart';
+import 'package:storage_core/language.dart';
 
 import 'model.dart';
 import 'time.dart';
@@ -127,7 +128,9 @@ final class XmltvReader {
       }
     }
     if (!sawRoot || depth > 0) {
-      throw const FormatException('XMLTV incompleto o troncato');
+      throw FormatException(
+        tr('XMLTV incomplete or truncated', 'XMLTV incompleto o troncato'),
+      );
     }
   }
 
@@ -137,7 +140,7 @@ final class XmltvReader {
   EpgChannel? _channel(XmlElement e) {
     final id = e.getAttribute('id')?.trim();
     if (id == null || id.isEmpty) {
-      onSkip?.call('<channel> senza id');
+      onSkip?.call('<channel> without id');
       return null;
     }
     final names = <EpgText>[], icons = <String>[], urls = <String>[];
@@ -172,8 +175,7 @@ final class XmltvReader {
     );
     if (channel == null || channel.isEmpty || start == null) {
       onSkip?.call(
-        '<programme> senza canale o inizio valido: '
-        'channel=${e.getAttribute('channel')} '
+        '<programme> without a valid channel or start: channel=${e.getAttribute('channel')} '
         'start=${e.getAttribute('start')}',
       );
       return null;

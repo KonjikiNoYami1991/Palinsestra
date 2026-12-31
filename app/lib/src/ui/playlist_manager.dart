@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'context_menu.dart';
@@ -102,7 +103,14 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                       return Scaffold(
                         appBar: AppBar(title: Text(now?.name ?? s.name)),
                         body: now == null
-                            ? const Center(child: Text('Playlist eliminata.'))
+                            ? Center(
+                                child: Text(
+                                  tr(
+                                    'Playlist deleted.',
+                                    'Playlist eliminata.',
+                                  ),
+                                ),
+                              )
                             : SourceDetail(library: _lib, source: now),
                       );
                     },
@@ -114,25 +122,31 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
         );
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Gestore playlist'),
+            title: Text(tr('Playlist manager', 'Gestore playlist')),
             actions: [
               if (sources.isNotEmpty) ProfileMenu(library: _lib),
               IconButton(
                 key: const Key('order-history'),
-                tooltip: 'Cronologia dell\'ordine di playlist, gruppi e canali',
+                tooltip: tr(
+                  'History of the order of playlists, groups and channels',
+                  'Cronologia dell\'ordine di playlist, gruppi e canali',
+                ),
                 icon: const Icon(Icons.history),
                 onPressed: () =>
                     showVersionHistory(context, _lib, HistoryScope.order),
               ),
               IconButton(
-                tooltip: 'Pulizia doppioni (tutte le playlist)',
+                tooltip: tr(
+                  'Duplicate cleanup (all playlists)',
+                  'Pulizia doppioni (tutte le playlist)',
+                ),
                 icon: const Icon(Icons.cleaning_services_outlined),
                 onPressed: sources.isEmpty
                     ? null
                     : () => showDuplicates(context, _lib),
               ),
               IconButton(
-                tooltip: 'Aggiungi playlist',
+                tooltip: tr('Add playlist', 'Aggiungi playlist'),
                 icon: const Icon(Icons.add),
                 onPressed: () => showAddSourceDialog(context, _lib),
               ),
@@ -140,7 +154,14 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
             ],
           ),
           body: sources.isEmpty
-              ? const Center(child: Text('Nessuna playlist: aggiungine una.'))
+              ? Center(
+                  child: Text(
+                    tr(
+                      'No playlists: add one.',
+                      'Nessuna playlist: aggiungine una.',
+                    ),
+                  ),
+                )
               : !wide
               ? list
               : Row(
@@ -150,8 +171,13 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                     const VerticalDivider(width: 1),
                     Expanded(
                       child: selected == null
-                          ? const Center(
-                              child: Text('Scegli una playlist dall\'elenco.'),
+                          ? Center(
+                              child: Text(
+                                tr(
+                                  'Choose a playlist from the list.',
+                                  'Scegli una playlist dall\'elenco.',
+                                ),
+                              ),
                             )
                           : SourceDetail(
                               key: ValueKey(selected.id),
@@ -191,8 +217,18 @@ class _SourceList extends StatelessWidget {
         if (r == rows.length) {
           return ListTile(
             leading: const Icon(Icons.format_list_numbered),
-            title: const Text('Numeri LCN, canali e impostazioni'),
-            subtitle: const Text('Ordine del digitale terrestre per regione'),
+            title: Text(
+              tr(
+                'LCN numbers, channels and settings',
+                'Numeri LCN, canali e impostazioni',
+              ),
+            ),
+            subtitle: Text(
+              tr(
+                'Terrestrial TV order by region',
+                'Ordine del digitale terrestre per regione',
+              ),
+            ),
             onTap: onManage,
           );
         }
@@ -206,48 +242,58 @@ class _SourceList extends StatelessWidget {
         final parts = [
           if (derived) 'derivata',
           if (!s.enabled) 'disattivata',
-          if (st?.entries case final n?) '$n voci',
-          if (pending > 0) '$pending da approvare',
-          if (row.alsoFrom.isNotEmpty) 'anche da: ${row.alsoFrom.join(', ')}',
+          if (st?.entries case final n?) tr('$n entries', '$n voci'),
+          if (pending > 0)
+            tr('$pending to be approved', '$pending da approvare'),
+          if (row.alsoFrom.isNotEmpty)
+            tr(
+              'also from: ${row.alsoFrom.join(', ')}',
+              'anche da: ${row.alsoFrom.join(', ')}',
+            ),
         ];
         return Padding(
           padding: EdgeInsetsDirectional.only(start: 24.0 * row.depth),
           child: ContextArea(
             longPress: true,
             items: () => [
-              contextItem('Apri', () => onOpen(s)),
+              contextItem(tr('Open', 'Apri'), () => onOpen(s)),
               contextItem(
-                'Aggiorna',
+                tr('Update', 'Aggiorna'),
                 library.loading
                     ? null
                     : () => library.refreshNow(sourceId: s.id),
               ),
               contextItem(
-                s.enabled ? 'Disattiva' : 'Attiva',
+                s.enabled
+                    ? tr('Turn off', 'Disattiva')
+                    : tr('Turn on', 'Attiva'),
                 () => library.editSource(s.copyWith(enabled: !s.enabled)),
               ),
               contextItem(
-                'Più priorità',
+                tr('Higher priority', 'Più priorità'),
                 i == 0 ? null : () => library.moveSource(s.id, -1),
               ),
               contextItem(
-                'Meno priorità',
+                tr('Lower priority', 'Meno priorità'),
                 i == sources.length - 1
                     ? null
                     : () => library.moveSource(s.id, 1),
               ),
               if (library.worldLivePicks(s.id) != null)
                 contextItem(
-                  'Liste e gruppi di WorldLiveTV…',
+                  tr(
+                    'WorldLiveTV lists and groups…',
+                    'Liste e gruppi di WorldLiveTV…',
+                  ),
                   () => showWorldLiveDialog(context, library, s.id),
                 ),
               contextItem(
-                'Esporta su file…',
+                tr('Export to file…', 'Esporta su file…'),
                 () => showExportDialog(context, library, s),
               ),
               const PopupMenuDivider(),
               contextItem(
-                'Elimina…',
+                tr('Delete…', 'Elimina…'),
                 () => confirmRemoveSource(context, library, s),
               ),
             ],
@@ -265,16 +311,18 @@ class _SourceList extends StatelessWidget {
                     : Icons.pause_circle_outline,
                 color: error != null ? theme.colorScheme.error : null,
                 semanticLabel: error != null
-                    ? 'in errore'
+                    ? tr('in error', 'in errore')
                     : derived
-                    ? 'playlist derivata'
+                    ? tr('derived playlist', 'playlist derivata')
                     : s.enabled
                     ? 'attiva'
                     : 'disattivata',
               ),
               title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(
-                parts.isEmpty ? 'priorità ${i + 1}' : parts.join(' · '),
+                parts.isEmpty
+                    ? tr('priority ${i + 1}', 'priorità ${i + 1}')
+                    : parts.join(' · '),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -283,21 +331,21 @@ class _SourceList extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
-                    tooltip: 'Più priorità',
+                    tooltip: tr('Higher priority', 'Più priorità'),
                     icon: const Icon(Icons.arrow_upward),
                     onPressed: i == 0
                         ? null
                         : () => library.moveSource(s.id, -1),
                   ),
                   IconButton(
-                    tooltip: 'Meno priorità',
+                    tooltip: tr('Lower priority', 'Meno priorità'),
                     icon: const Icon(Icons.arrow_downward),
                     onPressed: i == sources.length - 1
                         ? null
                         : () => library.moveSource(s.id, 1),
                   ),
                   Tooltip(
-                    message: 'Playlist attiva',
+                    message: tr('Active playlist', 'Playlist attiva'),
                     child: Switch(
                       value: s.enabled,
                       onChanged: (v) =>
@@ -326,21 +374,21 @@ class SourceDetail extends StatelessWidget {
     length: 12,
     child: Column(
       children: [
-        const TabBar(
+        TabBar(
           isScrollable: true,
           tabs: [
-            Tab(text: 'Panoramica'),
-            Tab(text: 'Famiglia'),
-            Tab(text: 'Contenuto'),
-            Tab(text: 'Editor'),
-            Tab(text: 'Statistiche'),
-            Tab(text: 'Regole'),
-            Tab(text: 'Guida'),
-            Tab(text: 'Salute'),
-            Tab(text: 'Doppioni'),
-            Tab(text: 'Nascosti'),
-            Tab(text: 'Cronologia'),
-            Tab(text: 'Impostazioni'),
+            Tab(text: tr('Overview', 'Panoramica')),
+            Tab(text: tr('Family', 'Famiglia')),
+            Tab(text: tr('Contents', 'Contenuto')),
+            const Tab(text: 'Editor'),
+            Tab(text: tr('Statistics', 'Statistiche')),
+            Tab(text: tr('Rules', 'Regole')),
+            Tab(text: tr('Guide', 'Guida')),
+            Tab(text: tr('Health', 'Salute')),
+            Tab(text: tr('Duplicates', 'Doppioni')),
+            Tab(text: tr('Hidden', 'Nascosti')),
+            Tab(text: tr('History', 'Cronologia')),
+            Tab(text: tr('Settings', 'Impostazioni')),
           ],
         ),
         Expanded(
@@ -400,7 +448,7 @@ class _OverviewState extends State<_Overview> {
   Future<void> _compare() async {
     final ids = await _pickSources(
       context,
-      title: 'Confronta "${_s.name}" con…',
+      title: tr('Compare “${_s.name}” with…', 'Confronta "${_s.name}" con…'),
       sources: _others,
     );
     if (ids == null || ids.isEmpty || !mounted) return;
@@ -428,32 +476,48 @@ class _OverviewState extends State<_Overview> {
         Text(_s.name, style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         for (final line in [
-          row('Tipo', switch (_s.kind) {
+          row(tr('Type', 'Tipo'), switch (_s.kind) {
             SourceKind.url => 'link',
             SourceKind.file => 'file',
-            SourceKind.derived => 'derivata (copia logica)',
+            SourceKind.derived => tr(
+              'derived (logical copy)',
+              'derivata (copia logica)',
+            ),
           }),
           if (derived)
             row(
-              'Madri',
+              tr('Parents', 'Madri'),
               parents == null || parents.isEmpty
-                  ? 'nessuna (canali autonomi)'
+                  ? tr(
+                      'none (independent channels)',
+                      'nessuna (canali autonomi)',
+                    )
                   : [for (final p in parents) names[p] ?? p].join(', '),
             )
           else
             // Never credentials in sight, even if the address had any.
-            row('Origine', redactUrl(_s.location)),
-          row('Voci', '${st?.entries ?? '—'}'),
-          row('Ultimo aggiornamento', formatWhen(st?.updatedAt)),
-          row('Ultimo controllo', formatWhen(st?.checkedAt)),
-          row('Aggiornamento automatico', describeRefresh(_s, st)),
+            row(tr('Origin', 'Origine'), redactUrl(_s.location)),
+          row(tr('Entries', 'Voci'), '${st?.entries ?? '—'}'),
+          row(
+            tr('Last update', 'Ultimo aggiornamento'),
+            formatWhen(st?.updatedAt),
+          ),
+          row(tr('Last check', 'Ultimo controllo'), formatWhen(st?.checkedAt)),
+          row(
+            tr('Automatic update', 'Aggiornamento automatico'),
+            describeRefresh(_s, st),
+          ),
           if (nextCheckOf(_s, st) case final next?)
-            row('Prossimo controllo', formatWhen(next)),
-          if (children.isNotEmpty) row('Figlie', children.join(', ')),
+            row(tr('Next check', 'Prossimo controllo'), formatWhen(next)),
+          if (children.isNotEmpty)
+            row(tr('Children', 'Figlie'), children.join(', ')),
           if (!derived)
             row(
-              'Originale',
-              'mai modificato: le tue scelte sono regole a parte',
+              tr('Original', 'Originale'),
+              tr(
+                'never changed: your choices are separate rules',
+                'mai modificato: le tue scelte sono regole a parte',
+              ),
             ),
         ])
           Padding(
@@ -469,9 +533,13 @@ class _OverviewState extends State<_Overview> {
             ),
           ),
           if (isCredentialError(error))
-            const Text(
-              'Il server rifiuta le credenziali o ne mancano: aggiornale qui '
-              'sotto con "Credenziali…".',
+            Text(
+              tr(
+                'The server rejects the login or it is missing: update it below '
+                    'with “Login…”.',
+                'Il server rifiuta le credenziali o ne mancano: aggiornale qui '
+                    'sotto con "Credenziali…".',
+              ),
             ),
         ],
         const SizedBox(height: 16),
@@ -485,7 +553,12 @@ class _OverviewState extends State<_Overview> {
                   : () => _lib.refreshNow(sourceId: _s.id),
               icon: const Icon(Icons.refresh),
               label: Text(
-                derived ? 'Aggiorna dalle madri ora' : 'Aggiorna ora',
+                derived
+                    ? tr(
+                        'Update from the parents now',
+                        'Aggiorna dalle madri ora',
+                      )
+                    : tr('Update now', 'Aggiorna ora'),
               ),
             ),
             if (_s.kind == SourceKind.url)
@@ -494,41 +567,44 @@ class _OverviewState extends State<_Overview> {
                       key: const Key('overview-credentials'),
                       onPressed: () => showCredentialsDialog(context, _lib, _s),
                       icon: const Icon(Icons.key),
-                      label: const Text('Credenziali…'),
+                      label: Text(tr('Login…', 'Credenziali…')),
                     )
                   : OutlinedButton.icon(
                       key: const Key('overview-credentials'),
                       onPressed: () => showCredentialsDialog(context, _lib, _s),
                       icon: const Icon(Icons.key),
-                      label: const Text('Credenziali…'),
+                      label: Text(tr('Login…', 'Credenziali…')),
                     ),
             OutlinedButton.icon(
               key: const Key('overview-export'),
               onPressed: () => showExportDialog(context, _lib, _s),
               icon: const Icon(Icons.file_download_outlined),
-              label: const Text('Esporta su file…'),
+              label: Text(tr('Export to file…', 'Esporta su file…')),
             ),
             OutlinedButton.icon(
               onPressed: _others.isEmpty ? null : _compare,
               icon: const Icon(Icons.compare_arrows),
-              label: const Text('Confronta con…'),
+              label: Text(tr('Compare with…', 'Confronta con…')),
             ),
             OutlinedButton.icon(
               key: const Key('overview-create-child'),
               onPressed: () =>
                   showCreateChildDialog(context, _lib, parents: {_s.id}),
               icon: const Icon(Icons.account_tree_outlined),
-              label: const Text('Crea una figlia'),
+              label: Text(tr('Create a child', 'Crea una figlia')),
             ),
             OutlinedButton.icon(
               onPressed: _delete,
               icon: const Icon(Icons.delete_outline),
-              label: const Text('Elimina'),
+              label: Text(tr('Delete', 'Elimina')),
             ),
           ],
         ),
         const SizedBox(height: 24),
-        Text('Liste sorelle', style: theme.textTheme.titleMedium),
+        Text(
+          tr('Sibling lists', 'Liste sorelle'),
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 4),
         FutureBuilder(
           future: _sisters,
@@ -536,9 +612,13 @@ class _OverviewState extends State<_Overview> {
             final list = snap.data;
             if (list == null) return const LinearProgressIndicator();
             if (list.isEmpty) {
-              return const Text(
-                'Nessuna playlist molto simile a questa (confronto per '
-                'indirizzo e tvg-id).',
+              return Text(
+                tr(
+                  'No playlist very similar to this one (compared by address and '
+                      'tvg-id).',
+                  'Nessuna playlist molto simile a questa (confronto per '
+                      'indirizzo e tvg-id).',
+                ),
               );
             }
             return Column(
@@ -579,17 +659,27 @@ class _SisterCard extends StatelessWidget {
     final c = comparison;
     return Card(
       child: ListTile(
-        title: Text('Molto simile a "${c.b.name}"'),
+        title: Text(
+          tr('Very similar to “${c.b.name}”', 'Molto simile a "${c.b.name}"'),
+        ),
         subtitle: Text(
-          '${c.common.length} in comune · ${c.onlyA.length} solo qui · '
-          '${c.onlyB.length} solo là '
-          '(${(c.similarity * 100).round()}% di somiglianza)',
+          tr(
+            '${c.common.length} in common · ${c.onlyA.length} only here · '
+                '${c.onlyB.length} only there (${(c.similarity * 100).round()}% '
+                'alike)',
+            '${c.common.length} in comune · ${c.onlyA.length} solo qui · '
+                '${c.onlyB.length} solo là '
+                '(${(c.similarity * 100).round()}% di somiglianza)',
+          ),
         ),
         trailing: Wrap(
           spacing: 4,
           children: [
-            TextButton(onPressed: onCompare, child: const Text('Confronta')),
-            TextButton(onPressed: onMerge, child: const Text('Mischia')),
+            TextButton(
+              onPressed: onCompare,
+              child: Text(tr('Compare', 'Confronta')),
+            ),
+            TextButton(onPressed: onMerge, child: Text(tr('Mix', 'Mischia'))),
           ],
         ),
       ),
@@ -624,17 +714,28 @@ class _ContentState extends State<_Content> {
           final f = snap.data;
           if (f == null) return const LinearProgressIndicator();
           if (f.isPending) {
-            return const Text('In attesa: scegli cosa importare.');
+            return Text(
+              tr(
+                'Waiting: choose what to import.',
+                'In attesa: scegli cosa importare.',
+              ),
+            );
           }
           return Text(
             [
               f.excludedGroups.isEmpty
-                  ? 'Tutti i gruppi importati'
-                  : '${f.excludedGroups.length} gruppi esclusi',
-              '${f.excludedVariants.length} voci escluse o nascoste',
+                  ? tr('All groups imported', 'Tutti i gruppi importati')
+                  : tr(
+                      '${f.excludedGroups.length} groups excluded',
+                      '${f.excludedGroups.length} gruppi esclusi',
+                    ),
+              tr(
+                '${f.excludedVariants.length} entries excluded or hidden',
+                '${f.excludedVariants.length} voci escluse o nascoste',
+              ),
               f.newGroups == NewGroupPolicy.include
-                  ? 'gruppi nuovi: importati'
-                  : 'gruppi nuovi: ignorati',
+                  ? tr('new groups: imported', 'gruppi nuovi: importati')
+                  : tr('new groups: ignored', 'gruppi nuovi: ignorati'),
             ].join(' · '),
           );
         },
@@ -650,13 +751,19 @@ class _ContentState extends State<_Content> {
             );
           },
           icon: const Icon(Icons.checklist),
-          label: const Text('Scegli gruppi e canali'),
+          label: Text(
+            tr('Choose groups and channels', 'Scegli gruppi e canali'),
+          ),
         ),
       ),
       const SizedBox(height: 12),
       Text(
-        'La scelta si riapplica a ogni aggiornamento della playlist; la '
-        'playlist originale resta com\'è.',
+        tr(
+          'The choice applies again at every update of the playlist; the '
+              'original playlist stays as it is.',
+          'La scelta si riapplica a ogni aggiornamento della playlist; la '
+              'playlist originale resta com\'è.',
+        ),
         style: Theme.of(context).textTheme.bodySmall,
       ),
     ],
@@ -724,8 +831,9 @@ class _SettingsState extends State<_Settings> {
     );
     if (!mounted) return;
     setState(() => _busy = false);
-    ScaffoldMessenger.maybeOf(context)
-        ?.showSnackBar(const SnackBar(content: Text('Impostazioni salvate')));
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(content: Text(tr('Settings saved', 'Impostazioni salvate'))),
+    );
   }
 
   @override
@@ -737,15 +845,20 @@ class _SettingsState extends State<_Settings> {
       children: [
         TextField(
           controller: _name,
-          decoration: const InputDecoration(labelText: 'Nome'),
+          decoration: InputDecoration(labelText: tr('Name', 'Nome')),
         ),
         const SizedBox(height: 12),
         TextField(
           controller: _location,
           decoration: InputDecoration(
-            labelText: isUrl ? 'Link' : 'Percorso del file',
+            labelText: isUrl
+                ? 'Link'
+                : tr('Path of the file', 'Percorso del file'),
             helperText: isUrl
-                ? 'Utente, password e token vanno nel portachiavi del sistema'
+                ? tr(
+                    'User, password and token go into the system keychain',
+                    'Utente, password e token vanno nel portachiavi del sistema',
+                  )
                 : null,
           ),
         ),
@@ -753,22 +866,29 @@ class _SettingsState extends State<_Settings> {
           const SizedBox(height: 12),
           TextField(
             controller: _agent,
-            decoration: const InputDecoration(
-              labelText: 'User-Agent (facoltativo)',
+            decoration: InputDecoration(
+              labelText: tr(
+                'User-Agent (optional)',
+                'User-Agent (facoltativo)',
+              ),
             ),
           ),
         ],
         const SizedBox(height: 12),
         DropdownButtonFormField<Duration?>(
           initialValue: _every,
-          decoration: const InputDecoration(
-            labelText: 'Aggiornamento automatico',
+          decoration: InputDecoration(
+            labelText: tr('Automatic update', 'Aggiornamento automatico'),
           ),
           items: [
             for (final d in choices)
               DropdownMenuItem(
                 value: d,
-                child: Text(d == null ? 'Manuale' : 'Ogni ${formatEvery(d)}'),
+                child: Text(
+                  d == null
+                      ? tr('By hand', 'Manuale')
+                      : tr('Every ${formatEvery(d)}', 'Ogni ${formatEvery(d)}'),
+                ),
               ),
           ],
           onChanged: (d) => setState(() => _every = d),
@@ -778,11 +898,16 @@ class _SettingsState extends State<_Settings> {
             key: const Key('adaptive-refresh'),
             contentPadding: EdgeInsets.zero,
             value: _adaptive,
-            title: const Text('Aggiornamento adattivo'),
-            subtitle: const Text(
-              'Controlla più spesso se la playlist cambia spesso, più di rado '
-              'se resta uguale (da un quarto a quattro volte l\'intervallo '
-              'scelto) e rispetta quanto indica il server',
+            title: Text(tr('Adaptive update', 'Aggiornamento adattivo')),
+            subtitle: Text(
+              tr(
+                'Checks more often if the playlist changes often, less often if '
+                    'it stays the same (from a quarter to four times the chosen interval) '
+                    'and respects what the server says',
+                'Controlla più spesso se la playlist cambia spesso, più di rado '
+                    'se resta uguale (da un quarto a quattro volte l\'intervallo '
+                    'scelto) e rispetta quanto indica il server',
+              ),
             ),
             onChanged: (v) => setState(() => _adaptive = v),
           ),
@@ -791,7 +916,7 @@ class _SettingsState extends State<_Settings> {
           alignment: Alignment.centerLeft,
           child: FilledButton(
             onPressed: _busy ? null : _save,
-            child: const Text('Salva'),
+            child: Text(tr('Save', 'Salva')),
           ),
         ),
       ],
@@ -840,14 +965,14 @@ Future<Set<String>?> _pickSources(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           if (multiple)
             FilledButton(
               onPressed: chosen.isEmpty
                   ? null
                   : () => Navigator.of(context).pop(chosen),
-              child: const Text('Unisci'),
+              child: Text(tr('Merge', 'Unisci')),
             ),
         ],
       ),
@@ -871,7 +996,7 @@ Future<void> showComparison(
       Widget list(Iterable<String> titles) {
         final t = titles.toList();
         return t.isEmpty
-            ? const Center(child: Text('Nessuna voce.'))
+            ? Center(child: Text(tr('No entries.', 'Nessuna voce.')))
             : ListView.builder(
                 itemCount: t.length,
                 itemExtent: 36,
@@ -881,7 +1006,12 @@ Future<void> showComparison(
 
       return AlertDialog(
         title: Text(
-          c == null ? 'Confronto' : 'Confronto: ${c.a.name} e ${c.b.name}',
+          c == null
+              ? tr('Comparison', 'Confronto')
+              : tr(
+                  'Comparison: ${c.a.name} and ${c.b.name}',
+                  'Confronto: ${c.a.name} e ${c.b.name}',
+                ),
         ),
         content: SizedBox(
           width: 560,
@@ -889,21 +1019,45 @@ Future<void> showComparison(
           child: snap.connectionState != ConnectionState.done
               ? const Center(child: CircularProgressIndicator())
               : c == null
-              ? const Text('Una delle due playlist non è caricata.')
+              ? Text(
+                  tr(
+                    'One of the two playlists is not loaded.',
+                    'Una delle due playlist non è caricata.',
+                  ),
+                )
               : DefaultTabController(
                   length: 3,
                   child: Column(
                     children: [
                       Text(
-                        '${(c.similarity * 100).round()}% di somiglianza · '
-                        '${(c.overlap * 100).round()}% della più piccola '
-                        'è nell\'altra',
+                        tr(
+                          '${(c.similarity * 100).round()}% alike · ${(c.overlap * 100).round()}% '
+                              'of the smaller one is in the other',
+                          '${(c.similarity * 100).round()}% di somiglianza · '
+                              '${(c.overlap * 100).round()}% della più piccola '
+                              'è nell\'altra',
+                        ),
                       ),
                       TabBar(
                         tabs: [
-                          Tab(text: 'In comune (${c.common.length})'),
-                          Tab(text: 'Solo ${c.a.name} (${c.onlyA.length})'),
-                          Tab(text: 'Solo ${c.b.name} (${c.onlyB.length})'),
+                          Tab(
+                            text: tr(
+                              'In common (${c.common.length})',
+                              'In comune (${c.common.length})',
+                            ),
+                          ),
+                          Tab(
+                            text: tr(
+                              'Only ${c.a.name} (${c.onlyA.length})',
+                              'Solo ${c.a.name} (${c.onlyA.length})',
+                            ),
+                          ),
+                          Tab(
+                            text: tr(
+                              'Only ${c.b.name} (${c.onlyB.length})',
+                              'Solo ${c.b.name} (${c.onlyB.length})',
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -929,7 +1083,7 @@ Future<void> showComparison(
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Chiudi'),
+            child: Text(tr('Close', 'Chiudi')),
           ),
         ],
       );
@@ -952,37 +1106,49 @@ Future<bool> offerSisters(
     context: context,
     barrierDismissible: false,
     builder: (context) => AlertDialog(
-      title: Text('Assomiglia a "${c.b.name}"'),
+      title: Text(
+        tr('It looks like “${c.b.name}”', 'Assomiglia a "${c.b.name}"'),
+      ),
       content: SizedBox(
         width: 480,
         child: Text(
-          'Delle sue voci, ${c.common.length} ci sono già in "${c.b.name}" '
-          '(stesso indirizzo o tvg-id); ${c.onlyA.length} sono solo nella '
-          'nuova e ${c.onlyB.length} solo nella vecchia.\n\n'
-          '• Nuova versione: "${c.b.name}" userà il nuovo link e terrà le tue '
-          'scelte (gruppi, nascosti, ordine); la nuova non viene aggiunta.\n'
-          '• Mischia: restano due playlist e ne nasce una figlia che le '
-          'unisce (copia logica, gli originali non cambiano).\n'
-          '• Separata: due playlist distinte (i doppioni li trovi nella '
-          'pulizia).',
+          tr(
+            'Of its entries, ${c.common.length} are already in “${c.b.name}” '
+                '(same address or tvg-id); ${c.onlyA.length} are only in the new '
+                'one and ${c.onlyB.length} only in the old one.\n\n• New version: '
+                '“${c.b.name}” will use the new link and keep your choices (groups, '
+                'hidden ones, order); the new one is not added.\n• Mix: both playlists '
+                'stay and a child that joins them is created (a logical copy, '
+                'the originals do not change).\n• Separate: two distinct playlists '
+                '(you find the duplicates in the cleanup).',
+            'Delle sue voci, ${c.common.length} ci sono già in "${c.b.name}" '
+                '(stesso indirizzo o tvg-id); ${c.onlyA.length} sono solo nella '
+                'nuova e ${c.onlyB.length} solo nella vecchia.\n\n'
+                '• Nuova versione: "${c.b.name}" userà il nuovo link e terrà le tue '
+                'scelte (gruppi, nascosti, ordine); la nuova non viene aggiunta.\n'
+                '• Mischia: restano due playlist e ne nasce una figlia che le '
+                'unisce (copia logica, gli originali non cambiano).\n'
+                '• Separata: due playlist distinte (i doppioni li trovi nella '
+                'pulizia).',
+          ),
         ),
       ),
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop('compare'),
-          child: const Text('Confronta'),
+          child: Text(tr('Compare', 'Confronta')),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop('separate'),
-          child: const Text('Separata'),
+          child: Text(tr('Separate', 'Separata')),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop('merge'),
-          child: const Text('Mischia'),
+          child: Text(tr('Mix', 'Mischia')),
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop('replace'),
-          child: const Text('Nuova versione'),
+          child: Text(tr('New version', 'Nuova versione')),
         ),
       ],
     ),
@@ -1012,22 +1178,36 @@ String formatWhen(DateTime? t) {
 /// 14 hours").
 String formatAbout(Duration d) {
   if (d.inMinutes % 60 == 0 || d.inMinutes < 90) return formatEvery(d);
-  if (d.inHours < 48) return 'circa ${(d.inMinutes / 60).round()} ore';
-  return 'circa ${(d.inHours / 24).round()} giorni';
+  if (d.inHours < 48) {
+    return tr(
+      'about ${(d.inMinutes / 60).round()} hours',
+      'circa ${(d.inMinutes / 60).round()} ore',
+    );
+  }
+  return tr(
+    'about ${(d.inHours / 24).round()} days',
+    'circa ${(d.inHours / 24).round()} giorni',
+  );
 }
 
 /// "Automatic update" row of a source, with the adaptive one.
 String describeRefresh(PlaylistSource s, SourceStatus? st) {
   final every = s.refreshInterval;
   if (every == null) return 'manuale';
-  final base = 'ogni ${formatEvery(every)}';
+  final base = tr('every ${formatEvery(every)}', 'ogni ${formatEvery(every)}');
   if (s.kind != SourceKind.url || !s.adaptive) return base;
   final now = const AdaptiveRefresh().effective(every, st?.nextInterval);
-  if (now == every) return '$base, adattivo';
+  if (now == every) return tr('$base, adaptive', '$base, adattivo');
   final why = now > every
-      ? 'non cambia da ${st?.unchanged ?? 0} controlli'
-      : 'cambia spesso';
-  return '$base, adattivo: ora ogni ${formatAbout(now)} ($why)';
+      ? tr(
+          'unchanged for ${st?.unchanged ?? 0} checks',
+          'non cambia da ${st?.unchanged ?? 0} controlli',
+        )
+      : tr('changes often', 'cambia spesso');
+  return tr(
+    '$base, adaptive: now every ${formatAbout(now)} ($why)',
+    '$base, adattivo: ora ogni ${formatAbout(now)} ($why)',
+  );
 }
 
 /// Next automatic check expected for a link source.
@@ -1046,10 +1226,14 @@ DateTime? nextCheckOf(PlaylistSource s, SourceStatus? st) {
 
 String formatEvery(Duration d) {
   if (d.inDays >= 1 && d.inHours % 24 == 0) {
-    return d.inDays == 1 ? 'giorno' : '${d.inDays} giorni';
+    return d.inDays == 1
+        ? tr('day', 'giorno')
+        : tr('${d.inDays} days', '${d.inDays} giorni');
   }
   if (d.inHours >= 1 && d.inMinutes % 60 == 0) {
-    return d.inHours == 1 ? 'ora' : '${d.inHours} ore';
+    return d.inHours == 1
+        ? tr('hour', 'ora')
+        : tr('${d.inHours} hours', '${d.inHours} ore');
   }
-  return '${d.inMinutes} minuti';
+  return tr('${d.inMinutes} minutes', '${d.inMinutes} minuti');
 }

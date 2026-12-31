@@ -200,7 +200,7 @@ void main() {
     });
 
     test('unreachable server', () async {
-      final s = PlaylistSource(
+      final s = const PlaylistSource(
         id: 'z',
         name: 'Z',
         kind: SourceKind.url,
@@ -409,7 +409,7 @@ void main() {
     expect(res[2].load, isNull);
     expect(res[2].error, isA<SourceLoadException>());
 
-    final lib = LibraryBuilder().build([
+    final lib = const LibraryBuilder().build([
       for (final r in res)
         if (r.load case final l?) l.playlist,
     ]);

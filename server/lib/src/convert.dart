@@ -7,6 +7,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 /// A track read by ffprobe.
 typedef MediaTrack = ({
@@ -198,10 +199,14 @@ final class Converter {
     int? audio,
   }) async {
     if (!await available) {
-      throw const ConversionException(
+      throw ConversionException(
         'missing',
-        'Il server non ha ffmpeg, che serve a convertire: rilancia lo script '
-            'd\'installazione',
+        tr(
+          'The server has no ffmpeg, needed for converting: run the installation '
+              'script again',
+          'Il server non ha ffmpeg, che serve a convertire: rilancia lo script '
+              'd\'installazione',
+        ),
       );
     }
     final hold = await _hold(path);
@@ -223,9 +228,12 @@ final class Converter {
       final facts = await _probe(path, input, options, live: live);
       final plan = ConversionPlan.of(facts, caps, audioIndex: audio);
       if (plan.video == null && plan.audio == null) {
-        throw const ConversionException(
+        throw ConversionException(
           'empty',
-          'In questo flusso non c\'è né video né audio leggibile',
+          tr(
+            'In this stream there is no readable video or audio',
+            'In questo flusso non c\'è né video né audio leggibile',
+          ),
         );
       }
       final share = live
@@ -240,10 +248,18 @@ final class Converter {
           throw ConversionException(
             'busy',
             limit == 0
-                ? 'Questo video va convertito, ma la conversione del video è '
-                      'spenta nelle impostazioni del server'
-                : 'Il server sta già convertendo $heavy video, il massimo '
-                      'scelto nelle impostazioni: riprova quando uno finisce',
+                ? tr(
+                    'This video must be converted, but video conversion is off in '
+                        'the server settings',
+                    'Questo video va convertito, ma la conversione del video è '
+                        'spenta nelle impostazioni del server',
+                  )
+                : tr(
+                    'The server is already converting $heavy videos, the maximum chosen '
+                        'in the settings: try again when one ends',
+                    'Il server sta già convertendo $heavy video, il massimo '
+                        'scelto nelle impostazioni: riprova quando uno finisce',
+                  ),
           );
         }
         final key = _newKey();
@@ -310,16 +326,23 @@ final class Converter {
     final until = DateTime.now().add(const Duration(seconds: 30));
     while (!file.existsSync()) {
       if (s.over || _sessions[s.key] != s) {
-        throw const ConversionException(
+        throw ConversionException(
           'failed',
-          'La conversione non è riuscita: il flusso è interrotto o in un '
-              'formato che ffmpeg non legge',
+          tr(
+            'The conversion failed: the stream is interrupted or in a format '
+                'ffmpeg cannot read',
+            'La conversione non è riuscita: il flusso è interrotto o in un '
+                'formato che ffmpeg non legge',
+          ),
         );
       }
       if (DateTime.now().isAfter(until)) {
-        throw const ConversionException(
+        throw ConversionException(
           'slow',
-          'La conversione non parte: la sorgente è troppo lenta',
+          tr(
+            'The conversion does not start: the source is too slow',
+            'La conversione non parte: la sorgente è troppo lenta',
+          ),
         );
       }
       await Future<void>.delayed(const Duration(milliseconds: 80));
@@ -338,19 +361,28 @@ final class Converter {
       req.followRedirects = false;
       res = await req.close().timeout(const Duration(seconds: 45));
     } on Object {
-      throw const StreamUnavailable('La sorgente non risponde in tempo');
+      throw StreamUnavailable(
+        tr(
+          'The source does not answer in time',
+          'La sorgente non risponde in tempo',
+        ),
+      );
     }
     if (res.isRedirect) {
       await res.drain<void>();
-      throw const ConversionException(
+      throw ConversionException(
         'dash',
-        'Il canale è in formato DASH, che il server non passa ancora al '
-            'browser: guardalo con l\'app',
+        tr(
+          'The channel is in DASH format, which the server does not yet '
+              'pass to the browser: watch it with the app',
+          'Il canale è in formato DASH, che il server non passa ancora al '
+              'browser: guardalo con l\'app',
+        ),
       );
     }
     if (res.statusCode >= 400) {
       final text = await utf8.decodeStream(res);
-      var message = 'Il canale non risponde';
+      var message = tr('The channel does not answer', 'Il canale non risponde');
       Object? official;
       try {
         if (jsonDecode(text) case final Map<String, Object?> data) {
@@ -387,10 +419,14 @@ final class Converter {
       facts = await _ask(input, options, 6000000, live) ?? facts;
     }
     if (facts == null) {
-      throw const ConversionException(
+      throw ConversionException(
         'unreadable',
-        'Il flusso non si legge: è interrotto, protetto o in un formato '
-            'sconosciuto',
+        tr(
+          'The stream cannot be read: it is interrupted, protected or in '
+              'an unknown format',
+          'Il flusso non si legge: è interrotto, protetto o in un formato '
+              'sconosciuto',
+        ),
       );
     }
     _facts[path] = (facts, now);
@@ -548,7 +584,12 @@ final class Converter {
       await s.process?.exitCode;
       await s.folder.delete(recursive: true);
     } on FileSystemException catch (e) {
-      _log('Conversione: cartella non eliminata (${e.osError?.message})');
+      _log(
+        tr(
+          'Conversion: folder not deleted (${e.osError?.message})',
+          'Conversione: cartella non eliminata (${e.osError?.message})',
+        ),
+      );
     }
   }
 

@@ -23,10 +23,10 @@ const _protected =
     '#KODIPROP:inputstream.adaptive.license_key=https://lic.example/w\n'
     'https://cdn.example/x.mpd\n';
 
-ChannelNode _node(String m3u) => LibraryBuilder()
+ChannelNode _node(String m3u) => const LibraryBuilder()
     .build([
       LoadedPlaylist(
-        PlaylistSource(
+        const PlaylistSource(
           id: 's',
           name: 'Prova',
           kind: SourceKind.file,

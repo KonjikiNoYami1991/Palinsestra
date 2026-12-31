@@ -8,6 +8,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/language.dart';
 
 /// What the history is kept of.
 enum HistoryScope {
@@ -64,7 +65,7 @@ final class HistoryVersion {
   /// Channels, if counting them makes sense.
   final int? entries;
 
-  String get title => labels.isEmpty ? 'Modifica' : labels.first;
+  String get title => labels.isEmpty ? tr('Edit', 'Modifica') : labels.first;
   int get more => edits > 1 ? edits - 1 : 0;
 }
 
@@ -153,7 +154,7 @@ final class HistoryStore {
           scope,
           target,
           now,
-          'Com\'era prima',
+          tr('As it was before', 'Com\'era prima'),
           parts: parts,
           entries: liveEntries,
           sealed: true,
@@ -199,7 +200,7 @@ final class HistoryStore {
         scope,
         target,
         now,
-        'Com\'era prima',
+        tr('As it was before', 'Com\'era prima'),
         parts: [utf8.encode(before)],
         sealed: true,
         auto: true,

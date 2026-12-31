@@ -3,6 +3,7 @@
 
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
 import 'vpn.dart';
@@ -56,13 +57,20 @@ class RemoteVpn {
 
   VpnProfile _find(Object? id) =>
       vpn.profile(id is String ? id : null) ??
-      (throw const RemoteRefused('Questa VPN non c\'è più'));
+      (throw RemoteRefused(
+        tr('This VPN is no longer there', 'Questa VPN non c\'è più'),
+      ));
 
   Future<void> change(Map<String, Object?> data) async {
     try {
       await _change(data);
     } on VpnLoginNeeded {
-      throw const RemoteRefused('Questa VPN vuole nome utente e password');
+      throw RemoteRefused(
+        tr(
+          'This VPN wants a user name and password',
+          'Questa VPN vuole nome utente e password',
+        ),
+      );
     } on VpnException catch (e) {
       throw RemoteRefused(e.message);
     }
@@ -73,12 +81,20 @@ class RemoteVpn {
       case 'add':
         final config = data['config'];
         if (config is! String || config.trim().isEmpty) {
-          throw const RemoteRefused(
-            'Scegli il file della VPN, o incolla il suo testo',
+          throw RemoteRefused(
+            tr(
+              'Choose the VPN file, or paste its text',
+              'Scegli il file della VPN, o incolla il suo testo',
+            ),
           );
         }
         if (config.length > _maxConfig) {
-          throw const RemoteRefused('Non è un file di configurazione VPN');
+          throw RemoteRefused(
+            tr(
+              'Not a VPN configuration file',
+              'Non è un file di configurazione VPN',
+            ),
+          );
         }
         await vpn.add(
           _text(data['name'], 60),
@@ -125,14 +141,19 @@ class RemoteVpn {
           ),
         );
       default:
-        throw const RemoteRefused('Dati non validi');
+        throw RemoteRefused(tr('Invalid data', 'Dati non validi'));
     }
   }
 
   (String, String) _target(Map<String, Object?> data) {
     final source =
         library.sources.where((s) => s.id == data['id']).firstOrNull ??
-        (throw const RemoteRefused('Questa playlist non c\'è più'));
+        (throw RemoteRefused(
+          tr(
+            'This playlist is no longer there',
+            'Questa playlist non c\'è più',
+          ),
+        ));
     final key = _text(data['key'], 2000);
     final found = switch (data['of']) {
       'group' => _view.groupTarget(source.id, key),
@@ -144,8 +165,11 @@ class RemoteVpn {
       _ => (RouteTarget.source(source.id), source.name),
     };
     return found ??
-        (throw const RemoteRefused(
-          'Si può scegliere solo per ciò che è visibile: prima mostralo',
+        (throw RemoteRefused(
+          tr(
+            'You can only choose for what is visible: show it first',
+            'Si può scegliere solo per ciò che è visibile: prima mostralo',
+          ),
         ));
   }
 

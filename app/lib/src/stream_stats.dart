@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:storage_core/language.dart';
+
 /// Statistics of the stream being played, for the diagnostics panel. Any field
 /// can be missing: it depends on the stream and on the system.
 class StreamStats {
@@ -43,7 +45,7 @@ class StreamStats {
   /// Stream type, as libmpv calls it (`hls`, `mpegts`…).
   final String? container;
 
-  static const missing = 'non disponibile';
+  static String get missing => tr('not available', 'non disponibile');
 
   /// Channels sent to the speakers (`null` = unknown).
   final int? audioOutput;
@@ -85,15 +87,18 @@ class StreamStats {
 
   String get _hdr => switch (gamma) {
     null => missing,
-    'pq' => 'sì, PQ (HDR10 o Dolby Vision)',
-    'hlg' => 'sì, HLG',
+    'pq' => tr(
+      'yes, PQ (HDR10 or Dolby Vision)',
+      'sì, PQ (HDR10 o Dolby Vision)',
+    ),
+    'hlg' => tr('yes, HLG', 'sì, HLG'),
     _ => 'no',
   };
 
   static String _flow(String c) => switch (c) {
     _ when c.contains('hls') || c.contains('applehttp') => 'HLS',
     _ when c.contains('dash') => 'DASH',
-    'mpegts' => 'MPEG-TS continuo',
+    'mpegts' => tr('continuous MPEG-TS', 'MPEG-TS continuo'),
     _ when c.contains('mp4') => 'MP4',
     _ when c.contains('matroska') => 'Matroska',
     _ => c,
@@ -103,18 +108,18 @@ class StreamStats {
   /// not say stays "not available", it is not estimated.
   List<(String, String)> describe() => [
     (
-      'Risoluzione',
+      tr('Resolution', 'Risoluzione'),
       width == null || height == null
           ? missing
           : '$width×$height${_quality(height!)}',
     ),
     (
-      'Fotogrammi',
+      tr('Frame rate', 'Fotogrammi'),
       fps == null || fps! <= 0 ? missing : '${fps!.toStringAsFixed(2)} fps',
     ),
     ('Video', videoCodec ?? missing),
     (
-      'Profilo',
+      tr('Profile', 'Profilo'),
       switch ([?videoProfile, ?_depth]) {
         [] => missing,
         final parts => parts.join(', '),
@@ -128,32 +133,44 @@ class StreamStats {
         final parts => parts.join(', '),
       },
     ),
-    ('Lingua audio', _language),
+    (tr('Audio language', 'Lingua audio'), _language),
     if (passthrough)
-      ('Uscita audio', 'compressa, al sintoamplificatore')
+      (
+        tr('Audio output', 'Uscita audio'),
+        tr(
+          'compressed, to the AV receiver',
+          'compressa, al sintoamplificatore',
+        ),
+      )
     else if (audioOutput case final out?)
       (
-        'Uscita audio',
+        tr('Audio output', 'Uscita audio'),
         '${speakers(out)}${upmixed
             ? ' (upmix)'
             : audioChannels != null && out < audioChannels!
             ? ' (downmix)'
             : ''}',
       ),
-    ('Bitrate video', _rate(videoBitrate)),
-    ('Bitrate audio', _rate(audioBitrate)),
+    (tr('Video bitrate', 'Bitrate video'), _rate(videoBitrate)),
+    (tr('Audio bitrate', 'Bitrate audio'), _rate(audioBitrate)),
     (
       'Buffer',
       buffer == null
           ? missing
           : '${(buffer!.inMilliseconds / 1000).toStringAsFixed(1)} s',
     ),
-    ('Fotogrammi persi', dropped == null ? missing : '$dropped'),
-    ('Flusso', container == null ? missing : _flow(container!)),
+    (
+      tr('Dropped frames', 'Fotogrammi persi'),
+      dropped == null ? missing : '$dropped',
+    ),
+    (tr('Stream', 'Flusso'), container == null ? missing : _flow(container!)),
     if (drm case final d?)
-      ('Protezione', d)
+      (tr('Protection', 'Protezione'), d)
     else
-      ('Decodifica', hardware ? 'hardware ($hwdec)' : 'software'),
+      (
+        tr('Decoding', 'Decodifica'),
+        hardware ? 'hardware ($hwdec)' : 'software',
+      ),
   ];
 
   /// `und` and the like mean that the stream does not say it.
@@ -171,7 +188,7 @@ class StreamStats {
     2 => 'stereo',
     6 => '5.1',
     8 => '7.1',
-    _ => '$n canali',
+    _ => tr('$n channels', '$n canali'),
   };
 
   /// Common name of a codec (`h264` → `H.264`).
@@ -196,7 +213,10 @@ class StreamStats {
     if (height case final h?)
       [if (width case final w?) '$w×$h', ?qualityLabel].join(' '),
     if (fps case final f? when f > 0)
-      '${f.toStringAsFixed((f - f.round()).abs() < 0.02 ? 0 : 2).replaceAll('.', ',')} fps',
+      tr(
+        '${f.toStringAsFixed((f - f.round()).abs() < 0.02 ? 0 : 2)} fps',
+        '${f.toStringAsFixed((f - f.round()).abs() < 0.02 ? 0 : 2).replaceAll('.', ',')} fps',
+      ),
     [
       if (videoCodec case final c? when c.isNotEmpty) codec(c),
       ?_depth,

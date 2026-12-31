@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../server_recorder.dart';
 
@@ -68,7 +69,7 @@ class _RecordSectionState extends State<RecordSection> {
       _message = e.message;
     } on Object {
       _failed = true;
-      _message = 'Operazione non riuscita';
+      _message = tr('Operation failed', 'Operazione non riuscita');
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -93,7 +94,12 @@ class _RecordSectionState extends State<RecordSection> {
           now: widget.clock(),
         ),
       );
-      if (_current == null) _message = 'Registrazione aggiunta sul server';
+      if (_current == null) {
+        _message = tr(
+          'Recording added on the server',
+          'Registrazione aggiunta sul server',
+        );
+      }
     });
   }
 
@@ -108,9 +114,12 @@ class _RecordSectionState extends State<RecordSection> {
     await _run(() async {
       await admin.always(widget.programme.title, widget.target.channelId);
       _show(await admin.recordings());
-      _message =
-          'Il server registrerà ogni nuova puntata: la regola è nella '
-          'pagina Registrazioni';
+      _message = tr(
+        'The server will record every new episode: the rule is in the '
+            'Recordings page',
+        'Il server registrerà ogni nuova puntata: la regola è nella '
+            'pagina Registrazioni',
+      );
     });
   }
 
@@ -119,8 +128,11 @@ class _RecordSectionState extends State<RecordSection> {
     _show(all);
     final kept = all.any((x) => x.id == r.id);
     _message = kept
-        ? 'Fermata: la parte registrata resta sul server'
-        : 'Registrazione annullata';
+        ? tr(
+            'Stopped: the recorded part stays on the server',
+            'Fermata: la parte registrata resta sul server',
+          )
+        : tr('Recording cancelled', 'Registrazione annullata');
   });
 
   /// Extra minutes decided in the server's settings.
@@ -128,10 +140,12 @@ class _RecordSectionState extends State<RecordSection> {
     final before = (r.before.inSeconds / 60).round();
     final after = (r.after.inSeconds / 60).round();
     final parts = [
-      if (before > 0) '$before min prima',
-      if (after > 0) '$after min dopo',
+      if (before > 0) tr('$before min before', '$before min prima'),
+      if (after > 0) tr('$after min after', '$after min dopo'),
     ];
-    return parts.isEmpty ? '' : ', più ${parts.join(' e ')}';
+    return parts.isEmpty
+        ? ''
+        : tr(', plus ${parts.join(' and ')}', ', più ${parts.join(' e ')}');
   }
 
   @override
@@ -144,8 +158,14 @@ class _RecordSectionState extends State<RecordSection> {
             ? null
             : r.error ??
                   (r.recording
-                      ? 'Il server sta registrando${_margins(r)}'
-                      : 'In programma sul server${_margins(r)}'));
+                      ? tr(
+                          'The server is recording${_margins(r)}',
+                          'Il server sta registrando${_margins(r)}',
+                        )
+                      : tr(
+                          'Scheduled on the server${_margins(r)}',
+                          'In programma sul server${_margins(r)}',
+                        )));
     return Padding(
       padding: const EdgeInsets.only(top: 16),
       child: Wrap(
@@ -166,10 +186,10 @@ class _RecordSectionState extends State<RecordSection> {
             ),
             label: Text(
               r == null
-                  ? 'Registra'
+                  ? tr('Record', 'Registra')
                   : r.recording
-                  ? 'Ferma la registrazione'
-                  : 'Annulla la registrazione',
+                  ? tr('Stop the recording', 'Ferma la registrazione')
+                  : tr('Cancel the recording', 'Annulla la registrazione'),
             ),
           ),
           if (widget.programme.title.trim().isNotEmpty)
@@ -177,7 +197,7 @@ class _RecordSectionState extends State<RecordSection> {
               key: const Key('guide-record-server-always'),
               onPressed: _busy ? null : _always,
               icon: const Icon(Icons.repeat),
-              label: const Text('Registra sempre'),
+              label: Text(tr('Always record', 'Registra sempre')),
             ),
           if (status != null)
             Semantics(
@@ -241,7 +261,7 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
     } on ServerLinkException catch (e) {
       error = e.message;
     } on Object {
-      error = 'Collegamento non riuscito';
+      error = tr('Connection failed', 'Collegamento non riuscito');
     }
     if (!mounted) return;
     setState(() {
@@ -254,7 +274,7 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      title: const Text('Registrare sul server'),
+      title: Text(tr('Record on the server', 'Registrare sul server')),
       scrollable: true,
       content: SizedBox(
         width: 440,
@@ -264,9 +284,13 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
           spacing: 12,
           children: [
             Text(
-              'Serve il token di amministrazione di '
-              '${widget.target.base.authority}, lo stesso della pagina web '
-              'del server.',
+              tr(
+                'It needs the administration token of ${widget.target.base.authority}, '
+                    'the same as the server\'s web page.',
+                'Serve il token di amministrazione di '
+                    '${widget.target.base.authority}, lo stesso della pagina web '
+                    'del server.',
+              ),
             ),
             TextField(
               controller: _token,
@@ -274,8 +298,11 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
               obscureText: true,
               autocorrect: false,
               enableSuggestions: false,
-              decoration: const InputDecoration(
-                labelText: 'Token di amministrazione',
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Administration token',
+                  'Token di amministrazione',
+                ),
               ),
               onSubmitted: (_) => _confirm(),
             ),
@@ -288,9 +315,14 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
                 ),
               ),
             Text(
-              'Si chiede una volta sola: qui resta solo il permesso di '
-              'registrare, nel portachiavi del sistema. '
-              'Chi usa questa app potrà registrare sul server.',
+              tr(
+                'Asked only once: only the permission to record stays here, in '
+                    'the system keychain. Whoever uses this app will be able to record '
+                    'on the server.',
+                'Si chiede una volta sola: qui resta solo il permesso di '
+                    'registrare, nel portachiavi del sistema. '
+                    'Chi usa questa app potrà registrare sul server.',
+              ),
               style: theme.textTheme.bodySmall,
             ),
           ],
@@ -299,11 +331,13 @@ class _AdminTokenDialogState extends State<_AdminTokenDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           onPressed: _busy ? null : _confirm,
-          child: Text(_busy ? 'Controllo…' : 'Continua'),
+          child: Text(
+            _busy ? tr('Checking…', 'Controllo…') : tr('Continue', 'Continua'),
+          ),
         ),
       ],
     );

@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/language.dart';
 
 import 'mounts.dart';
 
@@ -38,7 +39,10 @@ final class DatabaseOptions {
       throw ArgumentError.value(
         raw,
         envJournal,
-        'valori ammessi: auto, wal, delete',
+        tr(
+          'allowed values: auto, wal, delete',
+          'valori ammessi: auto, wal, delete',
+        ),
       );
     }
     return DatabaseOptions(journal: j);
@@ -112,7 +116,10 @@ bool _onUnsafeFilesystem(String dir, String? mountsTable) {
 void backupDatabase(Database db, String destination) {
   final f = File(destination);
   if (f.existsSync()) {
-    throw FileSystemException('Il file di backup esiste già', destination);
+    throw FileSystemException(
+      tr('The backup file already exists', 'Il file di backup esiste già'),
+      destination,
+    );
   }
   f.absolute.parent.createSync(recursive: true);
   db.execute('VACUUM INTO ?', [destination]);

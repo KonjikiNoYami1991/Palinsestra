@@ -12,7 +12,7 @@ import 'package:palinsestra/src/playback.dart';
 import 'helpers.dart';
 
 /// A channel with two variants (same `tvg-id`) from an in-memory playlist.
-ChannelNode _channel(String text, {String? userAgent}) => LibraryBuilder()
+ChannelNode _channel(String text, {String? userAgent}) => const LibraryBuilder()
     .build([
       LoadedPlaylist(
         PlaylistSource(

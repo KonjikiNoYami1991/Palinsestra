@@ -48,103 +48,124 @@ const _vpn = '$_desktop, Android';
 /// Native components distributed with the app. On Linux libmpv is the system's
 /// (not included). Flutter adds the Dart/Flutter libraries by itself.
 final nativeComponents = <NativeComponent>[
-  NativeComponent('Palinsestra', 'GPL-3.0-or-later', 'tutti', ['GPL-3.0']),
-  NativeComponent('SQLite', 'Pubblico dominio', 'tutti', ['sqlite.NOTICE']),
-  NativeComponent(
+  const NativeComponent('Palinsestra', 'GPL-3.0-or-later', 'tutti', [
+    'GPL-3.0',
+  ]),
+  const NativeComponent('SQLite', 'Pubblico dominio', 'tutti', [
+    'sqlite.NOTICE',
+  ]),
+  const NativeComponent(
     'mpv (libmpv)',
     'GPL-2.0-or-later su Windows, LGPL-2.1-or-later altrove',
     _all,
     ['mpv.Copyright', 'LGPL-2.1', 'GPL-3.0'],
   ),
-  NativeComponent(
+  const NativeComponent(
     'FFmpeg',
     'GPL-3.0-or-later su Windows e macOS, LGPL-3.0-or-later altrove',
     _all,
     ['ffmpeg.LICENSE', 'LGPL-3.0', 'GPL-3.0'],
   ),
   // Only in the full libmpv builds, those with all the audio filters.
-  NativeComponent('x264', 'GPL-2.0-or-later', _winMac, ['GPL-3.0']),
-  NativeComponent('libvpx', 'BSD-3-Clause', _winMac, [
+  const NativeComponent('x264', 'GPL-2.0-or-later', _winMac, ['GPL-3.0']),
+  const NativeComponent('libvpx', 'BSD-3-Clause', _winMac, [
     'libvpx.LICENSE',
     'libvpx.PATENTS',
   ]),
-  NativeComponent('libvorbis', 'BSD-3-Clause', _winMac, ['vorbis.COPYING']),
-  NativeComponent('libogg', 'BSD-3-Clause', _winMac, ['ogg.COPYING']),
-  NativeComponent('fftools-ffi', 'GPL-3.0-or-later', 'macOS', ['GPL-3.0']),
-  NativeComponent('libass', 'ISC', _all, ['libass.COPYING']),
-  NativeComponent('FreeType', 'FTL', _all, [
+  const NativeComponent('libvorbis', 'BSD-3-Clause', _winMac, [
+    'vorbis.COPYING',
+  ]),
+  const NativeComponent('libogg', 'BSD-3-Clause', _winMac, ['ogg.COPYING']),
+  const NativeComponent('fftools-ffi', 'GPL-3.0-or-later', 'macOS', [
+    'GPL-3.0',
+  ]),
+  const NativeComponent('libass', 'ISC', _all, ['libass.COPYING']),
+  const NativeComponent('FreeType', 'FTL', _all, [
     'freetype.LICENSE',
     'freetype.FTL',
   ]),
-  NativeComponent('HarfBuzz', 'MIT', _all, ['harfbuzz.COPYING']),
-  NativeComponent('FriBidi', 'LGPL-2.1-or-later', _all, ['LGPL-2.1']),
-  NativeComponent('Mbed TLS', 'Apache-2.0', _noWin, ['mbedtls.LICENSE']),
-  NativeComponent('dav1d', 'BSD-2-Clause', _all, ['dav1d.COPYING']),
-  NativeComponent('libxml2', 'MIT', _all, ['libxml2.Copyright']),
-  NativeComponent(
+  const NativeComponent('HarfBuzz', 'MIT', _all, ['harfbuzz.COPYING']),
+  const NativeComponent('FriBidi', 'LGPL-2.1-or-later', _all, ['LGPL-2.1']),
+  const NativeComponent('Mbed TLS', 'Apache-2.0', _noWin, ['mbedtls.LICENSE']),
+  const NativeComponent('dav1d', 'BSD-2-Clause', _all, ['dav1d.COPYING']),
+  const NativeComponent('libxml2', 'MIT', _all, ['libxml2.Copyright']),
+  const NativeComponent(
     'uchardet',
     'LGPL-2.1-or-later (MPL-1.1/GPL-2.0/LGPL-2.1)',
     _noAndroid,
     ['uchardet.COPYING'],
   ),
-  NativeComponent('libpng', 'libpng-2.0', _noAndroid, ['libpng.LICENSE']),
-  NativeComponent('media_kit (libmediakitandroidhelper)', 'MIT', 'Android', [
-    'media-kit.LICENSE',
-  ]),
-  NativeComponent('Shaka Player', 'Apache-2.0', 'tutti', [
+  const NativeComponent('libpng', 'libpng-2.0', _noAndroid, ['libpng.LICENSE']),
+  const NativeComponent(
+    'media_kit (libmediakitandroidhelper)',
+    'MIT',
+    'Android',
+    ['media-kit.LICENSE'],
+  ),
+  const NativeComponent('Shaka Player', 'Apache-2.0', 'tutti', [
     'shaka-player.LICENSE',
   ]),
-  NativeComponent('Microsoft WebView2 (SDK)', 'BSD-3-Clause', _win, [
+  const NativeComponent('Microsoft WebView2 (SDK)', 'BSD-3-Clause', _win, [
     'webview2.LICENSE',
   ]),
-  NativeComponent('zlib', 'Zlib', _win, ['zlib.LICENSE']),
-  NativeComponent('Little CMS', 'MIT', _win, ['lcms2.LICENSE']),
-  NativeComponent('MuJS', 'ISC', _win, ['mujs.COPYING']),
-  NativeComponent('libjpeg-turbo', 'IJG, BSD-3-Clause, Zlib', _win, [
+  const NativeComponent('zlib', 'Zlib', _win, ['zlib.LICENSE']),
+  const NativeComponent('Little CMS', 'MIT', _win, ['lcms2.LICENSE']),
+  const NativeComponent('MuJS', 'ISC', _win, ['mujs.COPYING']),
+  const NativeComponent('libjpeg-turbo', 'IJG, BSD-3-Clause, Zlib', _win, [
     'libjpeg-turbo.LICENSE',
     'libjpeg-turbo.README.ijg',
   ]),
-  NativeComponent('libjxl', 'BSD-3-Clause', _win, [
+  const NativeComponent('libjxl', 'BSD-3-Clause', _win, [
     'libjxl.LICENSE',
     'libjxl.PATENTS',
   ]),
-  NativeComponent('Highway', 'Apache-2.0 / BSD-3-Clause', _win, [
+  const NativeComponent('Highway', 'Apache-2.0 / BSD-3-Clause', _win, [
     'highway.LICENSE',
   ]),
-  NativeComponent('Brotli', 'MIT', _win, ['brotli.LICENSE']),
-  NativeComponent('libarchive', 'BSD-2-Clause', _win, ['libarchive.COPYING']),
-  NativeComponent('XZ Utils (liblzma)', '0BSD', _winAndroid, [
+  const NativeComponent('Brotli', 'MIT', _win, ['brotli.LICENSE']),
+  const NativeComponent('libarchive', 'BSD-2-Clause', _win, [
+    'libarchive.COPYING',
+  ]),
+  const NativeComponent('XZ Utils (liblzma)', '0BSD', _winAndroid, [
     'xz.COPYING',
     'xz.COPYING.0BSD',
   ]),
-  NativeComponent('bzip2', 'bzip2-1.0.6', _winAndroid, ['bzip2.COPYING']),
-  NativeComponent('Nettle', 'LGPL-3.0-or-later', _win, [
+  const NativeComponent('bzip2', 'bzip2-1.0.6', _winAndroid, ['bzip2.COPYING']),
+  const NativeComponent('Nettle', 'LGPL-3.0-or-later', _win, [
     'nettle.README',
     'LGPL-3.0',
   ]),
-  NativeComponent('libiconv', 'LGPL-2.1-or-later', _win, ['LGPL-2.1']),
-  NativeComponent('shaderc', 'Apache-2.0', _win, ['Apache-2.0']),
-  NativeComponent('glslang', 'BSD-3-Clause e altre', _win, ['glslang.LICENSE']),
-  NativeComponent('SPIRV-Tools', 'Apache-2.0', _win, ['Apache-2.0']),
-  NativeComponent('SPIRV-Headers', 'MIT', _win, ['spirv-headers.LICENSE']),
-  NativeComponent('SPIRV-Cross', 'Apache-2.0', _win, ['Apache-2.0']),
-  NativeComponent('zimg', 'WTFPL', _win, ['zimg.COPYING']),
-  NativeComponent('graphengine', 'WTFPL', _win, ['graphengine.COPYING']),
-  NativeComponent('SoX Resampler (libsoxr)', 'LGPL-2.1-or-later', _win, [
+  const NativeComponent('libiconv', 'LGPL-2.1-or-later', _win, ['LGPL-2.1']),
+  const NativeComponent('shaderc', 'Apache-2.0', _win, ['Apache-2.0']),
+  const NativeComponent('glslang', 'BSD-3-Clause e altre', _win, [
+    'glslang.LICENSE',
+  ]),
+  const NativeComponent('SPIRV-Tools', 'Apache-2.0', _win, ['Apache-2.0']),
+  const NativeComponent('SPIRV-Headers', 'MIT', _win, [
+    'spirv-headers.LICENSE',
+  ]),
+  const NativeComponent('SPIRV-Cross', 'Apache-2.0', _win, ['Apache-2.0']),
+  const NativeComponent('zimg', 'WTFPL', _win, ['zimg.COPYING']),
+  const NativeComponent('graphengine', 'WTFPL', _win, ['graphengine.COPYING']),
+  const NativeComponent('SoX Resampler (libsoxr)', 'LGPL-2.1-or-later', _win, [
     'soxr.LICENCE',
     'LGPL-2.1',
   ]),
-  NativeComponent('Speex', 'BSD-3-Clause', _win, ['speex.COPYING']),
-  NativeComponent('libmysofa', 'BSD-3-Clause', _win, ['libmysofa.LICENSE']),
-  NativeComponent('libbs2b', 'MIT', _win, ['libbs2b.COPYING']),
-  NativeComponent('Intel VPL', 'MIT', _win, ['libvpl.LICENSE']),
-  NativeComponent('AMD AMF (header)', 'MIT', _win, ['amf.LICENSE']),
-  NativeComponent('nv-codec-headers', 'MIT', _win, [
+  const NativeComponent('Speex', 'BSD-3-Clause', _win, ['speex.COPYING']),
+  const NativeComponent('libmysofa', 'BSD-3-Clause', _win, [
+    'libmysofa.LICENSE',
+  ]),
+  const NativeComponent('libbs2b', 'MIT', _win, ['libbs2b.COPYING']),
+  const NativeComponent('Intel VPL', 'MIT', _win, ['libvpl.LICENSE']),
+  const NativeComponent('AMD AMF (header)', 'MIT', _win, ['amf.LICENSE']),
+  const NativeComponent('nv-codec-headers', 'MIT', _win, [
     'nv-codec-headers.LICENSE',
   ]),
-  NativeComponent('Fontconfig', 'HPND e altre', _win, ['fontconfig.COPYING']),
-  NativeComponent('libunibreak', 'Zlib', _win, ['libunibreak.LICENCE']),
-  NativeComponent('libwebp', 'BSD-3-Clause', _win, [
+  const NativeComponent('Fontconfig', 'HPND e altre', _win, [
+    'fontconfig.COPYING',
+  ]),
+  const NativeComponent('libunibreak', 'Zlib', _win, ['libunibreak.LICENCE']),
+  const NativeComponent('libwebp', 'BSD-3-Clause', _win, [
     'libwebp.COPYING',
     'libwebp.PATENTS',
   ]),
@@ -169,99 +190,110 @@ final nativeComponents = <NativeComponent>[
     'AviSynth+ (header)',
   ])
     NativeComponent(name, 'LGPL-2.1-or-later', _win, ['LGPL-2.1']),
-  NativeComponent('OpenAL Soft', 'LGPL-2.0-or-later', _win, [
+  const NativeComponent('OpenAL Soft', 'LGPL-2.0-or-later', _win, [
     'LGPL-2.1',
     'openal-soft.pffft',
   ]),
-  NativeComponent('OpenSSL', 'Apache-2.0', _winAndroid, ['Apache-2.0']),
+  const NativeComponent('OpenSSL', 'Apache-2.0', _winAndroid, ['Apache-2.0']),
   // Python inside the Android app, for the WorldLiveTV component (the addon is
   // not included: it is downloaded from its authors). OpenSSL, bzip2 and xz
   // come with it.
-  NativeComponent('Chaquopy', 'MIT', 'Android', ['chaquopy.LICENSE']),
-  NativeComponent('Python 3.11', 'PSF-2.0', 'Android', ['python.LICENSE']),
-  NativeComponent('libffi', 'MIT', 'Android', ['libffi.LICENSE']),
-  NativeComponent('Requests', 'Apache-2.0', 'Android', [
+  const NativeComponent('Chaquopy', 'MIT', 'Android', ['chaquopy.LICENSE']),
+  const NativeComponent('Python 3.11', 'PSF-2.0', 'Android', [
+    'python.LICENSE',
+  ]),
+  const NativeComponent('libffi', 'MIT', 'Android', ['libffi.LICENSE']),
+  const NativeComponent('Requests', 'Apache-2.0', 'Android', [
     'Apache-2.0',
     'requests.NOTICE',
   ]),
-  NativeComponent('urllib3', 'MIT', 'Android', ['urllib3.LICENSE']),
-  NativeComponent('idna', 'BSD-3-Clause', 'Android', ['idna.LICENSE']),
-  NativeComponent('charset-normalizer', 'MIT', 'Android', [
+  const NativeComponent('urllib3', 'MIT', 'Android', ['urllib3.LICENSE']),
+  const NativeComponent('idna', 'BSD-3-Clause', 'Android', ['idna.LICENSE']),
+  const NativeComponent('charset-normalizer', 'MIT', 'Android', [
     'charset-normalizer.LICENSE',
   ]),
-  NativeComponent('certifi', 'MPL-2.0', 'Android', ['certifi.LICENSE']),
-  NativeComponent('Haivision SRT', 'MPL-2.0', _win, ['srt.LICENSE']),
-  NativeComponent('Opus', 'BSD-3-Clause', _win, ['opus.COPYING']),
-  NativeComponent('libaom', 'BSD-2-Clause', _win, [
+  const NativeComponent('certifi', 'MPL-2.0', 'Android', ['certifi.LICENSE']),
+  const NativeComponent('Haivision SRT', 'MPL-2.0', _win, ['srt.LICENSE']),
+  const NativeComponent('Opus', 'BSD-3-Clause', _win, ['opus.COPYING']),
+  const NativeComponent('libaom', 'BSD-2-Clause', _win, [
     'aom.LICENSE',
     'aom.PATENTS',
   ]),
-  NativeComponent('SVT-AV1', 'BSD-3-Clause-Clear', _win, [
+  const NativeComponent('SVT-AV1', 'BSD-3-Clause-Clear', _win, [
     'svtav1.LICENSE',
     'svtav1.PATENTS',
   ]),
-  NativeComponent('subrandr', 'MPL-2.0', _win, ['subrandr.LICENSE']),
-  NativeComponent('ICU4X', 'Unicode-3.0', _win, ['icu4x.LICENSE']),
-  NativeComponent('quick-xml', 'MIT', _win, ['quick-xml.LICENSE']),
-  NativeComponent(
+  const NativeComponent('subrandr', 'MPL-2.0', _win, ['subrandr.LICENSE']),
+  const NativeComponent('ICU4X', 'Unicode-3.0', _win, ['icu4x.LICENSE']),
+  const NativeComponent('quick-xml', 'MIT', _win, ['quick-xml.LICENSE']),
+  const NativeComponent(
     'Libreria standard di Rust, hashbrown, once_cell, unicode-bidi, windows-rs',
     'Apache-2.0 (Apache-2.0/MIT)',
     _win,
     ['Apache-2.0'],
   ),
-  NativeComponent('libsixel', 'MIT', _win, ['libsixel.LICENSE']),
-  NativeComponent('curl', 'curl', _win, ['curl.COPYING']),
-  NativeComponent('c-ares', 'MIT', _win, ['c-ares.LICENSE']),
-  NativeComponent('libpsl', 'MIT, BSD-3-Clause', _win, [
+  const NativeComponent('libsixel', 'MIT', _win, ['libsixel.LICENSE']),
+  const NativeComponent('curl', 'curl', _win, ['curl.COPYING']),
+  const NativeComponent('c-ares', 'MIT', _win, ['c-ares.LICENSE']),
+  const NativeComponent('libpsl', 'MIT, BSD-3-Clause', _win, [
     'libpsl.LICENSE',
     'libpsl.LICENSE.chromium',
   ]),
-  NativeComponent('nghttp2', 'MIT', _win, ['nghttp2.COPYING']),
-  NativeComponent('nghttp3', 'MIT', _win, ['nghttp3.COPYING']),
-  NativeComponent('ngtcp2', 'MIT', _win, ['ngtcp2.COPYING']),
-  NativeComponent('uavs3d', 'BSD-3-Clause', _win, ['uavs3d.COPYING']),
-  NativeComponent('libopenmpt', 'BSD-3-Clause', _win, ['openmpt.LICENSE']),
-  NativeComponent('libmodplug', 'Pubblico dominio', _win, ['modplug.COPYING']),
-  NativeComponent('libaribcaption', 'MIT', _win, ['libaribcaption.LICENSE']),
-  NativeComponent('LuaJIT', 'MIT', _win, ['luajit.COPYRIGHT']),
-  NativeComponent('SDL', 'Zlib', _win, ['sdl2.LICENSE']),
-  NativeComponent('libva', 'MIT', _win, ['libva.COPYING']),
-  NativeComponent('libsamplerate', 'BSD-2-Clause', _win, [
+  const NativeComponent('nghttp2', 'MIT', _win, ['nghttp2.COPYING']),
+  const NativeComponent('nghttp3', 'MIT', _win, ['nghttp3.COPYING']),
+  const NativeComponent('ngtcp2', 'MIT', _win, ['ngtcp2.COPYING']),
+  const NativeComponent('uavs3d', 'BSD-3-Clause', _win, ['uavs3d.COPYING']),
+  const NativeComponent('libopenmpt', 'BSD-3-Clause', _win, [
+    'openmpt.LICENSE',
+  ]),
+  const NativeComponent('libmodplug', 'Pubblico dominio', _win, [
+    'modplug.COPYING',
+  ]),
+  const NativeComponent('libaribcaption', 'MIT', _win, [
+    'libaribcaption.LICENSE',
+  ]),
+  const NativeComponent('LuaJIT', 'MIT', _win, ['luajit.COPYRIGHT']),
+  const NativeComponent('SDL', 'Zlib', _win, ['sdl2.LICENSE']),
+  const NativeComponent('libva', 'MIT', _win, ['libva.COPYING']),
+  const NativeComponent('libsamplerate', 'BSD-2-Clause', _win, [
     'libsamplerate.COPYING',
   ]),
-  NativeComponent('xxHash', 'BSD-2-Clause', _win, ['xxhash.LICENSE']),
-  NativeComponent('fast_float', 'MIT', _win, ['fast_float.LICENSE']),
-  NativeComponent('glad', 'MIT', _win, ['glad.LICENSE']),
-  NativeComponent('libdovi', 'MIT', _win, ['libdovi.LICENSE']),
-  NativeComponent('ANGLE', 'BSD-3-Clause', _win, ['angle.LICENSE']),
-  NativeComponent('SwiftShader', 'Apache-2.0', _win, ['Apache-2.0']),
-  NativeComponent('Vulkan Loader', 'Apache-2.0', _win, [
+  const NativeComponent('xxHash', 'BSD-2-Clause', _win, ['xxhash.LICENSE']),
+  const NativeComponent('fast_float', 'MIT', _win, ['fast_float.LICENSE']),
+  const NativeComponent('glad', 'MIT', _win, ['glad.LICENSE']),
+  const NativeComponent('libdovi', 'MIT', _win, ['libdovi.LICENSE']),
+  const NativeComponent('ANGLE', 'BSD-3-Clause', _win, ['angle.LICENSE']),
+  const NativeComponent('SwiftShader', 'Apache-2.0', _win, ['Apache-2.0']),
+  const NativeComponent('Vulkan Loader', 'Apache-2.0', _win, [
     'vulkan-loader.LICENSE',
   ]),
-  NativeComponent('libc++ (LLVM)', 'Apache-2.0 WITH LLVM-exception', _win, [
-    'libcxx.LICENSE',
-  ]),
-  NativeComponent('mimalloc', 'MIT', 'Linux', ['mimalloc.LICENSE']),
+  const NativeComponent(
+    'libc++ (LLVM)',
+    'Apache-2.0 WITH LLVM-exception',
+    _win,
+    ['libcxx.LICENSE'],
+  ),
+  const NativeComponent('mimalloc', 'MIT', 'Linux', ['mimalloc.LICENSE']),
   // Inside palinsestra-vpn, the VPN program.
-  NativeComponent('wireguard-go', 'MIT', _vpn, ['wireguard-go.LICENSE']),
-  NativeComponent('gVisor', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  NativeComponent('BTree (Google)', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _vpn, [
+  const NativeComponent('wireguard-go', 'MIT', _vpn, ['wireguard-go.LICENSE']),
+  const NativeComponent('gVisor', 'Apache-2.0', _vpn, ['Apache-2.0']),
+  const NativeComponent('BTree (Google)', 'Apache-2.0', _vpn, ['Apache-2.0']),
+  const NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _vpn, [
     'sing.LICENSE',
     'GPL-3.0',
   ]),
-  NativeComponent('go-krypto', 'MIT', _vpn, ['go-krypto.LICENSE']),
-  NativeComponent('go-lzo', 'MIT', _vpn, ['go-lzo.LICENSE']),
-  NativeComponent('go-camellia', 'MIT', _vpn, ['go-camellia.LICENSE']),
-  NativeComponent('lz4 per Go', 'BSD-3-Clause', _vpn, ['lz4-go.LICENSE']),
-  NativeComponent('GMSM', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  NativeComponent('certificate-transparency-go', 'Apache-2.0', _vpn, [
+  const NativeComponent('go-krypto', 'MIT', _vpn, ['go-krypto.LICENSE']),
+  const NativeComponent('go-lzo', 'MIT', _vpn, ['go-lzo.LICENSE']),
+  const NativeComponent('go-camellia', 'MIT', _vpn, ['go-camellia.LICENSE']),
+  const NativeComponent('lz4 per Go', 'BSD-3-Clause', _vpn, ['lz4-go.LICENSE']),
+  const NativeComponent('GMSM', 'Apache-2.0', _vpn, ['Apache-2.0']),
+  const NativeComponent('certificate-transparency-go', 'Apache-2.0', _vpn, [
     'Apache-2.0',
   ]),
-  NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _vpn, [
+  const NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _vpn, [
     'edwards25519.LICENSE',
   ]),
-  NativeComponent('Go', 'BSD-3-Clause', _vpn, ['go.LICENSE']),
+  const NativeComponent('Go', 'BSD-3-Clause', _vpn, ['go.LICENSE']),
 ];
 
 /// Path of a license text asset.

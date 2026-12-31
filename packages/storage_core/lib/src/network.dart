@@ -4,6 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:storage_core/language.dart';
+
 /// Network preferences for the whole process: proxy, waits, User-Agent. Each
 /// isolate has its own: whoever changes them also sends them to the databases'
 /// one.
@@ -36,10 +38,20 @@ final class NetworkOptions {
     if (!t.contains('://')) t = 'http://$t';
     final uri = Uri.tryParse(t);
     if (uri == null || uri.scheme != 'http') {
-      throw const FormatException('Serve un proxy HTTP, come 192.168.1.5:3128');
+      throw FormatException(
+        tr(
+          'An HTTP proxy is needed, such as 192.168.1.5:3128',
+          'Serve un proxy HTTP, come 192.168.1.5:3128',
+        ),
+      );
     }
     if (uri.userInfo.isNotEmpty) {
-      throw const FormatException('Proxy con nome utente non gestiti');
+      throw FormatException(
+        tr(
+          'Proxies with a user name are not supported',
+          'Proxy con nome utente non gestiti',
+        ),
+      );
     }
     if (uri.host.isEmpty ||
         uri.host.contains('%') ||
@@ -49,7 +61,12 @@ final class NetworkOptions {
         uri.port > 65535 ||
         !(uri.path.isEmpty || uri.path == '/') ||
         uri.hasQuery) {
-      throw const FormatException('Scrivi indirizzo e porta: 192.168.1.5:3128');
+      throw FormatException(
+        tr(
+          'Type address and port: 192.168.1.5:3128',
+          'Scrivi indirizzo e porta: 192.168.1.5:3128',
+        ),
+      );
     }
     final host = uri.host.contains(':') ? '[${uri.host}]' : uri.host;
     return '$host:${uri.port}';
@@ -122,7 +139,7 @@ final class NetworkOptions {
   /// VPN that is down it throws [VpnDownException].
   String? proxyFor(Uri url) => switch (tunnel) {
     final t? =>
-      t.covers(url.host) ? t.proxy ?? (throw const VpnDownException()) : null,
+      t.covers(url.host) ? t.proxy ?? (throw VpnDownException()) : null,
     _ => isLocal(url.host) ? null : proxy,
   };
 
@@ -154,7 +171,7 @@ final class NetworkOptions {
     // Switched on while connecting.
     if (tunnel?.covers(host) ?? false) {
       s.destroy();
-      throw const VpnDownException();
+      throw VpnDownException();
     }
     _direct[s] = (host, targets);
     s.done.whenComplete(() => _direct.remove(s)).ignore();
@@ -179,9 +196,7 @@ final class NetworkOptions {
     if (t == null || !t.covers(host)) {
       return _watched(await Socket.connect(host, port, timeout: timeout), host);
     }
-    final proxy = Uri.parse(
-      'http://${t.proxy ?? (throw const VpnDownException())}',
-    );
+    final proxy = Uri.parse('http://${t.proxy ?? (throw VpnDownException())}');
     return _throughProxy(proxy, host, port, timeout);
   }
 
@@ -205,13 +220,17 @@ final class NetworkOptions {
       var end = -1;
       while (end < 0) {
         if (head.length > 8192 || !await data.moveNext().timeout(timeout)) {
-          throw const SocketException('La VPN non risponde');
+          throw SocketException(
+            tr('The VPN does not answer', 'La VPN non risponde'),
+          );
         }
         head.addAll(data.current);
         end = String.fromCharCodes(head).indexOf('\r\n\r\n');
       }
       if (!String.fromCharCodes(head).startsWith(RegExp(r'HTTP/1\.\d 200 '))) {
-        throw const SocketException('Non raggiungibile dalla VPN');
+        throw SocketException(
+          tr('Not reachable from the VPN', 'Non raggiungibile dalla VPN'),
+        );
       }
       bridge = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
       final accepted = bridge.first;
@@ -225,7 +244,9 @@ final class NetworkOptions {
         // Another program slipped into the bridge.
         inner.destroy();
         near.destroy();
-        throw const SocketException('Collegamento locale disturbato');
+        throw SocketException(
+          tr('Local connection disturbed', 'Collegamento locale disturbato'),
+        );
       }
       inner.done.ignore();
       Stream<List<int>> incoming() async* {
@@ -400,5 +421,11 @@ final class NetworkTunnel {
 /// The VPN is down and blocks what must go through it: the request does not
 /// leave.
 final class VpnDownException extends SocketException {
-  const VpnDownException() : super('La VPN è ferma e blocca questa richiesta');
+  VpnDownException()
+    : super(
+        tr(
+          'The VPN is stopped and blocks this request',
+          'La VPN è ferma e blocca questa richiesta',
+        ),
+      );
 }

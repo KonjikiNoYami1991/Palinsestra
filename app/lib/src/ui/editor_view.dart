@@ -5,6 +5,7 @@ import 'package:backend_core/backend_core.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'context_menu.dart';
@@ -64,14 +65,15 @@ void Function(DerivedState) _addEntry(String title, String url, String? g) =>
     (s) => s.addNewEntry(title: title, url: url, group: g);
 
 enum _Filter {
-  all('Tutti'),
-  conflicts('Conflitti'),
-  missing('Spariti dalla madre'),
-  autonomous('Aggiunti da te'),
-  problems('Problemi');
+  all(('All', 'Tutti')),
+  conflicts(('Conflicts', 'Conflitti')),
+  missing(('Gone from the parent', 'Spariti dalla madre')),
+  autonomous(('Added by you', 'Aggiunti da te')),
+  problems(('Problems', 'Problemi'));
 
-  const _Filter(this.label);
-  final String label;
+  const _Filter(this._label);
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 class EditorView extends StatefulWidget {
@@ -142,14 +144,14 @@ class _EditorViewState extends State<EditorView> {
     try {
       final changed = await _lib.editDerived(_id, label, op);
       if (!changed) {
-        _say('Nessun canale cambiato');
+        _say(tr('No channels changed', 'Nessun canale cambiato'));
       } else if (!keepSelection && mounted) {
         setState(_selected.clear);
       }
     } on ArgumentError catch (e) {
       _say('${e.message}');
     } catch (e) {
-      _say('Modifica non riuscita: $e');
+      _say(tr('Edit failed: $e', 'Modifica non riuscita: $e'));
     }
   }
 
@@ -203,7 +205,11 @@ class _EditorViewState extends State<EditorView> {
     final view = _view;
     if (!_loaded) return const Center(child: CircularProgressIndicator());
     if (view == null) {
-      return const Center(child: Text('Questa figlia non esiste più.'));
+      return Center(
+        child: Text(
+          tr('This child no longer exists.', 'Questa figlia non esiste più.'),
+        ),
+      );
     }
     final rows = view.rows;
     final visible = _visible(rows);
@@ -233,13 +239,19 @@ class _EditorViewState extends State<EditorView> {
                       onChanged: (_) => setState(() {}),
                       decoration: InputDecoration(
                         prefixIcon: const Icon(Icons.search),
-                        labelText: 'Cerca (nome, gruppo, tvg-id, indirizzo)',
+                        labelText: tr(
+                          'Search (name, group, tvg-id, address)',
+                          'Cerca (nome, gruppo, tvg-id, indirizzo)',
+                        ),
                         border: const OutlineInputBorder(),
                         isDense: true,
                         suffixIcon: _query.text.isEmpty
                             ? null
                             : IconButton(
-                                tooltip: 'Svuota la ricerca',
+                                tooltip: tr(
+                                  'Clear the search',
+                                  'Svuota la ricerca',
+                                ),
                                 icon: const Icon(Icons.clear),
                                 onPressed: () => setState(_query.clear),
                               ),
@@ -249,7 +261,7 @@ class _EditorViewState extends State<EditorView> {
                   _UndoButton(
                     key: const Key('editor-undo'),
                     icon: Icons.undo,
-                    verb: 'Annulla',
+                    verb: tr('Undo', 'Annulla'),
                     shortcut: 'Ctrl+Z',
                     label: view.undoLabel,
                     onPressed: () => _undo(),
@@ -257,7 +269,7 @@ class _EditorViewState extends State<EditorView> {
                   _UndoButton(
                     key: const Key('editor-redo'),
                     icon: Icons.redo,
-                    verb: 'Ripeti',
+                    verb: tr('Redo', 'Ripeti'),
                     shortcut: 'Ctrl+Y',
                     label: view.redoLabel,
                     onPressed: () => _undo(redo: true),
@@ -271,13 +283,13 @@ class _EditorViewState extends State<EditorView> {
                       widget.source,
                     ),
                     icon: const Icon(Icons.history),
-                    label: const Text('Cronologia'),
+                    label: Text(tr('History', 'Cronologia')),
                   ),
                   FilledButton.icon(
                     key: const Key('editor-add'),
                     onPressed: () => _add(context, rows.length),
                     icon: const Icon(Icons.add),
-                    label: const Text('Aggiungi canale'),
+                    label: Text(tr('Add channel', 'Aggiungi canale')),
                   ),
                   _bulkMenu(context, visible),
                   EditorToolsMenu(library: _lib, source: widget.source),
@@ -303,9 +315,11 @@ class _EditorViewState extends State<EditorView> {
                     DropdownButton<String?>(
                       key: const Key('editor-group'),
                       value: _group,
-                      hint: const Text('Tutti i gruppi'),
+                      hint: Text(tr('All groups', 'Tutti i gruppi')),
                       items: [
-                        const DropdownMenuItem(child: Text('Tutti i gruppi')),
+                        DropdownMenuItem(
+                          child: Text(tr('All groups', 'Tutti i gruppi')),
+                        ),
                         for (final g in groups)
                           DropdownMenuItem(value: g, child: Text(g)),
                       ],
@@ -319,8 +333,11 @@ class _EditorViewState extends State<EditorView> {
               child: Semantics(
                 liveRegion: true,
                 child: Text(
-                  '${visible.length} di ${rows.length} canali'
-                  '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
+                  tr(
+                    '${visible.length} of ${rows.length} channels${_selected.isEmpty ? '' : ' · ${_selected.length} chosen'}',
+                    '${visible.length} di ${rows.length} canali'
+                        '${_selected.isEmpty ? '' : ' · ${_selected.length} scelti'}',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
@@ -329,9 +346,16 @@ class _EditorViewState extends State<EditorView> {
           ])
             SliverToBoxAdapter(child: w),
           if (visible.isEmpty)
-            const SliverFillRemaining(
+            SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(child: Text('Nessun canale con questi filtri.')),
+              child: Center(
+                child: Text(
+                  tr(
+                    'No channels with these filters.',
+                    'Nessun canale con questi filtri.',
+                  ),
+                ),
+              ),
             )
           else
             SliverList.builder(
@@ -401,8 +425,11 @@ class _EditorViewState extends State<EditorView> {
   ) {
     final theme = Theme.of(context);
     final origin = r.parentId == null
-        ? 'aggiunto da te'
-        : 'da ${names[r.parentId] ?? r.parentId}';
+        ? tr('added by you', 'aggiunto da te')
+        : tr(
+            'from ${names[r.parentId] ?? r.parentId}',
+            'da ${names[r.parentId] ?? r.parentId}',
+          );
     final details = [
       ?r.group,
       if (r.fields['attr:tvg-id'] case final id? when id.isNotEmpty)
@@ -414,20 +441,23 @@ class _EditorViewState extends State<EditorView> {
     // States are written, not only coloured (accessibility).
     final warnings = [
       if (r.conflicts.isNotEmpty)
-        'Conflitto: ${r.conflicts.map(fieldLabel).join(', ')}',
-      if (r.missing) 'Sparito dalla madre',
+        tr(
+          'Conflict: ${r.conflicts.map(fieldLabel).join(', ')}',
+          'Conflitto: ${r.conflicts.map(fieldLabel).join(', ')}',
+        ),
+      if (r.missing) tr('Gone from the parent', 'Sparito dalla madre'),
       for (final p in _issues[i] ?? const <EditorIssue>[]) p.toString(),
     ];
     void run(String action) => switch (action) {
       'edit' => _open(context, r),
-      'dup' => _edit('Duplica «$t»', _duplicate(i)),
-      'del' => _edit('Elimina «$t»', _remove({i})),
+      'dup' => _edit(tr('Duplicate “$t”', 'Duplica «$t»'), _duplicate(i)),
+      'del' => _edit(tr('Delete “$t”', 'Elimina «$t»'), _remove({i})),
       _ => null,
     };
-    const actions = [
-      ('edit', 'Modifica'),
-      ('dup', 'Duplica'),
-      ('del', 'Elimina'),
+    final actions = [
+      ('edit', tr('Edit', 'Modifica')),
+      ('dup', tr('Duplicate', 'Duplica')),
+      (tr('Del', 'del'), tr('Delete', 'Elimina')),
     ];
     return ContextArea(
       longPress: true,
@@ -436,15 +466,21 @@ class _EditorViewState extends State<EditorView> {
           contextItem(label, () => run(action)),
         const PopupMenuDivider(),
         contextItem(
-          'Sposta su',
-          i == 0 ? null : () => _edit('Sposta «$t»', _move(i, i - 1)),
+          tr('Move up', 'Sposta su'),
+          i == 0
+              ? null
+              : () => _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i - 1)),
         ),
         contextItem(
-          'Sposta giù',
-          i >= total - 1 ? null : () => _edit('Sposta «$t»', _move(i, i + 1)),
+          tr('Move down', 'Sposta giù'),
+          i >= total - 1
+              ? null
+              : () => _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i + 1)),
         ),
         contextItem(
-          _selected.contains(i) ? 'Togli dalla scelta' : 'Scegli',
+          _selected.contains(i)
+              ? tr('Remove from the choice', 'Togli dalla scelta')
+              : tr('Choose', 'Scegli'),
           () => _select(i, !_selected.contains(i), visible),
         ),
       ],
@@ -453,7 +489,7 @@ class _EditorViewState extends State<EditorView> {
         leading: Checkbox(
           key: Key('editor-select-$i'),
           value: _selected.contains(i),
-          semanticLabel: 'Scegli $t',
+          semanticLabel: tr('Choose $t', 'Scegli $t'),
           onChanged: (v) => _select(i, v ?? false, visible),
         ),
         title: Text(t, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -480,23 +516,25 @@ class _EditorViewState extends State<EditorView> {
           children: [
             IconButton(
               key: Key('editor-up-$i'),
-              tooltip: 'Sposta su $t',
+              tooltip: tr('Move $t up', 'Sposta su $t'),
               icon: const Icon(Icons.arrow_upward),
               onPressed: i == 0
                   ? null
-                  : () => _edit('Sposta «$t»', _move(i, i - 1)),
+                  : () =>
+                        _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i - 1)),
             ),
             IconButton(
               key: Key('editor-down-$i'),
-              tooltip: 'Sposta giù $t',
+              tooltip: tr('Move $t down', 'Sposta giù $t'),
               icon: const Icon(Icons.arrow_downward),
               onPressed: i >= total - 1
                   ? null
-                  : () => _edit('Sposta «$t»', _move(i, i + 1)),
+                  : () =>
+                        _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i + 1)),
             ),
             PopupMenuButton<String>(
               key: Key('editor-menu-$i'),
-              tooltip: 'Altre azioni per $t',
+              tooltip: tr('Other actions for $t', 'Altre azioni per $t'),
               onSelected: run,
               itemBuilder: (_) => [
                 for (final (action, label) in actions)
@@ -529,7 +567,11 @@ class _EditorViewState extends State<EditorView> {
                       : _selected.addAll(visible.map((r) => r.index)),
                 ),
           icon: Icon(all ? Icons.deselect : Icons.select_all),
-          label: Text(all ? 'Nessuno' : 'Scegli i visibili'),
+          label: Text(
+            all
+                ? tr('None', 'Nessuno')
+                : tr('Choose the visible ones', 'Scegli i visibili'),
+          ),
         ),
         MenuAnchor(
           builder: (context, menu, _) => FilledButton.tonalIcon(
@@ -540,35 +582,38 @@ class _EditorViewState extends State<EditorView> {
             icon: const Icon(Icons.auto_fix_high),
             label: Text(
               _selected.isEmpty
-                  ? 'Su tutti i visibili ($n)'
-                  : 'Sui scelti ($n)',
+                  ? tr(
+                      'On all the visible ones ($n)',
+                      'Su tutti i visibili ($n)',
+                    )
+                  : tr('On the chosen ones ($n)', 'Sui scelti ($n)'),
             ),
           ),
           menuChildren: [
             MenuItemButton(
               key: const Key('bulk-group'),
               onPressed: () => _bulk(context, targets, _BulkKind.group),
-              child: const Text('Cambia gruppo…'),
+              child: Text(tr('Change group…', 'Cambia gruppo…')),
             ),
             MenuItemButton(
               key: const Key('bulk-prefix'),
               onPressed: () => _bulk(context, targets, _BulkKind.prefix),
-              child: const Text('Prefisso del nome…'),
+              child: Text(tr('Name prefix…', 'Prefisso del nome…')),
             ),
             MenuItemButton(
               key: const Key('bulk-find'),
               onPressed: () => _bulk(context, targets, _BulkKind.find),
-              child: const Text('Trova e sostituisci…'),
+              child: Text(tr('Find and replace…', 'Trova e sostituisci…')),
             ),
             MenuItemButton(
               key: const Key('bulk-headers'),
               onPressed: () => _bulk(context, targets, _BulkKind.headers),
-              child: const Text('Header HTTP…'),
+              child: Text(tr('HTTP headers…', 'Header HTTP…')),
             ),
             MenuItemButton(
               key: const Key('bulk-delete'),
               onPressed: () => _bulk(context, targets, _BulkKind.delete),
-              child: const Text('Elimina…'),
+              child: Text(tr('Delete…', 'Elimina…')),
             ),
           ],
         ),
@@ -578,55 +623,87 @@ class _EditorViewState extends State<EditorView> {
 
   Future<void> _bulk(BuildContext context, Set<int> ii, _BulkKind kind) async {
     final n = ii.length;
-    final on = n == 1 ? '1 canale' : '$n canali';
+    final on = n == 1
+        ? tr('1 channel', '1 canale')
+        : tr('$n channels', '$n canali');
     switch (kind) {
       case _BulkKind.group:
-        final v = await _FormDialog.show(context, 'Gruppo di $on', const [
-          _Text('group', 'Nuovo gruppo', hint: 'Vuoto = senza gruppo'),
-        ]);
+        final v = await _FormDialog.show(
+          context,
+          tr('Group of $on', 'Gruppo di $on'),
+          [
+            _Text(
+              'group',
+              tr('New group', 'Nuovo gruppo'),
+              hint: tr('Empty = no group', 'Vuoto = senza gruppo'),
+            ),
+          ],
+        );
         if (v == null) return;
         await _edit(
-          'Gruppo di $on',
+          tr('Group of $on', 'Gruppo di $on'),
           _bulkGroup(ii, v['group'] as String),
           keepSelection: true,
         );
       case _BulkKind.prefix:
-        final v = await _FormDialog.show(context, 'Prefisso di $on', const [
-          _Text(
-            'remove',
-            'Togli dall\'inizio',
-            hint: 'Es. IT: (senza maiuscole)',
-          ),
-          _Text('add', 'Aggiungi all\'inizio', hint: 'Es. Italia | '),
-        ]);
+        final v = await _FormDialog.show(
+          context,
+          tr('Prefix of $on', 'Prefisso di $on'),
+          [
+            _Text(
+              'remove',
+              tr('Remove from the start', 'Togli dall\'inizio'),
+              hint: tr('E.g. IT: (ignoring case)', 'Es. IT: (senza maiuscole)'),
+            ),
+            _Text(
+              'add',
+              tr('Add at the start', 'Aggiungi all\'inizio'),
+              hint: tr('E.g. Italy | ', 'Es. Italia | '),
+            ),
+          ],
+        );
         if (v == null) return;
         await _edit(
-          'Prefisso di $on',
+          tr('Prefix of $on', 'Prefisso di $on'),
           _bulkPrefix(ii, v['remove'] as String, v['add'] as String),
           keepSelection: true,
         );
       case _BulkKind.find:
-        final v = await _FormDialog.show(context, 'Trova e sostituisci', [
-          const _Choice('field', 'Dove', {
-            'title': 'Nome',
-            'group': 'Gruppo',
-            'url': 'Indirizzo',
-            'attr:tvg-id': 'tvg-id',
-            'attr:tvg-name': 'tvg-name',
-            'attr:tvg-logo': 'tvg-logo',
-          }),
-          const _Text('find', 'Trova'),
-          const _Text(
-            'replace',
-            'Sostituisci con',
-            hint: r'Con le espressioni: $1, $2…',
+        final v = await _FormDialog.show(
+          context,
+          tr('Find and replace', 'Trova e sostituisci'),
+          [
+            _Choice('field', tr('Where', 'Dove'), {
+              'title': tr('Name', 'Nome'),
+              'group': tr('Group', 'Gruppo'),
+              'url': tr('Address', 'Indirizzo'),
+              'attr:tvg-id': 'tvg-id',
+              'attr:tvg-name': 'tvg-name',
+              'attr:tvg-logo': 'tvg-logo',
+            }),
+            _Text('find', tr('Find', 'Trova')),
+            _Text(
+              'replace',
+              tr('Replace with', 'Sostituisci con'),
+              hint: tr(
+                'With expressions: \$1, \$2…',
+                r'Con le espressioni: $1, $2…',
+              ),
+            ),
+            _Switch('regex', tr('Regular expression', 'Espressione regolare')),
+            _Switch(
+              'case',
+              tr('Match case', 'Distingui maiuscole e minuscole'),
+            ),
+          ],
+          note: tr(
+            'On $on. A name or an address cannot be left empty.',
+            'Su $on. Un nome o un indirizzo non può restare vuoto.',
           ),
-          const _Switch('regex', 'Espressione regolare'),
-          const _Switch('case', 'Distingui maiuscole e minuscole'),
-        ], note: 'Su $on. Un nome o un indirizzo non può restare vuoto.');
+        );
         if (v == null) return;
         await _edit(
-          'Trova e sostituisci su $on',
+          tr('Find and replace on $on', 'Trova e sostituisci su $on'),
           _bulkFind(
             ii,
             v['field'] as String,
@@ -638,11 +715,30 @@ class _EditorViewState extends State<EditorView> {
           keepSelection: true,
         );
       case _BulkKind.headers:
-        final v = await _FormDialog.show(context, 'Header HTTP di $on', const [
-          _Text('ua', 'User-Agent', hint: 'Vuoto = lascia com\'è'),
-          _Text('ref', 'Referer', hint: 'Vuoto = lascia com\'è'),
-          _Switch('clear', 'Togli User-Agent e Referer'),
-        ], note: 'Scritti come #EXTVLCOPT, letti da questo lettore e da Kodi.');
+        final v = await _FormDialog.show(
+          context,
+          tr('HTTP headers of $on', 'Header HTTP di $on'),
+          [
+            _Text(
+              'ua',
+              'User-Agent',
+              hint: tr('Empty = leave as it is', 'Vuoto = lascia com\'è'),
+            ),
+            _Text(
+              'ref',
+              'Referer',
+              hint: tr('Empty = leave as it is', 'Vuoto = lascia com\'è'),
+            ),
+            _Switch(
+              'clear',
+              tr('Remove User-Agent and Referer', 'Togli User-Agent e Referer'),
+            ),
+          ],
+          note: tr(
+            'Written as #EXTVLCOPT, read by this player and by Kodi.',
+            'Scritti come #EXTVLCOPT, letti da questo lettore e da Kodi.',
+          ),
+        );
         if (v == null) return;
         final clear = v['clear'] as bool;
         String? val(String k) {
@@ -650,7 +746,7 @@ class _EditorViewState extends State<EditorView> {
           return clear ? '' : (s.isEmpty ? null : s);
         }
         await _edit(
-          'Header HTTP di $on',
+          tr('HTTP headers of $on', 'Header HTTP di $on'),
           _bulkHeaders(ii, val('ua'), val('ref')),
           keepSelection: true,
         );
@@ -658,9 +754,12 @@ class _EditorViewState extends State<EditorView> {
         final ok = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
-            title: Text('Eliminare $on?'),
-            content: const Text(
-              'Spariscono solo da questa figlia; puoi annullare.',
+            title: Text(tr('Delete $on?', 'Eliminare $on?')),
+            content: Text(
+              tr(
+                'They disappear only from this child; you can undo.',
+                'Spariscono solo da questa figlia; puoi annullare.',
+              ),
             ),
             actions: [
               TextButton(
@@ -670,12 +769,14 @@ class _EditorViewState extends State<EditorView> {
               FilledButton(
                 key: const Key('bulk-delete-confirm'),
                 onPressed: () => Navigator.pop(context, true),
-                child: const Text('Elimina'),
+                child: Text(tr('Delete', 'Elimina')),
               ),
             ],
           ),
         );
-        if (ok ?? false) await _edit('Elimina $on', _remove(ii));
+        if (ok ?? false) {
+          await _edit(tr('Delete $on', 'Elimina $on'), _remove(ii));
+        }
     }
   }
 
@@ -699,16 +800,28 @@ class _EditorViewState extends State<EditorView> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (!view.guideLoaded)
-              const Text(
-                'Nessuna guida caricata: i tvg-id non sono stati controllati.',
+              Text(
+                tr(
+                  'No guide loaded: the tvg-ids have not been checked.',
+                  'Nessuna guida caricata: i tvg-id non sono stati controllati.',
+                ),
               ),
             if (loose.isNotEmpty) ...[
               Text(
-                'Righe senza canale (${loose.length})',
+                tr(
+                  'Lines without a channel (${loose.length})',
+                  'Righe senza canale (${loose.length})',
+                ),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               for (final i in loose.take(20)) Text(i.detail),
-              if (loose.length > 20) Text('…e altre ${loose.length - 20}'),
+              if (loose.length > 20)
+                Text(
+                  tr(
+                    '…and ${loose.length - 20} more',
+                    '…e altre ${loose.length - 20}',
+                  ),
+                ),
             ],
             if (dups > 0 || order > 0)
               Padding(
@@ -720,21 +833,36 @@ class _EditorViewState extends State<EditorView> {
                     if (dups > 0)
                       FilledButton.tonalIcon(
                         key: const Key('fix-duplicates'),
-                        onPressed: () =>
-                            _edit('Togli $dups doppioni', _removeDuplicates()),
+                        onPressed: () => _edit(
+                          tr('Remove $dups duplicates', 'Togli $dups doppioni'),
+                          _removeDuplicates(),
+                        ),
                         icon: const Icon(Icons.layers_clear),
-                        label: Text('Togli i doppioni ($dups, resta il primo)'),
+                        label: Text(
+                          tr(
+                            'Remove the duplicates ($dups, the first stays)',
+                            'Togli i doppioni ($dups, resta il primo)',
+                          ),
+                        ),
                       ),
                     if (order > 0)
                       FilledButton.tonalIcon(
                         key: const Key('fix-order'),
                         onPressed: () => _edit(
-                          'Metti in ordine le proprietà',
+                          tr(
+                            'Put the properties in order',
+                            'Metti in ordine le proprietà',
+                          ),
                           _fixOrder(),
                           keepSelection: true,
                         ),
                         icon: const Icon(Icons.sort),
-                        label: Text('Proprietà dopo #EXTINF ($order)'),
+                        label: Text(
+                          tr(
+                            'Properties after #EXTINF ($order)',
+                            'Proprietà dopo #EXTINF ($order)',
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -753,7 +881,7 @@ class _EditorViewState extends State<EditorView> {
     if (changes == null || changes.isEmpty) return;
     final i = r.index;
     await _edit(
-      'Modifica «${r.title}»',
+      tr('Edit “${r.title}”', 'Modifica «${r.title}»'),
       _change(i, changes),
       keepSelection: true,
     );
@@ -768,7 +896,10 @@ class _EditorViewState extends State<EditorView> {
     final title = v['title'] ?? '';
     final url = v['url'] ?? '';
     final group = v['group'];
-    await _edit('Aggiungi «$title»', _addEntry(title, url, group));
+    await _edit(
+      tr('Add “$title”', 'Aggiungi «$title»'),
+      _addEntry(title, url, group),
+    );
   }
 
   Widget _original(BuildContext context) => Center(
@@ -777,10 +908,15 @@ class _EditorViewState extends State<EditorView> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const Text(
-            'Le playlist originali non si modificano mai. Crea una figlia: '
-            'è una copia logica che puoi cambiare a piacere, e la puoi '
-            'tenere aggiornata con questa.',
+          Text(
+            tr(
+              'The original playlists are never changed. Create a child: it '
+                  'is a logical copy you can change as you like, and you can keep '
+                  'it up to date with this one.',
+              'Le playlist originali non si modificano mai. Crea una figlia: '
+                  'è una copia logica che puoi cambiare a piacere, e la puoi '
+                  'tenere aggiornata con questa.',
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 12),
@@ -789,7 +925,7 @@ class _EditorViewState extends State<EditorView> {
             onPressed: () =>
                 showExportDialog(context, _lib, widget.source, seen: false),
             icon: const Icon(Icons.file_download_outlined),
-            label: const Text('Esporta una copia'),
+            label: Text(tr('Export a copy', 'Esporta una copia')),
           ),
           const SizedBox(height: 8),
           FilledButton.tonalIcon(
@@ -797,7 +933,12 @@ class _EditorViewState extends State<EditorView> {
             onPressed: () =>
                 showCreateChildDialog(context, _lib, parents: {_id}),
             icon: const Icon(Icons.account_tree_outlined),
-            label: const Text('Crea una figlia per modificarla'),
+            label: Text(
+              tr(
+                'Create a child to edit it',
+                'Crea una figlia per modificarla',
+              ),
+            ),
           ),
         ],
       ),
@@ -825,7 +966,10 @@ class _UndoButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton.outlined(
     tooltip: label == null
-        ? 'Niente da ${verb.toLowerCase()}'
+        ? tr(
+            'Nothing to ${verb.toLowerCase()}',
+            'Niente da ${verb.toLowerCase()}',
+          )
         : '$verb: $label ($shortcut)',
     icon: Icon(icon),
     onPressed: label == null ? null : onPressed,
@@ -894,11 +1038,15 @@ class _EntryDialogState extends State<_EntryDialog> {
         padding: const EdgeInsets.all(16),
         children: [
           if (r?.missing ?? false)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
               child: Text(
-                'Questo canale è sparito dalla madre: qui resta finché non '
-                'lo elimini.',
+                tr(
+                  'This channel is gone from the parent: it stays here until you '
+                      'delete it.',
+                  'Questo canale è sparito dalla madre: qui resta finché non '
+                      'lo elimini.',
+                ),
               ),
             ),
           for (final MapEntry(:key, :value) in _fields.entries) ...[
@@ -910,13 +1058,19 @@ class _EntryDialogState extends State<_EntryDialog> {
                 labelText: _label(key),
                 border: const OutlineInputBorder(),
                 helperText: (r?.conflicts.contains(key) ?? false)
-                    ? 'Conflitto, la madre ha: ${r!.parentValues[key] ?? '(vuoto)'}'
+                    ? tr(
+                        'Conflict, the parent has: ${r!.parentValues[key] ?? '(empty)'}',
+                        'Conflitto, la madre ha: ${r.parentValues[key] ?? '(vuoto)'}',
+                      )
                     : null,
                 helperStyle: TextStyle(color: theme.colorScheme.error),
                 suffixIcon: (r?.conflicts.contains(key) ?? false)
                     ? IconButton(
                         key: Key('entry-parent-$key'),
-                        tooltip: 'Usa il valore della madre',
+                        tooltip: tr(
+                          'Use the parent\'s value',
+                          'Usa il valore della madre',
+                        ),
                         icon: const Icon(Icons.call_merge),
                         onPressed: () => setState(
                           () => value.text = r!.parentValues[key] ?? '',
@@ -925,7 +1079,9 @@ class _EntryDialogState extends State<_EntryDialog> {
                     : null,
               ),
               validator: key == 'title' || key == 'url'
-                  ? (v) => (v ?? '').trim().isEmpty ? 'Obbligatorio' : null
+                  ? (v) => (v ?? '').trim().isEmpty
+                        ? tr('Required', 'Obbligatorio')
+                        : null
                   : null,
             ),
             const SizedBox(height: 12),
@@ -933,11 +1089,15 @@ class _EntryDialogState extends State<_EntryDialog> {
         ],
       ),
     );
-    final title = Text(r == null ? 'Nuovo canale' : 'Modifica ${r.title}');
+    final title = Text(
+      r == null
+          ? tr('New channel', 'Nuovo canale')
+          : tr('Edit ${r.title}', 'Modifica ${r.title}'),
+    );
     final save = FilledButton(
       key: const Key('entry-save'),
       onPressed: _save,
-      child: const Text('Salva'),
+      child: Text(tr('Save', 'Salva')),
     );
     if (phone) {
       return Dialog.fullscreen(
@@ -945,7 +1105,7 @@ class _EntryDialogState extends State<_EntryDialog> {
           appBar: AppBar(
             title: title,
             leading: IconButton(
-              tooltip: 'Annulla',
+              tooltip: tr('Undo', 'Annulla'),
               icon: const Icon(Icons.close),
               onPressed: () => Navigator.pop(context),
             ),
@@ -962,7 +1122,7 @@ class _EntryDialogState extends State<_EntryDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         save,
       ],
@@ -970,9 +1130,9 @@ class _EntryDialogState extends State<_EntryDialog> {
   }
 
   static String _label(String f) => switch (f) {
-    'title' => 'Nome',
-    'url' => 'Indirizzo dello stream',
-    'group' => 'Gruppo',
+    'title' => tr('Name', 'Nome'),
+    'url' => tr('Stream address', 'Indirizzo dello stream'),
+    'group' => tr('Group', 'Gruppo'),
     _ => fieldLabel(f),
   };
 }
@@ -1087,12 +1247,12 @@ class _FormDialogState extends State<_FormDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         key: const Key('bulk-ok'),
         onPressed: () => Navigator.pop(context, _values),
-        child: const Text('Applica'),
+        child: Text(tr('Apply', 'Applica')),
       ),
     ],
   );

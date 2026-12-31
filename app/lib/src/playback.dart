@@ -9,6 +9,7 @@ import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart'
     show NetworkOptions, NetworkTunnel;
 import 'package:stream_core/stream_core.dart' show DrmSession, StreamHub;
+import 'package:storage_core/language.dart';
 
 import 'audio_output.dart';
 import 'drm_engine.dart' show DrmFailure;
@@ -107,10 +108,14 @@ abstract interface class OfficialPlayback {
 /// Engine errors due to the VPN, which are handled separately.
 abstract final class EngineNotice {
   /// The VPN is on but not there yet: the channel waits.
-  static const vpnDown = 'La VPN non è pronta: il canale aspetta';
+  static String get vpnDown => tr(
+    'The VPN is not ready: the channel is waiting',
+    'La VPN non è pronta: il canale aspetta',
+  );
 
   /// The VPN changed while watching: the stream stopped.
-  static const vpnChanged = 'La VPN è cambiata';
+  static String get vpnChanged =>
+      tr('The VPN has changed', 'La VPN è cambiata');
 
   /// Protocol of [url] if [tunnel] cannot carry it (`null` = it can, or it is
   /// at home). libmpv goes through a proxy only with HTTP.
@@ -126,7 +131,10 @@ abstract final class EngineNotice {
     return home ? null : uri.scheme;
   }
 
-  static const _protocol = 'Non può passare dalla VPN: usa ';
+  static String get _protocol => tr(
+    'It cannot go through the VPN: it uses ',
+    'Non può passare dalla VPN: usa ',
+  );
   static String notOverVpn(String scheme) => '$_protocol$scheme://';
 }
 
@@ -495,7 +503,13 @@ class PlaybackController extends ChangeNotifier {
         DateTime.now().difference(since) > const Duration(seconds: 20)) {
       unawaited(_open(v));
     } else {
-      _onError('fine del flusso', reason: 'La sorgente ha chiuso il flusso');
+      _onError(
+        tr('end of the stream', 'fine del flusso'),
+        reason: tr(
+          'The source closed the stream',
+          'La sorgente ha chiuso il flusso',
+        ),
+      );
     }
   }
 
@@ -664,9 +678,12 @@ class PlaybackController extends ChangeNotifier {
   Future<void> _openClear(String url, Map<String, String> headers) {
     if (NetworkOptions.tunnel case final t? when !t.block) {
       if (EngineNotice.outsideVpn(t, url) case final scheme?) {
-        _message =
-            'I canali $scheme:// non possono passare dalla VPN: questo usa la '
-            'rete normale';
+        _message = tr(
+          '$scheme:// channels cannot go through the VPN: this one uses '
+              'the normal network',
+          'I canali $scheme:// non possono passare dalla VPN: questo usa la '
+              'rete normale',
+        );
         notifyListeners();
       }
     }
@@ -704,9 +721,16 @@ class PlaybackController extends ChangeNotifier {
       if (resolver == null || !resolver.handles(url)) {
         _fail(
           resolver == null
-              ? 'Qui manca il componente dei canali WorldLiveTV: rilancia il '
-                    'comando d\'installazione di Palinsestra'
-              : 'Link plugin:// non supportato (solo WorldLiveTV)',
+              ? tr(
+                  'The WorldLiveTV channel component is missing here: run the Palinsestra '
+                      'install command again',
+                  'Qui manca il componente dei canali WorldLiveTV: rilancia il '
+                      'comando d\'installazione di Palinsestra',
+                )
+              : tr(
+                  'plugin:// link not supported (WorldLiveTV only)',
+                  'Link plugin:// non supportato (solo WorldLiveTV)',
+                ),
         );
         return;
       }
@@ -748,11 +772,18 @@ class PlaybackController extends ChangeNotifier {
     final player = engine, ask = askOfficial, name = video.service.label;
     final tunnel = NetworkOptions.tunnel;
     final reason = player is! OfficialPlayback || ask == null
-        ? 'I canali di $name si vedono solo nel lettore principale'
+        ? tr(
+            '$name channels can only be watched in the main player',
+            'I canali di $name si vedono solo nel lettore principale',
+          )
         : tunnel != null && tunnel.block
         // The block promises that nothing gets out without the VPN.
-        ? 'Il lettore di $name non passa dalla VPN, e per questo canale hai '
-              'scelto di non uscire senza'
+        ? tr(
+            'The $name player does not go through the VPN, and for this channel '
+                'you chose not to go out without it',
+            'Il lettore di $name non passa dalla VPN, e per questo canale hai '
+                'scelto di non uscire senza',
+          )
         : null;
     if (reason != null) {
       _onError(reason, reason: reason, retry: false);
@@ -762,7 +793,12 @@ class PlaybackController extends ChangeNotifier {
       if (seq != _openSeq) return;
       await engine.stop();
       if (seq == _openSeq) {
-        _fail('Questo canale si guarda solo col lettore di $name');
+        _fail(
+          tr(
+            'This channel can only be watched with the $name player',
+            'Questo canale si guarda solo col lettore di $name',
+          ),
+        );
       }
       return;
     }
@@ -770,7 +806,11 @@ class PlaybackController extends ChangeNotifier {
     _official = video;
     _state = PlaybackState.opening;
     if (tunnel != null) {
-      _message = 'Il lettore di $name non passa dalla VPN: usa la rete normale';
+      _message = tr(
+        'The $name player does not go through the VPN: it uses the normal '
+            'network',
+        'Il lettore di $name non passa dalla VPN: usa la rete normale',
+      );
     }
     notifyListeners();
     await (player as OfficialPlayback).openOfficial(
@@ -789,12 +829,22 @@ class PlaybackController extends ChangeNotifier {
   ) async {
     final player = engine;
     final reason = drm.configs.isEmpty
-        ? 'Canale protetto da un DRM che l\'app non conosce (${drm.label})'
+        ? tr(
+            'Channel protected by a DRM the app does not know (${drm.label})',
+            'Canale protetto da un DRM che l\'app non conosce (${drm.label})',
+          )
         : drm.manifest == 'smooth'
-        ? 'Canale protetto in formato SmoothStreaming: non gestito'
+        ? tr(
+            'Protected channel in SmoothStreaming format: not supported',
+            'Canale protetto in formato SmoothStreaming: non gestito',
+          )
         : player is! ProtectedPlayback
-        ? 'Canale protetto da DRM (${drm.label}): si vede solo nel lettore '
-              'principale'
+        ? tr(
+            'DRM-protected channel (${drm.label}): it can only be watched '
+                'in the main player',
+            'Canale protetto da DRM (${drm.label}): si vede solo nel lettore '
+                'principale',
+          )
         : null;
     if (reason != null) {
       _onError(reason, reason: reason, retry: false);
@@ -818,7 +868,12 @@ class PlaybackController extends ChangeNotifier {
     if (channel == null || current == null) return;
     if (error == EngineNotice.vpnChanged) {
       if (_replay != null) {
-        _fail('La VPN è cambiata: fai ripartire il programma');
+        _fail(
+          tr(
+            'The VPN has changed: start the programme again',
+            'La VPN è cambiata: fai ripartire il programma',
+          ),
+        );
       } else {
         _cancelRetry();
         _tried.clear();
@@ -835,7 +890,11 @@ class PlaybackController extends ChangeNotifier {
     if (_replay != null) {
       // The other variants do not have the same archive: better to say so.
       _fail(
-        reason ?? 'Replay non disponibile: l\'archivio del canale non risponde',
+        reason ??
+            tr(
+              'Catch-up not available: the channel archive does not answer',
+              'Replay non disponibile: l\'archivio del canale non risponde',
+            ),
       );
       return;
     }
@@ -852,7 +911,7 @@ class PlaybackController extends ChangeNotifier {
         return;
       }
       if (!retry) {
-        _fail(reason ?? 'Canale non disponibile');
+        _fail(reason ?? tr('Channel not available', 'Canale non disponibile'));
         return;
       }
       _failures++;
@@ -864,8 +923,12 @@ class PlaybackController extends ChangeNotifier {
         unawaited(retryNow());
       });
       _fail(
-        '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
-        '${_seconds(wait)} (resto su questo canale)',
+        tr(
+          '${reason ?? 'Channel not available'}. New attempt in ${_seconds(wait)} '
+              '(staying on this channel)',
+          '${reason ?? 'Canale non disponibile'}. Nuovo tentativo tra '
+              '${_seconds(wait)} (resto su questo canale)',
+        ),
       );
       // YouTube and Twitch do not go through the VPN: looking for one is
       // pointless.
@@ -873,8 +936,10 @@ class PlaybackController extends ChangeNotifier {
       return;
     }
     _failoverAt = DateTime.now();
-    _message =
-        '${reason ?? 'Variante non disponibile'}, passo a: ${next.source.name}';
+    _message = tr(
+      '${reason ?? 'Variant not available'}, switching to: ${next.source.name}',
+      '${reason ?? 'Variante non disponibile'}, passo a: ${next.source.name}',
+    );
     unawaited(_open(next));
   }
 

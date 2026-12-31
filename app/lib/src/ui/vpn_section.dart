@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 import '../library_controller.dart';
@@ -15,30 +16,50 @@ import 'pick_file.dart';
 /// State of a VPN in one line.
 String vpnProfileText(VpnController vpn, VpnProfile p) {
   final meanwhile = p.block
-      ? 'ciò che ci deve passare resta fermo'
-      : 'intanto si usa la rete normale';
+      ? tr(
+          'what must go through it stays blocked',
+          'ciò che ci deve passare resta fermo',
+        )
+      : tr(
+          'meanwhile the normal network is used',
+          'intanto si usa la rete normale',
+        );
   final problem = vpn.problemOf(p.id);
   final why = problem == null || problem.isEmpty
       ? null
       : problem[0].toUpperCase() + problem.substring(1);
   return switch (vpn.stateOf(p.id)) {
-    VpnState.off when !vpn.enabled => 'Spenta',
-    VpnState.off => 'Non ci passa ancora nulla',
-    VpnState.idle => 'Pronta: si collega da sola quando serve',
-    VpnState.connecting => why == null ? 'Si collega…' : '$why: $meanwhile',
-    VpnState.up => 'Collegata',
-    VpnState.down => '${why ?? 'Il server non risponde'}: $meanwhile',
-    VpnState.failed => '${why ?? 'Non funziona'}: $meanwhile',
+    VpnState.off when !vpn.enabled => tr('Off', 'Spenta'),
+    VpnState.off => tr(
+      'Nothing goes through it yet',
+      'Non ci passa ancora nulla',
+    ),
+    VpnState.idle => tr(
+      'Ready: it connects by itself when needed',
+      'Pronta: si collega da sola quando serve',
+    ),
+    VpnState.connecting =>
+      why == null ? tr('Connecting…', 'Si collega…') : '$why: $meanwhile',
+    VpnState.up => tr('Connected', 'Collegata'),
+    VpnState.down =>
+      '${why ?? tr('The server does not answer', 'Il server non risponde')}: $meanwhile',
+    VpnState.failed =>
+      '${why ?? tr('Not working', 'Non funziona')}: $meanwhile',
   };
 }
 
 /// State of all the VPNs in one line: the one in worst shape.
 String vpnStatusText(VpnController vpn) {
   if (vpn.problem case final problem?) return problem;
-  if (!vpn.enabled) return 'spenta, si usa la rete normale';
+  if (!vpn.enabled) {
+    return tr(
+      'off, the normal network is used',
+      'spenta, si usa la rete normale',
+    );
+  }
   return switch (vpn.worst) {
     final p? => '${p.name}. ${vpnProfileText(vpn, p)}',
-    _ => 'non ci passa ancora nulla',
+    _ => tr('nothing goes through it yet', 'non ci passa ancora nulla'),
   };
 }
 
@@ -67,7 +88,7 @@ Future<void> showVpnChoice(
   final picked = await showDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
-      title: Text('Da dove passa "$label"'),
+      title: Text(tr('Where “$label” goes through', 'Da dove passa "$label"')),
       scrollable: true,
       content: RadioGroup<String>(
         groupValue: rule == null ? auto : rule.vpn ?? direct,
@@ -79,23 +100,36 @@ Future<void> showVpnChoice(
               key: const Key('vpn-choice-auto'),
               value: auto,
               autofocus: true,
-              title: const Text('Automatico'),
+              title: Text(tr('Automatic', 'Automatico')),
               subtitle: Text(
-                'Come ciò che lo contiene: '
-                '${inherited?.name ?? 'rete normale'}',
+                tr(
+                  'Like what contains it: ${inherited?.name ?? 'normal network'}',
+                  'Come ciò che lo contiene: '
+                      '${inherited?.name ?? 'rete normale'}',
+                ),
               ),
             ),
             for (final p in vpn.profiles)
               RadioListTile(
                 key: Key('vpn-choice-${p.name}'),
                 value: p.id,
-                title: Text('Sempre da ${p.name}'),
-                subtitle: const Text('Si collega e si scollega da sola'),
+                title: Text(tr('Always from ${p.name}', 'Sempre da ${p.name}')),
+                subtitle: Text(
+                  tr(
+                    'It connects and disconnects by itself',
+                    'Si collega e si scollega da sola',
+                  ),
+                ),
               ),
-            const RadioListTile(
-              key: Key('vpn-choice-direct'),
+            RadioListTile(
+              key: const Key('vpn-choice-direct'),
               value: direct,
-              title: Text('Sempre dalla rete normale'),
+              title: Text(
+                tr(
+                  'Always from the normal network',
+                  'Sempre dalla rete normale',
+                ),
+              ),
             ),
           ],
         ),
@@ -103,7 +137,7 @@ Future<void> showVpnChoice(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
       ],
     ),
@@ -136,8 +170,13 @@ class VpnSection extends StatefulWidget {
   /// File choice (replaceable in tests).
   final Future<String?> Function() pick;
 
-  static Future<String?> _pickConfig() =>
-      pickFile('Configurazione OpenVPN o WireGuard', const ['ovpn', 'conf']);
+  static Future<String?> _pickConfig() => pickFile(
+    tr(
+      'OpenVPN or WireGuard configuration',
+      'Configurazione OpenVPN o WireGuard',
+    ),
+    const ['ovpn', 'conf'],
+  );
 
   @override
   State<VpnSection> createState() => _VpnSectionState();
@@ -165,29 +204,42 @@ class _VpnSectionState extends State<VpnSection> {
       final res = await (await client.getUrl(url)).close();
       if (res.statusCode != HttpStatus.ok) {
         throw VpnException(
-          'Il link risponde con un errore (${res.statusCode})',
+          tr(
+            'The link answers with an error (${res.statusCode})',
+            'Il link risponde con un errore (${res.statusCode})',
+          ),
         );
       }
       final bytes = <int>[];
       await for (final part in res.timeout(const Duration(seconds: 20))) {
         bytes.addAll(part);
         if (bytes.length > 200000) {
-          throw const VpnException('Non è un file di configurazione VPN');
+          throw VpnException(
+            tr(
+              'Not a VPN configuration file',
+              'Non è un file di configurazione VPN',
+            ),
+          );
         }
       }
       final config = utf8.decode(bytes, allowMalformed: true);
       if (config.trimLeft().startsWith(
         RegExp(r'<!|<html', caseSensitive: false),
       )) {
-        throw const VpnException(
-          'A questo indirizzo c\'è una pagina, non il file della VPN',
+        throw VpnException(
+          tr(
+            'At this address there is a page, not the VPN file',
+            'A questo indirizzo c\'è una pagina, non il file della VPN',
+          ),
         );
       }
       return config;
     } on VpnException {
       rethrow;
     } on Exception {
-      throw const VpnException('Il link della VPN non risponde');
+      throw VpnException(
+        tr('The VPN link does not answer', 'Il link della VPN non risponde'),
+      );
     } finally {
       client.close(force: true);
     }
@@ -217,10 +269,18 @@ class _VpnSectionState extends State<VpnSection> {
         p = await vpn.add(name, config, username: login.$1, password: login.$2);
       }
       message = p.full
-          ? '"${p.name}" aggiunta: scegli che cosa ci passa. Se il file ti è '
-                'rimasto nei Download puoi cancellarlo, contiene le chiavi'
-          : '"${p.name}" porta solo alcune reti: i canali che stanno altrove '
-                'da qui non si aprono';
+          ? tr(
+              '“${p.name}” added: choose what goes through it. If the file is '
+                  'still in your Downloads you can delete it, it contains the keys',
+              '"${p.name}" aggiunta: scegli che cosa ci passa. Se il file ti è '
+                  'rimasto nei Download puoi cancellarlo, contiene le chiavi',
+            )
+          : tr(
+              '“${p.name}” carries only some networks: channels that are elsewhere '
+                  'do not open from here',
+              '"${p.name}" porta solo alcune reti: i canali che stanno altrove '
+                  'da qui non si aprono',
+            );
     } on VpnException catch (e) {
       message = e.message;
     }
@@ -240,9 +300,12 @@ class _VpnSectionState extends State<VpnSection> {
       // Many TVs, and Fire TVs, have no window to choose files.
       if (mounted) {
         setState(
-          () => _message =
-              'Questo dispositivo non fa scegliere i file: aprilo dal telefono '
-              'o dal computer, con Impostazioni › Altri dispositivi',
+          () => _message = tr(
+            'This device does not let you choose files: open it from your '
+                'phone or computer, with Settings › Other devices',
+            'Questo dispositivo non fa scegliere i file: aprilo dal telefono '
+                'o dal computer, con Impostazioni › Altri dispositivi',
+          ),
         );
       }
       return;
@@ -255,7 +318,12 @@ class _VpnSectionState extends State<VpnSection> {
       text = await File(path).readAsString();
     } on Object {
       if (mounted) {
-        setState(() => _message = 'Non è un file di configurazione VPN');
+        setState(
+          () => _message = tr(
+            'Not a VPN configuration file',
+            'Non è un file di configurazione VPN',
+          ),
+        );
       }
       return;
     } finally {
@@ -295,10 +363,10 @@ class _VpnSectionState extends State<VpnSection> {
   }
 
   Future<void> _test(VpnProfile p) async {
-    setState(() => _tests[p.id] = 'Mi collego…');
+    setState(() => _tests[p.id] = tr('Connecting…', 'Mi collego…'));
     final problem = await vpn.test(p.id);
     if (mounted) {
-      setState(() => _tests[p.id] = problem ?? 'Funziona ✓');
+      setState(() => _tests[p.id] = problem ?? tr('It works ✓', 'Funziona ✓'));
     }
   }
 
@@ -306,19 +374,23 @@ class _VpnSectionState extends State<VpnSection> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Togliere "${p.name}"?'),
+        title: Text(tr('Remove “${p.name}”?', 'Togliere "${p.name}"?')),
         content: Text(
-          '${vpn.inUse(p.id) ? 'Ciò che ci passa torna alla rete normale. ' : ''}'
-          'Le chiavi vengono cancellate da questo dispositivo.',
+          tr(
+            '${vpn.inUse(p.id) ? 'What goes through it returns to the normal network. ' : ''}The '
+                'keys are deleted from this device.',
+            '${vpn.inUse(p.id) ? 'Ciò che ci passa torna alla rete normale. ' : ''}'
+                'Le chiavi vengono cancellate da questo dispositivo.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Annulla'),
+            child: Text(tr('Cancel', 'Annulla')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Togli'),
+            child: Text(tr('Remove', 'Togli')),
           ),
         ],
       ),
@@ -333,7 +405,9 @@ class _VpnSectionState extends State<VpnSection> {
       context: context,
       builder: (_) => _TargetDialog(
         library: library,
-        title: id == null ? 'Sempre dalla rete normale' : 'Che cosa ci passa',
+        title: id == null
+            ? tr('Always from the normal network', 'Sempre dalla rete normale')
+            : tr('What goes through it', 'Che cosa ci passa'),
       ),
     );
     if (picked case (final target, final label)) {
@@ -359,17 +433,26 @@ class _VpnSectionState extends State<VpnSection> {
                 ),
                 label: Text(r.label),
                 tooltip: r.auto != null
-                    ? 'Trovata da sola: da qui era bloccato'
+                    ? tr(
+                        'Found by itself: from here it was blocked',
+                        'Trovata da sola: da qui era bloccato',
+                      )
                     : null,
-                deleteButtonTooltipMessage: 'Togli ${r.label}',
+                deleteButtonTooltipMessage: tr(
+                  'Remove ${r.label}',
+                  'Togli ${r.label}',
+                ),
                 onDeleted: () => vpn.clearRule(r.target),
               ),
           if (widget.library != null)
             ActionChip(
               key: Key('vpn-choose-${vpn.profile(id)?.name ?? ''}'),
               avatar: const Icon(Icons.add, size: 18),
-              label: const Text('Aggiungi…'),
-              tooltip: 'Scegli una playlist, un gruppo o un canale',
+              label: Text(tr('Add…', 'Aggiungi…')),
+              tooltip: tr(
+                'Choose a playlist, a group or a channel',
+                'Scegli una playlist, un gruppo o un canale',
+              ),
               onPressed: () => _choose(id),
             ),
         ],
@@ -383,20 +466,26 @@ class _VpnSectionState extends State<VpnSection> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: const Text('Trova da sola la VPN giusta'),
-          content: const Text(
-            'Usala solo per i canali che hai il diritto di vedere anche da qui, '
-            'per esempio con il tuo abbonamento mentre sei in viaggio.',
+          title: Text(
+            tr('Find the right VPN by itself', 'Trova da sola la VPN giusta'),
+          ),
+          content: Text(
+            tr(
+              'Use it only for channels you have the right to watch from here '
+                  'too, for example with your subscription while you are travelling.',
+              'Usala solo per i canali che hai il diritto di vedere anche da qui, '
+                  'per esempio con il tuo abbonamento mentre sei in viaggio.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Annulla'),
+              child: Text(tr('Cancel', 'Annulla')),
             ),
             FilledButton(
               key: const Key('vpn-auto-ok'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Accendi'),
+              child: Text(tr('Turn on', 'Accendi')),
             ),
           ],
         ),
@@ -410,11 +499,14 @@ class _VpnSectionState extends State<VpnSection> {
   Widget _country(BuildContext context, VpnProfile p) =>
       PopupMenuButton<String>(
         key: Key('vpn-country-${p.name}'),
-        tooltip: 'Paese di ${p.name}',
+        tooltip: tr('Country of ${p.name}', 'Paese di ${p.name}'),
         initialValue: p.country,
         onSelected: (c) => vpn.setCountry(p.id, c),
         itemBuilder: (_) => [
-          const PopupMenuItem(value: '', child: Text('Non lo so')),
+          PopupMenuItem(
+            value: '',
+            child: Text(tr('I do not know', 'Non lo so')),
+          ),
           for (final c
               in knownCountries.toList()
                 ..sort((a, b) => countryName(a).compareTo(countryName(b))))
@@ -427,8 +519,11 @@ class _VpnSectionState extends State<VpnSection> {
             children: [
               Text(
                 p.country.isEmpty
-                    ? 'Paese: scegli'
-                    : 'Paese: ${countryName(p.country)}',
+                    ? tr('Country: choose', 'Paese: scegli')
+                    : tr(
+                        'Country: ${countryName(p.country)}',
+                        'Paese: ${countryName(p.country)}',
+                      ),
               ),
               const Icon(Icons.arrow_drop_down),
             ],
@@ -473,7 +568,8 @@ class _VpnSectionState extends State<VpnSection> {
                         [
                           p.kindName,
                           p.endpoint,
-                          if (!p.full) 'solo alcune reti',
+                          if (!p.full)
+                            tr('only some networks', 'solo alcune reti'),
                         ].join(' · '),
                         style: t.textTheme.bodySmall,
                       ),
@@ -483,12 +579,15 @@ class _VpnSectionState extends State<VpnSection> {
                 ),
                 if (p.login)
                   IconButton(
-                    tooltip: 'Nome utente e password di ${p.name}',
+                    tooltip: tr(
+                      'User name and password of ${p.name}',
+                      'Nome utente e password di ${p.name}',
+                    ),
                     icon: const Icon(Icons.key_outlined),
                     onPressed: () => _login(p),
                   ),
                 IconButton(
-                  tooltip: 'Togli ${p.name}',
+                  tooltip: tr('Remove ${p.name}', 'Togli ${p.name}'),
                   icon: const Icon(Icons.delete_outline),
                   onPressed: () => _remove(p),
                 ),
@@ -501,7 +600,7 @@ class _VpnSectionState extends State<VpnSection> {
                     liveRegion: true,
                     child: Text(
                       switch (_tests[p.id]) {
-                        final test? => 'Prova: $test',
+                        final test? => tr('Test: $test', 'Prova: $test'),
                         _ => vpnProfileText(vpn, p),
                       },
                       style: _isBad(state)
@@ -516,23 +615,31 @@ class _VpnSectionState extends State<VpnSection> {
                       setState(() => _tests.remove(p.id));
                       vpn.retry(p.id);
                     },
-                    child: const Text('Riprova'),
+                    child: Text(tr('Try again', 'Riprova')),
                   )
                 else
                   TextButton(
                     key: Key('vpn-test-${p.name}'),
                     onPressed: () => _test(p),
-                    child: const Text('Prova'),
+                    child: Text(tr('Test', 'Prova')),
                   ),
               ],
             ),
             const SizedBox(height: 8),
-            _rules(p.id, 'Ci passano sempre:'),
+            _rules(
+              p.id,
+              tr('These always go through it:', 'Ci passano sempre:'),
+            ),
             CheckboxListTile(
               key: Key('vpn-all-${p.name}'),
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Anche tutto il resto di Palinsestra'),
+              title: Text(
+                tr(
+                  'Everything else in Palinsestra too',
+                  'Anche tutto il resto di Palinsestra',
+                ),
+              ),
               value: vpn.everything == p.id,
               onChanged: (on) => vpn.setEverything(on ?? false ? p.id : null),
             ),
@@ -540,11 +647,17 @@ class _VpnSectionState extends State<VpnSection> {
               key: Key('vpn-block-${p.name}'),
               contentPadding: EdgeInsets.zero,
               dense: true,
-              title: const Text('Se cade, blocca'),
+              title: Text(tr('If it drops, block', 'Se cade, blocca')),
               subtitle: Text(
                 p.block
-                    ? 'Senza VPN questi canali si fermano'
-                    : 'Senza VPN si va avanti dalla rete normale',
+                    ? tr(
+                        'Without the VPN these channels stop',
+                        'Senza VPN questi canali si fermano',
+                      )
+                    : tr(
+                        'Without the VPN the normal network is used',
+                        'Senza VPN si va avanti dalla rete normale',
+                      ),
               ),
               value: p.block,
               onChanged: (on) => vpn.setBlock(p.id, on),
@@ -562,9 +675,13 @@ class _VpnSectionState extends State<VpnSection> {
       final t = Theme.of(context);
       final empty = vpn.profiles.isEmpty;
       if (!vpn.available && empty) {
-        return const Text(
-          'Manca il componente della VPN: rilancia lo script '
-          'd\'installazione dell\'app.',
+        return Text(
+          tr(
+            'The VPN component is missing: run the app\'s installation script '
+                'again.',
+            'Manca il componente della VPN: rilancia lo script '
+                'd\'installazione dell\'app.',
+          ),
         );
       }
       return Column(
@@ -572,21 +689,36 @@ class _VpnSectionState extends State<VpnSection> {
         children: [
           Text(
             empty
-                ? 'Importa il file del tuo servizio VPN o del tuo router: '
-                      '.ovpn (OpenVPN) o .conf (WireGuard). Poi scegli quali '
-                      'playlist, gruppi o canali ci passano.'
-                : 'La VPN si collega da sola quando apri qualcosa che ci '
-                      'passa, e si scollega dopo tre minuti che non serve. '
-                      'Gli altri programmi restano come sono.',
+                ? tr(
+                    'Import the file of your VPN service or your router: .ovpn (OpenVPN) '
+                        'or .conf (WireGuard). Then choose which playlists, groups or '
+                        'channels go through it.',
+                    'Importa il file del tuo servizio VPN o del tuo router: '
+                        '.ovpn (OpenVPN) o .conf (WireGuard). Poi scegli quali '
+                        'playlist, gruppi o canali ci passano.',
+                  )
+                : tr(
+                    'The VPN connects by itself when you open something that goes '
+                        'through it, and disconnects after three minutes without use. '
+                        'Other programs stay as they are.',
+                    'La VPN si collega da sola quando apri qualcosa che ci '
+                        'passa, e si scollega dopo tre minuti che non serve. '
+                        'Gli altri programmi restano come sono.',
+                  ),
           ),
           if (!empty)
             SwitchListTile(
               key: const Key('vpn-switch'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Usa le VPN'),
+              title: Text(tr('Use the VPNs', 'Usa le VPN')),
               subtitle: vpn.enabled
                   ? null
-                  : const Text('Spente: tutto va dalla rete normale'),
+                  : Text(
+                      tr(
+                        'Off: everything uses the normal network',
+                        'Spente: tutto va dalla rete normale',
+                      ),
+                    ),
               value: vpn.enabled,
               onChanged: vpn.setEnabled,
             ),
@@ -594,10 +726,19 @@ class _VpnSectionState extends State<VpnSection> {
             SwitchListTile(
               key: const Key('vpn-auto'),
               contentPadding: EdgeInsets.zero,
-              title: const Text('Trova da sola la VPN giusta'),
-              subtitle: const Text(
-                'Se un canale non è disponibile da qui, prova la VPN del suo '
-                'Paese e, se funziona, se lo ricorda',
+              title: Text(
+                tr(
+                  'Find the right VPN by itself',
+                  'Trova da sola la VPN giusta',
+                ),
+              ),
+              subtitle: Text(
+                tr(
+                  'If a channel is not available from here, it tries the VPN of '
+                      'its country and, if it works, remembers it',
+                  'Se un canale non è disponibile da qui, prova la VPN del suo '
+                      'Paese e, se funziona, se lo ricorda',
+                ),
               ),
               value: vpn.auto,
               onChanged: vpn.enabled ? (on) => _setAuto(context, on) : null,
@@ -614,7 +755,13 @@ class _VpnSectionState extends State<VpnSection> {
           if (vpn.everything != null || vpn.rules.any((r) => r.vpn == null))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
-              child: _rules(null, 'Sempre dalla rete normale:'),
+              child: _rules(
+                null,
+                tr(
+                  'Always from the normal network:',
+                  'Sempre dalla rete normale:',
+                ),
+              ),
             ),
           const SizedBox(height: 8),
           Wrap(
@@ -625,12 +772,22 @@ class _VpnSectionState extends State<VpnSection> {
                 key: const Key('vpn-import'),
                 onPressed: _busy ? null : _import,
                 icon: const Icon(Icons.file_open_outlined),
-                label: const Text('Importa file .ovpn o .conf…'),
+                label: Text(
+                  tr(
+                    'Import .ovpn or .conf file…',
+                    'Importa file .ovpn o .conf…',
+                  ),
+                ),
               ),
               TextButton(
                 key: const Key('vpn-paste'),
                 onPressed: _busy ? null : _paste,
-                child: const Text('Incolla il testo o un link…'),
+                child: Text(
+                  tr(
+                    'Paste the text or a link…',
+                    'Incolla il testo o un link…',
+                  ),
+                ),
               ),
             ],
           ),
@@ -641,10 +798,16 @@ class _VpnSectionState extends State<VpnSection> {
             ),
           const SizedBox(height: 8),
           Text(
-            'Vince la scelta più precisa: canale, poi gruppo, poi playlist. '
-            'Chiavi e password stanno nel portachiavi del sistema, mai nei '
-            'backup. La rete di casa resta diretta. Ciò che riceve o registra '
-            'Palinsestra Server passa dalla rete del server.',
+            tr(
+              'The most precise choice wins: channel, then group, then playlist. '
+                  'Keys and passwords are in the system keychain, never in the backups. '
+                  'The home network stays direct. What Palinsestra Server receives '
+                  'or records uses the server\'s network.',
+              'Vince la scelta più precisa: canale, poi gruppo, poi playlist. '
+                  'Chiavi e password stanno nel portachiavi del sistema, mai nei '
+                  'backup. La rete di casa resta diretta. Ciò che riceve o registra '
+                  'Palinsestra Server passa dalla rete del server.',
+            ),
             style: t.textTheme.bodySmall,
           ),
         ],
@@ -689,7 +852,10 @@ class _TargetDialogState extends State<_TargetDialog> {
               target,
               child.path.join(' › '),
               Icons.folder_outlined,
-              'Gruppo, ${child.allChannels.length} canali',
+              tr(
+                'Group, ${child.allChannels.length} channels',
+                'Gruppo, ${child.allChannels.length} canali',
+              ),
             ));
           }
         }
@@ -705,7 +871,10 @@ class _TargetDialogState extends State<_TargetDialog> {
           RouteTarget.channel(c.key),
           c.name,
           Icons.live_tv,
-          'Canale, ${c.primary.source.name}',
+          tr(
+            'Channel, ${c.primary.source.name}',
+            'Canale, ${c.primary.source.name}',
+          ),
         ));
       }
     }
@@ -729,23 +898,31 @@ class _TargetDialogState extends State<_TargetDialog> {
             TextField(
               key: const Key('vpn-target-search'),
               autofocus: true,
-              decoration: const InputDecoration(
-                labelText: 'Cerca playlist, gruppo o canale',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                labelText: tr(
+                  'Search playlist, group or channel',
+                  'Cerca playlist, gruppo o canale',
+                ),
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (v) => setState(() => _text = v),
             ),
             const SizedBox(height: 8),
             Expanded(
               child: found.isEmpty
-                  ? const Center(child: Text('Non trovo nulla'))
+                  ? Center(child: Text(tr('Nothing found', 'Non trovo nulla')))
                   : ListView.builder(
                       itemCount: found.length,
                       itemBuilder: (context, i) {
                         if (i == _max) {
-                          return const ListTile(
+                          return ListTile(
                             dense: true,
-                            title: Text('Ce ne sono altri: scrivi il nome'),
+                            title: Text(
+                              tr(
+                                'There are more: type the name',
+                                'Ce ne sono altri: scrivi il nome',
+                              ),
+                            ),
                           );
                         }
                         final (target, name, icon, about) = found[i];
@@ -765,7 +942,7 @@ class _TargetDialogState extends State<_TargetDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
       ],
     );
@@ -800,7 +977,7 @@ class _LoginDialogState extends State<_LoginDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Accesso a "${widget.name}"'),
+    title: Text(tr('Login to “${widget.name}”', 'Accesso a "${widget.name}"')),
     scrollable: true,
     content: SizedBox(
       width: 420,
@@ -808,10 +985,15 @@ class _LoginDialogState extends State<_LoginDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            'Spesso non sono l\'email e la password del sito: nella pagina del '
-            'tuo servizio dedicata alla configurazione manuale cerca le '
-            '"credenziali di servizio".',
+          Text(
+            tr(
+              'Often they are not the email and password of the website: in '
+                  'your service\'s page about manual set-up look for the “service '
+                  'credentials”.',
+              'Spesso non sono l\'email e la password del sito: nella pagina del '
+                  'tuo servizio dedicata alla configurazione manuale cerca le '
+                  '"credenziali di servizio".',
+            ),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -821,7 +1003,9 @@ class _LoginDialogState extends State<_LoginDialog> {
             autocorrect: false,
             enableSuggestions: false,
             textInputAction: TextInputAction.next,
-            decoration: const InputDecoration(labelText: 'Nome utente'),
+            decoration: InputDecoration(
+              labelText: tr('User name', 'Nome utente'),
+            ),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -834,7 +1018,9 @@ class _LoginDialogState extends State<_LoginDialog> {
             decoration: InputDecoration(
               labelText: 'Password',
               suffixIcon: IconButton(
-                tooltip: _visible ? 'Nascondi' : 'Mostra',
+                tooltip: _visible
+                    ? tr('Hide', 'Nascondi')
+                    : tr('Show', 'Mostra'),
                 icon: Icon(_visible ? Icons.visibility_off : Icons.visibility),
                 onPressed: () => setState(() => _visible = !_visible),
               ),
@@ -846,12 +1032,12 @@ class _LoginDialogState extends State<_LoginDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         key: const Key('vpn-login-ok'),
         onPressed: _done,
-        child: const Text('Continua'),
+        child: Text(tr('Continue', 'Continua')),
       ),
     ],
   );
@@ -877,7 +1063,7 @@ class _PasteDialogState extends State<_PasteDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Incolla la configurazione'),
+    title: Text(tr('Paste the configuration', 'Incolla la configurazione')),
     scrollable: true,
     content: SizedBox(
       width: 440,
@@ -888,7 +1074,7 @@ class _PasteDialogState extends State<_PasteDialog> {
             key: const Key('vpn-paste-name'),
             controller: _name,
             autofocus: true,
-            decoration: const InputDecoration(labelText: 'Nome'),
+            decoration: InputDecoration(labelText: tr('Name', 'Nome')),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -898,8 +1084,11 @@ class _PasteDialogState extends State<_PasteDialog> {
             maxLines: 14,
             autocorrect: false,
             enableSuggestions: false,
-            decoration: const InputDecoration(
-              labelText: 'Testo del file .conf o .ovpn, o il suo link https://',
+            decoration: InputDecoration(
+              labelText: tr(
+                'Text of the .conf or .ovpn file, or its https:// link',
+                'Testo del file .conf o .ovpn, o il suo link https://',
+              ),
               alignLabelWithHint: true,
             ),
           ),
@@ -909,12 +1098,12 @@ class _PasteDialogState extends State<_PasteDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         key: const Key('vpn-paste-ok'),
         onPressed: () => Navigator.pop(context, (_name.text, _config.text)),
-        child: const Text('Aggiungi'),
+        child: Text(tr('Add', 'Aggiungi')),
       ),
     ],
   );

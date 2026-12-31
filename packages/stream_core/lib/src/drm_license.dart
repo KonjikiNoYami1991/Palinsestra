@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 /// Licence request prepared by the official DRM module: for the app it is a
 /// closed block, to be delivered to the licence server.
@@ -155,7 +156,9 @@ String _inJson(Object? json, DrmConfig config) {
   at ??= _find(json, path.split('/').last);
   if (at is List && at.isNotEmpty) at = at.first;
   if (at is String) return at;
-  throw const FormatException('Licenza non trovata nella risposta');
+  throw FormatException(
+    tr('Licence not found in the answer', 'Licenza non trovata nella risposta'),
+  );
 }
 
 Object? _find(Object? json, String name) {
@@ -176,7 +179,12 @@ String _inXml(String xml, DrmConfig config) {
   final name = RegExp.escape((config.unwrapPath ?? 'license').split('/').last);
   final m = RegExp('<(?:\\w+:)?$name(?:\\s[^>]*)?>([^<]*)</').firstMatch(xml);
   if (m == null) {
-    throw const FormatException('Licenza non trovata nella risposta');
+    throw FormatException(
+      tr(
+        'Licence not found in the answer',
+        'Licenza non trovata nella risposta',
+      ),
+    );
   }
   return m[1]!.trim();
 }

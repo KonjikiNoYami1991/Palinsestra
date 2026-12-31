@@ -7,6 +7,7 @@ import 'package:backend_core/backend_core.dart' show ProgrammeQuery;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
@@ -85,7 +86,9 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
             Navigator.of(context).maybePop(),
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Cerca nella guida')),
+        appBar: AppBar(
+          title: Text(tr('Search the guide', 'Cerca nella guida')),
+        ),
         body: Column(
           children: [
             Padding(
@@ -95,9 +98,12 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
                 controller: _text,
                 autofocus: true,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
-                  labelText: 'Titolo della trasmissione',
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  labelText: tr(
+                    'Title of the programme',
+                    'Titolo della trasmissione',
+                  ),
+                  prefixIcon: const Icon(Icons.search),
                 ),
                 onChanged: (_) => _changed(),
                 onSubmitted: (_) {
@@ -107,7 +113,12 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
               ),
             ),
             CheckboxListTile(
-              title: const Text('Cerca anche in sottotitolo e trama'),
+              title: Text(
+                tr(
+                  'Search subtitle and plot too',
+                  'Cerca anche in sottotitolo e trama',
+                ),
+              ),
               value: _everywhere,
               onChanged: (v) {
                 setState(() => _everywhere = v!);
@@ -122,8 +133,14 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
                         liveRegion: true,
                         child: Text(
                           found == null
-                              ? 'Scrivi almeno due lettere'
-                              : 'Nessuna trasmissione nei prossimi 7 giorni',
+                              ? tr(
+                                  'Type at least two letters',
+                                  'Scrivi almeno due lettere',
+                                )
+                              : tr(
+                                  'No programmes in the next 7 days',
+                                  'Nessuna trasmissione nei prossimi 7 giorni',
+                                ),
                         ),
                       ),
                     )

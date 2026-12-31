@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'list_sync.dart';
 
@@ -352,7 +353,12 @@ class DeviceService {
       await _save();
       return device;
     }
-    throw const DeviceException('A questo indirizzo non c\'è Palinsestra');
+    throw DeviceException(
+      tr(
+        'There is no Palinsestra at this address',
+        'A questo indirizzo non c\'è Palinsestra',
+      ),
+    );
   }
 
   static String get _systemName => switch (Platform.operatingSystem) {
@@ -402,7 +408,12 @@ class DeviceService {
       );
       await tmp.rename(f.path);
     } on FileSystemException catch (e) {
-      log?.call('Dispositivi gestiti non salvati: $e');
+      log?.call(
+        tr(
+          'Managed devices not saved: $e',
+          'Dispositivi gestiti non salvati: $e',
+        ),
+      );
     }
   }
 
@@ -419,8 +430,11 @@ class DeviceService {
   ]) async {
     final token = (await vault.read(_key(device.id)))?.token;
     if (token == null) {
-      throw const DeviceException(
-        'Chiave d\'accesso non trovata: scollega il dispositivo e ricollegalo',
+      throw DeviceException(
+        tr(
+          'Access key not found: unlink the device and link it again',
+          'Chiave d\'accesso non trovata: scollega il dispositivo e ricollegalo',
+        ),
       );
     }
     // If the answer is lost it is retried: with the same `op` the device does
@@ -479,11 +493,19 @@ class DeviceService {
         if (res.statusCode == HttpStatus.ok) return answer;
         throw DeviceException(switch (answer['message']) {
           final String message => message,
-          _ => 'Il dispositivo ha risposto con un errore',
+          _ => tr(
+            'The device answered with an error',
+            'Il dispositivo ha risposto con un errore',
+          ),
         });
       })().timeout(Duration(seconds: slow ? 120 : 20));
     } on FormatException {
-      throw const DeviceException('A questo indirizzo non c\'è Palinsestra');
+      throw DeviceException(
+        tr(
+          'There is no Palinsestra at this address',
+          'A questo indirizzo non c\'è Palinsestra',
+        ),
+      );
     } on TimeoutException {
       throw _silent;
     } on IOException {
@@ -491,8 +513,11 @@ class DeviceService {
     }
   }
 
-  static const _silent = DeviceException(
-    'Non risponde. Palinsestra è aperta su quel dispositivo, nella stessa rete?',
+  static DeviceException get _silent => DeviceException(
+    tr(
+      'No answer. Is Palinsestra open on that device, on the same network?',
+      'Non risponde. Palinsestra è aperta su quel dispositivo, nella stessa rete?',
+    ),
     unreachable: true,
   );
 

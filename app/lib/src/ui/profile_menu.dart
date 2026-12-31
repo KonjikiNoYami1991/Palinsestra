@@ -3,6 +3,7 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'home_page.dart' show askName;
@@ -21,8 +22,8 @@ class ProfileMenu extends StatelessWidget {
     return PopupMenuButton<_Pick>(
       key: const Key('profile-menu'),
       tooltip: active == null
-          ? 'Profili di playlist'
-          : 'Profilo: ${active.name}',
+          ? tr('Playlist profiles', 'Profili di playlist')
+          : tr('Profile: ${active.name}', 'Profilo: ${active.name}'),
       icon: const Icon(Icons.layers_outlined),
       onSelected: (pick) => switch (pick) {
         _Apply(:final profile) => applyProfileWithUndo(
@@ -41,14 +42,19 @@ class ProfileMenu extends StatelessWidget {
             child: Text('${p.name} (${p.sources.length})'),
           ),
         if (library.profiles.isNotEmpty) const PopupMenuDivider(),
-        const PopupMenuItem(
-          value: _SaveNew(),
-          child: Text('Salva le playlist attive come profilo…'),
+        PopupMenuItem(
+          value: const _SaveNew(),
+          child: Text(
+            tr(
+              'Save the active playlists as a profile…',
+              'Salva le playlist attive come profilo…',
+            ),
+          ),
         ),
         if (library.profiles.isNotEmpty)
-          const PopupMenuItem(
-            value: _Manage(),
-            child: Text('Gestisci profili…'),
+          PopupMenuItem(
+            value: const _Manage(),
+            child: Text(tr('Manage profiles…', 'Gestisci profili…')),
           ),
       ],
     );
@@ -85,7 +91,10 @@ Future<void> applyProfileWithUndo(
     messenger?.showSnackBar(
       SnackBar(
         content: Text(
-          'Il profilo ${profile.name} non ha più playlist: modificalo',
+          tr(
+            'The profile ${profile.name} has no playlists left: edit it',
+            'Il profilo ${profile.name} non ha più playlist: modificalo',
+          ),
         ),
       ),
     );
@@ -95,10 +104,13 @@ Future<void> applyProfileWithUndo(
   messenger?.showSnackBar(
     SnackBar(
       content: Text(
-        'Profilo ${profile.name}: $n ${n == 1 ? 'playlist attiva' : 'playlist attive'}',
+        tr(
+          'Profile ${profile.name}: $n ${n == 1 ? 'playlist attiva' : 'playlist attive'}',
+          'Profilo ${profile.name}: $n ${n == 1 ? 'playlist attiva' : 'playlist attive'}',
+        ),
       ),
       action: SnackBarAction(
-        label: 'Annulla',
+        label: tr('Undo', 'Annulla'),
         onPressed: () => library.setEnabledSources(before),
       ),
     ),
@@ -112,11 +124,18 @@ Future<void> saveNewProfile(
 ) async {
   if (library.enabledSources.isEmpty) {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(content: Text('Accendi almeno una playlist')),
+      SnackBar(
+        content: Text(
+          tr('Turn on at least one playlist', 'Accendi almeno una playlist'),
+        ),
+      ),
     );
     return;
   }
-  final name = await askProfileName(context, title: 'Nuovo profilo');
+  final name = await askProfileName(
+    context,
+    title: tr('New profile', 'Nuovo profilo'),
+  );
   if (name == null) return;
   await library.saveProfile(name);
 }
@@ -130,7 +149,7 @@ Future<String?> askProfileName(
   context,
   title: title,
   initial: initial,
-  label: 'Nome (es. Casa, Sport)',
+  label: tr('Name (e.g. Home, Sport)', 'Nome (es. Casa, Sport)'),
   fieldKey: const Key('profile-name'),
 );
 
@@ -146,11 +165,11 @@ Future<void> showProfilesDialog(
       final active = library.activeSourceProfile;
       final names = {for (final s in library.sources) s.id: s.name};
       return AlertDialog(
-        title: const Text('Profili di playlist'),
+        title: Text(tr('Playlist profiles', 'Profili di playlist')),
         content: SizedBox(
           width: 480,
           child: library.profiles.isEmpty
-              ? const Text('Nessun profilo.')
+              ? Text(tr('No profiles.', 'Nessun profilo.'))
               : ListView(
                   shrinkWrap: true,
                   children: [
@@ -167,11 +186,11 @@ Future<void> showProfilesDialog(
         actions: [
           TextButton(
             onPressed: () => saveNewProfile(context, library),
-            child: const Text('Nuovo dalle attive'),
+            child: Text(tr('New from the active ones', 'Nuovo dalle attive')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Chiudi'),
+            child: Text(tr('Close', 'Chiudi')),
           ),
         ],
       );
@@ -198,7 +217,9 @@ class _ProfileTile extends StatelessWidget {
     leading: Icon(active ? Icons.radio_button_checked : Icons.radio_button_off),
     title: Text(profile.name),
     subtitle: Text(
-      members.isEmpty ? 'nessuna playlist rimasta' : members.join(', '),
+      members.isEmpty
+          ? tr('no playlists left', 'nessuna playlist rimasta')
+          : members.join(', '),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
     ),
@@ -209,12 +230,12 @@ class _ProfileTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          tooltip: 'Rinomina',
+          tooltip: tr('Rename', 'Rinomina'),
           icon: const Icon(Icons.edit_outlined),
           onPressed: () async {
             final name = await askProfileName(
               context,
-              title: 'Rinomina profilo',
+              title: tr('Rename profile', 'Rinomina profilo'),
               initial: profile.name,
             );
             if (name == null || members.isEmpty) return;
@@ -226,25 +247,33 @@ class _ProfileTile extends StatelessWidget {
           },
         ),
         IconButton(
-          tooltip: 'Usa le playlist attive ora',
+          tooltip: tr(
+            'Use the playlists active now',
+            'Usa le playlist attive ora',
+          ),
           icon: const Icon(Icons.sync),
           onPressed: active || library.enabledSources.isEmpty
               ? null
               : () => library.saveProfile(profile.name, id: profile.id),
         ),
         IconButton(
-          tooltip: 'Elimina profilo',
+          tooltip: tr('Delete profile', 'Elimina profilo'),
           icon: const Icon(Icons.delete_outline),
           onPressed: () async {
             await library.removeProfile(profile.id);
             if (!context.mounted) return;
             ScaffoldMessenger.maybeOf(context)?.showSnackBar(
               SnackBar(
-                content: Text('Profilo ${profile.name} eliminato'),
+                content: Text(
+                  tr(
+                    'Profile ${profile.name} deleted',
+                    'Profilo ${profile.name} eliminato',
+                  ),
+                ),
                 action: profile.sources.isEmpty
                     ? null
                     : SnackBarAction(
-                        label: 'Annulla',
+                        label: tr('Undo', 'Annulla'),
                         onPressed: () => library.saveProfile(
                           profile.name,
                           sources: profile.sources,

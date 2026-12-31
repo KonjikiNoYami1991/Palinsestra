@@ -7,6 +7,8 @@ import 'filter.dart';
 import 'model.dart';
 import 'source_rules.dart';
 
+import 'package:storage_core/language.dart';
+
 /// All the user's choices about a source: what to import, hidden entries and
 /// automatic rules. It is what the version history saves and restores, and what
 /// gets exported.
@@ -47,10 +49,14 @@ class SourceChoices {
   /// [FormatException] if the text is not a valid export.
   factory SourceChoices.fromJson(String sourceId, Object? j) {
     if (j is! Map || j['format'] != format) {
-      throw const FormatException('Non sono regole di Palinsestra');
+      throw FormatException(
+        tr('These are not Palinsestra rules', 'Non sono regole di Palinsestra'),
+      );
     }
     if ((j['version'] as num? ?? 0) > version) {
-      throw const FormatException('Regole di una versione più recente');
+      throw FormatException(
+        tr('Rules from a newer version', 'Regole di una versione più recente'),
+      );
     }
     final f = j['filter'];
     return SourceChoices(
@@ -75,7 +81,9 @@ class SourceChoices {
     } on FormatException {
       rethrow;
     } catch (_) {
-      throw const FormatException('Non sono regole di Palinsestra');
+      throw FormatException(
+        tr('These are not Palinsestra rules', 'Non sono regole di Palinsestra'),
+      );
     }
   }
 

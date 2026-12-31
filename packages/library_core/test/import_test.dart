@@ -60,8 +60,8 @@ void main() {
     });
 
     test('waiting for the choice nothing gets in', () {
-      final lib = LibraryBuilder(
-        const LibraryRules(sourceFilters: {'a': SourceFilter.pending()}),
+      final lib = const LibraryBuilder(
+        LibraryRules(sourceFilters: {'a': SourceFilter.pending()}),
       ).build([a]);
       expect(lib.allChannels, isEmpty);
       final store = LibraryStore.inMemory();
@@ -72,8 +72,8 @@ void main() {
 
     test('the filter of one source does not touch the others', () {
       final b = src('b', [('Film 1', 'Cinema', null, 'http://b/1')]);
-      final lib = LibraryBuilder(
-        const LibraryRules(
+      final lib = const LibraryBuilder(
+        LibraryRules(
           sourceFilters: {
             'a': SourceFilter(excludedGroups: {'cinema'}),
           },
@@ -120,7 +120,7 @@ void main() {
   });
 
   group('import preview', () {
-    final current = LibraryBuilder().build([
+    final current = const LibraryBuilder().build([
       src('a', [
         ('Rai 1', 'Italia', 'rai1', 'http://a/1'),
         ('Canale 5', 'Italia', null, 'http://a/2'),
@@ -167,7 +167,7 @@ void main() {
 
   group('duplicates', () {
     test('same address, same tvg-id in different groups, similar names', () {
-      final lib = LibraryBuilder().build([
+      final lib = const LibraryBuilder().build([
         src('a', [
           ('Rai 1', 'Italia', 'rai1', 'http://a/1'),
           ('Rai 1 HD', 'Italia', 'rai1', 'http://a/1hd'), // variant, no

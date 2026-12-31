@@ -4,17 +4,18 @@
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'guides_dialog.dart';
 import 'playlist_manager.dart' show formatWhen;
 
 String coverageLabel(CoverageStatus s) => switch (s) {
-  CoverageStatus.covered => 'Con guida',
-  CoverageStatus.ending => 'Guida in scadenza',
-  CoverageStatus.expired => 'Guida finita',
-  CoverageStatus.unknownId => 'Id sconosciuto',
-  CoverageStatus.noId => 'Senza id',
+  CoverageStatus.covered => tr('With a guide', 'Con guida'),
+  CoverageStatus.ending => tr('Guide expiring', 'Guida in scadenza'),
+  CoverageStatus.expired => tr('Guide over', 'Guida finita'),
+  CoverageStatus.unknownId => tr('Unknown id', 'Id sconosciuto'),
+  CoverageStatus.noId => tr('Without id', 'Senza id'),
 };
 
 IconData coverageIcon(CoverageStatus s) => switch (s) {
@@ -66,7 +67,7 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
       SnackBar(
         content: Text(message),
         action: SnackBarAction(
-          label: 'Annulla',
+          label: tr('Undo', 'Annulla'),
           onPressed: () async {
             await widget.library.setEpgLinks({
               for (final k in links.keys) k: before[k],
@@ -90,7 +91,9 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
           GuideChannelPicker(library: widget.library, initialQuery: item.title),
     );
     if (id == null) return;
-    await _link({item.key: id}, '"${item.title}" abbinato a $id');
+    await _link({
+      item.key: id,
+    }, tr('“${item.title}” matched to $id', '"${item.title}" abbinato a $id'));
   }
 
   @override
@@ -100,7 +103,11 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
       final c = snap.data;
       if (c == null) {
         return snap.hasError
-            ? Center(child: Text('Errore: ${snap.error}'))
+            ? Center(
+                child: Text(
+                  tr('Error: ${snap.error}', 'Errore: ${snap.error}'),
+                ),
+              )
             : const Center(child: CircularProgressIndicator());
       }
       return _build(context, c);
@@ -116,13 +123,19 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
     final sure = c.sure.toList();
     final header = <Widget>[
       if (c.guideChannels == 0)
-        const Card(
+        Card(
           child: ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('Nessuna guida EPG caricata'),
+            leading: const Icon(Icons.info_outline),
+            title: Text(
+              tr('No EPG guide loaded', 'Nessuna guida EPG caricata'),
+            ),
             subtitle: Text(
-              'Le guide dichiarate dalla playlist si scaricano da sole; '
-              'altrimenti aggiungine una con "Guide TV".',
+              tr(
+                'The guides declared by the playlist download by themselves; otherwise '
+                    'add one with “TV guides”.',
+                'Le guide dichiarate dalla playlist si scaricano da sole; '
+                    'altrimenti aggiungine una con "Guide TV".',
+              ),
             ),
           ),
         ),
@@ -131,11 +144,15 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
         child: OutlinedButton.icon(
           onPressed: _guides,
           icon: const Icon(Icons.playlist_add),
-          label: const Text('Guide TV'),
+          label: Text(tr('TV guides', 'Guide TV')),
         ),
       ),
       Text(
-        '${(c.ratio * 100).round()}% dei ${c.items.length} canali ha la guida',
+        tr(
+          '${(c.ratio * 100).round()}% of the ${c.items.length} channels '
+              'have a guide',
+          '${(c.ratio * 100).round()}% dei ${c.items.length} canali ha la guida',
+        ),
         style: theme.textTheme.titleMedium,
       ),
       const SizedBox(height: 8),
@@ -161,22 +178,41 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
         Align(
           alignment: Alignment.centerLeft,
           child: FilledButton.icon(
-            onPressed: () => _link({
-              for (final i in sure) i.key: i.sureSuggestion!.id,
-            }, '${sure.length} canali abbinati alla guida'),
+            onPressed: () => _link(
+              {for (final i in sure) i.key: i.sureSuggestion!.id},
+              tr(
+                '${sure.length} channels matched to the guide',
+                '${sure.length} canali abbinati alla guida',
+              ),
+            ),
             icon: const Icon(Icons.auto_fix_high),
-            label: Text('Abbina ${sure.length} suggerimenti sicuri'),
+            label: Text(
+              tr(
+                'Match ${sure.length} safe suggestions',
+                'Abbina ${sure.length} suggerimenti sicuri',
+              ),
+            ),
           ),
         ),
       ],
       const SizedBox(height: 4),
       Text(
-        'Gli abbinamenti valgono solo per la guida: non uniscono canali e non '
-        'cambiano il failover. La playlist originale resta com\'è.',
+        tr(
+          'The matches apply only to the guide: they do not join channels '
+              'nor change the failover. The original playlist stays as it is.',
+          'Gli abbinamenti valgono solo per la guida: non uniscono canali e non '
+              'cambiano il failover. La playlist originale resta com\'è.',
+        ),
         style: theme.textTheme.bodySmall,
       ),
       const Divider(height: 24),
-      if (items.isEmpty) const Text('Niente da mostrare con questi filtri. 🎉'),
+      if (items.isEmpty)
+        Text(
+          tr(
+            'Nothing to show with these filters. 🎉',
+            'Niente da mostrare con questi filtri. 🎉',
+          ),
+        ),
     ];
     return ListView.builder(
       padding: const EdgeInsets.all(16),
@@ -191,8 +227,13 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
     final best = i.suggestions.firstOrNull;
     final detail = [
       coverageLabel(i.status),
-      if (i.until != null) 'fino al ${formatWhen(i.until)}',
-      if (i.epgId != null) 'id ${i.epgId}${i.linked ? ' (a mano)' : ''}',
+      if (i.until != null)
+        tr('until ${formatWhen(i.until)}', 'fino al ${formatWhen(i.until)}'),
+      if (i.epgId != null)
+        tr(
+          'id ${i.epgId}${i.linked ? ' (by hand)' : ''}',
+          'id ${i.epgId}${i.linked ? ' (a mano)' : ''}',
+        ),
       if (i.group != null) i.group!,
     ].join(' · ');
     return ListTile(
@@ -205,23 +246,35 @@ class _EpgCoverageViewState extends State<EpgCoverageView> {
         children: [
           if (best != null && !i.status.hasGuide)
             TextButton(
-              onPressed: () => _link({
-                i.key: best.id,
-              }, '"${i.title}" abbinato a "${best.name}"'),
+              onPressed: () => _link(
+                {i.key: best.id},
+                tr(
+                  '“${i.title}” matched to “${best.name}”',
+                  '"${i.title}" abbinato a "${best.name}"',
+                ),
+              ),
               child: Text(
-                'Abbina a "${best.name}"${best.hasData ? '' : ' (senza programmi)'}',
+                tr(
+                  'Match to “${best.name}”${best.hasData ? '' : ' (without programmes)'}',
+                  'Abbina a "${best.name}"${best.hasData ? '' : ' (senza programmi)'}',
+                ),
               ),
             ),
           IconButton(
-            tooltip: 'Scegli dalla guida',
+            tooltip: tr('Choose from the guide', 'Scegli dalla guida'),
             onPressed: () => _choose(i),
             icon: const Icon(Icons.manage_search),
           ),
           if (i.linked)
             IconButton(
-              tooltip: 'Scollega',
-              onPressed: () =>
-                  _link({i.key: null}, 'Abbinamento di "${i.title}" tolto'),
+              tooltip: tr('Unlink', 'Scollega'),
+              onPressed: () => _link(
+                {i.key: null},
+                tr(
+                  'Match of “${i.title}” removed',
+                  'Abbinamento di "${i.title}" tolto',
+                ),
+              ),
               icon: const Icon(Icons.link_off),
             ),
         ],
@@ -258,7 +311,9 @@ class _GuideChannelPickerState extends State<GuideChannelPicker> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Scegli il canale della guida'),
+    title: Text(
+      tr('Choose the channel of the guide', 'Scegli il canale della guida'),
+    ),
     content: SizedBox(
       width: 480,
       height: 420,
@@ -267,9 +322,12 @@ class _GuideChannelPickerState extends State<GuideChannelPicker> {
           TextField(
             controller: _query,
             autofocus: true,
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.search),
-              labelText: 'Nome o id (maiuscole indifferenti)',
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              labelText: tr(
+                'Name or id (case ignored)',
+                'Nome o id (maiuscole indifferenti)',
+              ),
             ),
             onChanged: (_) => setState(() {}),
           ),
@@ -296,7 +354,11 @@ class _GuideChannelPickerState extends State<GuideChannelPicker> {
                       c,
                 ];
                 if (hits.isEmpty) {
-                  return const Center(child: Text('Nessun canale trovato'));
+                  return Center(
+                    child: Text(
+                      tr('No channels found', 'Nessun canale trovato'),
+                    ),
+                  );
                 }
                 return ListView.builder(
                   itemCount: hits.length,
@@ -315,7 +377,7 @@ class _GuideChannelPickerState extends State<GuideChannelPicker> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
     ],
   );

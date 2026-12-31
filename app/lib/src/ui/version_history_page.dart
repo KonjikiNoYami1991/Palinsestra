@@ -4,6 +4,7 @@
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
@@ -63,9 +64,15 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
   }
 
   String get _title => switch (widget.scope) {
-    HistoryScope.editor => 'Cronologia di «${widget.source!.name}»',
-    HistoryScope.playlist => 'Impostazioni di «${widget.source!.name}»',
-    HistoryScope.order => 'Cronologia dell\'ordine',
+    HistoryScope.editor => tr(
+      'History of “${widget.source!.name}”',
+      'Cronologia di «${widget.source!.name}»',
+    ),
+    HistoryScope.playlist => tr(
+      'Settings of “${widget.source!.name}”',
+      'Impostazioni di «${widget.source!.name}»',
+    ),
+    HistoryScope.order => tr('History of the order', 'Cronologia dell\'ordine'),
   };
 
   Widget _detail(HistoryVersion v, {bool pop = false}) {
@@ -103,17 +110,22 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
               alignment: Alignment.centerLeft,
               child: FilterChip(
                 key: const Key('versions-named'),
-                label: const Text('Solo quelle con un nome'),
+                label: Text(
+                  tr('Only those with a name', 'Solo quelle con un nome'),
+                ),
                 selected: _namedOnly,
                 onSelected: (on) => setState(() => _namedOnly = on),
               ),
             ),
           ),
           if (shown.isEmpty)
-            const Padding(
-              padding: EdgeInsets.all(16),
+            Padding(
+              padding: const EdgeInsets.all(16),
               child: Text(
-                'Ancora nessuna versione: le modifiche si salvano qui da sole.',
+                tr(
+                  'No versions yet: changes are saved here by themselves.',
+                  'Ancora nessuna versione: le modifiche si salvano qui da sole.',
+                ),
               ),
             ),
           for (final (i, v) in shown.indexed) ...[
@@ -151,7 +163,7 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
           actions: [
             IconButton(
               key: const Key('versions-space'),
-              tooltip: 'Spazio della cronologia',
+              tooltip: tr('Space of the history', 'Spazio della cronologia'),
               icon: const Icon(Icons.data_usage),
               onPressed: () => showDialog<void>(
                 context: context,
@@ -185,8 +197,10 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
 
   static String _dayName(DateTime t) {
     final today = _day(DateTime.now()), day = _day(t);
-    if (day == today) return 'Oggi';
-    if (day == DateTime(today.year, today.month, today.day - 1)) return 'Ieri';
+    if (day == today) return tr('Today', 'Oggi');
+    if (day == DateTime(today.year, today.month, today.day - 1)) {
+      return tr('Yesterday', 'Ieri');
+    }
     return formatWhen(t).split(' ').first;
   }
 }
@@ -194,14 +208,18 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
 String _summary(HistoryVersion v) => [
   formatWhen(v.until).split(' ').last,
   ?v.author,
-  if (v.auto) 'da sola',
-  if (v.entries case final n?) n == 1 ? '1 canale' : '$n canali',
+  if (v.auto) tr('by itself', 'da sola'),
+  if (v.entries case final n?)
+    n == 1 ? tr('1 channel', '1 canale') : tr('$n channels', '$n canali'),
 ].join(' · ');
 
 String _what(HistoryVersion v) => switch (v.more) {
   0 => v.title,
-  1 => '${v.title} e un\'altra modifica',
-  final n => '${v.title} e altre $n modifiche',
+  1 => tr('${v.title} and one more change', '${v.title} e un\'altra modifica'),
+  final n => tr(
+    '${v.title} and $n more changes',
+    '${v.title} e altre $n modifiche',
+  ),
 };
 
 class _VersionTile extends StatelessWidget {
@@ -236,7 +254,7 @@ class _VersionTile extends StatelessWidget {
       title: Text(v.name ?? _what(v)),
       subtitle: Text(
         [
-          if (v.current) 'Com\'è adesso',
+          if (v.current) tr('As it is now', 'Com\'è adesso'),
           if (v.name != null) _what(v),
           _summary(v),
         ].join('\n'),
@@ -294,7 +312,10 @@ class _VersionDetailState extends State<_VersionDetail> {
   Future<void> _restore() async {
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
-    var text = 'Versione ripristinata: quella di prima resta in cronologia';
+    var text = tr(
+      'Version restored: the previous one stays in the history',
+      'Versione ripristinata: quella di prima resta in cronologia',
+    );
     try {
       text =
           await widget.library.restoreVersion(
@@ -306,7 +327,10 @@ class _VersionDetailState extends State<_VersionDetail> {
     } on RemoteRefused catch (e) {
       text = e.message;
     } on Object {
-      text = 'Ripristino non riuscito: non è cambiato niente';
+      text = tr(
+        'Restore failed: nothing has changed',
+        'Ripristino non riuscito: non è cambiato niente',
+      );
     }
     messenger
       ..hideCurrentSnackBar()
@@ -348,14 +372,19 @@ class _VersionDetailState extends State<_VersionDetail> {
                     Text(
                       [
                         if (v.name != null) formatWhen(v.until),
-                        if (v.current) 'com\'è adesso',
+                        if (v.current) tr('as it is now', 'com\'è adesso'),
                         _summary(v),
                       ].join(' · '),
                     ),
                     const SizedBox(height: 8),
                     for (final l in v.labels) Text('• $l'),
                     if (v.edits > v.labels.length && v.labels.length > 1)
-                      Text('${v.edits} modifiche in tutto'),
+                      Text(
+                        tr(
+                          '${v.edits} changes in all',
+                          '${v.edits} modifiche in tutto',
+                        ),
+                      ),
                     const SizedBox(height: 12),
                     Wrap(
                       spacing: 8,
@@ -366,14 +395,21 @@ class _VersionDetailState extends State<_VersionDetail> {
                             key: const Key('version-restore'),
                             onPressed: _busy ? null : _restore,
                             icon: const Icon(Icons.settings_backup_restore),
-                            label: const Text('Ripristina questa versione'),
+                            label: Text(
+                              tr(
+                                'Restore this version',
+                                'Ripristina questa versione',
+                              ),
+                            ),
                           ),
                         OutlinedButton.icon(
                           key: const Key('version-name'),
                           onPressed: _busy ? null : _name,
                           icon: const Icon(Icons.bookmark_add_outlined),
                           label: Text(
-                            v.name == null ? 'Dai un nome…' : 'Cambia nome…',
+                            v.name == null
+                                ? tr('Give a name…', 'Dai un nome…')
+                                : tr('Change name…', 'Cambia nome…'),
                           ),
                         ),
                       ],
@@ -384,11 +420,24 @@ class _VersionDetailState extends State<_VersionDetail> {
                       runSpacing: 8,
                       children: [
                         for (final (view, label) in [
-                          if (!v.current) (_View.now, 'Differenze da adesso'),
+                          if (!v.current)
+                            (
+                              _View.now,
+                              tr(
+                                'Differences from now',
+                                'Differenze da adesso',
+                              ),
+                            ),
                           if (widget.previous != null)
-                            (_View.before, 'Che cosa cambiò'),
+                            (
+                              _View.before,
+                              tr('What changed', 'Che cosa cambiò'),
+                            ),
                           if (widget.scope == HistoryScope.editor)
-                            (_View.channels, 'Tutti i canali'),
+                            (
+                              _View.channels,
+                              tr('All channels', 'Tutti i canali'),
+                            ),
                         ])
                           ChoiceChip(
                             key: Key('version-view-${view.name}'),
@@ -422,14 +471,14 @@ class _VersionDetailState extends State<_VersionDetail> {
       ];
     }
     if (data is! VersionDiff) {
-      return const [Text('Niente da confrontare.')];
+      return [Text(tr('Nothing to compare.', 'Niente da confrontare.'))];
     }
     if (data.isEmpty) {
       return [
         Text(
           _view == _View.now
-              ? 'Uguale a com\'è adesso.'
-              : 'Nessuna differenza.',
+              ? tr('Same as it is now.', 'Uguale a com\'è adesso.')
+              : tr('No differences.', 'Nessuna differenza.'),
         ),
       ];
     }
@@ -438,7 +487,10 @@ class _VersionDetailState extends State<_VersionDetail> {
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 8),
         child: Text(
-          [if (_view == _View.now) 'Da allora', summarizeDiff(data)].join(': '),
+          [
+            if (_view == _View.now) tr('Since then', 'Da allora'),
+            summarizeDiff(data),
+          ].join(': '),
           style: Theme.of(context).textTheme.titleSmall,
         ),
       ),
@@ -453,27 +505,42 @@ class _VersionDetailState extends State<_VersionDetail> {
               VersionChangeKind.moved => Icons.swap_vert,
             },
             semanticLabel: switch (c.kind) {
-              VersionChangeKind.added => 'Aggiunto',
-              VersionChangeKind.removed => 'Tolto',
-              VersionChangeKind.changed => 'Modificato',
-              VersionChangeKind.moved => 'Spostato',
+              VersionChangeKind.added => tr('Added', 'Aggiunto'),
+              VersionChangeKind.removed => tr('Removed', 'Tolto'),
+              VersionChangeKind.changed => tr('Changed', 'Modificato'),
+              VersionChangeKind.moved => tr('Moved', 'Spostato'),
             },
           ),
           title: Text(c.title),
           subtitle: c.detail == null ? null : Text(c.detail!),
         ),
-      if (more > 0) ListTile(dense: true, title: Text('… e altre $more')),
+      if (more > 0)
+        ListTile(
+          dense: true,
+          title: Text(tr('… and $more more', '… e altre $more')),
+        ),
     ];
   }
 }
 
 /// For example `3 added · 1 removed · 12 moved`.
 String summarizeDiff(VersionDiff d) => [
-  if (d.added > 0) d.added == 1 ? '1 aggiunto' : '${d.added} aggiunti',
-  if (d.removed > 0) d.removed == 1 ? '1 tolto' : '${d.removed} tolti',
+  if (d.added > 0)
+    d.added == 1
+        ? tr('1 added', '1 aggiunto')
+        : tr('${d.added} added', '${d.added} aggiunti'),
+  if (d.removed > 0)
+    d.removed == 1
+        ? tr('1 removed', '1 tolto')
+        : tr('${d.removed} removed', '${d.removed} tolti'),
   if (d.changed > 0)
-    d.changed == 1 ? '1 modificato' : '${d.changed} modificati',
-  if (d.moved > 0) d.moved == 1 ? '1 spostato' : '${d.moved} spostati',
+    d.changed == 1
+        ? tr('1 changed', '1 modificato')
+        : tr('${d.changed} changed', '${d.changed} modificati'),
+  if (d.moved > 0)
+    d.moved == 1
+        ? tr('1 moved', '1 spostato')
+        : tr('${d.moved} moved', '${d.moved} spostati'),
 ].join(' · ');
 
 class _NameDialog extends StatefulWidget {
@@ -496,14 +563,17 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nome della versione'),
+    title: Text(tr('Name of the version', 'Nome della versione')),
     content: TextField(
       key: const Key('version-name-field'),
       controller: _text,
       autofocus: true,
       maxLength: 80,
-      decoration: const InputDecoration(
-        helperText: 'Una versione con un nome non si cancella mai da sola.',
+      decoration: InputDecoration(
+        helperText: tr(
+          'A version with a name is never deleted by itself.',
+          'Una versione con un nome non si cancella mai da sola.',
+        ),
         helperMaxLines: 3,
       ),
       onSubmitted: (v) => Navigator.pop(context, v),
@@ -511,17 +581,17 @@ class _NameDialogState extends State<_NameDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       if (widget.name.isNotEmpty)
         TextButton(
           onPressed: () => Navigator.pop(context, ''),
-          child: const Text('Togli il nome'),
+          child: Text(tr('Remove the name', 'Togli il nome')),
         ),
       FilledButton(
         key: const Key('version-name-save'),
         onPressed: () => Navigator.pop(context, _text.text),
-        child: const Text('Salva'),
+        child: Text(tr('Save', 'Salva')),
       ),
     ],
   );
@@ -555,7 +625,7 @@ class _SpaceDialogState extends State<_SpaceDialog> {
     final s = _space;
     final used = (s?.bytes ?? 0) / (1024 * 1024);
     return AlertDialog(
-      title: const Text('Spazio della cronologia'),
+      title: Text(tr('Space of the history', 'Spazio della cronologia')),
       scrollable: true,
       content: SizedBox(
         width: 460,
@@ -566,22 +636,31 @@ class _SpaceDialogState extends State<_SpaceDialog> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Occupa ${used < 0.1 ? 'meno di 0,1' : used.toStringAsFixed(1).replaceAll('.', ',')} MB, '
-                    'per tutte le playlist.',
+                    tr(
+                      'It takes ${used < 0.1 ? 'less than 0.1' : used.toStringAsFixed(1)} '
+                          'MB, for all playlists.',
+                      'Occupa ${used < 0.1 ? 'meno di 0,1' : used.toStringAsFixed(1).replaceAll('.', ',')} MB, '
+                          'per tutte le playlist.',
+                    ),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Per due giorni restano tutte le versioni; poi una al '
-                    'giorno per un mese, una alla settimana per un anno e una '
-                    'al mese. Oltre lo spazio massimo escono le più vecchie. '
-                    'Quelle con un nome restano sempre.',
+                  Text(
+                    tr(
+                      'For two days every version is kept; then one a day for a month, '
+                          'one a week for a year and one a month. Beyond the maximum space '
+                          'the oldest go. Those with a name always stay.',
+                      'Per due giorni restano tutte le versioni; poi una al '
+                          'giorno per un mese, una alla settimana per un anno e una '
+                          'al mese. Oltre lo spazio massimo escono le più vecchie. '
+                          'Quelle con un nome restano sempre.',
+                    ),
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     key: const Key('versions-limit'),
                     initialValue: s.limitMb,
-                    decoration: const InputDecoration(
-                      labelText: 'Spazio massimo',
+                    decoration: InputDecoration(
+                      labelText: tr('Maximum space', 'Spazio massimo'),
                     ),
                     items: [
                       for (final mb in {
@@ -606,7 +685,7 @@ class _SpaceDialogState extends State<_SpaceDialog> {
       actions: [
         FilledButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
       ],
     );

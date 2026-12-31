@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'audio_output.dart';
 import 'device_class.dart';
@@ -24,24 +25,26 @@ import 'tracks.dart';
 
 /// When to use large, finger-friendly controls on computers.
 enum TouchUi {
-  auto('Automatica'),
-  always('Sempre'),
-  never('Mai');
+  auto(('Automatic', 'Automatica')),
+  always(('Always', 'Sempre')),
+  never(('Never', 'Mai'));
 
-  const TouchUi(this.label);
+  const TouchUi(this._label);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// Couch interface: full-screen video and everything by remote control.
 enum TvUi {
-  auto('Automatica'),
-  always('Sempre'),
-  never('Mai');
+  auto(('Automatic', 'Automatica')),
+  always(('Always', 'Sempre')),
+  never(('Never', 'Mai'));
 
-  const TvUi(this.label);
+  const TvUi(this._label);
 
-  final String label;
+  final (String, String) _label;
+  String get label => trPair(_label);
 }
 
 /// A person who uses this copy of the app.
@@ -704,7 +707,7 @@ class AppSettings extends ChangeNotifier {
   /// for reserved keys (digits, Enter, Esc, arrows…).
   AppAction? bindKey(AppAction a, LogicalKeyboardKey k) {
     if (isReservedKey(k)) {
-      throw ArgumentError.value(k, 'k', 'tasto riservato');
+      throw ArgumentError.value(k, 'k', tr('reserved key', 'tasto riservato'));
     }
     final previous = actionOf(k);
     if (previous == a) return null;

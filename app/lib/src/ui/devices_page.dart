@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../device_manager.dart';
 import '../list_sync.dart';
@@ -68,7 +69,10 @@ class _DevicesPageState extends State<DevicesPage> {
     final address = _manager.parse(_address.text);
     setState(
       () => _addressError = address == null
-          ? 'Scrivi l\'indirizzo che vedi sulla TV, per esempio 192.168.1.50'
+          ? tr(
+              'Type the address you see on the TV, for example 192.168.1.50',
+              'Scrivi l\'indirizzo che vedi sulla TV, per esempio 192.168.1.50',
+            )
           : null,
     );
     if (address != null) unawaited(_pair(address, address.host));
@@ -76,7 +80,9 @@ class _DevicesPageState extends State<DevicesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('TV e altri dispositivi')),
+    appBar: AppBar(
+      title: Text(tr('TVs and other devices', 'TV e altri dispositivi')),
+    ),
     body: ListenableBuilder(
       listenable: _manager,
       builder: (context, _) {
@@ -86,7 +92,7 @@ class _DevicesPageState extends State<DevicesPage> {
           padding: const EdgeInsets.all(16),
           children: [
             if (_manager.devices.isNotEmpty)
-              Text('Collegati', style: text.titleMedium),
+              Text(tr('Linked', 'Collegati'), style: text.titleMedium),
             for (final d in _manager.devices) ...[
               ListTile(
                 key: ValueKey(d.id),
@@ -96,18 +102,18 @@ class _DevicesPageState extends State<DevicesPage> {
                 onTap: () => _open(d),
                 trailing: MenuAnchor(
                   builder: (context, menu, _) => IconButton(
-                    tooltip: 'Altro per ${d.name}',
+                    tooltip: tr('More for ${d.name}', 'Altro per ${d.name}'),
                     icon: const Icon(Icons.more_vert),
                     onPressed: () => menu.isOpen ? menu.close() : menu.open(),
                   ),
                   menuChildren: [
                     MenuItemButton(
                       onPressed: () => _rename(d),
-                      child: const Text('Rinomina…'),
+                      child: Text(tr('Rename…', 'Rinomina…')),
                     ),
                     MenuItemButton(
                       onPressed: () => _manager.forget(d),
-                      child: const Text('Scollega'),
+                      child: Text(tr('Unlink', 'Scollega')),
                     ),
                   ],
                 ),
@@ -116,20 +122,29 @@ class _DevicesPageState extends State<DevicesPage> {
                 _SyncTile(sync: sync, device: d),
             ],
             const SizedBox(height: 16),
-            Text('Trovati in rete', style: text.titleMedium),
+            Text(
+              tr('Found on the network', 'Trovati in rete'),
+              style: text.titleMedium,
+            ),
             for (final f in found)
               ListTile(
                 leading: const Icon(Icons.add_to_queue),
                 title: Text(f.name),
                 subtitle: Text(
                   f.pairing
-                      ? '${f.address.host} · sta mostrando il codice'
-                      : '${f.address.host} · apri lì «Gestisci dal telefono o '
-                            'dal computer»',
+                      ? tr(
+                          '${f.address.host} · is showing the code',
+                          '${f.address.host} · sta mostrando il codice',
+                        )
+                      : tr(
+                          '${f.address.host} · open “Manage from your phone or computer” there',
+                          '${f.address.host} · apri lì «Gestisci dal telefono o '
+                              'dal computer»',
+                        ),
                 ),
                 trailing: FilledButton(
                   onPressed: () => _pair(f.address, f.name),
-                  child: const Text('Collega'),
+                  child: Text(tr('Link', 'Collega')),
                 ),
               ),
             Padding(
@@ -138,12 +153,20 @@ class _DevicesPageState extends State<DevicesPage> {
                 liveRegion: true,
                 child: Text(
                   _manager.searching
-                      ? 'Cerco nella rete di casa…'
+                      ? tr(
+                          'Searching the home network…',
+                          'Cerco nella rete di casa…',
+                        )
                       : found.isEmpty
-                      ? 'Nessun dispositivo nuovo. Sulla TV apri Palinsestra e '
-                            'scegli «Gestisci dal telefono o dal computer» (su '
-                            'Android: Impostazioni › Altri dispositivi), poi '
-                            'cerca di nuovo.'
+                      ? tr(
+                          'No new devices. On the TV open Palinsestra and choose “Manage '
+                              'from your phone or computer” (on Android: Settings › Other devices), '
+                              'then search again.',
+                          'Nessun dispositivo nuovo. Sulla TV apri Palinsestra e '
+                              'scegli «Gestisci dal telefono o dal computer» (su '
+                              'Android: Impostazioni › Altri dispositivi), poi '
+                              'cerca di nuovo.',
+                        )
                       : '',
                 ),
               ),
@@ -153,12 +176,15 @@ class _DevicesPageState extends State<DevicesPage> {
               child: OutlinedButton.icon(
                 onPressed: _manager.searching ? null : _manager.search,
                 icon: const Icon(Icons.search),
-                label: const Text('Cerca di nuovo'),
+                label: Text(tr('Search again', 'Cerca di nuovo')),
               ),
             ),
             if (_manager.installer case final installer?) ...[
               const SizedBox(height: 24),
-              Text('Non c\'è ancora Palinsestra?', style: text.titleMedium),
+              Text(
+                tr('No Palinsestra there yet?', 'Non c\'è ancora Palinsestra?'),
+                style: text.titleMedium,
+              ),
               const SizedBox(height: 8),
               Align(
                 alignment: AlignmentDirectional.centerStart,
@@ -166,22 +192,33 @@ class _DevicesPageState extends State<DevicesPage> {
                   key: const Key('open-install'),
                   onPressed: () => openInstallPage(context, installer),
                   icon: const Icon(Icons.install_desktop),
-                  label: const Text('Installa su una TV o un telefono…'),
+                  label: Text(
+                    tr(
+                      'Install on a TV or a phone…',
+                      'Installa su una TV o un telefono…',
+                    ),
+                  ),
                 ),
               ),
             ],
             const SizedBox(height: 24),
-            Text('Non lo trova?', style: text.titleMedium),
+            Text(
+              tr('Cannot find it?', 'Non lo trova?'),
+              style: text.titleMedium,
+            ),
             const SizedBox(height: 8),
             TextField(
               key: const Key('device-address'),
               controller: _address,
               decoration: InputDecoration(
-                labelText: 'Indirizzo mostrato sulla TV',
+                labelText: tr(
+                  'Address shown on the TV',
+                  'Indirizzo mostrato sulla TV',
+                ),
                 hintText: '192.168.1.50:8755',
                 errorText: _addressError,
                 suffixIcon: IconButton(
-                  tooltip: 'Collega',
+                  tooltip: tr('Link', 'Collega'),
                   icon: const Icon(Icons.arrow_forward),
                   onPressed: _manual,
                 ),
@@ -216,28 +253,42 @@ class _SyncTile extends StatelessWidget {
       final yes = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('Tenere uguali le playlist con ${device.name}?'),
-          content: const SizedBox(
+          title: Text(
+            tr(
+              'Keep the playlists the same as ${device.name}?',
+              'Tenere uguali le playlist con ${device.name}?',
+            ),
+          ),
+          content: SizedBox(
             width: 420,
             child: Text(
-              'Le playlist di qui e di là si uniscono, senza doppioni; poi ogni '
-              'modifica a playlist, gruppi e ordine arriva anche dall\'altra '
-              'parte. Se una playlist c\'è già da tutt\'e due le parti con '
-              'scelte diverse, valgono quelle di qui.\n\n'
-              'Se ne togli una, ti chiedo prima di toglierla anche dall\'altra '
-              'parte.\n\n'
-              'Passano anche indirizzi e password, senza cifratura: fallo solo '
-              'nella rete di casa.',
+              tr(
+                'The playlists here and there are joined, without duplicates; '
+                    'then every change to playlists, groups and order reaches the '
+                    'other side too. If a playlist is already on both sides with different '
+                    'choices, the ones here apply.\n\nIf you remove one, you are asked '
+                    'before it is removed from the other side too.\n\nAddresses and '
+                    'passwords are sent too, without encryption: do it only on your '
+                    'home network.',
+                'Le playlist di qui e di là si uniscono, senza doppioni; poi ogni '
+                    'modifica a playlist, gruppi e ordine arriva anche dall\'altra '
+                    'parte. Se una playlist c\'è già da tutt\'e due le parti con '
+                    'scelte diverse, valgono quelle di qui.\n\n'
+                    'Se ne togli una, ti chiedo prima di toglierla anche dall\'altra '
+                    'parte.\n\n'
+                    'Passano anche indirizzi e password, senza cifratura: fallo solo '
+                    'nella rete di casa.',
+              ),
             ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),
-              child: const Text('Annulla'),
+              child: Text(tr('Cancel', 'Annulla')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(true),
-              child: const Text('Tieni uguali'),
+              child: Text(tr('Keep the same', 'Tieni uguali')),
             ),
           ],
         ),
@@ -248,14 +299,19 @@ class _SyncTile extends StatelessWidget {
   }
 
   String get _status {
-    if (!sync.isOn(device)) return 'Spenta';
-    if (sync.isBusy(device)) return 'Confronto le playlist…';
+    if (!sync.isOn(device)) return tr('Off', 'Spenta');
+    if (sync.isBusy(device)) {
+      return tr('Comparing the playlists…', 'Confronto le playlist…');
+    }
     if (sync.errorOf(device) case final error?) return error;
     final at = sync.lastOf(device);
     return at == null
-        ? 'In attesa'
-        : 'Uguali alle ${TimeOfDay.fromDateTime(at).hour}:'
-              '${'${at.minute}'.padLeft(2, '0')}';
+        ? tr('Waiting', 'In attesa')
+        : tr(
+            'The same at ${TimeOfDay.fromDateTime(at).hour}:${'${at.minute}'.padLeft(2, '0')}',
+            'Uguali alle ${TimeOfDay.fromDateTime(at).hour}:'
+                '${'${at.minute}'.padLeft(2, '0')}',
+          );
   }
 
   @override
@@ -268,7 +324,9 @@ class _SyncTile extends StatelessWidget {
         children: [
           SwitchListTile(
             key: Key('sync-${device.id}'),
-            title: const Text('Tieni uguali le playlist'),
+            title: Text(
+              tr('Keep the playlists the same', 'Tieni uguali le playlist'),
+            ),
             subtitle: Text(_status),
             value: sync.isOn(device),
             onChanged: (on) => _toggle(context, on),
@@ -282,25 +340,37 @@ class _SyncTile extends StatelessWidget {
                 children: [
                   Text(
                     m.goneHere
-                        ? '«${m.name}» non è più qui. Che faccio con '
-                              '${device.name}?'
-                        : '«${m.name}» non è più su ${device.name}. Che faccio '
-                              'qui?',
+                        ? tr(
+                            '“${m.name}” is no longer here. What should happen to ${device.name}?',
+                            '«${m.name}» non è più qui. Che faccio con '
+                                '${device.name}?',
+                          )
+                        : tr(
+                            '“${m.name}” is no longer on ${device.name}. What should happen here?',
+                            '«${m.name}» non è più su ${device.name}. Che faccio '
+                                'qui?',
+                          ),
                   ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
                     children: [
                       for (final (choice, label) in [
-                        (MissingChoice.removeToo, 'Togli anche lì'),
-                        (MissingChoice.restore, 'Rimettila'),
-                        (MissingChoice.leave, 'Lascia così'),
+                        (
+                          MissingChoice.removeToo,
+                          tr('Remove there too', 'Togli anche lì'),
+                        ),
+                        (MissingChoice.restore, tr('Put it back', 'Rimettila')),
+                        (
+                          MissingChoice.leave,
+                          tr('Leave as it is', 'Lascia così'),
+                        ),
                       ])
                         OutlinedButton(
                           onPressed: () => sync.answer(device, m, choice),
                           child: Text(
                             choice == MissingChoice.removeToo && !m.goneHere
-                                ? 'Togli anche qui'
+                                ? tr('Remove here too', 'Togli anche qui')
                                 : label,
                           ),
                         ),
@@ -337,7 +407,7 @@ class _NameDialogState extends State<_NameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Nome del dispositivo'),
+    title: Text(tr('Name of the device', 'Nome del dispositivo')),
     content: TextField(
       controller: _name,
       autofocus: true,
@@ -347,9 +417,9 @@ class _NameDialogState extends State<_NameDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
-      FilledButton(onPressed: _done, child: const Text('Salva')),
+      FilledButton(onPressed: _done, child: Text(tr('Save', 'Salva'))),
     ],
   );
 }
@@ -400,7 +470,7 @@ class _CodeDialogState extends State<_CodeDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('Collega ${widget.name}'),
+    title: Text(tr('Link ${widget.name}', 'Collega ${widget.name}')),
     content: SizedBox(
       width: 360,
       child: Column(
@@ -408,9 +478,13 @@ class _CodeDialogState extends State<_CodeDialog> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 12,
         children: [
-          const Text(
-            'Scrivi il codice di sei cifre che vedi lì. Serve solo la prima '
-            'volta.',
+          Text(
+            tr(
+              'Type the six-digit code you see there. It is needed only the '
+                  'first time.',
+              'Scrivi il codice di sei cifre che vedi lì. Serve solo la prima '
+                  'volta.',
+            ),
           ),
           TextField(
             key: const Key('device-code'),
@@ -418,7 +492,7 @@ class _CodeDialogState extends State<_CodeDialog> {
             autofocus: true,
             keyboardType: TextInputType.number,
             decoration: InputDecoration(
-              labelText: 'Codice',
+              labelText: tr('Code', 'Codice'),
               errorText: _error,
               errorMaxLines: 4,
             ),
@@ -430,11 +504,11 @@ class _CodeDialogState extends State<_CodeDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Annulla'),
+        child: Text(tr('Cancel', 'Annulla')),
       ),
       FilledButton(
         onPressed: _busy ? null : _pair,
-        child: Text(_busy ? 'Collego…' : 'Collega'),
+        child: Text(_busy ? tr('Linking…', 'Collego…') : tr('Link', 'Collega')),
       ),
     ],
   );

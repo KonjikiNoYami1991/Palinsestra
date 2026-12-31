@@ -225,7 +225,7 @@ void main() {
     sched.stop();
     expect(sched.isRunning, isFalse);
 
-    final lib = LibraryBuilder().build(sched.playlists);
+    final lib = const LibraryBuilder().build(sched.playlists);
     expect(lib.allChannels.single.name, 'Uno');
   });
 }

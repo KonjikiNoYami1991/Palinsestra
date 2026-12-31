@@ -3,23 +3,27 @@
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../health_run.dart';
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
 
 String healthLabel(HealthStatus s) => switch (s) {
-  HealthStatus.ok => 'Funziona',
-  HealthStatus.slow => 'Lento',
-  HealthStatus.denied => 'Accesso negato',
-  HealthStatus.notFound => 'Non trovato',
-  HealthStatus.serverError => 'Errore del server',
-  HealthStatus.timeout => 'Nessuna risposta',
-  HealthStatus.unreachable => 'Irraggiungibile',
-  HealthStatus.notStream => 'Non è uno stream',
-  HealthStatus.emptyPlaylist => 'Spento (playlist vuota)',
-  HealthStatus.unchecked => 'Non verificabile',
-  HealthStatus.needsResolver => 'Serve il resolver',
+  HealthStatus.ok => tr('Works', 'Funziona'),
+  HealthStatus.slow => tr('Slow', 'Lento'),
+  HealthStatus.denied => tr('Access denied', 'Accesso negato'),
+  HealthStatus.notFound => tr('Not found', 'Non trovato'),
+  HealthStatus.serverError => tr('Server error', 'Errore del server'),
+  HealthStatus.timeout => tr('No answer', 'Nessuna risposta'),
+  HealthStatus.unreachable => tr('Unreachable', 'Irraggiungibile'),
+  HealthStatus.notStream => tr('Not a stream', 'Non è uno stream'),
+  HealthStatus.emptyPlaylist => tr(
+    'Off (empty playlist)',
+    'Spento (playlist vuota)',
+  ),
+  HealthStatus.unchecked => tr('Cannot be verified', 'Non verificabile'),
+  HealthStatus.needsResolver => tr('Needs the resolver', 'Serve il resolver'),
 };
 
 IconData healthIcon(HealthStatus s) => switch (s) {
@@ -115,7 +119,14 @@ class _HealthViewState extends State<HealthView> {
     );
     if (run == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('C\'è già un controllo in corso')),
+        SnackBar(
+          content: Text(
+            tr(
+              'A check is already in progress',
+              'C\'è già un controllo in corso',
+            ),
+          ),
+        ),
       );
     }
   }
@@ -140,11 +151,14 @@ class _HealthViewState extends State<HealthView> {
       SnackBar(
         content: Text(
           keys.length == 1
-              ? 'Canale nascosto'
-              : '${keys.length} canali nascosti',
+              ? tr('Channel hidden', 'Canale nascosto')
+              : tr(
+                  '${keys.length} channels hidden',
+                  '${keys.length} canali nascosti',
+                ),
         ),
         action: SnackBarAction(
-          label: 'Annulla',
+          label: tr('Undo', 'Annulla'),
           onPressed: () => widget.library.setHidden(keys, false),
         ),
       ),
@@ -184,12 +198,20 @@ class _HealthViewState extends State<HealthView> {
       Card(
         child: ListTile(
           leading: const Icon(Icons.info_outline),
-          title: const Text('Controllo lento, solo a mano'),
-          subtitle: const Text(
-            'Apre una connessione per canale, legge pochi dati e la chiude. '
-            'Molti provider permettono una sola connessione alla volta e '
-            'possono bloccare chi ne apre troppe: meglio non guardare la TV '
-            'dallo stesso abbonamento durante il controllo.',
+          title: Text(
+            tr('Slow check, only by hand', 'Controllo lento, solo a mano'),
+          ),
+          subtitle: Text(
+            tr(
+              'It opens one connection per channel, reads a little data and '
+                  'closes it. Many providers allow a single connection at a time '
+                  'and may block those who open too many: better not to watch TV '
+                  'on the same subscription during the check.',
+              'Apre una connessione per canale, legge pochi dati e la chiude. '
+                  'Molti provider permettono una sola connessione alla volta e '
+                  'possono bloccare chi ne apre troppe: meglio non guardare la TV '
+                  'dallo stesso abbonamento durante il controllo.',
+            ),
           ),
         ),
       ),
@@ -208,7 +230,11 @@ class _HealthViewState extends State<HealthView> {
               for (final n in [1, 2, 3, 4])
                 DropdownMenuItem(
                   value: n,
-                  child: Text(n == 1 ? '1 connessione' : '$n connessioni'),
+                  child: Text(
+                    n == 1
+                        ? tr('1 connection', '1 connessione')
+                        : tr('$n connections', '$n connessioni'),
+                  ),
                 ),
             ],
           ),
@@ -219,20 +245,25 @@ class _HealthViewState extends State<HealthView> {
               for (final ms in [250, 500, 1000, 2000])
                 DropdownMenuItem(
                   value: Duration(milliseconds: ms),
-                  child: Text('pausa ${ms / 1000} s'),
+                  child: Text(
+                    tr('pause ${ms / 1000} s', 'pausa ${ms / 1000} s'),
+                  ),
                 ),
             ],
           ),
           SegmentedButton<HealthScope>(
-            segments: const [
-              ButtonSegment(value: HealthScope.all, label: Text('Tutti')),
+            segments: [
+              ButtonSegment(
+                value: HealthScope.all,
+                label: Text(tr('All', 'Tutti')),
+              ),
               ButtonSegment(
                 value: HealthScope.problems,
-                label: Text('Solo con problemi'),
+                label: Text(tr('Only with problems', 'Solo con problemi')),
               ),
               ButtonSegment(
                 value: HealthScope.never,
-                label: Text('Mai controllati'),
+                label: Text(tr('Never checked', 'Mai controllati')),
               ),
             ],
             selected: {_scope},
@@ -250,7 +281,7 @@ class _HealthViewState extends State<HealthView> {
               autofocus: true,
               onPressed: widget.library.stopHealthCheck,
               icon: const Icon(Icons.stop),
-              label: const Text('Ferma'),
+              label: Text(tr('Stop', 'Ferma')),
             )
           else
             FilledButton.icon(
@@ -259,11 +290,21 @@ class _HealthViewState extends State<HealthView> {
                   ? null
                   : () => _start(_targets(all)),
               icon: const Icon(Icons.health_and_safety_outlined),
-              label: Text('Controlla ${_targets(all).length} canali'),
+              label: Text(
+                tr(
+                  'Check ${_targets(all).length} channels',
+                  'Controlla ${_targets(all).length} canali',
+                ),
+              ),
             ),
           const SizedBox(width: 12),
           if (busy && run == null)
-            const Text('Controllo in corso su un\'altra playlist'),
+            Text(
+              tr(
+                'Check in progress on another playlist',
+                'Controllo in corso su un\'altra playlist',
+              ),
+            ),
         ],
       ),
       if (run != null) ...[
@@ -274,15 +315,27 @@ class _HealthViewState extends State<HealthView> {
         const SizedBox(height: 4),
         Text(
           run.running
-              ? 'Controllati ${run.done} di ${run.total}…'
+              ? tr(
+                  '${run.done} of ${run.total} checked…',
+                  'Controllati ${run.done} di ${run.total}…',
+                )
               : run.stopped
-              ? 'Fermato: ${run.done} di ${run.total} controllati'
-              : 'Fatto: ${run.done} controllati',
+              ? tr(
+                  'Stopped: ${run.done} of ${run.total} checked',
+                  'Fermato: ${run.done} di ${run.total} controllati',
+                )
+              : tr(
+                  'Done: ${run.done} checked',
+                  'Fatto: ${run.done} controllati',
+                ),
         ),
       ],
       const SizedBox(height: 12),
       Text(
-        '$checked di ${all.length} canali controllati almeno una volta',
+        tr(
+          '$checked of ${all.length} channels checked at least once',
+          '$checked di ${all.length} canali controllati almeno una volta',
+        ),
         style: theme.textTheme.titleSmall,
       ),
       const SizedBox(height: 8),
@@ -310,8 +363,12 @@ class _HealthViewState extends State<HealthView> {
             onPressed: () => _hide(dead),
             icon: const Icon(Icons.visibility_off_outlined),
             label: Text(
-              'Nascondi ${dead.length} canali con problemi da almeno '
-              '$deadAfter controlli',
+              tr(
+                'Hide ${dead.length} channels with problems for at least $deadAfter '
+                    'checks',
+                'Nascondi ${dead.length} canali con problemi da almeno '
+                    '$deadAfter controlli',
+              ),
             ),
           ),
         ),
@@ -320,8 +377,11 @@ class _HealthViewState extends State<HealthView> {
       if (_saved != null && items.isEmpty)
         Text(
           checked == 0
-              ? 'Ancora nessun controllo.'
-              : 'Niente da mostrare con questi filtri. 🎉',
+              ? tr('No checks yet.', 'Ancora nessun controllo.')
+              : tr(
+                  'Nothing to show with these filters. 🎉',
+                  'Niente da mostrare con questi filtri. 🎉',
+                ),
         ),
     ];
 
@@ -344,8 +404,12 @@ class _HealthViewState extends State<HealthView> {
       if (r.httpCode != null) 'HTTP ${r.httpCode}',
       if (r.hls) 'HLS',
       if (!fresh && saved != null)
-        'controllato il ${formatWhen(saved.checkedAt)}',
-      if (saved != null && saved.fails > 1) '${saved.fails} volte di fila',
+        tr(
+          'checked on ${formatWhen(saved.checkedAt)}',
+          'controllato il ${formatWhen(saved.checkedAt)}',
+        ),
+      if (saved != null && saved.fails > 1)
+        tr('${saved.fails} times in a row', '${saved.fails} volte di fila'),
     ].join(' · ');
     final colors = Theme.of(context).colorScheme;
     return ListTile(
@@ -362,13 +426,13 @@ class _HealthViewState extends State<HealthView> {
       trailing: Wrap(
         children: [
           IconButton(
-            tooltip: 'Ricontrolla',
+            tooltip: tr('Check again', 'Ricontrolla'),
             onPressed: busy ? null : () => _start([v]),
             icon: const Icon(Icons.refresh),
           ),
           if (r.status.isProblem)
             IconButton(
-              tooltip: 'Nascondi',
+              tooltip: tr('Hide', 'Nascondi'),
               onPressed: () => _hide({v.key}),
               icon: const Icon(Icons.visibility_off_outlined),
             ),

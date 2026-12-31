@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../playback.dart';
 import '../tracks.dart';
@@ -142,7 +143,12 @@ class _TouchGesturesState extends State<TouchGestures> {
         final b = (_from + up).clamp(0.02, 1).toDouble();
         _brightness = b;
         unawaited(widget.window!.setBrightness(b));
-        _say('Luminosità ${(b * 100).round()}%');
+        _say(
+          tr(
+            'Brightness ${(b * 100).round()}%',
+            'Luminosità ${(b * 100).round()}%',
+          ),
+        );
       case _Drag.seek:
         final s = _seconds;
         _say(s == 0 ? '0 s' : '${s > 0 ? '+' : '−'}${s.abs()} s');
@@ -163,7 +169,12 @@ class _TouchGesturesState extends State<TouchGestures> {
   void _zoom(bool fill) {
     HapticFeedback.selectionClick();
     _player.aspect.value = fill ? VideoAspect.fill : VideoAspect.auto;
-    _say('Immagine: ${_player.aspect.value.label}');
+    _say(
+      tr(
+        'Picture: ${_player.aspect.value.label}',
+        'Immagine: ${_player.aspect.value.label}',
+      ),
+    );
   }
 
   void _doubleTap() {

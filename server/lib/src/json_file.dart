@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'access.dart';
 
+import 'package:storage_core/language.dart';
+
 /// JSON content of [file], or `null` if it is missing.
 ///
 /// A damaged file must not prevent the start: it is set aside as `….rotto` and
@@ -16,7 +18,12 @@ Object? readJsonFile(File file, void Function(String message) log) {
     return jsonDecode(file.readAsStringSync());
   } on FormatException {
     file.renameSync('${file.path}.rotto');
-    log('File illeggibile messo da parte: ${file.path}.rotto');
+    log(
+      tr(
+        'Unreadable file set aside: ${file.path}.rotto',
+        'File illeggibile messo da parte: ${file.path}.rotto',
+      ),
+    );
     return null;
   }
 }

@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'json_file.dart';
 
@@ -144,7 +145,9 @@ final class ServerLists implements ListLibrary {
   Future<String> _location(String id, String raw) async {
     final text = directDownloadUrl(raw.trim());
     if (!isRemoteUrl(text)) {
-      throw const RemoteRefused('Indirizzo della playlist non valido');
+      throw RemoteRefused(
+        tr('Invalid playlist address', 'Indirizzo della playlist non valido'),
+      );
     }
     if (SourceCredentials.placeholder.hasMatch(text)) return text;
     final extracted = extractCredentials(text);
@@ -220,13 +223,16 @@ final class ServerLists implements ListLibrary {
     required String location,
   }) async {
     final title = name.trim().isEmpty
-        ? Uri.tryParse(location.trim())?.host ?? 'Guida'
+        ? Uri.tryParse(location.trim())?.host ?? tr('Guide', 'Guida')
         : name.trim();
     if (title.contains('/') || AppServices.isPlaylistGuide(title)) {
-      return 'Nome non ammesso';
+      return tr('Name not allowed', 'Nome non ammesso');
     }
     if ((await backend.guides()).any((g) => g.name == title)) {
-      return 'C\'è già una guida con questo nome: scegline un altro';
+      return tr(
+        'There is already a guide with this name: choose another one',
+        'C\'è già una guida con questo nome: scegline un altro',
+      );
     }
     await backend.saveGuide(
       EpgFeed(

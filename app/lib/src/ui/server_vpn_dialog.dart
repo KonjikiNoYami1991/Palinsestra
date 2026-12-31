@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 /// The server [channel] comes from, to choose its VPN (`null` if the channel
 /// does not come from a Palinsestra Server).
@@ -32,9 +33,9 @@ class _ServerVpnDialog extends StatefulWidget {
 
 class _ServerVpnDialogState extends State<_ServerVpnDialog> {
   static const _auto = '-', _direct = '';
-  static const _names = {
-    'channel': 'Canale',
-    'group': 'Gruppo',
+  static Map<String, String> get _names => {
+    'channel': tr('Channel', 'Canale'),
+    'group': tr('Group', 'Gruppo'),
     'playlist': 'Playlist',
   };
 
@@ -87,7 +88,9 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
     final c = _choice;
     final can = c != null && c.editable && !_busy;
     return AlertDialog(
-      title: const Text('Da dove lo prende il server'),
+      title: Text(
+        tr('Where the server takes it from', 'Da dove lo prende il server'),
+      ),
       scrollable: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -100,9 +103,13 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (c != null && c.profiles.isEmpty)
-            const Text(
-              'Il server non ha ancora VPN: si aggiungono dalla sua pagina di '
-              'amministrazione.',
+            Text(
+              tr(
+                'The server has no VPNs yet: they are added from its administration '
+                    'page.',
+                'Il server non ha ancora VPN: si aggiungono dalla sua pagina di '
+                    'amministrazione.',
+              ),
             ),
           if (c != null && c.profiles.isNotEmpty) ...[
             SegmentedButton<String>(
@@ -116,9 +123,20 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
             const SizedBox(height: 8),
             Text(
               [
-                '"${c.label}". Vale per tutti quelli che guardano dal server.',
-                if (!c.enabled) 'Le VPN del server adesso sono spente.',
-                if (!c.editable) 'La sceglie chi amministra il server.',
+                tr(
+                  '“${c.label}”. It applies to everyone who watches from the server.',
+                  '"${c.label}". Vale per tutti quelli che guardano dal server.',
+                ),
+                if (!c.enabled)
+                  tr(
+                    'The server\'s VPNs are off right now.',
+                    'Le VPN del server adesso sono spente.',
+                  ),
+                if (!c.editable)
+                  tr(
+                    'Whoever manages the server chooses it.',
+                    'La sceglie chi amministra il server.',
+                  ),
               ].join(' '),
             ),
             RadioGroup<String>(
@@ -130,9 +148,12 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
                     key: const Key('server-vpn-auto'),
                     value: _auto,
                     enabled: can,
-                    title: const Text('Automatico'),
+                    title: Text(tr('Automatic', 'Automatico')),
                     subtitle: Text(
-                      'Come ciò che lo contiene: ${c.nameOf(c.inherited)}',
+                      tr(
+                        'Like what contains it: ${c.nameOf(c.inherited)}',
+                        'Come ciò che lo contiene: ${c.nameOf(c.inherited)}',
+                      ),
                     ),
                   ),
                   for (final p in c.profiles)
@@ -140,13 +161,20 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
                       key: Key('server-vpn-${p.name}'),
                       value: p.id,
                       enabled: can,
-                      title: Text('Sempre da ${p.name}'),
+                      title: Text(
+                        tr('Always from ${p.name}', 'Sempre da ${p.name}'),
+                      ),
                     ),
                   RadioListTile(
                     key: const Key('server-vpn-direct'),
                     value: _direct,
                     enabled: can,
-                    title: const Text('Sempre dalla rete normale'),
+                    title: Text(
+                      tr(
+                        'Always from the normal network',
+                        'Sempre dalla rete normale',
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -158,7 +186,7 @@ class _ServerVpnDialogState extends State<_ServerVpnDialog> {
         TextButton(
           autofocus: true,
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Chiudi'),
+          child: Text(tr('Close', 'Chiudi')),
         ),
       ],
     );

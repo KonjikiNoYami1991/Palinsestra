@@ -3,6 +3,7 @@
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../key_bindings.dart';
 import 'app_menu.dart';
@@ -20,7 +21,7 @@ Future<void> showTvMenu(
   final chosen = await showGeneralDialog<VoidCallback>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Chiudi il menù',
+    barrierLabel: tr('Close the menu', 'Chiudi il menù'),
     barrierColor: Colors.black38,
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -71,7 +72,9 @@ class _TvMenuState extends State<_TvMenu> {
   /// Open submenus, and in each the entry to start again from.
   final _path = <String>[];
   final _from = <int>[0];
-  final _start = FocusNode(debugLabel: 'Prima voce del menù');
+  final _start = FocusNode(
+    debugLabel: tr('First entry of the menu', 'Prima voce del menù'),
+  );
 
   @override
   void initState() {

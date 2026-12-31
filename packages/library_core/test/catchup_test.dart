@@ -97,7 +97,7 @@ void main() {
   });
 
   test('default values from the playlist header', () {
-    final library = LibraryBuilder(const LibraryRules()).build([
+    final library = const LibraryBuilder(LibraryRules()).build([
       LoadedPlaylist(
         const PlaylistSource(
           id: 'a',

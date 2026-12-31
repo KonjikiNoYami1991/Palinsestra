@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../local_recorder.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
@@ -91,20 +92,20 @@ class _RuleDialogState extends State<_RuleDialog> {
   /// Channels the last preview could not record, with the reason.
   Map<String, String> _blocked = const {};
 
-  static const _dayNames = [
-    'Lunedì',
-    'Martedì',
-    'Mercoledì',
-    'Giovedì',
-    'Venerdì',
-    'Sabato',
-    'Domenica',
+  static List<String> get _dayNames => [
+    tr('Monday', 'Lunedì'),
+    tr('Tuesday', 'Martedì'),
+    tr('Wednesday', 'Mercoledì'),
+    tr('Thursday', 'Giovedì'),
+    tr('Friday', 'Venerdì'),
+    tr('Saturday', 'Sabato'),
+    tr('Sunday', 'Domenica'),
   ];
   static const _keepChoices = [0, 1, 3, 5, 10, 20, 50];
-  static const _filterWords = {
-    FilterField.title: 'titolo',
-    FilterField.subtitle: 'sottotitolo',
-    FilterField.description: 'trama',
+  static Map<FilterField, String> get _filterWords => {
+    FilterField.title: tr('title', 'titolo'),
+    FilterField.subtitle: tr('subtitle', 'sottotitolo'),
+    FilterField.description: tr('plot', 'trama'),
   };
 
   static TextEditingController _number(int? n, {bool zeroIsEmpty = false}) =>
@@ -112,7 +113,8 @@ class _RuleDialogState extends State<_RuleDialog> {
         text: n == null || (zeroIsEmpty && n == 0) ? '' : '$n',
       );
 
-  /// One filter per line; `titolo:`, `sottotitolo:` or `trama:` in front
+  /// One filter per line; `title:`, `subtitle:` or `plot:` in front (in the
+  /// language in use; both are read)
   /// looks in that place only.
   static String _filterText(List<RuleFilter>? all) => [
     for (final f in all ?? const <RuleFilter>[])
@@ -126,13 +128,15 @@ class _RuleDialogState extends State<_RuleDialog> {
         () {
           final line = raw.trim();
           final m = RegExp(
-            r'^(titolo|sottotitolo|trama)\s*:\s*(.+)$',
+            r'^(titolo|sottotitolo|trama|title|subtitle|plot)\s*:\s*(.+)$',
             caseSensitive: false,
           ).firstMatch(line);
           if (m == null) return RuleFilter(line);
-          final field = _filterWords.entries
-              .firstWhere((e) => e.value == m[1]!.toLowerCase())
-              .key;
+          final field = switch (m[1]!.toLowerCase()) {
+            'title' || 'titolo' => FilterField.title,
+            'subtitle' || 'sottotitolo' => FilterField.subtitle,
+            _ => FilterField.description,
+          };
           return RuleFilter(m[2]!.trim(), field);
         }(),
   ];
@@ -172,7 +176,12 @@ class _RuleDialogState extends State<_RuleDialog> {
         );
       }
       for (final g in rule.groups) {
-        _places.add(_Place('Gruppo: ${g.join(' › ')}', group: g));
+        _places.add(
+          _Place(
+            tr('Group: ${g.join(' › ')}', 'Gruppo: ${g.join(' › ')}'),
+            group: g,
+          ),
+        );
       }
     } else if (widget.channel case final node?) {
       final id = widget.recorder.channelOf(node)?.id;
@@ -204,7 +213,7 @@ class _RuleDialogState extends State<_RuleDialog> {
     final text = _text.text.trim();
     String? problem;
     if (text.isEmpty || text.length > 200) {
-      problem = 'Scrivi il titolo da cercare';
+      problem = tr('Type the title to look for', 'Scrivi il titolo da cercare');
     } else if (_match == TitleMatch.regex) {
       try {
         SafePattern.parse(text, caseSensitive: _caseSensitive);
@@ -212,7 +221,7 @@ class _RuleDialogState extends State<_RuleDialog> {
         problem = e.message;
       }
     } else if (ProgrammeQuery(text).isEmpty) {
-      problem = 'Scrivi il titolo da cercare';
+      problem = tr('Type the title to look for', 'Scrivi il titolo da cercare');
     }
     if (problem != null) {
       setState(() => _error = problem);
@@ -255,7 +264,12 @@ class _RuleDialogState extends State<_RuleDialog> {
       setState(() => _error = null);
       return rule;
     } on FormatException catch (e) {
-      setState(() => _error = 'Un valore non va bene (${e.message})');
+      setState(
+        () => _error = tr(
+          'A value is not right (${e.message})',
+          'Un valore non va bene (${e.message})',
+        ),
+      );
       return null;
     }
   }
@@ -308,8 +322,10 @@ class _RuleDialogState extends State<_RuleDialog> {
     ValueChanged<String?> set,
   ) => InputChip(
     key: key,
-    label: Text(value == null ? '$label: sempre' : '$label $value'),
-    deleteButtonTooltipMessage: 'Togli la data',
+    label: Text(
+      value == null ? tr('$label: always', '$label: sempre') : '$label $value',
+    ),
+    deleteButtonTooltipMessage: tr('Remove the date', 'Togli la data'),
     onDeleted: value == null ? null : () => setState(() => set(null)),
     onPressed: () async {
       final now = DateTime.now();
@@ -355,15 +371,15 @@ class _RuleDialogState extends State<_RuleDialog> {
       key: const Key('rule-label'),
       controller: _label,
       maxLength: 100,
-      decoration: const InputDecoration(
-        labelText: 'Nome della regola',
-        hintText: 'Vuoto = il titolo cercato',
+      decoration: InputDecoration(
+        labelText: tr('Name of the rule', 'Nome della regola'),
+        hintText: tr('Empty = the title searched', 'Vuoto = il titolo cercato'),
         counterText: '',
       ),
     ),
     CheckboxListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Distingui maiuscole e minuscole'),
+      title: Text(tr('Match case', 'Distingui maiuscole e minuscole')),
       value: _caseSensitive,
       onChanged: (v) => setState(() => _caseSensitive = v!),
     ),
@@ -372,9 +388,15 @@ class _RuleDialogState extends State<_RuleDialog> {
       controller: _include,
       minLines: 1,
       maxLines: 4,
-      decoration: const InputDecoration(
-        labelText: 'Deve contenere almeno una di queste',
-        hintText: 'Una per riga, per esempio: prima visione',
+      decoration: InputDecoration(
+        labelText: tr(
+          'Must contain at least one of these',
+          'Deve contenere almeno una di queste',
+        ),
+        hintText: tr(
+          'One per line, for example: first showing',
+          'Una per riga, per esempio: prima visione',
+        ),
       ),
     ),
     TextField(
@@ -382,66 +404,93 @@ class _RuleDialogState extends State<_RuleDialog> {
       controller: _exclude,
       minLines: 1,
       maxLines: 4,
-      decoration: const InputDecoration(
-        labelText: 'Non deve contenere nessuna di queste',
-        hintText: 'Una per riga, per esempio: replica',
-        helperText:
-            'Si cerca in titolo, sottotitolo e trama. Per un posto solo '
-            'comincia la riga con titolo:, sottotitolo: o trama:',
+      decoration: InputDecoration(
+        labelText: tr(
+          'Must not contain any of these',
+          'Non deve contenere nessuna di queste',
+        ),
+        hintText: tr(
+          'One per line, for example: repeat',
+          'Una per riga, per esempio: replica',
+        ),
+        helperText: tr(
+          'It searches title, subtitle and plot. For one place only start '
+              'the line with title:, subtitle: or plot:',
+          'Si cerca in titolo, sottotitolo e trama. Per un posto solo '
+              'comincia la riga con titolo:, sottotitolo: o trama:',
+        ),
         helperMaxLines: 3,
       ),
     ),
     DropdownMenu<Repeats>(
-      label: const Text('Se una puntata torna in onda'),
+      label: Text(
+        tr('If an episode is shown again', 'Se una puntata torna in onda'),
+      ),
       width: 340,
       initialSelection: _repeats,
       onSelected: (v) => setState(() => _repeats = v ?? _repeats),
-      dropdownMenuEntries: const [
+      dropdownMenuEntries: [
         DropdownMenuEntry(
           value: Repeats.skip,
-          label: 'Registrala una volta sola',
+          label: tr('Record it only once', 'Registrala una volta sola'),
         ),
         DropdownMenuEntry(
           value: Repeats.perChannel,
-          label: 'Una volta per ogni canale',
+          label: tr('Once for each channel', 'Una volta per ogni canale'),
         ),
         DropdownMenuEntry(
           value: Repeats.all,
-          label: 'Registra ogni messa in onda',
+          label: tr('Record every showing', 'Registra ogni messa in onda'),
         ),
       ],
     ),
-    Text('Periodo in cui vale', style: t.textTheme.titleSmall),
+    Text(
+      tr('Period when it applies', 'Periodo in cui vale'),
+      style: t.textTheme.titleSmall,
+    ),
     Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
         _date(
-          'Dal',
+          tr('From', 'Dal'),
           const Key('rule-date-from'),
           _fromDate,
           (v) => _fromDate = v,
         ),
-        _date('Al', const Key('rule-date-to'), _toDate, (v) => _toDate = v),
+        _date(
+          tr('To', 'Al'),
+          const Key('rule-date-to'),
+          _toDate,
+          (v) => _toDate = v,
+        ),
       ],
     ),
     Wrap(
       spacing: 12,
       runSpacing: 12,
       children: [
-        _minutes('Durata minima (minuti)', const Key('rule-min'), _min),
-        _minutes('Durata massima (minuti)', const Key('rule-max'), _max),
         _minutes(
-          'Minuti in più prima',
-          const Key('rule-before'),
-          _before,
-          hint: 'Come nelle impostazioni',
+          tr('Minimum length (minutes)', 'Durata minima (minuti)'),
+          const Key('rule-min'),
+          _min,
         ),
         _minutes(
-          'Minuti in più dopo',
+          tr('Maximum length (minutes)', 'Durata massima (minuti)'),
+          const Key('rule-max'),
+          _max,
+        ),
+        _minutes(
+          tr('Extra minutes before', 'Minuti in più prima'),
+          const Key('rule-before'),
+          _before,
+          hint: tr('As in the settings', 'Come nelle impostazioni'),
+        ),
+        _minutes(
+          tr('Extra minutes after', 'Minuti in più dopo'),
           const Key('rule-after'),
           _after,
-          hint: 'Come nelle impostazioni',
+          hint: tr('As in the settings', 'Come nelle impostazioni'),
         ),
       ],
     ),
@@ -449,9 +498,15 @@ class _RuleDialogState extends State<_RuleDialog> {
       key: const Key('rule-folder'),
       controller: _folder,
       maxLength: 200,
-      decoration: const InputDecoration(
-        labelText: 'Sottocartella delle registrazioni',
-        hintText: 'Per esempio: Serie/Montalbano',
+      decoration: InputDecoration(
+        labelText: tr(
+          'Subfolder of the recordings',
+          'Sottocartella delle registrazioni',
+        ),
+        hintText: tr(
+          'For example: Series/Montalbano',
+          'Per esempio: Serie/Montalbano',
+        ),
         counterText: '',
       ),
     ),
@@ -459,37 +514,62 @@ class _RuleDialogState extends State<_RuleDialog> {
       key: const Key('rule-file'),
       controller: _fileName,
       maxLength: 120,
-      decoration: const InputDecoration(
-        labelText: 'Nome dei file',
-        hintText: 'Vuoto = data-ora-canale-trasmissione',
-        helperText:
-            'Puoi usare {title}, {channel}, {date} e {time}. I segni che '
-            'Windows non accetta si tolgono da soli.',
+      decoration: InputDecoration(
+        labelText: tr('File name', 'Nome dei file'),
+        hintText: tr(
+          'Empty = date-time-channel-programme',
+          'Vuoto = data-ora-canale-trasmissione',
+        ),
+        helperText: tr(
+          'You can use {title}, {channel}, {date} and {time}. The characters '
+              'Windows does not accept are removed for you.',
+          'Puoi usare {title}, {channel}, {date} e {time}. I segni che '
+              'Windows non accetta si tolgono da soli.',
+        ),
         helperMaxLines: 3,
         counterText: '',
       ),
     ),
     _minutes(
-      'Fermati dopo (registrazioni)',
+      tr('Stop after (recordings)', 'Fermati dopo (registrazioni)'),
       const Key('rule-limit'),
       _limit,
-      hint: 'Mai',
+      hint: tr('Never', 'Mai'),
     ),
     DropdownMenu<int>(
-      label: const Text('Se il fornitore non ha collegamenti liberi'),
+      label: Text(
+        tr(
+          'If the provider has no free connections',
+          'Se il fornitore non ha collegamenti liberi',
+        ),
+      ),
       width: 340,
       initialSelection: _priority,
       onSelected: (v) => setState(() => _priority = v ?? _priority),
-      dropdownMenuEntries: const [
-        DropdownMenuEntry(value: 2, label: 'Questa regola passa davanti'),
-        DropdownMenuEntry(value: 1, label: 'Vale chi è arrivato prima'),
-        DropdownMenuEntry(value: 0, label: 'Questa regola lascia il posto'),
+      dropdownMenuEntries: [
+        DropdownMenuEntry(
+          value: 2,
+          label: tr('This rule goes first', 'Questa regola passa davanti'),
+        ),
+        DropdownMenuEntry(
+          value: 1,
+          label: tr('First come, first served', 'Vale chi è arrivato prima'),
+        ),
+        DropdownMenuEntry(
+          value: 0,
+          label: tr('This rule gives way', 'Questa regola lascia il posto'),
+        ),
       ],
     ),
     Text(
-      'Vale per gli abbonamenti che dichiarano quanti collegamenti danno '
-      '(Xtream Codes). Chi resta fuori prende la prossima replica; le '
-      'registrazioni scelte a mano non si toccano.',
+      tr(
+        'It applies to subscriptions that say how many connections they '
+            'give (Xtream Codes). What is left out takes the next repeat; '
+            'recordings chosen by hand are not touched.',
+        'Vale per gli abbonamenti che dichiarano quanti collegamenti danno '
+            '(Xtream Codes). Chi resta fuori prende la prossima replica; le '
+            'registrazioni scelte a mano non si toccano.',
+      ),
       style: t.textTheme.bodySmall,
     ),
   ];
@@ -501,8 +581,12 @@ class _RuleDialogState extends State<_RuleDialog> {
   Widget _time(String label, Key key, int? value, ValueChanged<int?> set) =>
       InputChip(
         key: key,
-        label: Text(value == null ? '$label: sempre' : '$label ${_hm(value)}'),
-        deleteButtonTooltipMessage: 'Togli l\'orario',
+        label: Text(
+          value == null
+              ? tr('$label: always', '$label: sempre')
+              : '$label ${_hm(value)}',
+        ),
+        deleteButtonTooltipMessage: tr('Remove the time', 'Togli l\'orario'),
         onDeleted: value == null ? null : () => setState(() => set(null)),
         onPressed: () async {
           final picked = await showTimePicker(
@@ -524,7 +608,9 @@ class _RuleDialogState extends State<_RuleDialog> {
     final found = _found;
     return AlertDialog(
       title: Text(
-        widget.rule == null ? 'Registra sempre' : 'Modifica la regola',
+        widget.rule == null
+            ? tr('Always record', 'Registra sempre')
+            : tr('Edit the rule', 'Modifica la regola'),
       ),
       scrollable: true,
       content: SizedBox(
@@ -539,72 +625,95 @@ class _RuleDialogState extends State<_RuleDialog> {
               controller: _text,
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Titolo della trasmissione',
+                labelText: tr(
+                  'Title of the programme',
+                  'Titolo della trasmissione',
+                ),
                 errorText: _error,
               ),
               onSubmitted: (_) => _preview(),
             ),
             DropdownMenu<TitleMatch>(
-              label: const Text('Il titolo'),
+              label: Text(tr('The title', 'Il titolo')),
               width: 300,
               initialSelection: _match,
               onSelected: (v) => setState(() => _match = v ?? _match),
-              dropdownMenuEntries: const [
+              dropdownMenuEntries: [
                 DropdownMenuEntry(
                   value: TitleMatch.exact,
-                  label: 'È proprio questo',
+                  label: tr('Is exactly this', 'È proprio questo'),
                 ),
                 DropdownMenuEntry(
                   value: TitleMatch.startsWith,
-                  label: 'Comincia così',
+                  label: tr('Starts like this', 'Comincia così'),
                 ),
                 DropdownMenuEntry(
                   value: TitleMatch.contains,
-                  label: 'Contiene queste parole',
+                  label: tr('Contains these words', 'Contiene queste parole'),
                 ),
                 DropdownMenuEntry(
                   value: TitleMatch.regex,
-                  label: "Corrisponde a un'espressione regolare",
+                  label: tr(
+                    'Matches a regular expression',
+                    "Corrisponde a un'espressione regolare",
+                  ),
                 ),
               ],
             ),
             if (_match == TitleMatch.regex)
               Text(
-                r'Esempi: ^tg\d (inizia con «tg» e una cifra), film|cinema '
-                r'(uno dei due). Niente (?=…), (?!…) né \1: per escludere '
-                'qualcosa usa «Non deve contenere» nelle opzioni avanzate.',
+                tr(
+                  'Examples: ^news\\d (starts with “news” and a digit), film|cinema '
+                      '(either one). No (?=…), (?!…) nor \\1: to leave something out '
+                      'use “Must not contain” in the advanced options.',
+                  r'Esempi: ^tg\d (inizia con «tg» e una cifra), film|cinema '
+                      r'(uno dei due). Niente (?=…), (?!…) né \1: per escludere '
+                      'qualcosa usa «Non deve contenere» nelle opzioni avanzate.',
+                ),
                 style: t.textTheme.bodySmall,
               ),
             if (_match == TitleMatch.contains || _match == TitleMatch.regex)
               CheckboxListTile(
                 key: const Key('rule-everywhere'),
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Cerca anche in sottotitolo e trama'),
+                title: Text(
+                  tr(
+                    'Search subtitle and plot too',
+                    'Cerca anche in sottotitolo e trama',
+                  ),
+                ),
                 value: _everywhere,
                 onChanged: (v) => setState(() => _everywhere = v!),
               ),
-            Text('Dove', style: t.textTheme.titleSmall),
+            Text(tr('Where', 'Dove'), style: t.textTheme.titleSmall),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                if (_places.isEmpty) const Text('Su tutti i canali'),
+                if (_places.isEmpty)
+                  Text(tr('On all channels', 'Su tutti i canali')),
                 for (final p in _places)
                   InputChip(
                     label: Text(p.label),
-                    deleteButtonTooltipMessage: 'Togli ${p.label}',
+                    deleteButtonTooltipMessage: tr(
+                      'Remove ${p.label}',
+                      'Togli ${p.label}',
+                    ),
                     onDeleted: () => setState(() => _places.remove(p)),
                   ),
                 ActionChip(
                   key: const Key('rule-places'),
                   avatar: const Icon(Icons.add, size: 18),
-                  label: const Text('Canali o gruppi…'),
+                  label: Text(tr('Channels or groups…', 'Canali o gruppi…')),
                   onPressed: _addPlaces,
                 ),
               ],
             ),
-            Text('Giorni (nessuno = tutti)', style: t.textTheme.titleSmall),
+            Text(
+              tr('Days (none = all)', 'Giorni (nessuno = tutti)'),
+              style: t.textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -619,17 +728,30 @@ class _RuleDialogState extends State<_RuleDialog> {
                   ),
               ],
             ),
-            Text('Ora d\'inizio', style: t.textTheme.titleSmall),
+            Text(
+              tr('Start time', 'Ora d\'inizio'),
+              style: t.textTheme.titleSmall,
+            ),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                _time('Dalle', const Key('rule-from'), _from, (v) => _from = v),
-                _time('Alle', const Key('rule-to'), _to, (v) => _to = v),
+                _time(
+                  tr('From', 'Dalle'),
+                  const Key('rule-from'),
+                  _from,
+                  (v) => _from = v,
+                ),
+                _time(
+                  tr('To', 'Alle'),
+                  const Key('rule-to'),
+                  _to,
+                  (v) => _to = v,
+                ),
               ],
             ),
             DropdownMenu<int>(
-              label: const Text('Da conservare'),
+              label: Text(tr('To keep', 'Da conservare')),
               width: 300,
               initialSelection: _keep,
               onSelected: (v) => setState(() => _keep = v ?? _keep),
@@ -638,10 +760,16 @@ class _RuleDialogState extends State<_RuleDialog> {
                   DropdownMenuEntry(
                     value: n,
                     label: n == 0
-                        ? 'Tutte'
+                        ? tr('All', 'Tutte')
                         : n == 1
-                        ? "Solo l'ultima (elimina le altre)"
-                        : 'Le ultime $n (elimina le altre)',
+                        ? tr(
+                            'Only the last one (deletes the others)',
+                            "Solo l'ultima (elimina le altre)",
+                          )
+                        : tr(
+                            'The last $n (deletes the others)',
+                            'Le ultime $n (elimina le altre)',
+                          ),
                   ),
               ],
             ),
@@ -652,9 +780,12 @@ class _RuleDialogState extends State<_RuleDialog> {
               expandedCrossAxisAlignment: CrossAxisAlignment.start,
               initiallyExpanded: _advancedOpen,
               maintainState: true,
-              title: const Text('Opzioni avanzate'),
-              subtitle: const Text(
-                'Filtri, repliche, periodo, durata, cartella, nome dei file',
+              title: Text(tr('Advanced options', 'Opzioni avanzate')),
+              subtitle: Text(
+                tr(
+                  'Filters, repeats, period, length, folder, file name',
+                  'Filtri, repliche, periodo, durata, cartella, nome dei file',
+                ),
               ),
               children: [
                 for (final w in _advanced(t))
@@ -665,11 +796,16 @@ class _RuleDialogState extends State<_RuleDialog> {
               key: const Key('rule-preview'),
               onPressed: _preview,
               icon: const Icon(Icons.search),
-              label: const Text('Che cosa registrerebbe?'),
+              label: Text(
+                tr('What would it record?', 'Che cosa registrerebbe?'),
+              ),
             ),
             for (final MapEntry(:key, :value) in _blocked.entries)
               Text(
-                'Non registra su $key: $value',
+                tr(
+                  'It does not record on $key: $value',
+                  'Non registra su $key: $value',
+                ),
                 style: TextStyle(color: t.colorScheme.error),
               ),
             if (found != null)
@@ -677,14 +813,22 @@ class _RuleDialogState extends State<_RuleDialog> {
                 liveRegion: true,
                 child: Text(
                   found.isEmpty
-                      ? 'Niente nei prossimi 7 giorni. La regola resta e '
-                            'vale per la guida che arriverà.'
+                      ? tr(
+                          'Nothing in the next 7 days. The rule stays and applies to the '
+                              'guide to come.',
+                          'Niente nei prossimi 7 giorni. La regola resta e '
+                              'vale per la guida che arriverà.',
+                        )
                       : [
                           for (final f in found.take(8))
                             '${formatDay(f.start)} ${formatSpan(f.start, f.stop)}'
                                 ' · ${f.channel.node.name} · '
                                 '${f.programme.title}',
-                          if (found.length > 8) '… e altre ${found.length - 8}',
+                          if (found.length > 8)
+                            tr(
+                              '… and ${found.length - 8} more',
+                              '… e altre ${found.length - 8}',
+                            ),
                         ].join('\n'),
                 ),
               ),
@@ -694,12 +838,12 @@ class _RuleDialogState extends State<_RuleDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('rule-save'),
           onPressed: _save,
-          child: const Text('Salva'),
+          child: Text(tr('Save', 'Salva')),
         ),
       ],
     );
@@ -736,7 +880,10 @@ class _PlacePickerState extends State<_PlacePicker> {
     for (final c in widget.channels) {
       for (var i = 1; i <= c.group.length; i++) {
         final path = c.group.sublist(0, i);
-        final p = _Place('Gruppo: ${path.join(' › ')}', group: path);
+        final p = _Place(
+          tr('Group: ${path.join(' › ')}', 'Gruppo: ${path.join(' › ')}'),
+          group: path,
+        );
         groups.putIfAbsent(p.key, () => p);
       }
     }
@@ -762,7 +909,7 @@ class _PlacePickerState extends State<_PlacePicker> {
           p,
     ];
     return AlertDialog(
-      title: const Text('Canali o gruppi'),
+      title: Text(tr('Channels or groups', 'Canali o gruppi')),
       content: SizedBox(
         width: 440,
         height: 460,
@@ -771,9 +918,12 @@ class _PlacePickerState extends State<_PlacePicker> {
             TextField(
               key: const Key('places-search'),
               autofocus: true,
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                labelText: 'Cerca un canale o un gruppo',
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                labelText: tr(
+                  'Search a channel or a group',
+                  'Cerca un canale o un gruppo',
+                ),
               ),
               onChanged: (v) => setState(() => _words = v),
             ),
@@ -784,8 +934,11 @@ class _PlacePickerState extends State<_PlacePicker> {
                   if (i == _shown) {
                     return ListTile(
                       title: Text(
-                        'Altri ${found.length - _shown}: scrivi qualche '
-                        'lettera per trovarli',
+                        tr(
+                          '${found.length - _shown} more: type a few letters to find them',
+                          'Altri ${found.length - _shown}: scrivi qualche '
+                              'lettera per trovarli',
+                        ),
                       ),
                     );
                   }
@@ -810,13 +963,18 @@ class _PlacePickerState extends State<_PlacePicker> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Annulla'),
+          child: Text(tr('Cancel', 'Annulla')),
         ),
         FilledButton(
           key: const Key('places-done'),
           onPressed: () => Navigator.pop(context, _chosen.values.toList()),
           child: Text(
-            _chosen.isEmpty ? 'Tutti i canali' : 'Scegli (${_chosen.length})',
+            _chosen.isEmpty
+                ? tr('All channels', 'Tutti i canali')
+                : tr(
+                    'Choose (${_chosen.length})',
+                    'Scegli (${_chosen.length})',
+                  ),
           ),
         ),
       ],

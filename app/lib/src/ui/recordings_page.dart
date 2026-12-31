@@ -8,6 +8,7 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:stream_core/stream_core.dart';
+import 'package:storage_core/language.dart';
 
 import '../folders.dart';
 import '../local_recorder.dart';
@@ -30,7 +31,10 @@ Future<void> showRecordings(
 
 /// `1.2 GB`, `340 MB`.
 String formatSize(int bytes) => bytes >= 1000 * 1000 * 1000
-    ? '${(bytes / 1e9).toStringAsFixed(1).replaceAll('.', ',')} GB'
+    ? tr(
+        '${(bytes / 1e9).toStringAsFixed(1)} GB',
+        '${(bytes / 1e9).toStringAsFixed(1).replaceAll('.', ',')} GB',
+      )
     : '${(bytes / 1e6).round()} MB';
 
 /// Recordings made on this computer and automatic rules.
@@ -101,17 +105,22 @@ class _RecordingsPageState extends State<RecordingsPage> {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('Eliminare "${r.title}"?'),
-          content: const Text('Si elimina anche il file, per sempre.'),
+          title: Text(tr('Delete “${r.title}”?', 'Eliminare "${r.title}"?')),
+          content: Text(
+            tr(
+              'The file is deleted too, forever.',
+              'Si elimina anche il file, per sempre.',
+            ),
+          ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annulla'),
+              child: Text(tr('Cancel', 'Annulla')),
             ),
             FilledButton(
               key: const Key('recording-delete-confirm'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Elimina'),
+              child: Text(tr('Delete', 'Elimina')),
             ),
           ],
         ),
@@ -126,7 +135,14 @@ class _RecordingsPageState extends State<RecordingsPage> {
     try {
       await _recorder.remove(r);
     } on FileSystemException {
-      if (mounted) _say('Il file è in uso da un altro programma: riprova');
+      if (mounted) {
+        _say(
+          tr(
+            'The file is in use by another program: try again',
+            'Il file è in uso da un altro programma: riprova',
+          ),
+        );
+      }
     }
   }
 
@@ -144,7 +160,9 @@ class _RecordingsPageState extends State<RecordingsPage> {
         mode: ProcessStartMode.detached,
       );
     } on Object {
-      if (mounted) _say('Le registrazioni sono in $dir');
+      if (mounted) {
+        _say(tr('The recordings are in $dir', 'Le registrazioni sono in $dir'));
+      }
     }
   }
 
@@ -157,44 +175,49 @@ class _RecordingsPageState extends State<RecordingsPage> {
     return ContextArea(
       longPress: true,
       items: () => [
-        if (exists && size > 0) contextItem('Guarda', () => _watch(r)),
+        if (exists && size > 0)
+          contextItem(tr('Watch', 'Guarda'), () => _watch(r)),
         if (running) ...[
           contextItem(
-            r.paused ? 'Riprendi' : 'Pausa',
+            r.paused ? tr('Resume', 'Riprendi') : tr('Pause', 'Pausa'),
             () => _recorder.setPaused(r, !r.paused),
           ),
-          contextItem('Ferma', () => _recorder.stop(r)),
+          contextItem(tr('Stop', 'Ferma'), () => _recorder.stop(r)),
         ],
-        contextItem('Apri la cartella', _openFolder),
+        contextItem(tr('Open the folder', 'Apri la cartella'), _openFolder),
         if (!running)
           contextItem(
-            r.state == RecordingState.scheduled ? 'Annulla' : 'Elimina…',
+            r.state == RecordingState.scheduled
+                ? tr('Cancel', 'Annulla')
+                : tr('Delete…', 'Elimina…'),
             () => _remove(r),
           ),
       ],
       child: ListTile(
         key: Key('recording-${r.id}'),
         leading: switch (r.state) {
-          RecordingState.scheduled => const Icon(
+          RecordingState.scheduled => Icon(
             Icons.schedule,
-            semanticLabel: 'In programma',
+            semanticLabel: tr('Scheduled', 'In programma'),
           ),
           RecordingState.recording => Icon(
             Icons.fiber_manual_record,
             color: scheme.error,
-            semanticLabel: 'In corso',
+            semanticLabel: tr('In progress', 'In corso'),
           ),
-          RecordingState.done => const Icon(
+          RecordingState.done => Icon(
             Icons.video_file_outlined,
-            semanticLabel: 'Registrata',
+            semanticLabel: tr('Recorded', 'Registrata'),
           ),
           RecordingState.failed => Icon(
             Icons.error_outline,
             color: scheme.error,
-            semanticLabel: 'Non riuscita',
+            semanticLabel: tr('Failed', 'Non riuscita'),
           ),
         },
-        title: Text(r.title.isEmpty ? '(senza titolo)' : r.title),
+        title: Text(
+          r.title.isEmpty ? tr('(untitled)', '(senza titolo)') : r.title,
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -205,11 +228,18 @@ class _RecordingsPageState extends State<RecordingsPage> {
                     text: [
                       '${r.channel} · ${formatDay(r.start)}, '
                           '${formatSpan(r.start, r.stop)}',
-                      if (running) 'fino alle ${formatTime(r.to)}',
+                      if (running)
+                        tr(
+                          'until ${formatTime(r.to)}',
+                          'fino alle ${formatTime(r.to)}',
+                        ),
                       if (size > 0) formatSize(size),
-                      if (r.rule != null) 'da una regola',
+                      if (r.rule != null) tr('from a rule', 'da una regola'),
                       if (r.state == RecordingState.done && !exists)
-                        'il file non c\'è più',
+                        tr(
+                          'the file is no longer there',
+                          'il file non c\'è più',
+                        ),
                     ].join(' · '),
                   ),
                   if (r.error case final e?)
@@ -231,27 +261,29 @@ class _RecordingsPageState extends State<RecordingsPage> {
           children: [
             if (exists && size > 0)
               IconButton(
-                tooltip: 'Guarda ${r.title}',
+                tooltip: tr('Watch ${r.title}', 'Guarda ${r.title}'),
                 onPressed: () => _watch(r),
                 icon: const Icon(Icons.play_arrow),
               ),
             if (running)
               IconButton(
-                tooltip: r.paused ? 'Riprendi ${r.title}' : 'Pausa ${r.title}',
+                tooltip: r.paused
+                    ? tr('Resume ${r.title}', 'Riprendi ${r.title}')
+                    : tr('Pause ${r.title}', 'Pausa ${r.title}'),
                 onPressed: () => _recorder.setPaused(r, !r.paused),
                 icon: Icon(r.paused ? Icons.play_circle_outline : Icons.pause),
               ),
             if (running)
               IconButton(
-                tooltip: 'Ferma ${r.title}',
+                tooltip: tr('Stop ${r.title}', 'Ferma ${r.title}'),
                 onPressed: () => _recorder.stop(r),
                 icon: const Icon(Icons.stop),
               )
             else
               IconButton(
                 tooltip: r.state == RecordingState.scheduled
-                    ? 'Annulla ${r.title}'
-                    : 'Elimina ${r.title}',
+                    ? tr('Cancel ${r.title}', 'Annulla ${r.title}')
+                    : tr('Delete ${r.title}', 'Elimina ${r.title}'),
                 onPressed: () => _remove(r),
                 icon: const Icon(Icons.delete_outline),
               ),
@@ -276,9 +308,14 @@ class _RecordingsPageState extends State<RecordingsPage> {
     if (loc == null) return;
     try {
       await File(loc.path).writeAsString(_recorder.exportRules(), flush: true);
-      _tell('Regole salvate in ${loc.path}');
+      _tell(tr('Rules saved in ${loc.path}', 'Regole salvate in ${loc.path}'));
     } on FileSystemException catch (e) {
-      _tell('Salvataggio non riuscito: ${e.message}');
+      _tell(
+        tr(
+          'Save failed: ${e.message}',
+          'Salvataggio non riuscito: ${e.message}',
+        ),
+      );
     }
   }
 
@@ -287,11 +324,15 @@ class _RecordingsPageState extends State<RecordingsPage> {
     if (file == null) return;
     try {
       final n = await _recorder.importRules(await file.readAsString());
-      _tell(n == 1 ? 'Una regola importata' : '$n regole importate');
+      _tell(
+        n == 1
+            ? tr('One rule imported', 'Una regola importata')
+            : tr('$n rules imported', '$n regole importate'),
+      );
     } on FormatException catch (e) {
       _tell(e.message);
     } on Object {
-      _tell('File illeggibile');
+      _tell(tr('Unreadable file', 'File illeggibile'));
     }
   }
 
@@ -305,14 +346,17 @@ class _RecordingsPageState extends State<RecordingsPage> {
       longPress: true,
       items: () => [
         contextItem(
-          'Modifica…',
+          tr('Edit…', 'Modifica…'),
           () => showRuleDialog(context, _recorder, rule: rule),
         ),
         contextItem(
-          rule.enabled ? 'Spegni' : 'Accendi',
+          rule.enabled ? tr('Turn off', 'Spegni') : tr('Turn on', 'Accendi'),
           () => _recorder.saveRule(rule.copyWith(enabled: !rule.enabled)),
         ),
-        contextItem('Elimina', () => _recorder.removeRule(rule.id)),
+        contextItem(
+          tr('Delete', 'Elimina'),
+          () => _recorder.removeRule(rule.id),
+        ),
       ],
       child: ListTile(
         key: Key('rule-${rule.id}'),
@@ -320,24 +364,40 @@ class _RecordingsPageState extends State<RecordingsPage> {
         title: Text(rule.name),
         subtitle: Text(
           [
-            rule.channel ?? 'Tutti i canali',
+            rule.channel ?? tr('All channels', 'Tutti i canali'),
             if (rule.days.isNotEmpty)
               [for (final d in rule.days.toList()..sort()) days[d - 1]]
                   .join(' '),
             if (rule.fromMinute != null || rule.toMinute != null)
-              'tra ${hm(rule.fromMinute, '00:00')} e ${hm(rule.toMinute, '24:00')}',
-            if (rule.folder != null) 'cartella ${rule.folder}',
+              tr(
+                'between ${hm(rule.fromMinute, '00:00')} and ${hm(rule.toMinute, '24:00')}',
+                'tra ${hm(rule.fromMinute, '00:00')} e ${hm(rule.toMinute, '24:00')}',
+              ),
+            if (rule.folder != null)
+              tr('folder ${rule.folder}', 'cartella ${rule.folder}'),
             if (rule.limit > 0)
-              'fatte ${_recorder.madeBy(rule.id)} di ${rule.limit}',
+              tr(
+                '${_recorder.madeBy(rule.id)} of ${rule.limit} made',
+                'fatte ${_recorder.madeBy(rule.id)} di ${rule.limit}',
+              ),
             for (final MapEntry(:key, :value)
                 in _recorder.blockedBy(rule.id).entries)
-              'non registra su $key: $value',
+              tr(
+                'does not record on $key: $value',
+                'non registra su $key: $value',
+              ),
             if (_recorder.skippedBy(rule.id) > 0)
-              '${_recorder.skippedBy(rule.id)} saltate: collegamenti occupati',
+              tr(
+                '${_recorder.skippedBy(rule.id)} skipped: connections busy',
+                '${_recorder.skippedBy(rule.id)} saltate: collegamenti occupati',
+              ),
             if (rule.keep > 0)
               rule.keep == 1
-                  ? "tiene l'ultima"
-                  : 'tiene le ultime ${rule.keep}',
+                  ? tr('keeps the last one', "tiene l'ultima")
+                  : tr(
+                      'keeps the last ${rule.keep}',
+                      'tiene le ultime ${rule.keep}',
+                    ),
             if (!rule.enabled) 'spenta',
           ].join(' · '),
         ),
@@ -346,7 +406,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Semantics(
-              label: 'Regola ${rule.name}',
+              label: tr('Rule ${rule.name}', 'Regola ${rule.name}'),
               child: Switch(
                 value: rule.enabled,
                 onChanged: (on) =>
@@ -354,7 +414,10 @@ class _RecordingsPageState extends State<RecordingsPage> {
               ),
             ),
             IconButton(
-              tooltip: 'Elimina la regola ${rule.name}',
+              tooltip: tr(
+                'Delete the rule ${rule.name}',
+                'Elimina la regola ${rule.name}',
+              ),
               onPressed: () => _recorder.removeRule(rule.id),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -375,34 +438,44 @@ class _RecordingsPageState extends State<RecordingsPage> {
       skipTraversal: true,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Registrazioni'),
+          title: Text(tr('Recordings', 'Registrazioni')),
           actions: [
             IconButton(
               key: const Key('new-rule'),
-              tooltip: 'Nuova regola automatica',
+              tooltip: tr('New automatic rule', 'Nuova regola automatica'),
               onPressed: () => showRuleDialog(context, _recorder),
               icon: const Icon(Icons.add),
             ),
             PopupMenuButton<bool>(
               key: const Key('rules-file-menu'),
-              tooltip: 'Regole su file',
+              tooltip: tr('Rules on file', 'Regole su file'),
               icon: const Icon(Icons.import_export),
               onSelected: (save) => save ? _exportRules() : _importRules(),
               itemBuilder: (_) => [
                 PopupMenuItem(
                   value: true,
                   enabled: _recorder.rules.isNotEmpty,
-                  child: const Text('Esporta le regole su un file…'),
+                  child: Text(
+                    tr(
+                      'Export the rules to a file…',
+                      'Esporta le regole su un file…',
+                    ),
+                  ),
                 ),
-                const PopupMenuItem(
+                PopupMenuItem(
                   value: false,
-                  child: Text('Importa le regole da un file…'),
+                  child: Text(
+                    tr(
+                      'Import the rules from a file…',
+                      'Importa le regole da un file…',
+                    ),
+                  ),
                 ),
               ],
             ),
             if (!AppFolders.mobile)
               IconButton(
-                tooltip: 'Apri la cartella',
+                tooltip: tr('Open the folder', 'Apri la cartella'),
                 onPressed: _openFolder,
                 icon: const Icon(Icons.folder_open),
               ),
@@ -443,8 +516,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                   child: Text(
                     [
-                      'Si salvano in ${_recorder.directory}',
-                      if (_free case final f?) 'liberi ${formatSize(f)}',
+                      tr(
+                        'They are saved in ${_recorder.directory}',
+                        'Si salvano in ${_recorder.directory}',
+                      ),
+                      if (_free case final f?)
+                        tr('${formatSize(f)} free', 'liberi ${formatSize(f)}'),
                     ].join(' · '),
                   ),
                 ),
@@ -452,35 +529,45 @@ class _RecordingsPageState extends State<RecordingsPage> {
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
                   child: Text(
                     AppFolders.mobile
-                        ? 'Per registrare, Palinsestra deve restare aperta e '
-                              'in primo piano.'
-                        : 'Per registrare, il computer deve restare acceso '
-                              'con Palinsestra aperta.',
+                        ? tr(
+                            'To record, Palinsestra must stay open and in the foreground.',
+                            'Per registrare, Palinsestra deve restare aperta e '
+                                'in primo piano.',
+                          )
+                        : tr(
+                            'To record, the computer must stay on with Palinsestra open.',
+                            'Per registrare, il computer deve restare acceso '
+                                'con Palinsestra aperta.',
+                          ),
                   ),
                 ),
                 if (all.isEmpty && _recorder.rules.isEmpty)
-                  const Padding(
-                    padding: EdgeInsets.all(32),
+                  Padding(
+                    padding: const EdgeInsets.all(32),
                     child: Text(
-                      'Ancora niente. Si registra dalla guida, dal menù di un '
-                      'canale o, mentre guardi, con il pulsante "Registra".',
+                      tr(
+                        'Nothing yet. You can record from the guide, from the menu of '
+                            'a channel or, while you watch, with the “Record” button.',
+                        'Ancora niente. Si registra dalla guida, dal menù di un '
+                            'canale o, mentre guardi, con il pulsante "Registra".',
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
                 if (running.isNotEmpty) ...[
-                  heading('In corso'),
+                  heading(tr('In progress', 'In corso')),
                   ...running.map(_tile),
                 ],
                 if (waiting.isNotEmpty) ...[
-                  heading('In programma'),
+                  heading(tr('Scheduled', 'In programma')),
                   ...waiting.map(_tile),
                 ],
                 if (_recorder.rules.isNotEmpty) ...[
-                  heading('Regole automatiche'),
+                  heading(tr('Automatic rules', 'Regole automatiche')),
                   ..._recorder.rules.map(_ruleTile),
                 ],
                 if (done.isNotEmpty) ...[
-                  heading('Registrate'),
+                  heading(tr('Recorded', 'Registrate')),
                   ...done.map(_tile),
                 ],
                 const SizedBox(height: 24),

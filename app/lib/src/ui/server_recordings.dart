@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import '../playback.dart';
@@ -127,7 +128,7 @@ class _ServerPanelState extends State<_ServerPanel> {
       if (e.unauthorized) _admin = null;
       error = e.message;
     } on Object {
-      error = 'Operazione non riuscita';
+      error = tr('Operation failed', 'Operazione non riuscita');
     }
     if (!mounted) return;
     setState(() {
@@ -164,19 +165,22 @@ class _ServerPanelState extends State<_ServerPanel> {
       final sure = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
-          title: Text('Eliminare "${r.title}"?'),
-          content: const Text(
-            'Si elimina anche il file sul server, per sempre e per tutti.',
+          title: Text(tr('Delete “${r.title}”?', 'Eliminare "${r.title}"?')),
+          content: Text(
+            tr(
+              'The file on the server is deleted too, forever and for everyone.',
+              'Si elimina anche il file sul server, per sempre e per tutti.',
+            ),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Annulla'),
+              child: Text(tr('Cancel', 'Annulla')),
             ),
             FilledButton(
               key: const Key('server-recording-delete-confirm'),
               onPressed: () => Navigator.pop(context, true),
-              child: const Text('Elimina'),
+              child: Text(tr('Delete', 'Elimina')),
             ),
           ],
         ),
@@ -189,21 +193,27 @@ class _ServerPanelState extends State<_ServerPanel> {
   Widget _tile(ServerRecording r) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, label, color) = switch (r.state) {
-      'scheduled' => (Icons.schedule, 'In programma', null),
-      'recording' => (Icons.fiber_manual_record, 'In corso', scheme.error),
-      'done' => (Icons.video_file_outlined, 'Registrata', null),
-      _ => (Icons.error_outline, 'Non riuscita', scheme.error),
+      'scheduled' => (Icons.schedule, tr('Scheduled', 'In programma'), null),
+      'recording' => (
+        Icons.fiber_manual_record,
+        tr('In progress', 'In corso'),
+        scheme.error,
+      ),
+      'done' => (Icons.video_file_outlined, tr('Recorded', 'Registrata'), null),
+      _ => (Icons.error_outline, tr('Failed', 'Non riuscita'), scheme.error),
     };
     return ListTile(
       key: Key('server-recording-${r.id}'),
       leading: Icon(icon, semanticLabel: label, color: color),
-      title: Text(r.title.isEmpty ? '(senza titolo)' : r.title),
+      title: Text(
+        r.title.isEmpty ? tr('(untitled)', '(senza titolo)') : r.title,
+      ),
       subtitle: Text(
         [
           '${r.channel} · ${formatDay(r.start)}, '
               '${formatSpan(r.start, r.stop)}',
           if (r.bytes > 0) formatSize(r.bytes),
-          if (r.paused) 'in pausa',
+          if (r.paused) tr('paused', 'in pausa'),
           ?r.error,
         ].join(' · '),
       ),
@@ -213,13 +223,15 @@ class _ServerPanelState extends State<_ServerPanel> {
         children: [
           if (r.url != null)
             IconButton(
-              tooltip: 'Guarda ${r.title}',
+              tooltip: tr('Watch ${r.title}', 'Guarda ${r.title}'),
               onPressed: () => _watch(r),
               icon: const Icon(Icons.play_arrow),
             ),
           if (r.recording) ...[
             IconButton(
-              tooltip: r.paused ? 'Riprendi ${r.title}' : 'Pausa ${r.title}',
+              tooltip: r.paused
+                  ? tr('Resume ${r.title}', 'Riprendi ${r.title}')
+                  : tr('Pause ${r.title}', 'Pausa ${r.title}'),
               onPressed: _busy
                   ? null
                   : () => _run(
@@ -228,7 +240,7 @@ class _ServerPanelState extends State<_ServerPanel> {
               icon: Icon(r.paused ? Icons.play_circle_outline : Icons.pause),
             ),
             IconButton(
-              tooltip: 'Ferma ${r.title}',
+              tooltip: tr('Stop ${r.title}', 'Ferma ${r.title}'),
               onPressed: _busy
                   ? null
                   : () => _run(() async => _all = await _admin!.cancel(r.id)),
@@ -237,8 +249,8 @@ class _ServerPanelState extends State<_ServerPanel> {
           ] else
             IconButton(
               tooltip: r.scheduled
-                  ? 'Annulla ${r.title}'
-                  : 'Elimina ${r.title}',
+                  ? tr('Cancel ${r.title}', 'Annulla ${r.title}')
+                  : tr('Delete ${r.title}', 'Elimina ${r.title}'),
               onPressed: _busy ? null : () => _delete(r),
               icon: const Icon(Icons.delete_outline),
             ),
@@ -252,13 +264,16 @@ class _ServerPanelState extends State<_ServerPanel> {
     leading: const Icon(Icons.repeat),
     title: Text(rule.text),
     subtitle: Text(
-      '${rule.channel ?? 'Tutti i canali'} · in programma ${rule.planned}',
+      tr(
+        '${rule.channel ?? 'All channels'} · ${rule.planned} scheduled',
+        '${rule.channel ?? 'Tutti i canali'} · in programma ${rule.planned}',
+      ),
     ),
     trailing: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Semantics(
-          label: 'Regola ${rule.text}',
+          label: tr('Rule ${rule.text}', 'Regola ${rule.text}'),
           child: Switch(
             value: rule.enabled,
             onChanged: _busy
@@ -270,7 +285,10 @@ class _ServerPanelState extends State<_ServerPanel> {
           ),
         ),
         IconButton(
-          tooltip: 'Elimina la regola ${rule.text}',
+          tooltip: tr(
+            'Delete the rule ${rule.text}',
+            'Elimina la regola ${rule.text}',
+          ),
           onPressed: _busy
               ? null
               : () => _run(() async {
@@ -307,7 +325,7 @@ class _ServerPanelState extends State<_ServerPanel> {
           child: Semantics(
             header: true,
             child: Text(
-              'Su ${widget.server.name}',
+              tr('On ${widget.server.name}', 'Su ${widget.server.name}'),
               style: theme.textTheme.titleMedium,
             ),
           ),
@@ -325,16 +343,25 @@ class _ServerPanelState extends State<_ServerPanel> {
               child: OutlinedButton(
                 key: const Key('server-recordings-connect'),
                 onPressed: _connect,
-                child: const Text('Permetti di registrare sul server…'),
+                child: Text(
+                  tr(
+                    'Allow recording on the server…',
+                    'Permetti di registrare sul server…',
+                  ),
+                ),
               ),
             ),
           )
         else if (sorted.isEmpty && _rules.isEmpty && _error == null)
           line(
             _busy
-                ? 'Un momento…'
-                : 'Ancora niente. Il server registra dalla guida, anche con '
-                      'questa app chiusa.',
+                ? tr('One moment…', 'Un momento…')
+                : tr(
+                    'Nothing yet. The server records from the guide, even with this '
+                        'app closed.',
+                    'Ancora niente. Il server registra dalla guida, anche con '
+                        'questa app chiusa.',
+                  ),
           ),
         ...sorted.map(_tile),
         ..._rules.map(_ruleTile),

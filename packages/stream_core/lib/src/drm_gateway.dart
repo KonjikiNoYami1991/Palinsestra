@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
+import 'package:storage_core/language.dart';
 
 import 'drm_license.dart';
 
@@ -96,7 +97,7 @@ final class DrmGateway {
     _official = official;
     final old = _page;
     _page = null;
-    unawaited(old?.close(4000, 'altra pagina'));
+    unawaited(old?.close(4000, 'another page'));
   }
 
   /// Starts [video] in its service's official player. Nothing of the video
@@ -256,10 +257,10 @@ final class DrmGateway {
   Future<void> _connect(WebSocket socket, {required bool official}) async {
     if (official != _official) {
       // A tab left from before: now the other page is served.
-      return socket.close(4000, 'altra pagina').then((_) {});
+      return socket.close(4000, 'another page').then((_) {});
     }
     // A single page: the last one opened.
-    unawaited(_page?.close(4000, 'altra pagina'));
+    unawaited(_page?.close(4000, 'another page'));
     _page = socket..pingInterval = const Duration(seconds: 10);
     _events.add({'ev': 'connected'});
     if (_open case final open?) _send(open);
@@ -360,7 +361,7 @@ final class DrmGateway {
         body = null;
       }
     }
-    throw const HttpException('Troppi rinvii');
+    throw HttpException(tr('Too many redirects', 'Troppi rinvii'));
   }
 
   /// Cookies are valid only for the host that gave them.
