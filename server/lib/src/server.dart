@@ -1814,10 +1814,7 @@ final class PalinsestraServer {
       case ('POST', ['rules', 'import']):
         try {
           final body = await _body(req, max: 1024 * 1024);
-          final n = await auto.import(
-            body,
-            check: (r) => _checked(r, viewer),
-          );
+          final n = await auto.import(body, check: (r) => _checked(r, viewer));
           return await _json(res, {'imported': n, 'rules': _rules(viewer)});
         } on FormatException catch (e) {
           throw ApiError(400, 'invalid', e.message);

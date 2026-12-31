@@ -10,9 +10,9 @@
 // configuration on the command line or in a file: it contains the private key), writes a JSON line
 // per event and closes when the input closes.
 //
-// 	{"config": "[Interface]…"}                 opens the proxy
-// 	{"config": "[Interface]…", "check": true}  only checks
-// 	{"config": "client…", "username": "…", "password": "…", "block": true}
+//	{"config": "[Interface]…"}                 opens the proxy
+//	{"config": "[Interface]…", "check": true}  only checks
+//	{"config": "client…", "username": "…", "password": "…", "block": true}
 //
 // After the first line: {"connect": true} connects right away, {"connect": false} disconnects.
 package main
