@@ -76,6 +76,9 @@ Future<HttpServer> _fakeSidecar(String token) async {
             'title': 'Rai 1',
           }),
         );
+      } else if (url.contains('estero')) {
+        resp.statusCode = 451;
+        resp.write(jsonEncode({'error': 'wrong_country', 'message': ''}));
       } else {
         resp.statusCode = 404;
         resp.write(jsonEncode({'error': 'not_found', 'message': 'vuoto'}));
@@ -150,7 +153,7 @@ void main() {
           isA<WltvException>().having(
             (e) => e.message,
             'message',
-            contains('pip install requests'),
+            contains('"requests"'),
           ),
         ),
       );
@@ -253,6 +256,47 @@ void main() {
       expect(sidecar.running, isFalse);
     });
 
+    test('sceglie il Python a cui non manca niente', () async {
+      Future<HttpServer> health(bool requests) async {
+        final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        s.listen((req) {
+          req.response
+            ..write(
+              jsonEncode({
+                'ok': true,
+                'requests': requests,
+                'addon': {'version': '1'},
+              }),
+            )
+            ..close();
+        });
+        addTearDown(() => s.close(force: true));
+        return s;
+      }
+
+      final bare = await health(false), full = await health(true);
+      Future<String?> check(List<HttpServer> found) async {
+        final left = [...found];
+        final sidecar = WltvSidecar(
+          config,
+          spawn: (cmd, env) {
+            if (left.isEmpty) throw ProcessException(cmd.first, const []);
+            final port = left.removeAt(0).port;
+            return Process.start('sh', [
+              '-c',
+              'echo \'{"event":"ready","port":$port}\'; exec sleep 20',
+            ]);
+          },
+        );
+        addTearDown(sidecar.dispose);
+        return sidecar.check(wait: Duration.zero);
+      }
+
+      expect(await check([bare, full]), isNull);
+      // Nessuno completo: si dice che cosa manca, non «Python non trovato».
+      expect(await check([bare]), contains('requests'));
+    }, testOn: '!windows');
+
     test('processo che si chiude all\'avvio', () async {
       final sidecar = WltvSidecar(
         const WltvSidecarConfig(sidecarDir: '.', python: ['finto']),
@@ -267,7 +311,7 @@ void main() {
           isA<WltvException>().having(
             (e) => e.message,
             'message',
-            contains('non trovato'),
+            contains('non è completo'),
           ),
         ),
       );

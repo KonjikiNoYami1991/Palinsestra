@@ -231,6 +231,9 @@ def main(argv):
     sys.stdout = sys.stderr
     os.environ["PALINSESTRA_WLTV_ADDON"] = addon_dir
     sys.path[:0] = [shim_dir, addon_dir]
+    # In fondo: serve solo se `requests` è installato per il solo utente.
+    if extra := os.environ.get("PALINSESTRA_WLTV_REQUESTS"):
+        sys.path.append(extra)
     sys.argv = ["plugin://plugin.video.wltvhelper/", "0", ""]
     os.chdir(addon_dir)
     import _kodi

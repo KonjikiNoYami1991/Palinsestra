@@ -703,8 +703,8 @@ class PlaybackController extends ChangeNotifier {
       if (resolver == null || !resolver.handles(url)) {
         _fail(
           resolver == null
-              ? 'Questo canale richiede il resolver WorldLiveTV (Python 3 e '
-                    'la cartella sidecar non trovati)'
+              ? 'Qui manca il componente dei canali WorldLiveTV: rilancia il '
+                    'comando d\'installazione di Palinsestra'
               : 'Link plugin:// non supportato (solo WorldLiveTV)',
         );
         return;

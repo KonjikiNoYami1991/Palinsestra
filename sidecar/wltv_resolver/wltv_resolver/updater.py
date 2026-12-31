@@ -16,6 +16,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import stat
 import tempfile
 import time
@@ -52,13 +53,29 @@ class Installed:
         return f"{self.version}+{self.hotfix}"
 
 
+def _tls() -> ssl.SSLContext:
+    """Certificati del sistema più quelli di `requests` (certifi), se ci sono.
+
+    Il Python di python.org sul Mac parte senza certificati: con i soli suoi l'addon non si
+    scaricherebbe mai, e nessun canale si aprirebbe.
+    """
+    context = ssl.create_default_context()
+    try:
+        import certifi
+
+        context.load_verify_locations(certifi.where())
+    except (ImportError, OSError):
+        pass
+    return context
+
+
 def fetch(url: str, limit: int = MAX_DOWNLOAD, timeout: float = 30) -> bytes:
     """Scarica un file (http/https/file) rifiutando quelli troppo grandi."""
     if not url.startswith(("https://", "http://", "file://")):
         raise UpdateError(f"schema non supportato: {url}")
     req = urllib.request.Request(url, headers={"User-Agent": _USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_tls()) as resp:
             data = resp.read(limit + 1)
     except OSError as exc:
         raise UpdateError(f"download non riuscito: {url}: {exc}") from exc

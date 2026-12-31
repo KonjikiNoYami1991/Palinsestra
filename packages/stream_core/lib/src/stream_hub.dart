@@ -335,7 +335,12 @@ final class StreamHub {
       }
     }
     throw last ??
-        const StreamUnavailable('Il server non può aprire questo canale');
+        StreamUnavailable(
+          resolver == null && isWltvUrl(channel.node.primary.entry.streamUrl)
+              ? 'Sul server manca il componente WorldLiveTV: si aggiunge '
+                    'rilanciando la sua installazione con --worldlivetv'
+              : 'Il server non può aprire questo canale',
+        );
   }
 
   /// Dalla VPN del canale, se ne ha una (anche per chiedere l'indirizzo).

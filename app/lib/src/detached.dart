@@ -159,7 +159,7 @@ class DetachedWindows extends ChangeNotifier {
       if (r == null || !r.handles(url)) {
         throw const WltvException(
           'unavailable',
-          'Questo canale richiede il resolver WorldLiveTV',
+          'Qui manca il componente dei canali WorldLiveTV',
         );
       }
       final s = await r.resolve(url);

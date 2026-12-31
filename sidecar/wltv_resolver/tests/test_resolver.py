@@ -133,6 +133,19 @@ class ResolverTest(unittest.TestCase):
             self.assertEqual(ask(""), "-;-;*")
         self.assertCode("invalid_url", lambda: r.resolve(P + "proxy/x", "http://a b"))
 
+    def test_retries_a_hiccup_once(self):
+        r = self.resolver()
+        hiccup = ResolveError("broadcaster_error", "JSONDecodeError: Expecting value")
+        with mock.patch.object(r, "_run_worker") as run:
+            run.side_effect = [hiccup, ({"Url": "https://cdn.example/a.m3u8"}, [])]
+            self.assertEqual(r.resolve(P + "fake/a").url, "https://cdn.example/a.m3u8")
+            run.side_effect = hiccup
+            self.assertCode("broadcaster_error", lambda: r.resolve(P + "fake/b"))
+            self.assertEqual(run.call_count, 4)
+            run.side_effect = ResolveError("broadcaster_error", "KeyError: 'x'")
+            self.assertCode("broadcaster_error", lambda: r.resolve(P + "fake/c"))
+            self.assertEqual(run.call_count, 5)
+
     def test_no_cache(self):
         r = self.resolver(cache_ttl=0)
         self.assertNotEqual(r.resolve(P + "count/x").url, r.resolve(P + "count/x").url)

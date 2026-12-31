@@ -21,6 +21,7 @@ import hmac
 import importlib.util
 import json
 import logging
+import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
@@ -101,6 +102,12 @@ def make_server(
             if self.command != "HEAD":
                 self.wfile.write(data)
 
+        def _failed(self, exc: ResolveError):
+            # «Sto ancora scaricando» è vero solo finché lo scaricamento non è fallito.
+            if exc.code == "not_installed" and updater.last_error:
+                exc = ResolveError("update_failed", updater.last_error)
+            self._send(exc.http_status, exc.to_json())
+
         def _authorized(self, query: dict) -> bool:
             given = ""
             auth = self.headers.get("Authorization", "")
@@ -119,6 +126,7 @@ def make_server(
                     "version": __version__,
                     # Serve all'addon: senza, nessun canale si apre.
                     "requests": importlib.util.find_spec("requests") is not None,
+                    "python_ok": sys.version_info >= (3, 10),
                     "addon": (
                         {"version": current.version, "hotfix": current.hotfix} if current else None
                     ),
@@ -147,7 +155,7 @@ def make_server(
                             picks[name] = [g for g in groups.split(",") if g]
                     return self._send(200, {"url": resolver.list_url(picks)})
                 except ResolveError as exc:
-                    return self._send(exc.http_status, exc.to_json())
+                    return self._failed(exc)
                 except Exception:
                     log.exception("errore inatteso")
                     return self._send(500, {"error": "internal", "message": "errore interno"})
@@ -159,7 +167,7 @@ def make_server(
             try:
                 stream = resolver.resolve(url, query.get("proxy", [None])[0])
             except ResolveError as exc:
-                return self._send(exc.http_status, exc.to_json())
+                return self._failed(exc)
             except Exception:  # un errore inatteso non deve far cadere il server
                 log.exception("errore inatteso")
                 return self._send(500, {"error": "internal", "message": "errore interno"})

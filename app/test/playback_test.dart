@@ -298,7 +298,7 @@ void wltvTests() {
       final p = PlaybackController(engine);
       await p.play(_channel('#EXTM3U\n#EXTINF:-1,R\n$_wltv\n'));
       expect(engine.opened, isEmpty);
-      expect(p.message, contains('Python 3'));
+      expect(p.message, contains('componente'));
     });
   });
 }

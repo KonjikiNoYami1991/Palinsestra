@@ -194,13 +194,18 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 
 | Messaggio | Che cosa fare |
 |---|---|
-| Al resolver WorldLiveTV manca il modulo Python "requests" | sul Mac: il secondo comando di [Sul Mac](#sul-mac). Altrove: rilancia il comando d'installazione di Palinsestra |
-| Python 3 non trovato | sul Mac: [Sul Mac](#sul-mac). Altrove: rilancia il comando d'installazione di Palinsestra, poi riapri l'app |
-| Sidecar WorldLiveTV non trovato o incompleto | il programma è stato spostato senza la sua cartella `sidecar`: rilancia il comando d'installazione |
-| Il resolver WorldLiveTV sta ancora scaricando l'addon | aspetta un minuto e riprova: succede solo la prima volta |
+| Per i canali WorldLiveTV manca un pezzo di Python ("requests") | rilancia il comando d'installazione di Palinsestra. Sul Mac, se non basta: [Sul Mac](#sul-mac) |
+| Il Python di questo computer è troppo vecchio | come sopra |
+| Python 3 non trovato | come sopra, poi riapri l'app |
+| Il componente WorldLiveTV non è completo, o qui manca | il programma è stato spostato senza la sua cartella `sidecar`: rilancia il comando d'installazione |
+| Sul server manca il componente WorldLiveTV | aggiungilo: [Con il server](#con-il-server), passo 1 |
+| Sto ancora scaricando il componente WorldLiveTV | aspetta un minuto: succede solo la prima volta |
+| Il componente WorldLiveTV non si è scaricato | controlla la connessione a Internet, poi riapri il canale |
+| Questo canale trasmette solo verso il suo Paese | risulti all'estero: spegni la VPN, o usane una di quel Paese |
 | Il sito del canale non ha risposto in tempo | riprova più tardi |
 | Il canale WorldLiveTV non è disponibile in questo momento | prova un'altra variante, o più tardi |
-| Il resolver WorldLiveTV non è riuscito ad aprire il canale | il sito è forse cambiato: riprova tra qualche giorno |
+| Il sito del canale ha dato una risposta che il componente WorldLiveTV non capisce | riprova tra poco; se continua, il sito è forse cambiato: riprova tra qualche giorno |
+| Canale protetto da DRM | si vede solo nell'app (su Mac e Linux si apre nel browser), non passando dal server: Rai 1, Canale 5 e La7, per esempio |
 | Link WorldLiveTV non riconosciuto | aggiorna la playlist |
 | Questo canale in Kodi si apre con un altro componente | Palinsestra sa aprire quelli di YouTube e Twitch, non gli altri |
 

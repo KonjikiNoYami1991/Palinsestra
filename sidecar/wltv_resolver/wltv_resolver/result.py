@@ -9,6 +9,9 @@ from urllib.parse import parse_qsl, quote
 # Video "non trovato" che l'addon mostra al posto di un canale non disponibile.
 NOT_FOUND_URLS = ("worldlivetv.github.io/not_found.mp4", "worldlivetv.github.io/unauthorized.mp4")
 
+# Filmato di cortesia che la Rai manda a chi non è in Italia.
+WRONG_COUNTRY_URLS = ("/video_no_available.mp4",)
+
 _DRM_SYSTEMS = {
     "com.widevine.alpha": "widevine",
     "com.microsoft.playready": "playready",
@@ -19,6 +22,10 @@ _DRM_SYSTEMS = {
 
 class EmptyResult(Exception):
     """Il broadcaster non ha trovato uno stream per il canale."""
+
+
+class WrongCountry(Exception):
+    """L'emittente trasmette, ma non verso il Paese da cui si chiede."""
 
 
 @dataclass
@@ -100,6 +107,8 @@ def normalize(raw: dict | None, extra_headers: str = "") -> ResolvedStream:
     urls = [u for u in urls if not any(nf in u for nf in NOT_FOUND_URLS)]
     if not urls:
         raise EmptyResult("canale non disponibile")
+    if any(blocked in urls[0] for blocked in WRONG_COUNTRY_URLS):
+        raise WrongCountry("l'emittente trasmette solo verso il suo Paese")
 
     url, headers = split_kodi_url(urls[0].strip())
     alternatives = [split_kodi_url(u.strip())[0] for u in urls[1:]]

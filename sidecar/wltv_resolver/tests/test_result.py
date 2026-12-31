@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import unittest
 
-from wltv_resolver.result import EmptyResult, normalize, split_kodi_url
+from wltv_resolver.result import EmptyResult, WrongCountry, normalize, split_kodi_url
 
 
 class ResultTest(unittest.TestCase):
@@ -47,6 +47,10 @@ class ResultTest(unittest.TestCase):
         )
         s = normalize({"PlayableMediaItems": [{"Link": "https://a/p.m3u8"}]})
         self.assertEqual(s.url, "https://a/p.m3u8")
+
+    def test_wrong_country(self):
+        with self.assertRaises(WrongCountry):
+            normalize({"Url": "https://rai.example/video_no_available.mp4"})
 
     def test_empty(self):
         for raw in (None, {}, {"Url": ""}, {"Url": "https://worldlivetv.github.io/not_found.mp4"}):

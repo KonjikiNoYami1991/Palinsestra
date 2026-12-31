@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -14,7 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import plugin_url
-from .result import EmptyResult, ResolvedStream, normalize
+from .result import EmptyResult, ResolvedStream, WrongCountry, normalize
 from .updater import AddonStore
 
 _PROXY = re.compile(r"[\w.\-\[\]:]+:\d{1,5}")
@@ -24,8 +25,21 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 WORKER = _PACKAGE_DIR / "worker.py"
 SHIM_DIR = _PACKAGE_DIR / "kodi_shim"
 MAX_REDIRECTS = 3
+# Intoppi che spesso passano da soli: un sito che ogni tanto risponde con una pagina invece
+# dei dati, un collegamento caduto. Si riprova una volta, se il primo errore è stato rapido.
+_HICCUP = re.compile(r"^(JSONDecodeError|ConnectionError|ChunkedEncodingError|SSLError)\b")
+_HICCUP_WITHIN = 8.0
 # Canali di YouTube e Twitch: chi chiede il link li apre col loro lettore ufficiale.
 _OFFICIAL = re.compile(r"plugin://plugin\.video\.(youtube|twitch)/", re.IGNORECASE)
+
+
+def _requests_home() -> str:
+    """Cartella da cui questo processo prende `requests` (vuota se non c'è).
+
+    Il worker parte isolato (`-I`) e non vede i moduli installati solo per l'utente.
+    """
+    spec = importlib.util.find_spec("requests")
+    return str(Path(spec.origin).parent.parent) if spec and spec.origin else ""
 
 
 class ResolveError(Exception):
@@ -39,7 +53,9 @@ class ResolveError(Exception):
         "broadcaster_error": 502,
         "other_addon": 422,
         "crash": 502,
+        "wrong_country": 451,
         "not_installed": 503,
+        "update_failed": 503,
         "busy": 503,
     }
 
@@ -128,7 +144,13 @@ class Resolver:
                 entry = self._cache.get(key)
                 if entry and entry.expires > time.monotonic():
                     return entry.stream
-            raw, messages = self._run_worker(route, proxy)
+            started = time.monotonic()
+            try:
+                raw, messages = self._run_worker(route, proxy)
+            except ResolveError as exc:
+                if not _HICCUP.match(exc.message) or time.monotonic() - started > _HICCUP_WITHIN:
+                    raise
+                raw, messages = self._run_worker(route, proxy)
             redirect = (raw or {}).get("RedirectPlugin")
             if redirect:
                 if depth >= MAX_REDIRECTS:
@@ -143,6 +165,8 @@ class Resolver:
                     stream = normalize(raw, route.headers)
                 except EmptyResult as exc:
                     raise ResolveError("not_found", str(exc), messages) from exc
+                except WrongCountry as exc:
+                    raise ResolveError("wrong_country", str(exc), messages) from exc
                 if stream.url.lower().startswith("plugin://") and not _OFFICIAL.match(stream.url):
                     # In Kodi lo aprirebbe un altro addon, qui nessuno.
                     addon = stream.url[9:].split("/", 1)[0]
@@ -192,6 +216,7 @@ class Resolver:
             PALINSESTRA_WLTV_PROFILE=str(self.profile),
             PALINSESTRA_WLTV_HOME=str(self.profile / "home"),
             PYTHONIOENCODING="utf-8",
+            PALINSESTRA_WLTV_REQUESTS=_requests_home(),
         )
         if proxy is not None:
             for name in [n for n in env if n.lower() in _PROXY_NAMES]:

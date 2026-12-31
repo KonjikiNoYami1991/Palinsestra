@@ -134,6 +134,8 @@ esperienza d'uso, mai la loro implementazione.
 - [ ] WorldLiveTV dentro l'app Android (scelta dell'utente): Python incorporato con Chaquopy, componente nello stesso processo.
       Compilato (APK da circa 45 a 64 MB), licenze e versioni fissate; **mai avviato su un dispositivo**; app 0.1.0+6
 - [x] WorldLiveTV provato con il servizio vero da una rete di casa (29/12): 11 liste uguali a Kodi 21, 13 canali su 17 rispondono
+- [x] WorldLiveTV riprodotto davvero (31/12, da Linux, rete non italiana): Tv2000 nell'app, La7 con la licenza Widevine vera nella pagina di Chrome
+- [ ] Dall'utente non parte nessun canale WorldLiveTV: causa sul suo dispositivo ancora da trovare
 - [x] Canali su YouTube e Twitch, da WorldLiveTV e da qualsiasi playlist: lettore ufficiale (vedi «YouTube e Twitch»)
 - [ ] WorldLiveTV: `manifest` vuoto per alcuni HLS dietro un rimando
 - [ ] WorldLiveTV dentro l'app della TV LG (richiesta dell'utente): da verificare se un Python può stare nell'ipk

@@ -125,35 +125,49 @@ class WltvException implements Exception {
     'busy',
     'crash',
     'broadcaster_error',
+    // Una VPN del Paese giusto può farlo aprire.
+    'wrong_country',
     'not_installed',
+    'update_failed',
     'unavailable',
     'internal',
   }.contains(code);
+
+  static const _noRequests =
+      'Per i canali WorldLiveTV manca un pezzo di Python ("requests"): '
+      'rilancia il comando d\'installazione di Palinsestra';
 
   /// Testo per l'utente a partire dal codice (e dal dettaglio tecnico).
   static String describe(String code, String detail) {
     // L'addon WorldLiveTV ha bisogno del modulo Python `requests`.
     if (detail.contains("No module named 'requests'")) {
-      return 'Al resolver WorldLiveTV manca il modulo Python "requests" '
-          '(pip install requests)';
+      return _noRequests;
     }
     return switch (code) {
       'invalid_url' => 'Link WorldLiveTV non riconosciuto',
       'other_addon' =>
         'Questo canale in Kodi si apre con un altro componente: Palinsestra '
             'non può aprirlo',
-      'not_allowed' => 'Broadcaster escluso nelle impostazioni del resolver',
+      'not_allowed' => 'Hai escluso questa emittente dai canali WorldLiveTV',
       'not_found' =>
         'Il canale WorldLiveTV non è disponibile in questo momento',
+      'wrong_country' =>
+        'Questo canale trasmette solo verso il suo Paese, e da qui risulti '
+            'altrove (succede anche con una VPN accesa)',
       'timeout' => 'Il sito del canale non ha risposto in tempo',
       'not_installed' =>
-        'Il resolver WorldLiveTV sta ancora scaricando l\'addon',
-      'busy' => 'Il resolver WorldLiveTV è occupato',
-      'broadcaster_error' ||
-      'crash' => 'Il resolver WorldLiveTV non è riuscito ad aprire il canale',
+        'Sto ancora scaricando il componente WorldLiveTV: ci vuole un minuto, '
+            'solo la prima volta',
+      'update_failed' =>
+        'Il componente WorldLiveTV non si è scaricato: controlla la '
+            'connessione a Internet',
+      'busy' => 'Troppi canali WorldLiveTV aperti insieme',
+      'broadcaster_error' || 'crash' =>
+        'Il sito del canale ha dato una risposta che il componente '
+            'WorldLiveTV non capisce',
       'unavailable' =>
-        detail.isEmpty ? 'Resolver WorldLiveTV non disponibile' : detail,
-      _ => 'Errore del resolver WorldLiveTV',
+        detail.isEmpty ? 'Il componente WorldLiveTV non risponde' : detail,
+      _ => 'Il componente WorldLiveTV ha avuto un problema',
     };
   }
 
@@ -198,12 +212,18 @@ class WltvClient implements PluginResolver, WltvCatalog {
     if (status == 200) {
       final stream = ResolvedStream.fromJson(body);
       if (stream.url.isEmpty) {
-        throw const WltvException('internal', 'Risposta del resolver vuota');
+        throw const WltvException(
+          'internal',
+          'Il componente WorldLiveTV ha risposto male',
+        );
       }
       return stream;
     }
     if (status == 401) {
-      throw const WltvException('unavailable', 'Token del resolver non valido');
+      throw const WltvException(
+        'unavailable',
+        'Il componente WorldLiveTV rifiuta il collegamento',
+      );
     }
     throw WltvException.fromJson(body);
   }
@@ -245,9 +265,13 @@ class WltvClient implements PluginResolver, WltvCatalog {
   /// Stato del sidecar: `null` se è tutto a posto, altrimenti che cosa manca.
   Future<String?> problem() async {
     final (status, body) = await _get(base.replace(path: '/health'));
-    if (status != 200) return 'Il resolver WorldLiveTV non risponde';
+    if (status != 200) return 'Il componente WorldLiveTV non risponde';
     if (body['requests'] == false) {
-      return 'A Python manca il modulo "requests": pip install requests';
+      return WltvException._noRequests;
+    }
+    if (body['python_ok'] == false) {
+      return 'Il Python di questo computer è troppo vecchio per i canali '
+          'WorldLiveTV: rilancia il comando d\'installazione di Palinsestra';
     }
     if (body['addon'] == null) {
       final why = body['update_error'];
@@ -256,6 +280,16 @@ class WltvClient implements PluginResolver, WltvCatalog {
           : 'Il componente WorldLiveTV non si scarica ($why)';
     }
     return null;
+  }
+
+  /// `false` se al suo Python manca qualcosa che serve all'addon.
+  Future<bool> usable() async {
+    try {
+      final (_, body) = await _get(base.replace(path: '/health'));
+      return body['requests'] != false && body['python_ok'] != false;
+    } on WltvException {
+      return false;
+    }
   }
 
   /// `true` se il sidecar risponde.
@@ -280,7 +314,10 @@ class WltvClient implements PluginResolver, WltvCatalog {
         decoded is Map<String, Object?> ? decoded : <String, Object?>{},
       );
     } on TimeoutException {
-      throw const WltvException('timeout', 'Il resolver non ha risposto');
+      throw const WltvException(
+        'timeout',
+        'Il componente WorldLiveTV non ha risposto',
+      );
     } on IOException {
       throw _unreachable;
     } on OSError {
@@ -289,14 +326,14 @@ class WltvClient implements PluginResolver, WltvCatalog {
     } on FormatException {
       throw const WltvException(
         'internal',
-        'Risposta del resolver illeggibile',
+        'Il componente WorldLiveTV ha risposto male',
       );
     }
   }
 
   static const _unreachable = WltvException(
     'unavailable',
-    'Resolver WorldLiveTV non raggiungibile',
+    'Il componente WorldLiveTV non risponde',
   );
 
   void close() => _client.close(force: true);
@@ -507,6 +544,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
         ? [config.python]
         : WltvSidecarConfig.defaultPythons();
     Object? failure;
+    (Process, WltvClient)? spare;
     for (final python in candidates) {
       final Process process;
       try {
@@ -530,29 +568,46 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
       }
       try {
         final client = await _waitReady(process, token);
-        _process = process;
-        _client = client;
-        _lastError = null;
-        unawaited(
-          process.exitCode.then((_) {
-            if (identical(_process, process)) {
-              _process = null;
-              _client?.close();
-              _client = null;
-            }
-          }),
-        );
-        return client;
+        final usable = await client.usable();
+        if (!usable && spare == null) {
+          // Parte, ma gli manca qualcosa: un altro Python può averlo.
+          spare = (process, client);
+          continue;
+        }
+        final (oldProcess, oldClient) = usable
+            ? spare ?? (null, null)
+            : (process, client);
+        oldClient?.close();
+        oldProcess?.kill();
+        if (usable) return _adopt(process, client);
       } on WltvException catch (e) {
         process.kill();
         failure = e;
       }
     }
+    // Nessuno è completo: con il primo almeno si sa dire che cosa manca.
+    if (spare case (final p, final c)?) return _adopt(p, c);
     _lastError = switch (failure) {
       WltvException(:final message) => message,
-      _ => 'Python 3 non trovato (serve per i canali WorldLiveTV)',
+      _ => 'Python 3 non trovato: serve per i canali WorldLiveTV',
     };
     throw WltvException('unavailable', _lastError!);
+  }
+
+  WltvClient _adopt(Process process, WltvClient client) {
+    _process = process;
+    _client = client;
+    _lastError = null;
+    unawaited(
+      process.exitCode.then((_) {
+        if (identical(_process, process)) {
+          _process = null;
+          _client?.close();
+          _client = null;
+        }
+      }),
+    );
+    return client;
   }
 
   Future<WltvClient> _waitReady(Process process, String token) async {
@@ -587,8 +642,9 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
         await stderrDone.timeout(const Duration(seconds: 2), onTimeout: () {});
         if (ready.isCompleted) return;
         final hint = errors.any((l) => l.contains('No module named'))
-            ? 'Sidecar WorldLiveTV non trovato o incompleto'
-            : 'Il resolver WorldLiveTV si è chiuso all\'avvio (codice $code)';
+            ? 'Il componente WorldLiveTV non è completo: rilancia il comando '
+                  'd\'installazione di Palinsestra'
+            : 'Il componente WorldLiveTV si è chiuso all\'avvio (codice $code)';
         ready.completeError(WltvException('unavailable', hint));
       }),
     );
@@ -597,7 +653,7 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
     } on TimeoutException {
       throw const WltvException(
         'unavailable',
-        'Il resolver WorldLiveTV non è partito in tempo',
+        'Il componente WorldLiveTV non è partito in tempo',
       );
     }
   }
