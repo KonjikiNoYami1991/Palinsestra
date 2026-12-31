@@ -232,8 +232,12 @@ function showRecordings(all) {
 
 // Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
+  // Per le regole: anche i gruppi, con i loro sottogruppi.
+  groupPlaces = new Map();
+  for (const c of channels) for (let i = 1; i <= c.path.length; i++) groupPlaces.set('Gruppo: ' + c.path.slice(0, i).join(' › '), c.path.slice(0, i));
+  $('rule-places').replaceChildren(...[...groupPlaces.keys(), ...channels.map((c) => c.label)].map((v) => { const o = document.createElement('option'); o.value = v; return o; }));
 }
 
 // At most 50 rows at a time: a playlist can have tens of thousands of channels.
@@ -341,22 +345,35 @@ $('rule-days').replaceChildren(...dayNames.map((d, i) => {
 }));
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
+let groupPlaces = new Map();
+// Canali e gruppi scelti per la regola nel modulo: { label, id } o { label, group }.
+let ruleWhere = [];
+let ruleId = null;
+let ruleEnabled = true;
+const matchNames = { contains: 'nel titolo', startsWith: 'a inizio titolo', exact: 'titolo esatto', regex: 'espressione regolare' };
+const filterWords = { title: 'titolo', subtitle: 'sottotitolo', description: 'trama' };
+
 function showRules(all) {
   list('rules', all.map((r) => ({
-    title: r.text,
+    title: r.label || r.text,
     lines: [
       [[
-        { contains: 'nel titolo', startsWith: 'a inizio titolo', exact: 'titolo esatto' }[r.match] + (r.everywhere ? ' o nella trama' : ''),
+        ...(r.label ? ['cerca «' + r.text + '»'] : []),
+        matchNames[r.match] + (r.everywhere ? ' o nella trama' : ''),
         r.channel || 'tutti i canali',
         r.days.length ? r.days.map((d) => dayNames[d - 1]).join(', ') : 'tutti i giorni',
         ...(r.fromMinute !== undefined || r.toMinute !== undefined ? ['dalle ' + hm(r.fromMinute ?? 0) + ' alle ' + hm(r.toMinute ?? 1439)] : []),
         ...(r.keep ? ['tiene le ultime ' + r.keep] : []),
+        ...(r.folder ? ['cartella ' + r.folder] : []),
+        ...(r.limit ? ['fatte ' + r.made + ' di ' + r.limit] : []),
       ].join(' · ')],
       [r.enabled ? 'In programma: ' + r.planned : 'Spenta'],
+      ...(r.skipped ? [[(r.skipped === 1 ? 'Una trasmissione saltata' : r.skipped + ' trasmissioni saltate') + ': il fornitore non ha collegamenti liberi a quell\'ora. Si aspetta la replica.', true]] : []),
     ],
     actions: [
+      ['Modifica', async () => { await editRule(r); return 'Cambia ciò che vuoi e salva.'; }],
       [r.enabled ? 'Spegni' : 'Accendi', () => api('PUT', 'rules/' + r.id, { ...r, enabled: !r.enabled }).then(() => 'Fatto.')],
-      ['Elimina', () => remove('la regola «' + r.text + '»? Le registrazioni già fatte restano', 'rules/' + r.id)],
+      ['Elimina', () => remove('la regola «' + (r.label || r.text) + '»? Le registrazioni già fatte restano', 'rules/' + r.id)],
     ],
   })), 'Nessuna regola.');
 }
@@ -368,18 +385,118 @@ function findChannel(text) {
   return c;
 }
 
+function showRuleWhere() {
+  $('rule-where').replaceChildren(...ruleWhere.map((w) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'plain';
+    b.textContent = 'Togli';
+    b.setAttribute('aria-label', 'Togli ' + w.label);
+    b.onclick = () => { ruleWhere = ruleWhere.filter((x) => x !== w); showRuleWhere(); $('rule-channel').focus(); };
+    li.append(w.label, ' ', b);
+    return li;
+  }));
+}
+
+// Aggiunge ciò che è scritto nella casella: un gruppo o un canale dell'elenco.
+function addRulePlace() {
+  const text = $('rule-channel').value.trim();
+  if (!text) return;
+  const group = groupPlaces.get(text);
+  const place = group ? { label: text, group } : (() => { const c = findChannel(text); return { label: c.label, id: c.id }; })();
+  if (!ruleWhere.some((w) => w.label === place.label)) ruleWhere.push(place);
+  $('rule-channel').value = '';
+  showRuleWhere();
+}
+
+const filterLines = (id) => $(id).value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const m = /^(titolo|sottotitolo|trama)\s*:\s*(.+)$/i.exec(l);
+  return m ? { where: Object.keys(filterWords).find((k) => filterWords[k] === m[1].toLowerCase()), text: m[2] } : { where: 'any', text: l };
+});
+const filterText = (all) => (all || []).map((f) => (filterWords[f.where] ? filterWords[f.where] + ': ' : '') + f.text).join('\n');
+
 function readRule() {
   const minutes = (id) => { const v = $(id).value; return v ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null; };
+  const number = (id) => ($(id).value === '' ? null : Number($(id).value));
+  // Scritto ma non ancora aggiunto: vale lo stesso.
+  addRulePlace();
   return {
     text: $('rule-text').value,
+    label: $('rule-label').value,
     match: $('rule-match').value,
+    caseSensitive: $('rule-case').checked,
     everywhere: $('rule-everywhere').checked,
-    channelId: $('rule-channel').value.trim() ? findChannel($('rule-channel').value).id : null,
+    channelIds: ruleWhere.filter((w) => w.id).map((w) => w.id),
+    groups: ruleWhere.filter((w) => w.group).map((w) => w.group),
     days: [...$('rule-days').querySelectorAll('input:checked')].map((b) => Number(b.value)),
     fromMinute: minutes('rule-from'),
     toMinute: minutes('rule-to'),
+    fromDate: $('rule-date-from').value || null,
+    toDate: $('rule-date-to').value || null,
+    minMinutes: number('rule-min') ?? 0,
+    maxMinutes: number('rule-max') ?? 0,
+    include: filterLines('rule-include'),
+    exclude: filterLines('rule-exclude'),
+    repeats: $('rule-repeats').value,
+    before: number('rule-before'),
+    after: number('rule-after'),
+    folder: $('rule-folder').value,
+    fileName: $('rule-file').value,
     keep: Number($('rule-keep').value),
+    limit: number('rule-limit') ?? 0,
+    priority: Number($('rule-priority').value),
+    enabled: ruleEnabled,
   };
+}
+
+// Riempie il modulo con una regola (null = modulo vuoto per una nuova).
+function fillRule(r) {
+  ruleId = r ? r.id : null;
+  ruleEnabled = r ? r.enabled : true;
+  $('add-rule').reset();
+  r = r || { match: 'contains', days: [], keep: 0 };
+  const time = (m) => (m === undefined || m === null ? '' : hm(m));
+  $('rule-text').value = r.text || '';
+  $('rule-label').value = r.label || '';
+  $('rule-match').value = r.match;
+  $('rule-case').checked = !!r.caseSensitive;
+  $('rule-everywhere').checked = !!r.everywhere;
+  ruleWhere = [
+    ...(r.channelIds || []).map((id, i) => ({ id, label: (channels.find((c) => c.id === id) || {}).label || (r.channelNames || [])[i] || id })),
+    ...(r.groups || []).map((group) => ({ group, label: 'Gruppo: ' + group.join(' › ') })),
+  ];
+  showRuleWhere();
+  for (const b of $('rule-days').querySelectorAll('input')) b.checked = r.days.includes(Number(b.value));
+  $('rule-from').value = time(r.fromMinute);
+  $('rule-to').value = time(r.toMinute);
+  $('rule-date-from').value = r.fromDate || '';
+  $('rule-date-to').value = r.toDate || '';
+  $('rule-min').value = r.minMinutes || 0;
+  $('rule-max').value = r.maxMinutes || 0;
+  $('rule-include').value = filterText(r.include);
+  $('rule-exclude').value = filterText(r.exclude);
+  $('rule-repeats').value = r.repeats || 'skip';
+  $('rule-before').value = r.before ?? '';
+  $('rule-after').value = r.after ?? '';
+  $('rule-folder').value = r.folder || '';
+  $('rule-file').value = r.fileName || '';
+  $('rule-keep').value = r.keep;
+  $('rule-limit').value = r.limit || 0;
+  $('rule-priority').value = r.priority ?? 1;
+  // Le opzioni avanzate si aprono da sole solo se la regola ne usa.
+  $('rule-more').open = !!(r.label || r.caseSensitive || r.fromDate || r.toDate || r.minMinutes || r.maxMinutes || (r.include || []).length || (r.exclude || []).length || (r.repeats && r.repeats !== 'skip') || r.before != null || r.after != null || r.folder || r.fileName || r.limit || (r.priority ?? 1) !== 1);
+  $('rule-heading').textContent = ruleId ? 'Modifica la regola «' + (r.label || r.text) + '»' : 'Nuova regola';
+  $('rule-cancel').hidden = !ruleId;
+  $('rule-found').hidden = true;
+  $('rule-regex-help').hidden = r.match !== 'regex';
+}
+
+async function editRule(r) {
+  if (!channels.length) await loadChannels();
+  fillRule(r);
+  $('rule-box').open = true;
+  $('rule-text').focus();
 }
 
 let editing = null;
@@ -683,6 +800,29 @@ $('add-recording').onsubmit = (e) => {
   });
 };
 $('rule-channel').onfocus = $('rec-channel').onfocus;
+$('rule-place-add').onclick = () => { try { addRulePlace(); say(''); } catch (x) { say(x.message, true); } };
+$('rule-channel').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('rule-place-add').click(); } };
+$('rule-match').onchange = () => { $('rule-regex-help').hidden = $('rule-match').value !== 'regex'; };
+$('rule-cancel').onclick = () => { fillRule(null); say('Non è cambiato nulla.'); };
+$('rules-export').onclick = (e) => run(e.target, async () => {
+  const data = await api('GET', 'rules/export');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'palinsestra-rules.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  return data.rules.length === 1 ? 'Una regola salvata nel file.' : data.rules.length + ' regole salvate nel file.';
+});
+$('rules-import').onclick = () => $('rules-file').click();
+$('rules-file').onchange = () => run($('rules-import'), async () => {
+  const file = $('rules-file').files[0];
+  $('rules-file').value = '';
+  if (!file) return 'Non è cambiato nulla.';
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (x) { throw new Error('Non è un file di regole di Palinsestra.'); }
+  const done = await api('POST', 'rules/import', Array.isArray(data) ? { rules: data } : data);
+  return done.imported === 1 ? 'Una regola importata.' : done.imported + ' regole importate.';
+});
 $('rule-preview').onclick = (e) => {
   if (!$('add-rule').reportValidity()) return;
   run(e.target, async () => {
@@ -695,9 +835,9 @@ $('rule-preview').onclick = (e) => {
 $('add-rule').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('POST', 'rules', readRule());
-    e.target.reset();
-    $('rule-found').hidden = true;
+    const rule = readRule();
+    await (ruleId ? api('PUT', 'rules/' + ruleId, rule) : api('POST', 'rules', rule));
+    fillRule(null);
     return 'Regola salvata.';
   });
 };

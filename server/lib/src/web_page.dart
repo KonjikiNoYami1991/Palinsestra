@@ -1603,7 +1603,7 @@ const library = (() => {
     });
   }
 
-  // --------------------------------------------------------------- ricerca
+  // ---------------------------------------------------------------- search
 
   async function searchPage(text, here) {
     const words = plain(text).split(/\s+/).filter(Boolean), found = channels.filter((c) => !c.again && words.every((w) => c.find.includes(w)));
@@ -1734,16 +1734,20 @@ const adminHtml = r'''
   </section>
   <section id="automatiche" aria-labelledby="h-rules" hidden>
     <h2 id="h-rules">Registrazioni automatiche</h2>
-    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano.</p>
+    <p>Una regola cerca un titolo nella guida e registra da sola ogni nuova puntata dei prossimi 7 giorni. Le repliche si saltano. Bastano il titolo e, se vuoi, il canale: il resto sta nelle opzioni avanzate.</p>
     <ul id="rules"></ul>
-    <details class="add"><summary>Nuova regola</summary><form id="add-rule">
+    <p class="row"><button type="button" id="rules-export" class="plain">Esporta le regole</button> <button type="button" id="rules-import" class="plain">Importa da un file…</button><input type="file" id="rules-file" accept=".json,application/json" hidden></p>
+    <details class="add" id="rule-box"><summary id="rule-heading">Nuova regola</summary><form id="add-rule">
       <label for="rule-text">Titolo da cercare</label>
       <input id="rule-text" required maxlength="200" autocomplete="off">
       <label for="rule-match">Il titolo</label>
-      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option></select>
+      <select id="rule-match"><option value="contains">contiene queste parole</option><option value="startsWith">inizia così</option><option value="exact">è proprio questo</option><option value="regex">corrisponde a un'espressione regolare</option></select>
+      <p id="rule-regex-help" class="hint" hidden>Esempi: <code>^tg\d</code> (inizia con «tg» e una cifra), <code>film|cinema</code> (uno dei due), <code>s\d{2}e\d{2}</code>. Niente <code>(?=…)</code>, <code>(?!…)</code> né <code>\1</code>: per escludere qualcosa usa «Non deve contenere» nelle opzioni avanzate.</p>
       <label class="check"><input type="checkbox" id="rule-everywhere"> Cerca anche in sottotitolo e trama</label>
-      <label for="rule-channel">Solo su un canale (vuoto = tutti)</label>
-      <input id="rule-channel" list="rec-channels" autocomplete="off">
+      <label for="rule-channel">Solo su questi canali o gruppi (nessuno = tutti)</label>
+      <div class="row"><input id="rule-channel" list="rule-places" autocomplete="off" placeholder="Scrivi il nome e scegli dall'elenco"> <button type="button" id="rule-place-add" class="plain">Aggiungi</button></div>
+      <datalist id="rule-places"></datalist>
+      <ul id="rule-where" class="chips" aria-label="Canali e gruppi scelti"></ul>
       <fieldset>
         <legend>Giorni (nessuno = tutti)</legend>
         <div id="rule-days" class="days"></div>
@@ -1754,8 +1758,43 @@ const adminHtml = r'''
       <input id="rule-to" type="time">
       <label for="rule-keep">Registrazioni da tenere: le più vecchie si eliminano (0 = tutte)</label>
       <input id="rule-keep" type="number" min="0" max="1000" value="0" required>
+      <details class="more" id="rule-more"><summary>Opzioni avanzate</summary>
+        <label for="rule-label">Nome della regola (vuoto = il titolo cercato)</label>
+        <input id="rule-label" maxlength="100" autocomplete="off">
+        <label class="check"><input type="checkbox" id="rule-case"> Distingui maiuscole e minuscole</label>
+        <label for="rule-include">Deve contenere almeno una di queste (una per riga)</label>
+        <textarea id="rule-include" rows="2" placeholder="prima visione"></textarea>
+        <label for="rule-exclude">Non deve contenere nessuna di queste (una per riga)</label>
+        <textarea id="rule-exclude" rows="2" placeholder="replica"></textarea>
+        <p class="hint">Si cerca in titolo, sottotitolo e trama. Per cercare in un posto solo comincia la riga con <code>titolo:</code>, <code>sottotitolo:</code> o <code>trama:</code>.</p>
+        <label for="rule-repeats">Se una puntata torna in onda</label>
+        <select id="rule-repeats"><option value="skip">registrala una volta sola</option><option value="perChannel">una volta per ogni canale</option><option value="all">registra ogni messa in onda</option></select>
+        <label for="rule-date-from">Vale dal giorno (facoltativo)</label>
+        <input id="rule-date-from" type="date">
+        <label for="rule-date-to">fino al giorno (facoltativo)</label>
+        <input id="rule-date-to" type="date">
+        <label for="rule-min">Durata minima in minuti (0 = qualsiasi)</label>
+        <input id="rule-min" type="number" min="0" max="1440" value="0">
+        <label for="rule-max">Durata massima in minuti (0 = qualsiasi)</label>
+        <input id="rule-max" type="number" min="0" max="1440" value="0">
+        <label for="rule-before">Minuti in più prima (vuoto = come nelle impostazioni)</label>
+        <input id="rule-before" type="number" min="0" max="120">
+        <label for="rule-after">Minuti in più dopo (vuoto = come nelle impostazioni)</label>
+        <input id="rule-after" type="number" min="0" max="240">
+        <label for="rule-folder">Sottocartella delle registrazioni (vuoto = nessuna)</label>
+        <input id="rule-folder" maxlength="200" autocomplete="off" placeholder="Serie/Montalbano">
+        <label for="rule-file">Nome dei file (vuoto = data-ora-canale-trasmissione)</label>
+        <input id="rule-file" maxlength="120" autocomplete="off" placeholder="{title} {date}">
+        <p class="hint">Puoi usare <code>{title}</code>, <code>{channel}</code>, <code>{date}</code> e <code>{time}</code>. I segni che Windows non accetta si tolgono da soli.</p>
+        <label for="rule-limit">Fermati dopo questo numero di registrazioni (0 = mai)</label>
+        <input id="rule-limit" type="number" min="0" max="10000" value="0">
+        <label for="rule-priority">Se il fornitore non ha collegamenti liberi</label>
+        <select id="rule-priority"><option value="2">questa regola passa davanti alle altre</option><option value="1" selected>vale chi è arrivato prima</option><option value="0">questa regola lascia il posto</option></select>
+        <p class="hint">Vale per gli abbonamenti che dichiarano quanti collegamenti danno (Xtream Codes). Chi resta fuori prende la prossima replica. Le registrazioni scelte a mano non si toccano mai.</p>
+      </details>
       <button type="button" id="rule-preview" class="plain">Che cosa registrerebbe?</button>
-      <button>Salva regola</button>
+      <button id="rule-save">Salva regola</button>
+      <button type="button" id="rule-cancel" class="plain" hidden>Annulla le modifiche</button>
       <ul id="rule-found" hidden></ul>
     </form></details>
   </section>
@@ -2005,6 +2044,10 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
   section { padding: 1.1rem; }
 }
 @media (max-width: 32rem) { .row { flex-direction: column; } header a { font-weight: 400; } }
+.hint { color: var(--soft); font-size: .9rem; margin: .25rem 0 0; } .hint code { overflow-wrap: anywhere; }
+.chips { margin: .25rem 0 0; } .chips li { padding: .3rem 0; border: 0; } .chips button { margin: 0; }
+details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
+p.row { flex-wrap: wrap; margin: .75rem 0 0; }
 ''';
 
 const adminJs = r'''
@@ -2242,8 +2285,12 @@ function showRecordings(all) {
 
 // Nomi uguali distinti dal gruppo.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
+  // Per le regole: anche i gruppi, con i loro sottogruppi.
+  groupPlaces = new Map();
+  for (const c of channels) for (let i = 1; i <= c.path.length; i++) groupPlaces.set('Gruppo: ' + c.path.slice(0, i).join(' › '), c.path.slice(0, i));
+  $('rule-places').replaceChildren(...[...groupPlaces.keys(), ...channels.map((c) => c.label)].map((v) => { const o = document.createElement('option'); o.value = v; return o; }));
 }
 
 // Al massimo 50 righe per volta: una playlist può avere decine di migliaia di canali.
@@ -2351,22 +2398,35 @@ $('rule-days').replaceChildren(...dayNames.map((d, i) => {
 }));
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 
+let groupPlaces = new Map();
+// Canali e gruppi scelti per la regola nel modulo: { label, id } o { label, group }.
+let ruleWhere = [];
+let ruleId = null;
+let ruleEnabled = true;
+const matchNames = { contains: 'nel titolo', startsWith: 'a inizio titolo', exact: 'titolo esatto', regex: 'espressione regolare' };
+const filterWords = { title: 'titolo', subtitle: 'sottotitolo', description: 'trama' };
+
 function showRules(all) {
   list('rules', all.map((r) => ({
-    title: r.text,
+    title: r.label || r.text,
     lines: [
       [[
-        { contains: 'nel titolo', startsWith: 'a inizio titolo', exact: 'titolo esatto' }[r.match] + (r.everywhere ? ' o nella trama' : ''),
+        ...(r.label ? ['cerca «' + r.text + '»'] : []),
+        matchNames[r.match] + (r.everywhere ? ' o nella trama' : ''),
         r.channel || 'tutti i canali',
         r.days.length ? r.days.map((d) => dayNames[d - 1]).join(', ') : 'tutti i giorni',
         ...(r.fromMinute !== undefined || r.toMinute !== undefined ? ['dalle ' + hm(r.fromMinute ?? 0) + ' alle ' + hm(r.toMinute ?? 1439)] : []),
         ...(r.keep ? ['tiene le ultime ' + r.keep] : []),
+        ...(r.folder ? ['cartella ' + r.folder] : []),
+        ...(r.limit ? ['fatte ' + r.made + ' di ' + r.limit] : []),
       ].join(' · ')],
       [r.enabled ? 'In programma: ' + r.planned : 'Spenta'],
+      ...(r.skipped ? [[(r.skipped === 1 ? 'Una trasmissione saltata' : r.skipped + ' trasmissioni saltate') + ': il fornitore non ha collegamenti liberi a quell\'ora. Si aspetta la replica.', true]] : []),
     ],
     actions: [
+      ['Modifica', async () => { await editRule(r); return 'Cambia ciò che vuoi e salva.'; }],
       [r.enabled ? 'Spegni' : 'Accendi', () => api('PUT', 'rules/' + r.id, { ...r, enabled: !r.enabled }).then(() => 'Fatto.')],
-      ['Elimina', () => remove('la regola «' + r.text + '»? Le registrazioni già fatte restano', 'rules/' + r.id)],
+      ['Elimina', () => remove('la regola «' + (r.label || r.text) + '»? Le registrazioni già fatte restano', 'rules/' + r.id)],
     ],
   })), 'Nessuna regola.');
 }
@@ -2378,18 +2438,118 @@ function findChannel(text) {
   return c;
 }
 
+function showRuleWhere() {
+  $('rule-where').replaceChildren(...ruleWhere.map((w) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'plain';
+    b.textContent = 'Togli';
+    b.setAttribute('aria-label', 'Togli ' + w.label);
+    b.onclick = () => { ruleWhere = ruleWhere.filter((x) => x !== w); showRuleWhere(); $('rule-channel').focus(); };
+    li.append(w.label, ' ', b);
+    return li;
+  }));
+}
+
+// Aggiunge ciò che è scritto nella casella: un gruppo o un canale dell'elenco.
+function addRulePlace() {
+  const text = $('rule-channel').value.trim();
+  if (!text) return;
+  const group = groupPlaces.get(text);
+  const place = group ? { label: text, group } : (() => { const c = findChannel(text); return { label: c.label, id: c.id }; })();
+  if (!ruleWhere.some((w) => w.label === place.label)) ruleWhere.push(place);
+  $('rule-channel').value = '';
+  showRuleWhere();
+}
+
+const filterLines = (id) => $(id).value.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const m = /^(titolo|sottotitolo|trama)\s*:\s*(.+)$/i.exec(l);
+  return m ? { where: Object.keys(filterWords).find((k) => filterWords[k] === m[1].toLowerCase()), text: m[2] } : { where: 'any', text: l };
+});
+const filterText = (all) => (all || []).map((f) => (filterWords[f.where] ? filterWords[f.where] + ': ' : '') + f.text).join('\n');
+
 function readRule() {
   const minutes = (id) => { const v = $(id).value; return v ? Number(v.slice(0, 2)) * 60 + Number(v.slice(3, 5)) : null; };
+  const number = (id) => ($(id).value === '' ? null : Number($(id).value));
+  // Scritto ma non ancora aggiunto: vale lo stesso.
+  addRulePlace();
   return {
     text: $('rule-text').value,
+    label: $('rule-label').value,
     match: $('rule-match').value,
+    caseSensitive: $('rule-case').checked,
     everywhere: $('rule-everywhere').checked,
-    channelId: $('rule-channel').value.trim() ? findChannel($('rule-channel').value).id : null,
+    channelIds: ruleWhere.filter((w) => w.id).map((w) => w.id),
+    groups: ruleWhere.filter((w) => w.group).map((w) => w.group),
     days: [...$('rule-days').querySelectorAll('input:checked')].map((b) => Number(b.value)),
     fromMinute: minutes('rule-from'),
     toMinute: minutes('rule-to'),
+    fromDate: $('rule-date-from').value || null,
+    toDate: $('rule-date-to').value || null,
+    minMinutes: number('rule-min') ?? 0,
+    maxMinutes: number('rule-max') ?? 0,
+    include: filterLines('rule-include'),
+    exclude: filterLines('rule-exclude'),
+    repeats: $('rule-repeats').value,
+    before: number('rule-before'),
+    after: number('rule-after'),
+    folder: $('rule-folder').value,
+    fileName: $('rule-file').value,
     keep: Number($('rule-keep').value),
+    limit: number('rule-limit') ?? 0,
+    priority: Number($('rule-priority').value),
+    enabled: ruleEnabled,
   };
+}
+
+// Riempie il modulo con una regola (null = modulo vuoto per una nuova).
+function fillRule(r) {
+  ruleId = r ? r.id : null;
+  ruleEnabled = r ? r.enabled : true;
+  $('add-rule').reset();
+  r = r || { match: 'contains', days: [], keep: 0 };
+  const time = (m) => (m === undefined || m === null ? '' : hm(m));
+  $('rule-text').value = r.text || '';
+  $('rule-label').value = r.label || '';
+  $('rule-match').value = r.match;
+  $('rule-case').checked = !!r.caseSensitive;
+  $('rule-everywhere').checked = !!r.everywhere;
+  ruleWhere = [
+    ...(r.channelIds || []).map((id, i) => ({ id, label: (channels.find((c) => c.id === id) || {}).label || (r.channelNames || [])[i] || id })),
+    ...(r.groups || []).map((group) => ({ group, label: 'Gruppo: ' + group.join(' › ') })),
+  ];
+  showRuleWhere();
+  for (const b of $('rule-days').querySelectorAll('input')) b.checked = r.days.includes(Number(b.value));
+  $('rule-from').value = time(r.fromMinute);
+  $('rule-to').value = time(r.toMinute);
+  $('rule-date-from').value = r.fromDate || '';
+  $('rule-date-to').value = r.toDate || '';
+  $('rule-min').value = r.minMinutes || 0;
+  $('rule-max').value = r.maxMinutes || 0;
+  $('rule-include').value = filterText(r.include);
+  $('rule-exclude').value = filterText(r.exclude);
+  $('rule-repeats').value = r.repeats || 'skip';
+  $('rule-before').value = r.before ?? '';
+  $('rule-after').value = r.after ?? '';
+  $('rule-folder').value = r.folder || '';
+  $('rule-file').value = r.fileName || '';
+  $('rule-keep').value = r.keep;
+  $('rule-limit').value = r.limit || 0;
+  $('rule-priority').value = r.priority ?? 1;
+  // Le opzioni avanzate si aprono da sole solo se la regola ne usa.
+  $('rule-more').open = !!(r.label || r.caseSensitive || r.fromDate || r.toDate || r.minMinutes || r.maxMinutes || (r.include || []).length || (r.exclude || []).length || (r.repeats && r.repeats !== 'skip') || r.before != null || r.after != null || r.folder || r.fileName || r.limit || (r.priority ?? 1) !== 1);
+  $('rule-heading').textContent = ruleId ? 'Modifica la regola «' + (r.label || r.text) + '»' : 'Nuova regola';
+  $('rule-cancel').hidden = !ruleId;
+  $('rule-found').hidden = true;
+  $('rule-regex-help').hidden = r.match !== 'regex';
+}
+
+async function editRule(r) {
+  if (!channels.length) await loadChannels();
+  fillRule(r);
+  $('rule-box').open = true;
+  $('rule-text').focus();
 }
 
 let editing = null;
@@ -2693,6 +2853,29 @@ $('add-recording').onsubmit = (e) => {
   });
 };
 $('rule-channel').onfocus = $('rec-channel').onfocus;
+$('rule-place-add').onclick = () => { try { addRulePlace(); say(''); } catch (x) { say(x.message, true); } };
+$('rule-channel').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); $('rule-place-add').click(); } };
+$('rule-match').onchange = () => { $('rule-regex-help').hidden = $('rule-match').value !== 'regex'; };
+$('rule-cancel').onclick = () => { fillRule(null); say('Non è cambiato nulla.'); };
+$('rules-export').onclick = (e) => run(e.target, async () => {
+  const data = await api('GET', 'rules/export');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = 'palinsestra-rules.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  return data.rules.length === 1 ? 'Una regola salvata nel file.' : data.rules.length + ' regole salvate nel file.';
+});
+$('rules-import').onclick = () => $('rules-file').click();
+$('rules-file').onchange = () => run($('rules-import'), async () => {
+  const file = $('rules-file').files[0];
+  $('rules-file').value = '';
+  if (!file) return 'Non è cambiato nulla.';
+  let data;
+  try { data = JSON.parse(await file.text()); } catch (x) { throw new Error('Non è un file di regole di Palinsestra.'); }
+  const done = await api('POST', 'rules/import', Array.isArray(data) ? { rules: data } : data);
+  return done.imported === 1 ? 'Una regola importata.' : done.imported + ' regole importate.';
+});
 $('rule-preview').onclick = (e) => {
   if (!$('add-rule').reportValidity()) return;
   run(e.target, async () => {
@@ -2705,9 +2888,9 @@ $('rule-preview').onclick = (e) => {
 $('add-rule').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
-    await api('POST', 'rules', readRule());
-    e.target.reset();
-    $('rule-found').hidden = true;
+    const rule = readRule();
+    await (ruleId ? api('PUT', 'rules/' + ruleId, rule) : api('POST', 'rules', rule));
+    fillRule(null);
     return 'Regola salvata.';
   });
 };

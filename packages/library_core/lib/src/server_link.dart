@@ -390,7 +390,7 @@ final class ServerRule {
   final Map<String, Object?> _json;
 
   String get id => _json['id']! as String;
-  String get text => _json['text'] as String? ?? '';
+  String get text => (_json['label'] ?? _json['text']) as String? ?? '';
   String? get channel => _json['channel'] as String?;
   bool get enabled => _json['enabled'] != false;
 
