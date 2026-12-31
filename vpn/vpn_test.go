@@ -38,7 +38,7 @@ func TestParseConfig(t *testing.T) {
 		t.Fatalf("%+v", c)
 	}
 	if !c.full() || len(c.privateRanges()) != 0 {
-		t.Fatal("tutto il traffico, rete di casa diretta")
+		t.Fatal("all traffic, home network direct")
 	}
 	for allowed, full := range map[string]bool{
 		"0.0.0.0/1, 128.0.0.0/1": true, "192.168.7.0/24": false, "10.2.0.1/32,8.0.0.0/8": false,
@@ -64,9 +64,9 @@ func TestParseConfigErrors(t *testing.T) {
 	} {
 		_, err := parseConfig(text)
 		if err == nil {
-			t.Errorf("%s: accettato", name)
+			t.Errorf("%s: accepted", name)
 		} else if strings.Contains(err.Error(), secret) {
-			t.Errorf("%s: il messaggio contiene la chiave", name)
+			t.Errorf("%s: the message contains the key", name)
 		}
 	}
 }
@@ -77,7 +77,7 @@ func TestHealth(t *testing.T) {
 	check := func(sec int, s Status, want string) {
 		t.Helper()
 		if got := h.next(s, start.Add(time.Duration(sec)*time.Second)); got != want {
-			t.Errorf("a %d s: %s invece di %s", sec, got, want)
+			t.Errorf("at %d s: %s instead of %s", sec, got, want)
 		}
 	}
 	check(0, Status{Handshake: -1, Sent: 148}, "connecting")
@@ -212,10 +212,10 @@ func TestTunnel(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	if s.Queries.Load() == 0 {
-		t.Fatal("il nome non è passato dal DNS del tunnel")
+		t.Fatal("the name did not go through the tunnel's DNS")
 	}
 	if _, ok := seen["X-Forwarded-For"]; ok || seen.Get("Via") != "" {
-		t.Fatal("il proxy si fa vedere", seen)
+		t.Fatal("the proxy is visible", seen)
 	}
 	if _, body := c.get("http://" + fake.Host + "/lungo"); body != "012" {
 		t.Fatal(body)
@@ -236,7 +236,7 @@ func TestTunnel(t *testing.T) {
 	}()
 	raw := c.connect(fake.Host + ":443")
 	if got, _ := io.ReadAll(raw); !bytes.Equal(got, big) {
-		t.Fatalf("arrivati %d byte su %d", len(got), len(big))
+		t.Fatalf("%d bytes arrived out of %d", len(got), len(big))
 	}
 
 	// Radios that answer "ICY 200 OK": they pass as they are.
@@ -276,11 +276,11 @@ func TestTunnel(t *testing.T) {
 			t.Fatal(code)
 		}
 	case <-time.After(5 * time.Second):
-		t.Fatal("resta acceso")
+		t.Fatal("it stays on")
 	}
 	if x, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", c.port)); err == nil {
 		x.Close()
-		t.Fatal("il proxy risponde ancora")
+		t.Fatal("the proxy still answers")
 	}
 }
 
@@ -306,7 +306,7 @@ func TestOnlyAllowedNetworks(t *testing.T) {
 	c := start(t, s.Config("10.9.0.1/32"))
 	c.waitFor("up")
 	if code, _ := c.get("http://" + fake.Outside + "/"); code != http.StatusForbidden {
-		t.Fatal("fuori dalle reti del tunnel deve essere rifiutato:", code)
+		t.Fatal("outside the tunnel's networks it must be refused:", code)
 	}
 }
 
@@ -314,7 +314,7 @@ func TestOnlyAllowedNetworks(t *testing.T) {
 func TestServerGone(t *testing.T) {
 	t.Parallel()
 	outside := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Error("uscito in chiaro")
+		t.Error("went out in clear")
 	}))
 	defer outside.Close()
 	s := server(t)
@@ -344,7 +344,7 @@ func TestServerGoneStatus(t *testing.T) {
 	limit := time.Now().Add(50 * time.Second)
 	for e.State != "down" {
 		if err := c.events.Decode(&e); err != nil || time.Now().After(limit) {
-			t.Fatal("la caduta non si vede", e, err)
+			t.Fatal("the drop is not visible", e, err)
 		}
 	}
 }
@@ -360,10 +360,10 @@ func TestIsLocal(t *testing.T) {
 		"localhost": true, "::ffff:127.0.0.1": true,
 	} {
 		if isLocal(host, c.privateRanges()) != want {
-			t.Errorf("%s: atteso %v", host, want)
+			t.Errorf("%s: expected %v", host, want)
 		}
 	}
 	if isHome(netip.MustParseAddr("8.8.8.8")) {
-		t.Error("un nome locale non può portare a un indirizzo pubblico")
+		t.Error("a local name cannot lead to a public address")
 	}
 }

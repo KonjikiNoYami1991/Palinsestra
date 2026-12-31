@@ -63,7 +63,7 @@ void main() {
       for (final e in store.editorVersion('c', id)!.document.entries) e.title,
     ];
 
-    test('modifiche ravvicinate insieme, le altre a parte', () {
+    test('closely spaced edits together, the others separately', () {
       expect(all().single.title, 'Creata');
       later(const Duration(hours: 1));
       store.history.author = 'Mac';
@@ -95,7 +95,7 @@ void main() {
       expect(titles(v[0].id), ['Tre', 'X']);
     });
 
-    test('ripristino: versione nuova, niente si perde', () {
+    test('restore: new version, nothing is lost', () {
       later(const Duration(hours: 1));
       edit('Elimina', (s) => s.removeEntries({0, 1}));
       final first = all().last.id;
@@ -113,7 +113,7 @@ void main() {
       expect(titles(all()[1].id), ['Uno', 'Due', 'Tre']);
     });
 
-    test('un nome la fa restare; sfoltite le altre', () {
+    test('a name makes it stay; the others are thinned out', () {
       for (var i = 0; i < 40; i++) {
         later(const Duration(hours: 8));
         edit('v$i', (s) => s.addNewEntry(title: 'N$i', url: 'http://n/$i'));
@@ -134,7 +134,7 @@ void main() {
       }
     });
 
-    test('confronto', () {
+    test('comparison', () {
       later(const Duration(hours: 1));
       edit('Varie', (s) {
         s
@@ -158,14 +158,14 @@ void main() {
       );
     });
 
-    test('tolta la playlist, sparisce anche la cronologia', () {
+    test('with the playlist removed, the history disappears too', () {
       store.removeSource('c');
       expect(all(), isEmpty);
       expect(versions(HistoryScope.playlist, 'c'), isEmpty);
     });
   });
 
-  test('confronto: togliere un omonimo non cambia gli altri', () {
+  test('comparison: removing a namesake does not change the others', () {
     M3uDocument of(List<int> n) => M3uDocument.parseString(
       '#EXTM3U\n${[for (final i in n) '#EXTINF:-1,Rai\nhttp://r/$i\n'].join()}',
     );
@@ -173,7 +173,7 @@ void main() {
     expect((d.added, d.removed, d.changed, d.moved), (0, 1, 0, 0));
   });
 
-  group('spazio', () {
+  group('space', () {
     Uint8List big(int seed) {
       final r = Random(seed);
       return Uint8List.fromList([
@@ -184,7 +184,7 @@ void main() {
       ]);
     }
 
-    test('i pezzi si ricompongono e una riga in più costa poco', () {
+    test('the chunks fit back together and one more line costs little', () {
       final a = big(1);
       final b = Uint8List.fromList([...utf8.encode('riga nuova\n'), ...a]);
       final ca = HistoryStore.splitContent(a);
@@ -203,7 +203,7 @@ void main() {
       expect(h.size, empty);
     });
 
-    test('oltre il limite escono le più vecchie senza nome', () {
+    test('beyond the limit the oldest without a name go', () {
       final h = store.history;
       for (var i = 0; i < 12; i++) {
         h.import(
@@ -227,10 +227,10 @@ void main() {
     });
   });
 
-  group('impostazioni e scelte', () {
+  group('settings and choices', () {
     const scope = HistoryScope.playlist;
 
-    test('nome, link e gruppi: elenco, confronto e ripristino', () {
+    test('name, link and groups: list, comparison and restore', () {
       later(const Duration(hours: 1));
       store.setSourceFilter('a', const SourceFilter(excludedGroups: {'x'}));
       later(const Duration(hours: 1));
@@ -256,7 +256,7 @@ void main() {
       expect(store.restorePlaylist('a', 999), isFalse);
     });
 
-    test('la password di adesso non va a un altro server', () {
+    test('the current password does not go to another server', () {
       final s = store.sources().single;
       later(const Duration(hours: 1));
       store.saveSource(
@@ -273,7 +273,7 @@ void main() {
     });
   });
 
-  test('ordine: si segna solo se cambia e si ripristina', () {
+  test('order: recorded only if it changes, and it can be restored', () {
     const scope = HistoryScope.order;
     store.saveSource(
       const PlaylistSource(
@@ -310,7 +310,7 @@ void main() {
     expect(store.loadRules().customOrders, isEmpty);
   });
 
-  test('dalla v11: le versioni già salvate restano', () {
+  test('from v11: the versions already saved stay', () {
     final tmp = Directory.systemTemp.createTempSync('storia');
     addTearDown(() => tmp.deleteSync(recursive: true));
     final path = '${tmp.path}/lib.db';

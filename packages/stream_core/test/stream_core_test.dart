@@ -19,7 +19,7 @@ void main() {
     final base = Uri.parse('http://h/live/index.m3u8');
     String link(Uri u) => 'X<$u>';
 
-    test('riscrive righe e URI, il resto resta identico', () {
+    test('rewrites lines and URIs, the rest stays identical', () {
       const text =
           '#EXTM3U\r\n#EXT-X-NUOVO:a=1\r\n'
           '#EXT-X-KEY:METHOD=AES-128,URI="k.bin",IV=0x1\r\n'
@@ -33,18 +33,18 @@ void main() {
       );
     });
 
-    test('non tocca chiavi non http', () {
+    test('does not touch non-http keys', () {
       const text = '#EXTM3U\n#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://k"\n';
       expect(rewriteHls(text, base, link), text);
     });
 
-    test('riconosce le playlist', () {
+    test('recognises playlists', () {
       expect(looksLikePlaylist(utf8.encode('\ufeff#extm3u\n')), isTrue);
       expect(looksLikePlaylist([0x47, 0x40, 0]), isFalse);
     });
   });
 
-  test('registrazioni HLS: variante migliore con audio, formati rifiutati', () {
+  test('HLS recordings: best variant with audio, refused formats', () {
     expect(
       bestVariant(
         '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"\n'
@@ -66,7 +66,7 @@ void main() {
     );
   });
 
-  test('nomi dei file: data, ora con millesimi, canale e trasmissione', () {
+  test('file names: date, time with milliseconds, channel and programme', () {
     expect(
       recordingBaseName(
         DateTime(2026, 12, 2, 20, 30, 5, 7),
@@ -77,7 +77,7 @@ void main() {
     );
   });
 
-  test('salute: velocità, buchi, giudizio, andata e ritorno in JSON', () {
+  test('health: speed, gaps, verdict, JSON round trip', () {
     final h = RecordingHealth();
     final t = DateTime.utc(2026);
     for (var i = 0; i <= 60; i++) {
@@ -102,7 +102,7 @@ void main() {
     expect(RecordingHealth.fromJson('x').quality, RecordingQuality.good);
   });
 
-  test('continuità MPEG-TS, anche con pacchetti spezzati', () {
+  test('MPEG-TS continuity, even with split packets', () {
     List<int> packet(int pid, int counter, {bool announced = false}) => [
       0x47,
       pid >> 8,
@@ -131,12 +131,12 @@ void main() {
     }
   });
 
-  test('spazio libero letto dal sistema', () async {
+  test('free space read from the system', () async {
     expect(await freeSpace(tmp.path), greaterThan(0));
     expect(await freeSpace('${tmp.path}/manca'), isNull);
   }, testOn: '!windows');
 
-  test('XML: caratteri speciali e vietati, orari in UTC', () {
+  test('XML: special and forbidden characters, times in UTC', () {
     expect(xmlEscape('a<b & "c"\u0001'), 'a&lt;b &amp; &quot;c&quot;');
     expect(
       xmltvTime(DateTime.utc(2026, 12, 22, 18, 5)),
@@ -144,7 +144,7 @@ void main() {
     );
   });
 
-  test('regole automatiche: giorni, fascia oltre la mezzanotte, errori', () {
+  test('automatic rules: days, slot across midnight, errors', () {
     RecordRule rule(Map<String, Object?> j) =>
         RecordRule.fromJson({'text': 'x', ...j});
     final night = rule({'fromMinute': 22 * 60, 'toMinute': 60});
@@ -171,7 +171,7 @@ void main() {
     }
   });
 
-  test('ogni canale dalla sua VPN', () async {
+  test('every channel through its own VPN', () async {
     Future<(int, List<String>)> proxy() async {
       final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(() => s.close(force: true));

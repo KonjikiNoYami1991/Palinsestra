@@ -27,13 +27,13 @@ ChannelNode _channel() => LibraryBuilder()
     .first;
 
 void main() {
-  test('schermo acceso solo mentre si guarda (multiview compreso)', () {
+  test('screen kept on only while watching (multiview included)', () {
     fakeAsync((async) {
       final window = FakeWindow();
       final engine = FakeEngine();
       final p = PlaybackController(engine);
       final awake = KeepAwake(window, p);
-      expect(window.awake, isEmpty, reason: 'fermo: decide il sistema');
+      expect(window.awake, isEmpty, reason: 'stopped: the system decides');
 
       p.play(_channel());
       async.flushMicrotasks();
@@ -55,7 +55,7 @@ void main() {
       p.play(_channel());
       async.flushMicrotasks();
       awake.dispose();
-      expect(window.awake.last, isFalse, reason: 'chiusura: si rilascia');
+      expect(window.awake.last, isFalse, reason: 'closing: it is released');
       p.dispose();
     });
   });

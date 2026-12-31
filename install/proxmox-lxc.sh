@@ -770,7 +770,7 @@ merge_recordings
 check_mounts
 
 # Disk: the chosen storage, or local-lvm or local-zfs, or the one with most free space. Never a
-# network storage by itself: Palinsestra's database wants a local disk (docs/DATI_E_BACKUP.md).
+# network storage by itself: Palinsestra's database wants a local disk (docs/DATA_AND_BACKUP.md).
 if [ -z "$DISK" ]; then if has_use recordings; then DISK=12; else DISK=32; fi; fi
 disks="$(list_disks)"
 [ -n "$disks" ] || die "Nessuno storage di Proxmox accetta i dischi dei container. In Datacenter › Storage apri uno storage e aggiungi «Container» a Content." \

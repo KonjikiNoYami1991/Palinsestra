@@ -10,7 +10,7 @@ String? _of(String url) {
 }
 
 void main() {
-  test('riconosce YouTube e Twitch, dai siti e da Kodi', () {
+  test('recognises YouTube and Twitch, from the sites and from Kodi', () {
     const uc = 'UCabcdefghijklmnopqrstuv';
     for (final (url, expected) in const [
       ('https://www.youtube.com/watch?v=M7lc1UVf-VE&t=3', 'video M7lc1UVf-VE'),
@@ -43,7 +43,7 @@ void main() {
     }
   });
 
-  test('il resto non è suo', () {
+  test('the rest is not its business', () {
     for (final url in const [
       'https://manifest.googlevideo.com/api/manifest/hls_variant/x.m3u8',
       'https://www.youtube.com/api/manifest/hls/x.m3u8',
@@ -61,7 +61,7 @@ void main() {
     }
   });
 
-  test('la pagina ufficiale è sempre su https', () {
+  test('the official page is always on https', () {
     expect(
       '${OfficialVideo.of('http://youtu.be/M7lc1UVf-VE')!.page}',
       'https://www.youtube.com/watch?v=M7lc1UVf-VE',

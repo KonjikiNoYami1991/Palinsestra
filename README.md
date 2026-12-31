@@ -270,7 +270,7 @@ L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADM
 | `third_party/` | [Dipendenze native](third_party/README.md): SQLite e mimalloc incluse, libmpv scaricata durante la compilazione |
 | `install/` | Script d'installazione facoltativi per app e server |
 | `tools/` | Strumenti di sviluppo: preparazione, controlli, dipendenze |
-| `docs/` | [Guide](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [dati e backup](docs/DATI_E_BACKUP.md), [roadmap](docs/ROADMAP.md), [note legali](docs/NOTE_LEGALI.md), [master per nuove sessioni](docs/MASTER.md) |
+| `docs/` | [Guide](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [dati e backup](docs/DATA_AND_BACKUP.md), [roadmap](docs/ROADMAP.md), [note legali](docs/LEGAL_NOTES.md#italiano), [master per nuove sessioni](docs/MASTER.md) |
 
 ## 🛠️ Sviluppo
 
@@ -303,7 +303,7 @@ fornita dal servizio e con i componenti ufficiali previsti, mai rimuovendo o elu
   responsabilità per danni derivanti dal suo uso, nei limiti consentiti dalla legge (vedi le
   sezioni 15 e 16 della licenza GPL-3.0).
 
-Dettagli, fonti dei dati e **come chiedere una rimozione**: [note legali](docs/NOTE_LEGALI.md).
+Dettagli, fonti dei dati e **come chiedere una rimozione**: [note legali](docs/LEGAL_NOTES.md#italiano).
 
 Questa sezione è un avviso informativo e non costituisce consulenza legale.
 

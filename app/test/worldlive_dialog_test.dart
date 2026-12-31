@@ -40,7 +40,7 @@ class _FakeCatalog implements WltvCatalog {
 }
 
 void main() {
-  testWidgets('WorldLiveTV: liste e gruppi spuntati, nessun link da scrivere', (
+  testWidgets('WorldLiveTV: lists and groups ticked, no link to type', (
     tester,
   ) async {
     HttpOverrides.global = null;

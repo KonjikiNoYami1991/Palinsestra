@@ -65,8 +65,8 @@ DateTime utc(
 ]) => DateTime.utc(y, mo, d, h, mi, s);
 
 void main() {
-  group('orari XMLTV', () {
-    test('forme valide', () {
+  group('XMLTV times', () {
+    test('valid forms', () {
       expect(parseXmltvTime('20261217200000 +0100'), utc(2026, 12, 17, 19));
       expect(parseXmltvTime('20261217200000 -0230'), utc(2026, 12, 17, 22, 30));
       expect(parseXmltvTime('20261217200000+01:00'), utc(2026, 12, 17, 19));
@@ -88,7 +88,7 @@ void main() {
       );
     });
 
-    test('forme non valide', () {
+    test('invalid forms', () {
       for (final v in [
         null,
         '',
@@ -116,29 +116,29 @@ void main() {
     final plain = utf8.encode(sample);
     final packed = gzip.encode(plain);
 
-    test('riconosciuto dai magic byte, anche a blocchi di 1 byte', () async {
+    test('recognised by the magic bytes, even in 1-byte chunks', () async {
       for (final size in [1, 7, 1 << 16]) {
         final out = await decompressIfGzip(chunked(packed, size)).toList();
         expect(out.expand((c) => c).toList(), plain);
       }
     });
 
-    test('il testo semplice passa invariato', () async {
+    test('plain text passes unchanged', () async {
       final out = await decompressIfGzip(chunked(plain, 1)).toList();
       expect(out.expand((c) => c).toList(), plain);
       expect(await decompressIfGzip(Stream.empty()).toList(), isEmpty);
     });
 
-    test('il lettore accetta .xml.gz', () async {
+    test('the reader accepts .xml.gz', () async {
       expect((await readAll(packed, chunk: 3)).length, 5);
     });
   });
 
-  group('lettore', () {
+  group('reader', () {
     late List<XmltvItem> items;
     setUpAll(() async => items = await readAll(utf8.encode(sample)));
 
-    test('canali', () {
+    test('channels', () {
       final ch = items.whereType<EpgChannel>().toList();
       expect(ch.map((c) => c.id), ['rai1.it', 'vuoto.it']);
       expect(ch[0].displayNames, [
@@ -150,7 +150,7 @@ void main() {
       expect(ch[0].extra, ['<lcn>1</lcn>']);
     });
 
-    test('programmi', () {
+    test('programmes', () {
       final p = items.whereType<EpgProgramme>().toList();
       expect(p.length, 3);
       final tg = p.first;
@@ -168,7 +168,7 @@ void main() {
       expect(p[1].stop, isNull);
     });
 
-    test('scarti segnalati', () async {
+    test('discards reported', () async {
       final skipped = <String>[];
       await XmltvReader(onSkip: skipped.add)
           .read(Stream.value(utf8.encode(sample)))
@@ -176,12 +176,12 @@ void main() {
       expect(skipped.length, 3);
     });
 
-    test('blocchi da 1 byte danno lo stesso risultato', () async {
+    test('1-byte chunks give the same result', () async {
       final one = await readAll(utf8.encode(sample), chunk: 1);
       expect(one.map((e) => '$e'), items.map((e) => '$e'));
     });
 
-    test('BOM e codifica ISO-8859-1', () async {
+    test('BOM and ISO-8859-1 encoding', () async {
       const xml =
           '<?xml version="1.0" encoding="ISO-8859-1"?>'
           '<tv><channel id="c"><display-name>Città</display-name></channel></tv>';
@@ -196,7 +196,7 @@ void main() {
       expect((bom.single as EpgChannel).displayNames.single.value, 'Città');
     });
 
-    test('XML troncato: errore dopo gli elementi già letti', () async {
+    test('truncated XML: error after the elements already read', () async {
       final cut = utf8.encode(
         sample.substring(0, sample.indexOf('<title>Film')),
       );
@@ -209,7 +209,7 @@ void main() {
     });
   });
 
-  group('archivio', () {
+  group('database', () {
     late EpgStore store;
     setUp(() => store = EpgStore.inMemory());
     tearDown(() => store.close());
@@ -219,7 +219,7 @@ void main() {
       const XmltvReader().read(Stream.value(utf8.encode(xml))),
     );
 
-    test('importazione e fine ricavata', () async {
+    test('import and derived end', () async {
       final stats = await load('a', sample);
       expect(stats.channels, 2);
       expect(stats.programmes, 3);
@@ -236,7 +236,7 @@ void main() {
       expect(list.first.extra.single, contains('presenter'));
     });
 
-    test('tvg-id senza badare alle maiuscole; fine della guida', () async {
+    test('tvg-id ignoring case; end of the guide', () async {
       await load('a', sample);
       final nn = store.nowNext('RAI1.IT', utc(2026, 12, 17, 19, 10));
       expect(nn.now?.title, 'Tg1 & Meteo');
@@ -257,7 +257,7 @@ void main() {
       expect(store.guideEnds().keys, containsAll(['rai1.it', 'rai2.it']));
     });
 
-    test('ora / dopo e intervalli', () async {
+    test('now / next and intervals', () async {
       await load('a', sample);
       var nn = store.nowNext('rai1.it', utc(2026, 12, 17, 19, 10));
       expect(nn.now?.title, 'Tg1 & Meteo');
@@ -286,7 +286,7 @@ void main() {
       expect(nn.now?.start, utc(2026, 12, 17, 20));
     });
 
-    test('duplicati e reimportazione', () async {
+    test('duplicates and reimport', () async {
       final dup = sample.replaceFirst('</tv>', '''
         <programme start="20261217200000 +0100" channel="rai1.it">
           <title>Doppio</title></programme></tv>''');
@@ -299,7 +299,7 @@ void main() {
       );
     });
 
-    test('più sorgenti e rimozione', () async {
+    test('several sources and removal', () async {
       await load('a', sample);
       await load('b', sample.replaceAll('rai1.it', 'rai2.it'));
       expect(store.sources(), ['a', 'b']);
@@ -308,7 +308,7 @@ void main() {
       expect(store.sources(), ['b']);
     });
 
-    test('modifiche durante un\'importazione: valgono comunque', () async {
+    test('changes during an import: they count anyway', () async {
       await load('a', sample);
       await load('b', sample);
       for (final fails in [false, true]) {
@@ -333,7 +333,7 @@ void main() {
       }
     });
 
-    test('importazione fallita: resta la versione precedente', () async {
+    test('failed import: the previous version stays', () async {
       await load('a', sample);
       final broken = sample.replaceAll('rai1.it', 'x').substring(0, 900);
       await expectLater(load('a', broken), throwsA(anything));
@@ -344,7 +344,7 @@ void main() {
       );
     });
 
-    test('pulizia dei programmi vecchi', () async {
+    test('cleanup of old programmes', () async {
       await load('a', sample);
       expect(store.pruneBefore(utc(2026, 12, 17, 21, 30)), 2);
       expect(
@@ -356,7 +356,7 @@ void main() {
       );
     });
 
-    test('su file: riapertura e versione dello schema', () async {
+    test('on file: reopening and schema version', () async {
       final dir = Directory.systemTemp.createTempSync('epg');
       addTearDown(() => dir.deleteSync(recursive: true));
       final path = '${dir.path}/epg.sqlite';
@@ -371,7 +371,7 @@ void main() {
       again.close();
     });
 
-    test('cartella dei dati (bind mount) e backup a caldo', () async {
+    test('data folder (bind mount) and hot backup', () async {
       final dir = Directory.systemTemp.createTempSync('epgdata');
       addTearDown(() => dir.deleteSync(recursive: true));
       final data = DataDir.resolve(
@@ -391,7 +391,7 @@ void main() {
     });
   });
 
-  group('più sorgenti con priorità', () {
+  group('several sources with priority', () {
     late EpgStore store;
     setUp(() => store = EpgStore.inMemory());
     tearDown(() => store.close());
@@ -425,14 +425,14 @@ void main() {
       await load('b', other);
     });
 
-    test('ordine di importazione = priorità', () {
+    test('import order = priority', () {
       expect(store.sources(), ['a', 'b']);
       expect(store.sourceInfos().map((s) => s.priority), [0, 1]);
       expect(store.sourceInfo('b')?.importedAt, isNotNull);
       expect(store.sourceInfo('x'), isNull);
     });
 
-    test('fusione: la sorgente peggiore riempie solo i buchi', () {
+    test('merge: the worse source only fills the gaps', () {
       expect(titles(), ['B prima', 'Tg1 & Meteo', 'Film', 'Ultimo', 'B dopo']);
       expect(titles(source: 'b'), ['B prima', 'B sovrapposto', 'B dopo']);
       final nn = store.nowNext('rai1.it', utc(2026, 12, 17, 18, 30));
@@ -444,14 +444,14 @@ void main() {
       );
     });
 
-    test('canali: uno per id, dati della sorgente migliore', () {
+    test('channels: one per id, data from the best source', () {
       final list = store.channels();
       expect(list.map((c) => c.id), ['rai1.it', 'vuoto.it', 'solo-b.it']);
       expect(list.first.displayNames.first.value, 'Rai 1');
       expect(store.channels(source: 'b').length, 2);
     });
 
-    test('riordino delle priorità', () {
+    test('reordering of the priorities', () {
       store.setPriorities(['b', 'sconosciuta']);
       expect(store.sources(), ['b', 'a']);
       expect(titles(), ['B prima', 'B sovrapposto', 'Ultimo', 'B dopo']);
@@ -467,7 +467,7 @@ void main() {
       expect(nn.next?.title, 'B sovrapposto');
     });
 
-    test('rimozione e reimportazione mantengono la priorità', () async {
+    test('removal and reimport keep the priority', () async {
       store.setPriorities(['b']);
       await load('a', sample);
       expect(store.sources(), ['b', 'a']);
@@ -478,7 +478,7 @@ void main() {
     });
   });
 
-  test('migrazione dello schema v1 → v2', () {
+  test('schema migration v1 → v2', () {
     final dir = Directory.systemTemp.createTempSync('epg');
     addTearDown(() => dir.deleteSync(recursive: true));
     final path = '${dir.path}/v1.sqlite';
@@ -554,7 +554,7 @@ void main() {
     int count() =>
         store.programmes('rai1.it', from: utc(2026), to: utc(2027)).length;
 
-    test('primo download, poi 304 con i validatori salvati', () async {
+    test('first download, then 304 with the saved validators', () async {
       final first = await updater.update('a', url);
       expect(first.status, EpgUpdateStatus.updated);
       expect(first.stats?.programmes, 3);
@@ -579,14 +579,14 @@ void main() {
       expect(seen.last.value('if-none-match'), isNull);
     });
 
-    test('indirizzo cambiato: richiesta non condizionale', () async {
+    test('changed address: unconditional request', () async {
       await updater.update('a', url);
       final res = await updater.update('a', url.replace(query: 'x=1'));
       expect(res.status, EpgUpdateStatus.updated);
       expect(seen.last.value('if-none-match'), isNull);
     });
 
-    test('Content-Encoding gzip e file .xml.gz', () async {
+    test('Content-Encoding gzip and .xml.gz file', () async {
       gzipEncoding = true;
       expect((await updater.update('a', url)).stats?.programmes, 3);
       gzipEncoding = false;
@@ -595,7 +595,7 @@ void main() {
       expect(res.stats?.programmes, 3);
     });
 
-    test('errori: resta la copia precedente', () async {
+    test('errors: the previous copy stays', () async {
       await updater.update('a', url);
       status = 500;
       await expectLater(
@@ -615,10 +615,10 @@ void main() {
     });
   });
 
-  test('file grande (~60 MB): memoria limitata', () => bigImport(1500));
+  test('large file (~60 MB): limited memory', () => bigImport(1500));
 
   test(
-    'file molto grande (~250 MB, 1,2 milioni di programmi)',
+    'very large file (~250 MB, 1.2 million programmes)',
     () => bigImport(6000),
     tags: 'pesante',
     timeout: Timeout(Duration(minutes: 10)),
@@ -687,7 +687,7 @@ Future<void> bigImport(int perChannel) async {
     );
     expect(stats.programmes, channels * perChannel);
     expect(stats.inferredStops, channels * perChannel);
-    expect(peak - before, lessThan(200 << 20), reason: 'RSS cresciuta troppo');
+    expect(peak - before, lessThan(200 << 20), reason: 'RSS grew too much');
     final nn = store.nowNext('c42', DateTime.utc(2026, 12, 2, 0, 10));
     expect(nn.now?.title, 'Programma 48');
   } finally {

@@ -8,7 +8,7 @@ import 'package:palinsestra/src/ui/credentials_dialog.dart';
 import 'helpers.dart';
 
 void main() {
-  test('credenziali aggiornate solo nel portachiavi', () async {
+  test('credentials updated only in the keychain', () async {
     final t = await testBackend();
     addTearDown(() async {
       await t.backend.close();
@@ -39,7 +39,7 @@ void main() {
     );
   });
 
-  test('errori che dipendono dalle credenziali', () {
+  test('errors that depend on the credentials', () {
     expect(isCredentialError('HTTP 401 per https://x/…'), isTrue);
     expect(isCredentialError('HTTP 403 per https://x/…'), isTrue);
     expect(isCredentialError('Credenziali mancanti: password'), isTrue);

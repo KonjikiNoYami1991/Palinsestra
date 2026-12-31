@@ -137,71 +137,74 @@ void main() {
   Future<void> pause([int ms = 80]) =>
       Future<void>.delayed(Duration(milliseconds: ms));
 
-  test('film: si riprende da dove si era, e in fondo è già visto', () async {
-    final s = await setup();
-    addTearDown(s.close);
-    final m = s.media;
-    final id = m.sources.single.id;
-    final film = (await m.titles(
-      CatalogQuery(sourceId: id, kind: MediaKind.movie),
-      offset: 0,
-      limit: 1,
-    )).single;
-    await m.playMovie(film);
-    expect(s.engine.opened.last, endsWith('/movie/io/segreta/1.mkv'));
-    s.engine.line = at(5);
-    s.engine.ready();
-    await pause();
-    expect(s.engine.seeks, isEmpty);
-    expect(m.continueWatching, isEmpty, reason: 'appena cominciato');
-    s.engine.line = at(1500);
-    await pause();
-    await s.playback.stop();
-    expect(m.continueWatching.single.position.inSeconds, 1500);
+  test(
+    'film: resumes where it was, and near the end it counts as watched',
+    () async {
+      final s = await setup();
+      addTearDown(s.close);
+      final m = s.media;
+      final id = m.sources.single.id;
+      final film = (await m.titles(
+        CatalogQuery(sourceId: id, kind: MediaKind.movie),
+        offset: 0,
+        limit: 1,
+      )).single;
+      await m.playMovie(film);
+      expect(s.engine.opened.last, endsWith('/movie/io/segreta/1.mkv'));
+      s.engine.line = at(5);
+      s.engine.ready();
+      await pause();
+      expect(s.engine.seeks, isEmpty);
+      expect(m.continueWatching, isEmpty, reason: 'just begun');
+      s.engine.line = at(1500);
+      await pause();
+      await s.playback.stop();
+      expect(m.continueWatching.single.position.inSeconds, 1500);
 
-    // Reopens: waits to know how long it is, then jumps.
-    s.engine.line = null;
-    await m.resume(m.continueWatching.single);
-    s.engine.ready();
-    await pause(30);
-    expect(s.engine.seeks, isEmpty);
-    s.engine.line = at(0);
-    await pause(40);
-    expect(s.engine.seeks.single.inSeconds, 1497);
+      // Reopens: waits to know how long it is, then jumps.
+      s.engine.line = null;
+      await m.resume(m.continueWatching.single);
+      s.engine.ready();
+      await pause(30);
+      expect(s.engine.seeks, isEmpty);
+      s.engine.line = at(0);
+      await pause(40);
+      expect(s.engine.seeks.single.inSeconds, 1497);
 
-    // The connection drops halfway: it reopens and resumes.
-    s.engine.line = at(2000);
-    await pause();
-    final opened = s.engine.opened.length;
-    s.engine.end();
-    await pause(20);
-    expect(s.engine.opened.length, opened + 1);
-    s.engine.ready();
-    await pause();
-    expect(s.engine.seeks.last.inSeconds, 1997);
+      // The connection drops halfway: it reopens and resumes.
+      s.engine.line = at(2000);
+      await pause();
+      final opened = s.engine.opened.length;
+      s.engine.end();
+      await pause(20);
+      expect(s.engine.opened.length, opened + 1);
+      s.engine.ready();
+      await pause();
+      expect(s.engine.seeks.last.inSeconds, 1997);
 
-    s.engine.line = at(5990);
-    await pause();
-    expect(m.entry(id, MediaKind.movie, 1)!.watched, isTrue);
-    expect(m.continueWatching, isEmpty);
+      s.engine.line = at(5990);
+      await pause();
+      expect(m.entry(id, MediaKind.movie, 1)!.watched, isTrue);
+      expect(m.continueWatching, isEmpty);
 
-    // No password in the file.
-    await m.flush();
-    final text = File('${s.dir.path}/viewing.json').readAsStringSync();
-    expect(text, isNot(contains('segreta')));
-    final again = await MediaLibrary.load(
-      File('${s.dir.path}/viewing.json'),
-      library: s.library,
-      playback: s.playback,
-      settings: s.settings,
-    );
-    expect(again.entry(id, MediaKind.movie, 1)!.watched, isTrue);
-    again.dispose();
-    // A film is not "the last channel".
-    expect(s.settings.lastChannel, isNull);
-  });
+      // No password in the file.
+      await m.flush();
+      final text = File('${s.dir.path}/viewing.json').readAsStringSync();
+      expect(text, isNot(contains('segreta')));
+      final again = await MediaLibrary.load(
+        File('${s.dir.path}/viewing.json'),
+        library: s.library,
+        playback: s.playback,
+        settings: s.settings,
+      );
+      expect(again.entry(id, MediaKind.movie, 1)!.watched, isTrue);
+      again.dispose();
+      // A film is not "the last channel".
+      expect(s.settings.lastChannel, isNull);
+    },
+  );
 
-  test('serie: episodio dopo, "Continua a guardare", altro utente', () async {
+  test('series: next episode, "Continue watching", another user', () async {
     final s = await setup();
     addTearDown(s.close);
     final m = s.media;
@@ -231,7 +234,7 @@ void main() {
     expect(m.continueWatching, isEmpty);
   });
 
-  test('controllo parentale: categorie per adulti e PIN', () async {
+  test('parental control: adult categories and PIN', () async {
     final s = await setup();
     addTearDown(s.close);
     final p = ParentalControl();
@@ -254,7 +257,7 @@ void main() {
     ('desktop', const Size(1280, 800), 1.0),
     ('telefono, testo doppio', const Size(420, 900), 2.0),
   ]) {
-    testWidgets('catalogo e schede: $name', (tester) async {
+    testWidgets('catalogue and pages: $name', (tester) async {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -289,7 +292,7 @@ void main() {
       await settle(10);
       expect(find.text('Film e serie'), findsOneWidget);
       expect(find.text('Film 1'), findsOneWidget);
-      expect(find.text('Film 190'), findsNothing, reason: 'una pagina sola');
+      expect(find.text('Film 190'), findsNothing, reason: 'a single page');
       await accessible();
 
       await tester.enterText(find.byKey(const Key('media-search')), 'film 19');

@@ -40,7 +40,7 @@ Future<({HttpServer http, void Function() approve})> fakeServer() async {
 }
 
 void main() {
-  testWidgets('server collegato con il codice, senza scrivere il token', (
+  testWidgets('server linked with the code, without typing the token', (
     tester,
   ) async {
     HttpOverrides.global = null;

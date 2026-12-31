@@ -15,7 +15,7 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  testWidgets('scelta dei gruppi: esclusione e conferma', (tester) async {
+  testWidgets('choice of groups: exclusion and confirmation', (tester) async {
     large(tester);
     final playlist = LoadedPlaylist(
       const PlaylistSource(
@@ -66,7 +66,7 @@ void main() {
     expect(chosen!.knownGroups, hasLength(4));
   });
 
-  testWidgets('listone: cerca, solo questi, intervallo con Maiusc', (
+  testWidgets('huge list: search, only these, range with Shift', (
     tester,
   ) async {
     large(tester);

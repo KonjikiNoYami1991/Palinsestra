@@ -164,7 +164,7 @@ def build_it(get):
     page = get(IT_PAGE).decode('utf-8', 'replace')
     found = re.search(r'href="([^"]*/LCN_[^"/]*\d{6,8}[^"/]*\.pdf)"', page)
     if not found:
-        raise Refused('nella pagina del ministero non c\'è più l\'elenco nazionale')
+        raise Refused('the national list is no longer on the ministry page')
     url = urllib.parse.urljoin(IT_PAGE, found.group(1))
     national = {}
     for line in pdf_text(get(url)).splitlines():
@@ -214,7 +214,7 @@ def build_us(get):
         # In playlists the call sign often appears without the suffix (WABC for WABC-TV).
         add(region['channels'], int(row[-4]), row[1].split('-')[0])
     if len(regions) < 50:
-        raise Refused('trovati solo %d stati' % len(regions))
+        raise Refused('found only %d states' % len(regions))
     return {
         'country': 'US', 'name': 'Stati Uniti',
         'platform': 'Canali virtuali delle stazioni (numero principale, senza .1), stato per stato: non esiste una '
@@ -282,7 +282,7 @@ def named(numbers, aliases):
 
 def check(code, new, old, warn):
     if len(new['channels']) < new.pop('least'):
-        raise Refused('trovati solo %d numeri: la fonte è cambiata?' % len(new['channels']))
+        raise Refused('found only %d numbers: has the source changed?' % len(new['channels']))
     seen = {}
     for number, names in new['channels'].items():
         for name in names:
@@ -290,24 +290,24 @@ def check(code, new, old, warn):
                 continue
             first = seen.setdefault(key(name), number)
             if first != number and int(number) < 100:
-                warn('%s: «%s» ha due numeri, %s e %s (vale il primo)' % (code, name, first, number))
+                warn('%s: «%s» has two numbers, %s and %s (the first applies)' % (code, name, first, number))
     if not old:
         return
     lost = [n for n in old['channels'] if int(n) not in new['channels']]
     if len(lost) > MAX_LOST * len(old['channels']):
-        raise Refused('spariti %d numeri su %d in una volta' % (len(lost), len(old['channels'])))
+        raise Refused('%d numbers out of %d gone at once' % (len(lost), len(old['channels'])))
     gone = [r for r in old.get('regions', {}) if r not in new['regions']]
     if gone:
-        raise Refused('sparite le regioni %s' % ', '.join(gone))
+        raise Refused('regions gone: %s' % ', '.join(gone))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    parser.add_argument('--check', action='store_true', help='controlla senza scrivere')
-    parser.add_argument('--accept', action='store_true', help='le fonti lette a mano sono state riviste: ricorda come sono adesso')
-    parser.add_argument('--force', action='store_true', help='scrive anche se sono spariti molti numeri')
-    parser.add_argument('--cache', help='cartella con le fonti già scaricate (per riprovare senza rete)')
-    parser.add_argument('countries', nargs='*', help='solo questi paesi (per esempio: it fr)')
+    parser.add_argument('--check', action='store_true', help='check without writing')
+    parser.add_argument('--accept', action='store_true', help='the sources read by hand have been reviewed: remember them as they are now')
+    parser.add_argument('--force', action='store_true', help='write even if many numbers are gone')
+    parser.add_argument('--cache', help='folder with sources already downloaded (to retry without network)')
+    parser.add_argument('countries', nargs='*', help='only these countries (for example: it fr)')
     args = parser.parse_args()
     today = datetime.date.today().isoformat()
     notes, refused = [], []
@@ -327,10 +327,10 @@ def main():
                 new = BUILDERS[code](get)
                 check(code, new, None if args.force else old, notes.append)
             except Refused as e:
-                refused.append('%s: %s. Restano i dati di prima.' % (code, e))
+                refused.append('%s: %s. The previous data stay.' % (code, e))
                 continue
             except Exception as e:  # network, unreadable PDF, different page
-                refused.append('%s: fonte non letta (%s: %s). Restano i dati di prima.' % (code, type(e).__name__, e))
+                refused.append('%s: source not read (%s: %s). The previous data stay.' % (code, type(e).__name__, e))
                 continue
             path = os.path.join(ALIASES, code + '.json')
             aliases = {}
@@ -347,7 +347,7 @@ def main():
                 new['updated'] = today
             ordered = {k: new[k] for k in ['country', 'name', 'platform', 'updated', 'prefixes', 'ids', 'sources', 'regional', 'channels', 'regions'] if k in new}
             if old != ordered:
-                notes.append('%s: aggiornato' % code)
+                notes.append('%s: updated' % code)
                 if not args.check:
                     with open(os.path.join(FEED, code + '.json'), 'w', encoding='utf-8') as f:
                         f.write(dump(ordered) + '\n')
@@ -359,13 +359,13 @@ def main():
                 try:
                     now = hashlib.sha256(get(source['url'])).hexdigest()
                 except Exception as e:
-                    refused.append('%s: %s non risponde (%s)' % (code, source['url'], type(e).__name__))
+                    refused.append('%s: %s does not answer (%s)' % (code, source['url'], type(e).__name__))
                     continue
                 if now != source['sha256']:
                     if args.accept and not args.check:
                         source['sha256'], source['checked'] = now, today
                     else:
-                        refused.append('%s: %s è cambiata: va riletta a mano, poi --accept' % (code, source['url']))
+                        refused.append('%s: %s has changed: read it again by hand, then --accept' % (code, source['url']))
                 elif not args.check:
                     source['checked'] = today
 
@@ -385,9 +385,9 @@ def main():
     for line in notes:
         print(line)
     for line in refused:
-        print('ATTENZIONE ' + line)
+        print('WARNING ' + line)
     if not notes and not refused:
-        print('✓ feed LCN: niente di nuovo')
+        print('✓ LCN feed: nothing new')
     return 1 if refused else 0
 
 

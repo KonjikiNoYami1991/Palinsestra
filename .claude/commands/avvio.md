@@ -1,12 +1,12 @@
 ---
-description: Riprende il lavoro su Palinsestra da docs/MASTER.md
-argument-hint: "[argomento, es. epg_core]"
+description: Resumes work on Palinsestra from docs/MASTER.md
+argument-hint: "[topic, e.g. epg_core]"
 ---
-Stiamo riprendendo il lavoro su Palinsestra.
+We are resuming work on Palinsestra.
 
-1. Leggi `docs/MASTER.md`.
-2. Argomento della sessione: "$ARGUMENTS". Se è vuoto, usa il primo dei "Prossimi passi consigliati".
-3. Leggi **solo** le sezioni di `TODO.md` che riguardano l'argomento (usa `grep -n` o `sed -n`, non tutto il file).
-4. Verifica che l'ambiente sia pronto con `tools/check.sh` (una sola esecuzione).
-5. Rispondi in italiano con: stato in 3-5 righe, voci aperte rilevanti, piano breve proposto.
-6. **Non scrivere codice** finché l'utente non lo conferma.
+1. Read `docs/MASTER.md`.
+2. Topic of the session: "$ARGUMENTS". If it is empty, use the first of the "Recommended next steps".
+3. Read **only** the sections of `TODO.md` that concern the topic (use `grep -n` or `sed -n`, not the whole file).
+4. Check that the environment is ready with `tools/check.sh` (a single run).
+5. Reply in Italian with: status in 3-5 lines, relevant open items, short proposed plan.
+6. **Do not write code** until the user confirms.

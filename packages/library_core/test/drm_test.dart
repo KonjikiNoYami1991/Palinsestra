@@ -23,7 +23,7 @@ DrmInfo? _drm(List<String> props) => drmOf(
 DrmConfig _one(List<String> props) => _drm(props)!.configs.single;
 
 void main() {
-  test('canale in chiaro, HLS con AES-128 e "none" non sono DRM', () {
+  test('clear channel, HLS with AES-128 and "none" are not DRM', () {
     expect(_drm([]), isNull);
     expect(_drm(['inputstream=inputstream.adaptive']), isNull);
     expect(_drm(['inputstream.adaptive.manifest_type=mpd']), isNull);
@@ -31,27 +31,24 @@ void main() {
     expect(_drm(['inputstream.adaptive.drm={"none":{}}']), isNull);
   });
 
-  test(
-    'license_type e license_key: indirizzo, intestazioni, corpo, risposta',
-    () {
-      final c = _one([
-        'inputstream.adaptive.license_type=com.widevine.alpha',
-        'inputstream.adaptive.license_key=https://lic.example/w?a=1|'
-            'User-Agent=Uno%2F1.0&X-Token=a%3Db|'
-            '{"c":"b{SSM}","s":"B{SID}","k":"R{KID}"}|JBlicense;hdcp',
-        'inputstream.adaptive.server_certificate=Q0VSVA==',
-      ]);
-      expect(c.system, DrmSystem.widevine);
-      expect(c.licenseUrl, 'https://lic.example/w?a=1');
-      expect(c.headers, {'User-Agent': 'Uno/1.0', 'X-Token': 'a=b'});
-      expect(c.body, '{"c":"{CHA-B64}","s":"{SID-B64U}","k":"{KID-UUID}"}');
-      expect(c.unwrap, ['json', 'base64']);
-      expect(c.unwrapPath, 'license');
-      expect(c.certificate, 'Q0VSVA==');
-    },
-  );
+  test('license_type and license_key: address, headers, body, response', () {
+    final c = _one([
+      'inputstream.adaptive.license_type=com.widevine.alpha',
+      'inputstream.adaptive.license_key=https://lic.example/w?a=1|'
+          'User-Agent=Uno%2F1.0&X-Token=a%3Db|'
+          '{"c":"b{SSM}","s":"B{SID}","k":"R{KID}"}|JBlicense;hdcp',
+      'inputstream.adaptive.server_certificate=Q0VSVA==',
+    ]);
+    expect(c.system, DrmSystem.widevine);
+    expect(c.licenseUrl, 'https://lic.example/w?a=1');
+    expect(c.headers, {'User-Agent': 'Uno/1.0', 'X-Token': 'a=b'});
+    expect(c.body, '{"c":"{CHA-B64}","s":"{SID-B64U}","k":"{KID-UUID}"}');
+    expect(c.unwrap, ['json', 'base64']);
+    expect(c.unwrapPath, 'license');
+    expect(c.certificate, 'Q0VSVA==');
+  });
 
-  test('forma più comune: R{SSM} e R sono il comportamento normale', () {
+  test('most common form: R{SSM} and R are the normal behaviour', () {
     for (final tail in ['', '||R{SSM}|', '||R{SSM}|R']) {
       final c = _one([
         'inputstream.adaptive.license_type=com.widevine.alpha',
@@ -79,7 +76,7 @@ void main() {
     );
   });
 
-  test('drm (JSON): più sistemi in ordine di priorità', () {
+  test('drm (JSON): several systems in order of priority', () {
     final d = _drm([
       'inputstream.adaptive.drm=${jsonEncode({
         'com.widevine.alpha': {
@@ -113,7 +110,7 @@ void main() {
     expect(DrmInfo.fromJson(jsonDecode(jsonEncode(d)))!.toJson(), d.toJson());
   });
 
-  test('ClearKey: coppie, JSON, JWK, data: e server', () {
+  test('ClearKey: pairs, JSON, JWK, data: and server', () {
     String b64(String hex) => base64Url
         .encode([
           for (var i = 0; i < 32; i += 2)
@@ -147,7 +144,7 @@ void main() {
     expect(server.licenseUrl, 'https://lic.example/c');
   });
 
-  test('sistema sconosciuto: si sa che è protetto e come si chiama', () {
+  test('unknown system: it is known to be protected, and its name', () {
     final d = _drm([
       'inputstream.adaptive.license_type=com.huawei.wiseplay',
       'inputstream.adaptive.license_key=https://lic.example/h',
@@ -156,7 +153,7 @@ void main() {
     expect(d.label, 'com.huawei.wiseplay');
   });
 
-  test('risposta del sidecar WorldLiveTV', () {
+  test('response of the WorldLiveTV sidecar', () {
     final s = ResolvedStream.fromJson({
       'url': 'https://cdn.example/m',
       'manifest': 'dash',

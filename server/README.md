@@ -97,7 +97,7 @@ Con lo script, `--port`, `--recordings`, `--backups`, `--playlists` e `--worldli
 (`systemctl edit` vince su di loro). L'utente `palinsestra` ha uid e gid 8750, se liberi. Il componente WorldLiveTV è un servizio a parte
 (`palinsestra-wltv.service`) con un utente provvisorio che non vede i dati del server.
 
-I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATI_E_BACKUP.md`).
+I dati vanno su un disco locale del container, non su NFS/SMB (vedi `docs/DATA_AND_BACKUP.md`).
 
 ## Variabili d'ambiente
 Cartella delle registrazioni, spazio libero e backup si possono cambiare anche dalla pagina web, che ha la precedenza.
@@ -115,7 +115,7 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 | `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
 | `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
 | `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
-| `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATI_E_BACKUP.md` |
+| `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATA_AND_BACKUP.md` |
 
 ## Sicurezza
 - Un token per ogni utente, che permette solo di guardare i suoi gruppi, e uno per **registrare**, ricavato da quello: viaggia
@@ -147,10 +147,11 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
-| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`) |
+| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch |
 | `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
-| `GET rules` · `POST rules` | regole automatiche: elenco · aggiungi (`text`, e volendo `match`: `contains`, `startsWith`, `exact`; `everywhere`, `channelId`, `days` da 1 a 7, `fromMinute`, `toMinute`, `keep`, `enabled`) |
+| `GET rules` · `POST rules` | regole automatiche: elenco (con `planned`, `made`, `skipped`, `blocked`) · aggiungi. Serve `text`; il resto è facoltativo: `label`, `match` (`contains`, `startsWith`, `exact`, `regex`), `caseSensitive`, `everywhere`, `channelIds`, `groups` (percorsi, es. `[["Italia","Rai"]]`), `days` da 1 a 7, `fromMinute`, `toMinute`, `fromDate`, `toDate` (`AAAA-MM-GG`), `minMinutes`, `maxMinutes`, `include` ed `exclude` (`[{"where": "any"/"title"/"subtitle"/"description", "text": …}]`), `repeats` (`skip`, `perChannel`, `all`), `before`, `after` (minuti), `folder`, `fileName` (`{title}`, `{channel}`, `{date}`, `{time}`), `keep`, `limit`, `priority` (0-2), `enabled`. Il vecchio `channelId` vale ancora |
+| `GET rules/export` · `POST rules/import` | tutte le regole in un file · le rilegge (stesso formato dell'app) |
 | `POST rules/preview` | che cosa registrerebbe una regola, senza salvarla |
 | `PUT rules/<id>` · `DELETE rules/<id>` | sostituisce · elimina (le registrazioni fatte restano) |
 | `GET search?q=` | trasmissioni dei prossimi 14 giorni |

@@ -30,7 +30,7 @@ Timeline? read(
 );
 
 void main() {
-  test('Rai 1: è una diretta anche se dichiara tre ore di durata', () {
+  test('Rai 1: it is live even if it declares three hours of duration', () {
     final edge = LiveEdge();
     expect(read(edge, 0, 10775.87, null), isNull);
     final t = read(edge, 10771.08, 10799.9, 10799.9, from: 10770.04)!;
@@ -42,12 +42,12 @@ void main() {
     expect(read(edge, 9000, 10809.91, 9020, from: 8999)!.live, isTrue);
   });
 
-  test('con la libmpv di prima la diretta resta tale', () {
+  test('with the previous libmpv a live stream stays live', () {
     final t = read(LiveEdge(), 5.04, 29.9, 29.9, seekable: false)!;
     expect(t.live, isTrue);
   });
 
-  test('un video HLS finito si scorre per intero, anche tutto in memoria', () {
+  test('a finished HLS video can be seeked all along, even all in memory', () {
     final edge = LiveEdge();
     expect(read(edge, 1.02, 600, 4.98)!.live, isFalse);
     final end = read(edge, 560, 600, 600, eof: true)!;
@@ -59,7 +59,7 @@ void main() {
     expect(read(short, 2, 20, 20, eof: true)!.live, isFalse);
   });
 
-  test('un file normale non è mai una diretta', () {
+  test('a normal file is never live', () {
     expect(read(LiveEdge(), 5, 60, 60, hls: false)!.live, isFalse);
   });
 }

@@ -36,7 +36,7 @@ const _two =
 
 void main() {
   wltvTests();
-  test('tutte le varianti cadono: resta sul canale e riprova', () {
+  test('all variants go down: stays on the channel and retries', () {
     fakeAsync((async) {
       final engine = FakeEngine();
       final p = PlaybackController(engine);
@@ -88,7 +88,7 @@ void main() {
     });
   });
 
-  test('header: User-Agent della sorgente, quelli del canale vincono', () {
+  test('headers: the source User-Agent, those of the channel win', () {
     final c = _channel(
       '#EXTINF:-1,A\n'
       '#EXTVLCOPT:http-user-agent=Canale/1\n'
@@ -105,7 +105,7 @@ void main() {
     });
   });
 
-  test('volume a passi e muto con ritorno', () async {
+  test('volume in steps and mute with return', () async {
     final engine = FakeEngine();
     final p = PlaybackController(engine);
     await p.setVolume(60);
@@ -127,56 +127,50 @@ void main() {
     p.dispose();
   });
 
-  test(
-    'replay: indirizzo d\'archivio, niente failover, ritorno alla diretta',
-    () {
-      fakeAsync((async) {
-        final engine = FakeEngine();
-        final p = PlaybackController(engine);
-        final channel = _channel(
-          '#EXTM3U\n'
-          '#EXTINF:-1 tvg-id="x",X HD\nhttp://s/hd\n'
-          '#EXTINF:-1 tvg-id="x" catchup="shift",X\nhttp://s/sd\n',
-        );
-        final start = DateTime.utc(2026, 12, 19, 8);
-        p.playReplay(
-          channel,
-          title: 'Notiziario',
-          start: start,
-          end: start.add(const Duration(minutes: 30)),
-          now: DateTime.utc(2026, 12, 19, 9),
-        );
-        async.flushMicrotasks();
-        expect(
-          engine.opened.last,
-          'http://s/sd?utc=1797667200&lutc=1797670800',
-        );
-        expect(p.replayTitle, 'Notiziario');
-        expect(p.variant!.entry.streamUrl, 'http://s/sd');
+  test('catch-up: archive address, no failover, back to live', () {
+    fakeAsync((async) {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final channel = _channel(
+        '#EXTM3U\n'
+        '#EXTINF:-1 tvg-id="x",X HD\nhttp://s/hd\n'
+        '#EXTINF:-1 tvg-id="x" catchup="shift",X\nhttp://s/sd\n',
+      );
+      final start = DateTime.utc(2026, 12, 19, 8);
+      p.playReplay(
+        channel,
+        title: 'Notiziario',
+        start: start,
+        end: start.add(const Duration(minutes: 30)),
+        now: DateTime.utc(2026, 12, 19, 9),
+      );
+      async.flushMicrotasks();
+      expect(engine.opened.last, 'http://s/sd?utc=1797667200&lutc=1797670800');
+      expect(p.replayTitle, 'Notiziario');
+      expect(p.variant!.entry.streamUrl, 'http://s/sd');
 
-        engine.fail();
-        async.flushMicrotasks();
-        expect(p.state, PlaybackState.failed);
-        expect(p.message, contains('Replay non disponibile'));
-        expect(engine.opened, hasLength(1), reason: 'niente failover');
-        async.elapse(const Duration(minutes: 5));
-        expect(engine.opened, hasLength(1), reason: 'niente nuovi tentativi');
+      engine.fail();
+      async.flushMicrotasks();
+      expect(p.state, PlaybackState.failed);
+      expect(p.message, contains('Replay non disponibile'));
+      expect(engine.opened, hasLength(1), reason: 'no failover');
+      async.elapse(const Duration(minutes: 5));
+      expect(engine.opened, hasLength(1), reason: 'no new attempts');
 
-        p.play(channel);
-        async.flushMicrotasks();
-        expect(p.replayTitle, isNull);
-        expect(engine.opened.last, 'http://s/hd');
+      p.play(channel);
+      async.flushMicrotasks();
+      expect(p.replayTitle, isNull);
+      expect(engine.opened.last, 'http://s/hd');
 
-        final noArchive = _channel(_two);
-        var ok = true;
-        p
-            .playReplay(noArchive, title: 'T', start: start, end: start)
-            .then((v) => ok = v);
-        async.flushMicrotasks();
-        expect(ok, isFalse);
-      });
-    },
-  );
+      final noArchive = _channel(_two);
+      var ok = true;
+      p
+          .playReplay(noArchive, title: 'T', start: start, end: start)
+          .then((v) => ok = v);
+      async.flushMicrotasks();
+      expect(ok, isFalse);
+    });
+  });
 }
 
 /// Fake resolver: it answers according to the map (exception or stream).
@@ -208,8 +202,8 @@ const _wltvAndHttp =
     '#EXTINF:-1 tvg-id="r",Rai 1 HD\nhttp://s/rai\n';
 
 void wltvTests() {
-  group('canali WorldLiveTV (plugin://)', () {
-    test('risolti dal sidecar, con gli header del broadcaster', () async {
+  group('WorldLiveTV channels (plugin://)', () {
+    test('resolved by the sidecar, with the broadcaster headers', () async {
       final engine = FakeEngine();
       final resolver = _FakeResolver({
         _wltv: const ResolvedStream(
@@ -228,7 +222,7 @@ void wltvTests() {
       expect(p.state, PlaybackState.opening);
     });
 
-    test('errore del resolver: failover alla variante normale', () async {
+    test('resolver error: failover to the normal variant', () async {
       final engine = FakeEngine();
       final p = PlaybackController(
         engine,
@@ -242,7 +236,7 @@ void wltvTests() {
       expect(p.message, startsWith('Il sito non ha risposto, passo a'));
     });
 
-    test('DRM: si dice e non si riprova', () {
+    test('DRM: it says so and does not retry', () {
       fakeAsync((async) {
         final engine = FakeEngine();
         final p = PlaybackController(
@@ -263,7 +257,7 @@ void wltvTests() {
       });
     });
 
-    test('errore temporaneo senza alternative: riprova più tardi', () {
+    test('temporary error without alternatives: retries later', () {
       fakeAsync((async) {
         final resolver = _FakeResolver({
           _wltv: const WltvException('timeout', 'Il sito non ha risposto'),
@@ -277,7 +271,7 @@ void wltvTests() {
       });
     });
 
-    test('risposta arrivata dopo un cambio di canale: scartata', () async {
+    test('response arrived after a channel change: discarded', () async {
       final engine = FakeEngine();
       final resolver = _FakeResolver({
         _wltv: const ResolvedStream(url: 'https://cdn/tardi.m3u8'),
@@ -293,7 +287,7 @@ void wltvTests() {
       expect(engine.opened, ['http://s/hd']);
     });
 
-    test('senza resolver: lo dice', () async {
+    test('without a resolver: it says so', () async {
       final engine = FakeEngine();
       final p = PlaybackController(engine);
       await p.play(_channel('#EXTM3U\n#EXTINF:-1,R\n$_wltv\n'));

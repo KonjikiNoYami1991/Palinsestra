@@ -22,14 +22,14 @@ List<String> titles(DerivedState s) => [
 ];
 
 void main() {
-  test('gruppo e prefissi in massa, senza maiuscole', () {
+  test('group and prefixes in bulk, ignoring case', () {
     final s = child();
     expect(s.setGroupOf({0, 2}, 'Preferiti'), 2);
     expect(
       [for (final e in s.document.entries) e.group],
       ['Preferiti', 'News', 'Preferiti'],
     );
-    expect(s.setGroupOf({0}, 'Preferiti'), 0, reason: 'già così');
+    expect(s.setGroupOf({0}, 'Preferiti'), 0, reason: 'already like that');
     expect(s.changePrefix({0, 1, 2}, remove: 'it:', add: 'Italia | '), 3);
     expect(titles(s), ['Italia | Uno', 'Italia | Due', 'Italia | Tre']);
     expect(s.changePrefix({0}, add: 'ITALIA | '), 0);
@@ -38,7 +38,7 @@ void main() {
     expect(titles(s).first, 'Italia | Uno');
   });
 
-  test('trova e sostituisci: testo, espressioni, campi', () {
+  test('find and replace: text, expressions, fields', () {
     final s = child();
     expect(
       s.findReplace({0, 1, 2}, field: 'title', find: 'IT: ', replace: ''),
@@ -75,7 +75,7 @@ void main() {
     );
   });
 
-  test('header HTTP come #EXTVLCOPT', () {
+  test('HTTP headers as #EXTVLCOPT', () {
     final s = child();
     expect(s.setHttpHeaders({0, 1}, userAgent: 'Lettore/1'), 2);
     expect(s.document.entries[1].httpHeaders, {'User-Agent': 'Lettore/1'});
@@ -83,7 +83,7 @@ void main() {
     expect(s.document.entries[0].httpHeaders, {'Referer': 'http://r/'});
   });
 
-  test('annulla registra solo i passi che cambiano qualcosa', () {
+  test('undo only records the steps that change something', () {
     final s = child();
     final h = EditHistory()..record(s, 'nulla');
     s.setGroupOf({0}, 'News');
@@ -95,7 +95,7 @@ void main() {
     expect(h.undoCount, 1);
   });
 
-  test('validatore', () {
+  test('validator', () {
     final doc = M3uDocument.parseString(
       '#EXTM3U\n'
       '#EXTINF:-1 tvg-id="Uno.it",Uno\nhttp://a/1?user=x&pass=y\n'
@@ -128,7 +128,7 @@ void main() {
     expect(looksPlayable('http:///x'), isFalse);
   });
 
-  test('correzioni rapide: ordine delle proprietà e doppioni', () {
+  test('quick fixes: order of the properties and duplicates', () {
     const text =
         '#EXTM3U\n'
         '#KODIPROP:inputstream=inputstream.adaptive\n'

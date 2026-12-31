@@ -25,14 +25,14 @@ List<String> _titles(M3uMergeResult r) =>
     [for (final e in r.document.entries) e.title];
 
 void main() {
-  test('per indirizzo: host senza maiuscole, credenziali sì', () {
+  test('by address: host ignoring case, credentials included', () {
     final r = mergeDocuments([_a, _b]);
     expect(_titles(r), ['Rai 1', 'Rai 1 HD', 'Rai 2', 'Rai 2 bis']);
     expect(r.skipped.single.source, 1);
     expect(r.skipped.single.entry.title, 'Rai Uno');
   });
 
-  test('per tvg-id, entrambi, nessuno', () {
+  test('by tvg-id, both, none', () {
     expect(_titles(mergeDocuments([_a, _b], dedup: M3uMergeDedup.tvgId)),
         ['Rai 1', 'Rai 2', 'Rai 2 bis']);
     expect(_titles(mergeDocuments([_a, _b], dedup: M3uMergeDedup.urlOrTvgId)),
@@ -41,7 +41,7 @@ void main() {
         hasLength(5));
   });
 
-  test('canali copiati intatti, intestazione riunita, originali fermi', () {
+  test('channels copied intact, header gathered, originals untouched', () {
     final before = _a.toText();
     final doc = mergeDocuments([_a, _b]).document;
     expect(_a.toText(), before);
@@ -63,7 +63,7 @@ void main() {
     expect(_a.entries.first.title, 'Rai 1');
   });
 
-  test('nessuna playlist: solo #EXTM3U', () {
+  test('no playlist: only #EXTM3U', () {
     expect(mergeDocuments([]).document.toText(), '#EXTM3U\n');
   });
 }

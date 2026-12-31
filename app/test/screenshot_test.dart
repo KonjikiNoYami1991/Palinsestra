@@ -13,7 +13,7 @@ import 'package:palinsestra/src/ui/screenshot.dart';
 import 'helpers.dart';
 
 void main() {
-  test('nome del file senza caratteri vietati', () {
+  test('file name without forbidden characters', () {
     final at = DateTime(2026, 12, 19, 21, 5, 9);
     expect(
       screenshotName('Rai 1 HD / "Prova"?', at),
@@ -22,7 +22,7 @@ void main() {
     expect(screenshotName(':::', at), 'palinsestra-video-20261219-210509');
   });
 
-  testWidgets('fotogramma salvato e percorso scritto', (tester) async {
+  testWidgets('frame saved and path written', (tester) async {
     final dir = Directory.systemTemp.createTempSync('shots');
     addTearDown(() => dir.deleteSync(recursive: true));
     final engine = FakeEngine();

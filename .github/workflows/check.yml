@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Pacchetti da controllare
+      - name: Packages to check
         id: pkgs
         env:
           EVENT: ${{ github.event_name }}
@@ -69,14 +69,14 @@ jobs:
             done
           done
           echo "list=$list" >> "$GITHUB_OUTPUT"
-          echo "Pacchetti: ${list:-nessuno}"
+          echo "Packages: ${list:-none}"
 
       - uses: dart-lang/setup-dart@v1
         if: steps.pkgs.outputs.list != ''
         with:
           sdk: stable
 
-      - name: Cache di pub
+      - name: Pub cache
         if: steps.pkgs.outputs.list != ''
         uses: actions/cache@v6
         with:

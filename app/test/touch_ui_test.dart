@@ -78,47 +78,51 @@ void main() {
   Future<void> settle(WidgetTester tester) =>
       tester.pump(const Duration(milliseconds: 400));
 
-  testWidgets('automatica: segue dito e mouse, e cambia solo a dito alzato', (
+  testWidgets(
+    'automatic: follows finger and mouse, changes only on finger up',
+    (tester) async {
+      await start(tester);
+      expect(touch(tester), isFalse);
+      final menu = find.byKey(const Key('menu-bar'));
+      final low = tester.getSize(menu).height;
+
+      final finger = await tester.startGesture(
+        tester.getCenter(find.byType(PlayerPane)),
+      );
+      await tester.pump();
+      expect(touch(tester), isFalse, reason: 'nothing moves under the finger');
+      await finger.up();
+      await settle(tester);
+      expect(touch(tester), isTrue);
+      expect(tester.getSize(menu).height, greaterThan(low));
+      expect(tester.getSize(menu).height, greaterThanOrEqualTo(48));
+      expect(tester.takeException(), isNull);
+
+      // The fake mouse movement that follows a touch does not count, nor does a
+      // bump; a real movement does.
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(600, 400));
+      await mouse.moveTo(const Offset(700, 400));
+      await tester.pump();
+      expect(touch(tester), isTrue, reason: 'echo of the touch');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 750)),
+      );
+      await mouse.moveTo(const Offset(705, 400));
+      await tester.pump();
+      expect(touch(tester), isTrue, reason: 'tap');
+      await mouse.moveTo(const Offset(760, 400));
+      await tester.pump();
+      expect(touch(tester), isFalse);
+      expect(tester.getSize(menu).height, low);
+      await settle(tester);
+    },
+    variant: _desktop,
+  );
+
+  testWidgets('always and never do not depend on what is being used', (
     tester,
   ) async {
-    await start(tester);
-    expect(touch(tester), isFalse);
-    final menu = find.byKey(const Key('menu-bar'));
-    final low = tester.getSize(menu).height;
-
-    final finger = await tester.startGesture(
-      tester.getCenter(find.byType(PlayerPane)),
-    );
-    await tester.pump();
-    expect(touch(tester), isFalse, reason: 'niente si sposta sotto il dito');
-    await finger.up();
-    await settle(tester);
-    expect(touch(tester), isTrue);
-    expect(tester.getSize(menu).height, greaterThan(low));
-    expect(tester.getSize(menu).height, greaterThanOrEqualTo(48));
-    expect(tester.takeException(), isNull);
-
-    // The fake mouse movement that follows a touch does not count, nor does a
-    // bump; a real movement does.
-    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
-    await mouse.addPointer(location: const Offset(600, 400));
-    await mouse.moveTo(const Offset(700, 400));
-    await tester.pump();
-    expect(touch(tester), isTrue, reason: 'eco del tocco');
-    await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 750)),
-    );
-    await mouse.moveTo(const Offset(705, 400));
-    await tester.pump();
-    expect(touch(tester), isTrue, reason: 'colpetto');
-    await mouse.moveTo(const Offset(760, 400));
-    await tester.pump();
-    expect(touch(tester), isFalse);
-    expect(tester.getSize(menu).height, low);
-    await settle(tester);
-  }, variant: _desktop);
-
-  testWidgets('sempre e mai non dipendono da che cosa si usa', (tester) async {
     await start(tester, mode: TouchUi.never);
     await tester.tap(find.byType(PlayerPane));
     await settle(tester);
@@ -132,10 +136,10 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     final saved = AppSettings.fromJson(settings.shared());
-    expect(saved.touchUi, TouchUi.always, reason: 'anche finestre staccate');
+    expect(saved.touchUi, TouchUi.always, reason: 'detached windows too');
   }, variant: _desktop);
 
-  testWidgets('menù: la modalità si sceglie anche da lì, col dito', (
+  testWidgets('menu: the mode can be chosen from there too, with a finger', (
     tester,
   ) async {
     await start(tester);
@@ -160,7 +164,7 @@ void main() {
     expect(settings.touchUi, TouchUi.always);
   }, variant: _desktop);
 
-  testWidgets('schermo intero: canali, numero e blocco senza tastiera', (
+  testWidgets('full screen: channels, number and lock without a keyboard', (
     tester,
   ) async {
     await start(tester, mode: TouchUi.always);
@@ -187,7 +191,7 @@ void main() {
     await tester.tap(find.byKey(const Key('pad-4')));
     await tester.tap(find.byKey(const Key('pad-7')));
     await tester.pump();
-    expect(go().onPressed, isNull, reason: 'il 47 non è di nessuno');
+    expect(go().onPressed, isNull, reason: '47 belongs to nobody');
     await tester.tap(find.byKey(const Key('pad-erase')));
     await tester.tap(find.byKey(const Key('pad-1')));
     await tester.pump();
@@ -203,7 +207,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   }, variant: _desktop);
 
-  testWidgets('la barra non sparisce sotto il dito, e si chiude', (
+  testWidgets('the bar does not vanish under the finger, and can be closed', (
     tester,
   ) async {
     await start(tester, mode: TouchUi.always);
@@ -217,10 +221,10 @@ void main() {
       tester.getCenter(find.byKey(const Key('player-tracks'))),
     );
     await tester.pump(const Duration(seconds: 20));
-    expect(barOpacity(tester), 1, reason: 'la si sta toccando');
+    expect(barOpacity(tester), 1, reason: 'it is being touched');
     await finger.cancel();
     await tester.pump(const Duration(seconds: 4));
-    expect(barOpacity(tester), 1, reason: 'il tempo riparte');
+    expect(barOpacity(tester), 1, reason: 'the time starts again');
     await tester.pump(const Duration(seconds: 2));
     expect(barOpacity(tester), 0);
 
@@ -233,7 +237,7 @@ void main() {
     expect(barOpacity(tester), 0);
   });
 
-  testWidgets('elenchi: righe alte, si scorrono, pressione lunga = menù', (
+  testWidgets('lists: tall rows, they scroll, long press = menu', (
     tester,
   ) async {
     await start(tester, mode: TouchUi.always, size: const Size(1366, 420));
@@ -257,9 +261,7 @@ void main() {
   }, variant: _desktop);
 
   for (final size in const [Size(800, 1280), Size(1000, 600), Size(560, 900)]) {
-    testWidgets('niente sbordamenti a ${size.width.round()} px', (
-      tester,
-    ) async {
+    testWidgets('no overflows at ${size.width.round()} px', (tester) async {
       await start(tester, mode: TouchUi.always, size: size);
       await playback.play(lib.visibleChannels.first);
       engine.ready();
@@ -276,7 +278,7 @@ void main() {
     }, variant: _desktop);
   }
 
-  testWidgets('PIN col tastierino', (tester) async {
+  testWidgets('PIN with the keypad', (tester) async {
     final parental = ParentalControl();
     await tester.runAsync(() => parental.setPin('1234'));
     parental.lockNow();

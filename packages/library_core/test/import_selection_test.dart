@@ -58,7 +58,7 @@ void main() {
     ('', 'r1'),
   ]);
 
-  test('solo alcuni gruppi, poi inverti e tutto', () {
+  test('only some groups, then invert and everything', () {
     final s = ImportSelection(p)..only(groups: {'italia${sep}sport'});
     expect(included(s), {'s1', 's2'});
     s.apply(PickAction.invert, groups: {''});
@@ -69,7 +69,7 @@ void main() {
     expect(s.excludedVariants, isEmpty);
   });
 
-  test('un canale di un gruppo chiuso si riaccende da solo', () {
+  test('a channel of a closed group turns back on by itself', () {
     final s = ImportSelection(p)..apply(PickAction.exclude, groups: {'italia'});
     expect(s.excludedGroups, {'italia'});
     final s1 = p.allItems.firstWhere((i) => i.title == 's1');
@@ -78,7 +78,7 @@ void main() {
     expect(s.excludedGroups, {'italia${sep}news'});
   });
 
-  test('le esclusioni di voci sparite dalla playlist restano', () {
+  test('exclusions of entries gone from the playlist stay', () {
     const gone = VariantKey('a', 'sparito', 0);
     final s = ImportSelection(
       p,
@@ -88,7 +88,7 @@ void main() {
     expect(s.excludedVariants, contains(gone));
   });
 
-  test('azioni a caso: come un modello voce per voce', () {
+  test('random actions: like an entry-by-entry model', () {
     final random = Random(7);
     for (var round = 0; round < 200; round++) {
       final p = preview([
@@ -146,7 +146,7 @@ void main() {
     }
   });
 
-  test('listone: 5000 gruppi e 100 mila canali restano svelti', () {
+  test('huge list: 5000 groups and 100 thousand channels stay quick', () {
     final clock = Stopwatch()..start();
     final big = preview([
       for (var i = 0; i < 100000; i++) ('P${i % 100} | G${i % 5000}', 'c$i'),

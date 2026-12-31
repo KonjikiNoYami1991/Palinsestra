@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/about.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('ogni testo citato esiste e ogni file in assets/licenses è usato', () {
+  test('every text cited exists and every file in assets/licenses is used', () {
     final used = {for (final c in nativeComponents) ...c.files};
     for (final f in used) {
       expect(File(licenseAsset(f)).existsSync(), isTrue, reason: f);
@@ -23,10 +23,10 @@ void main() {
         .where((n) => n.endsWith('.txt'))
         .map((n) => n.substring(0, n.length - 4))
         .toSet();
-    expect(present.difference(used), isEmpty, reason: 'testi non usati');
+    expect(present.difference(used), isEmpty, reason: 'unused texts');
   });
 
-  test('file di avvisi: ogni sistema ha i suoi componenti', () {
+  test('notice files: each system has its own components', () {
     String notices(String platform, {String? dart}) => buildNotices(
       platform: platform,
       readText: (f) => File(licenseAsset(f)).readAsStringSync(),
@@ -55,7 +55,7 @@ void main() {
     }
   });
 
-  test('la versione mostrata è quella di pubspec.yaml', () {
+  test('the version shown is the one in pubspec.yaml', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     final version = RegExp(
       r'^version: ([^+\s]+)',
@@ -64,7 +64,7 @@ void main() {
     expect(appVersion, version);
   });
 
-  test('i componenti nativi finiscono nel registro delle licenze', () async {
+  test('native components end up in the licence registry', () async {
     registerNativeLicenses();
     registerNativeLicenses(); // the second call does not duplicate
     final entries = await LicenseRegistry.licenses.toList();
@@ -80,7 +80,7 @@ void main() {
     expect(textOf('Palinsestra').single, contains('GNU GENERAL PUBLIC'));
   });
 
-  testWidgets('Informazioni mostra licenza e sorgenti', (tester) async {
+  testWidgets('About shows licence and sources', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Builder(

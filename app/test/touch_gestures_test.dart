@@ -29,7 +29,7 @@ ChannelNode _channel() => LibraryBuilder()
     .first;
 
 void main() {
-  testWidgets('gesti col dito: volume, luminosità, tempo, canali, pizzico', (
+  testWidgets('finger gestures: volume, brightness, time, channels, pinch', (
     tester,
   ) async {
     final player = PlaybackController(FakeEngine());

@@ -1,7 +1,7 @@
 name: epg_core
 description: >-
-  Lettore XMLTV in streaming (.xml e .xml.gz, memoria costante) e archivio
-  SQLite indicizzato della guida dei programmi.
+  Streaming XMLTV reader (.xml and .xml.gz, constant memory) and indexed
+  SQLite database of the programme guide.
 version: 0.1.0
 publish_to: none
 

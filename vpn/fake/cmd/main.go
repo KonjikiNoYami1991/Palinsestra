@@ -3,7 +3,7 @@
 
 // Fake VPN to try the app without subscriptions:
 //
-// 	go run ./fake/cmd <folder> <file.conf>
+//	go run ./fake/cmd <folder> <file.conf>
 //
 // it writes the configuration to import into file.conf and publishes the folder, only inside the
 // tunnel, on http://canale.prova.test/ and https://… (with a test certificate). Enter or end of

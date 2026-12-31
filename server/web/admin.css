@@ -22,7 +22,7 @@ nav h3 { font-size: .875rem; color: var(--soft); margin: 1rem .8rem .25rem; font
 section, #login { background: var(--card); border-radius: 1rem; padding: 1.5rem; }
 p { color: var(--soft); max-width: 70ch; } .bad { color: var(--bad) !important; } a { color: var(--accent); }
 label { display: block; margin: 1rem 0 .3rem; font-weight: 600; }
-input, select { width: 100%; min-height: 2.9rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: .6rem; }
+input, select, textarea { width: 100%; min-height: 2.9rem; padding: .5rem .75rem; font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--edge); border-radius: .6rem; }
 form > :is(input, select), label + input[type=file] { max-width: 36rem; }
 input[type=checkbox] { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; flex: none; accent-color: var(--accent); }
 .check { display: flex; align-items: center; gap: .75rem; min-height: 3rem; margin: 0; overflow-wrap: anywhere; font-weight: 400; }
@@ -57,3 +57,4 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
 .chips { margin: .25rem 0 0; } .chips li { padding: .3rem 0; border: 0; } .chips button { margin: 0; }
 details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
 p.row { flex-wrap: wrap; margin: .75rem 0 0; }
+textarea { display: block; resize: vertical; }

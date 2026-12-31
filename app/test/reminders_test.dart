@@ -22,7 +22,7 @@ void main() {
     stop: start.add(const Duration(hours: 2)),
   );
 
-  test('serie: tutte le puntate, saltate restano saltate, anticipo', () {
+  test('series: all episodes, skipped ones stay skipped, early notice', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
       final r = Reminders(now: clock.now);
@@ -41,7 +41,7 @@ void main() {
         p(21, ' IL QUIZ '),
       ];
       r.fillSeries(s, guide);
-      expect(r.upcoming, isEmpty, reason: 'serie non ancora aggiunta');
+      expect(r.upcoming, isEmpty, reason: 'series not added yet');
       r.addSeries(s);
       expect(r.hasSeries('id:uno.it', 'il quiz'), isTrue);
       r.fillSeries(s, guide);
@@ -66,7 +66,7 @@ void main() {
     });
   });
 
-  test('serie salvate su file e formato vecchio letto', () async {
+  test('series saved to file and old format read', () async {
     final dir = await Directory.systemTemp.createTemp('rem');
     addTearDown(() => dir.delete(recursive: true));
     final f = File('${dir.path}/reminders.json');
@@ -88,7 +88,7 @@ void main() {
     again.dispose();
   });
 
-  test('sovrapposizioni tra canali diversi', () {
+  test('overlaps between different channels', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
       final r = Reminders(now: clock.now);
@@ -116,7 +116,7 @@ void main() {
     });
   });
 
-  test('avviso due minuti prima, poi via; i passati non entrano', () {
+  test('notice two minutes before, then gone; past ones do not enter', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
       final r = Reminders(now: clock.now);
@@ -138,7 +138,7 @@ void main() {
     });
   });
 
-  test('inizio del programma e orario spostato dalla guida', () {
+  test('start of the programme and time moved by the guide', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
       final r = Reminders(now: clock.now);
@@ -164,7 +164,7 @@ void main() {
     });
   });
 
-  test('salvati su file e riletti; i vecchi si tolgono', () async {
+  test('saved to file and read back; old ones are removed', () async {
     final dir = Directory.systemTemp.createTempSync('reminders');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/reminders.json');
@@ -187,7 +187,7 @@ void main() {
     old.dispose();
   });
 
-  testWidgets('avviso sullo schermo: Guarda porta al canale', (tester) async {
+  testWidgets('notice on screen: Watch leads to the channel', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);

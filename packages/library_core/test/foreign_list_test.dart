@@ -31,7 +31,7 @@ void main() {
     });
   }
 
-  test('ciò che si esporta in JSON si reimporta uguale', () {
+  test('what is exported to JSON is imported back the same', () {
     const text =
         '#EXTM3U url-tvg="http://x.it/g.xml"\n'
         '#EXTINF:-1 tvg-id="uno.it" tvg-logo="http://x.it/1.png" '
@@ -49,7 +49,7 @@ void main() {
     );
   });
 
-  test('troppi livelli: errore, non un blocco', () {
+  test('too many levels: an error, not a hang', () {
     for (final text in [
       '${'[' * 5000}${']' * 5000}',
       '${'<a>' * 5000}${'</a>' * 5000}',

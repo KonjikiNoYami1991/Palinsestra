@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: stream_core
-description: Inoltro degli stream e registrazioni, senza interfaccia (app e server).
+description: Stream relay and recordings, without an interface (app and server).
 version: 0.1.0
 publish_to: none
 

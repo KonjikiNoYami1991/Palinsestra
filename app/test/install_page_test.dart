@@ -80,7 +80,7 @@ void main() {
     await tester.runAsync(installer.close);
   }
 
-  testWidgets('abbina una TV Android, installa e spegne il debug', (
+  testWidgets('pairs an Android TV, installs and turns debugging off', (
     tester,
   ) async {
     file('a.apk');
@@ -96,7 +96,7 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('se il debug resta acceso lo dice', (tester) async {
+  testWidgets('if debugging stays on it says so', (tester) async {
     file('a.apk');
     await choose(tester, 'fireTv');
     await until(tester, find.byKey(const Key('install-off')));
@@ -108,7 +108,7 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('su LG ricorda di lasciare accesa la modalità sviluppatore', (
+  testWidgets('on LG it reminds you to leave developer mode on', (
     tester,
   ) async {
     file('a.ipk');
@@ -121,7 +121,7 @@ void main() {
     await leave(tester);
   });
 
-  testWidgets('senza il file lo chiede', (tester) async {
+  testWidgets('without the file it asks for it', (tester) async {
     await choose(tester, 'lg');
     await until(tester, find.byKey(const Key('install-file')));
     expect(find.textContaining('.ipk'), findsOneWidget);

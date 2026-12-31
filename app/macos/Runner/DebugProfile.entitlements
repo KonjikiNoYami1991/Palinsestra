@@ -2,8 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Senza sandbox: playlist da qualsiasi cartella, istantanee, registrazioni
-	     e il componente WorldLiveTV (un programma Python a parte). -->
+	<!-- No sandbox: playlists from any folder, snapshots, recordings
+	     and the WorldLiveTV component (a separate Python program). -->
 	<key>com.apple.security.app-sandbox</key>
 	<false/>
 	<key>com.apple.security.cs.allow-jit</key>

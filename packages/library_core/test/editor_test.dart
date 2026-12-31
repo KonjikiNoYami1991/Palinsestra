@@ -22,7 +22,7 @@ List<String> titles(DerivedState s) => [
 ];
 
 void main() {
-  test('righe: campi, provenienza, ricerca senza maiuscole', () {
+  test('rows: fields, origin, case-insensitive search', () {
     final rows = editorRows(child());
     expect(rows.map((r) => r.title), ['Uno', 'Due', 'Tre']);
     expect(rows.first.fields['attr:tvg-id'], 'uno');
@@ -31,7 +31,7 @@ void main() {
     expect(rows.where((r) => r.matches('a/2')).single.title, 'Due');
   });
 
-  test('modifica, aggiunta, duplicato, eliminazione, spostamento', () {
+  test('edit, add, duplicate, delete, move', () {
     final s = child()
       ..editEntry(0, {'title': 'Uno HD', 'attr:tvg-logo': 'http://l/1.png'});
     expect(s.document.entries.first.tvgLogo, 'http://l/1.png');
@@ -56,7 +56,7 @@ void main() {
     expect(M3uDocument.parse(s.document.toBytes()).entries, hasLength(3));
   });
 
-  test('una modifica uguale alla madre chiude il conflitto', () {
+  test('an edit equal to the parent closes the conflict', () {
     final s = child()..editEntry(0, {'group': 'Mio'});
     syncDerived(s, {
       'a': M3uDocument.parseString(a1.replaceFirst('"News",Uno', '"X",Uno')),
@@ -68,7 +68,7 @@ void main() {
     expect(editorRows(s).first.conflicts, isEmpty);
   });
 
-  test('annulla e ripeti senza limiti', () {
+  test('unlimited undo and redo', () {
     var s = child();
     final h = EditHistory();
     for (var i = 0; i < 50; i++) {

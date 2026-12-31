@@ -36,7 +36,7 @@ const _licence =
 void main() {
   setUp(() => ProtectionMemory.current = ProtectionMemory());
 
-  test('emittente dal link, nelle forme delle playlist', () {
+  test('broadcaster from the link, in the forms used by playlists', () {
     for (final (url, name) in [
       ('$_p?play/rai/Rai 1', 'rai'),
       ('${_p}play/la7/La7|User-Agent=x', 'la7'),
@@ -47,7 +47,7 @@ void main() {
     }
   });
 
-  test('ignoto finché non si apre; l\'ultimo esito vince e resta su disco', () {
+  test('unknown until opened; the last outcome wins and stays on disk', () {
     final dir = Directory.systemTemp.createTempSync('drm');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/protection.json');
@@ -71,7 +71,7 @@ void main() {
     expect(ProtectionMemory(file).knowsBroadcasters, isFalse);
   });
 
-  test('con una versione libera dello stesso canale non è protetto', () {
+  test('with a free version of the same channel it is not protected', () {
     const plugin = '${_p}play/la7/La7';
     expect(
       _node([_entry('https://a.example/1.mpd', props: _licence)]).protection,
@@ -86,7 +86,7 @@ void main() {
     expect(both.primary.protection, Protection.protected);
   });
 
-  test('segno del server Palinsestra nella sua playlist', () {
+  test('mark of the Palinsestra server in its playlist', () {
     const url = 'https://casa.example/stream/1';
     expect(
       _node([_entry(url, extra: ' ${Protection.attribute}="maybe"')])

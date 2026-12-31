@@ -112,7 +112,7 @@ void main() {
     });
   });
 
-  test('dal link al lettore ufficiale, con pausa e volume', () async {
+  test('from the link to the official player, with pause and volume', () async {
     await playback.play(_node(_tube));
     expect(asked, 1);
     expect(clear.opened, isEmpty);
@@ -141,13 +141,13 @@ void main() {
     expect(clear.opened, ['http://s/1.ts']);
   });
 
-  test('anche da WorldLiveTV, che lo scopre aprendolo', () async {
+  test('from WorldLiveTV too, which finds out by opening it', () async {
     await playback.play(_node('plugin://plugin.video.wltvhelper/?play/yt/x'));
     expect(playback.official!.id, 'M7lc1UVf-VE');
     expect(playback.resolvedUrl, 'https://www.youtube.com/watch?v=M7lc1UVf-VE');
   });
 
-  test('chi dice di no non lo apre', () async {
+  test('whoever says no does not open it', () async {
     playback.askOfficial = (_) async => false;
     await playback.play(_node(_tube));
     expect(playback.state, PlaybackState.failed);
@@ -158,7 +158,7 @@ void main() {
     expect(playback.message, contains('lettore principale'));
   });
 
-  test('una VPN che non lascia uscire niente resta rispettata', () async {
+  test('a VPN that lets nothing out is still respected', () async {
     NetworkOptions.routes = NetworkRoutes.all(const NetworkTunnel(block: true));
     addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
     await playback.play(_node(_tube));
@@ -167,7 +167,7 @@ void main() {
     expect(host.opened, isEmpty);
   });
 
-  test('sulla TV e per le pagine: app o sito ufficiale', () async {
+  test('on the TV and for the pages: official app or site', () async {
     official.preferOutside = () => true;
     await playback.play(_node('https://www.twitch.tv/bobross'));
     expect(host.opened, [Uri.parse('https://www.twitch.tv/bobross')]);
@@ -187,12 +187,12 @@ void main() {
     expect(official.onTop.value, isTrue);
   });
 
-  test('niente riquadri', () {
+  test('no tiles', () {
     expect(PipSession.unfit(_node(_tube)), contains('YouTube'));
     expect(PipSession.unfit(_node('http://s/1.ts')), isNull);
   });
 
-  test('il consenso resta salvato', () {
+  test('the consent stays saved', () {
     final settings = AppSettings.fromJson({
       'officialPlayers': ['twitch'],
     });
@@ -200,7 +200,7 @@ void main() {
     expect(settings.acceptsOfficial(OfficialService.youtube), isFalse);
   });
 
-  testWidgets('comandi sopra e non davanti, e solo quelli che servono', (
+  testWidgets('controls above and not in front, and only the ones needed', (
     tester,
   ) async {
     tester.view
@@ -240,7 +240,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('la prima volta si dice di chi è il lettore', (tester) async {
+  testWidgets('the first time it says whose player it is', (tester) async {
     bool? answer;
     await tester.pumpWidget(
       MaterialApp(

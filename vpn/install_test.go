@@ -370,7 +370,7 @@ func (c *talk) until(names ...string) (map[string]any, []string) {
 	for c.events.Scan() {
 		var e map[string]any
 		if json.Unmarshal(c.events.Bytes(), &e) != nil {
-			c.t.Fatalf("riga non valida: %s", c.events.Text())
+			c.t.Fatalf("invalid line: %s", c.events.Text())
 		}
 		if s, ok := e["step"].(string); ok && (len(steps) == 0 || steps[len(steps)-1] != s) {
 			steps = append(steps, s)
@@ -381,10 +381,10 @@ func (c *talk) until(names ...string) (map[string]any, []string) {
 			}
 		}
 		if e["event"] == "error" {
-			c.t.Fatalf("errore inatteso: %v", e)
+			c.t.Fatalf("unexpected error: %v", e)
 		}
 	}
-	c.t.Fatalf("finito senza %v", names)
+	c.t.Fatalf("finished without %v", names)
 	return nil, nil
 }
 
@@ -400,14 +400,14 @@ func TestInstallWithDebug(t *testing.T) {
 	c.say(order{Do: "install", Kind: "android", Address: tv.listener.Addr().String(), Files: []string{small, other, large}, Off: true})
 	e, steps := c.until("done")
 	if got := strings.Join(steps, " "); got != "connect authorize send install off" {
-		t.Errorf("passi: %s", got)
+		t.Errorf("steps: %s", got)
 	}
 	if e["name"] != "Finta TV" || e["off"] != true || e["opened"] != true || e["updated"] != false {
-		t.Errorf("fine: %v", e)
+		t.Errorf("end: %v", e)
 	}
 	want, _ := os.ReadFile(large)
 	if !bytes.Equal(tv.installed, want) {
-		t.Errorf("arrivati %d byte invece di %d", len(tv.installed), len(want))
+		t.Errorf("%d bytes arrived instead of %d", len(tv.installed), len(want))
 	}
 }
 
@@ -421,17 +421,17 @@ func TestInstallChoosesOldAndroid(t *testing.T) {
 	o := order{Do: "install", Kind: "android", Address: tv.listener.Addr().String(), Files: []string{large}}
 	c.say(o)
 	if e, _ := c.until("error"); e["code"] != "file" {
-		t.Errorf("errore: %v", e)
+		t.Errorf("error: %v", e)
 	}
 	o.Files = []string{large, small}
 	c.say(o)
 	// The second time the TV already knows the key: no question.
 	e, steps := c.until("done")
 	if strings.Contains(strings.Join(steps, " "), "authorize") || e["off"] != false {
-		t.Errorf("fine: %v %v", e, steps)
+		t.Errorf("end: %v %v", e, steps)
 	}
 	if want, _ := os.ReadFile(small); !bytes.Equal(tv.installed, want) {
-		t.Error("file sbagliato")
+		t.Error("wrong file")
 	}
 }
 
@@ -453,14 +453,14 @@ func TestInstallProblems(t *testing.T) {
 			c := newTalk(t)
 			c.say(order{Do: "install", Kind: "android", Address: tv.listener.Addr().String(), Files: []string{apk}})
 			if e, _ := c.until("error", "done"); e["code"] != x.code {
-				t.Errorf("errore: %v", e)
+				t.Errorf("error: %v", e)
 			}
 		})
 	}
 	c := newTalk(t)
 	c.say(order{Do: "install", Kind: "android", Address: "8.8.8.8:5555", Files: []string{apk}})
 	if e, _ := c.until("error"); e["code"] != "address" {
-		t.Errorf("fuori casa: %v", e)
+		t.Errorf("outside the home: %v", e)
 	}
 }
 
@@ -471,14 +471,14 @@ func TestInstallWireless(t *testing.T) {
 	c := newTalk(t)
 	c.say(order{Do: "pair", Address: tv.pairing.Addr().String(), Code: "000000"})
 	if e, _ := c.until("error", "paired"); e["code"] != "code" {
-		t.Fatalf("codice sbagliato: %v", e)
+		t.Fatalf("wrong code: %v", e)
 	}
 	c.say(order{Do: "pair", Address: tv.pairing.Addr().String(), Code: "123 456"})
 	c.until("paired")
 	c.say(order{Do: "install", Kind: "android", Address: tv.listener.Addr().String(),
 		Files: []string{makeAPK(t, "a.apk", androidID, 4, 29, 300_000)}, Off: true})
 	if e, _ := c.until("done"); e["off"] != true {
-		t.Errorf("fine: %v", e)
+		t.Errorf("end: %v", e)
 	}
 }
 
@@ -495,7 +495,7 @@ func TestInspect(t *testing.T) {
 	}
 	for range 2 {
 		if e, _ = c.until("package"); e["message"] == nil {
-			t.Errorf("accettato: %v", e)
+			t.Errorf("accepted: %v", e)
 		}
 	}
 	// The real files, if any: PALINSESTRA_TEST_PACKAGES=/path/*.apk
@@ -565,14 +565,14 @@ func TestScanWireless(t *testing.T) {
 		}
 	}
 	if got["port"] != 37001.0 || got["pair"] != 37002.0 {
-		t.Errorf("trovato: %v", got)
+		t.Errorf("found: %v", got)
 	}
 }
 
 func TestNewer(t *testing.T) {
 	a, b := &appPackage{Version: "0.8.10"}, &appPackage{Version: "0.8.2"}
 	if !a.newer(b) || b.newer(a) {
-		t.Error("0.8.10 viene dopo 0.8.2")
+		t.Error("0.8.10 comes after 0.8.2")
 	}
 }
 
@@ -676,16 +676,16 @@ func TestInstallLG(t *testing.T) {
 	o := order{Do: "install", Kind: "lg", Address: address, Code: "a1b2c3", Files: []string{ipk}}
 	c.say(o)
 	if e, _ := c.until("error", "done"); e["code"] != "code" {
-		t.Fatalf("codice sbagliato: %v", e)
+		t.Fatalf("wrong code: %v", e)
 	}
 	o.Code = "A1b2C3"
 	c.say(o)
 	e, _ := c.until("done")
 	if e["version"] != "0.8.2" || e["opened"] != true || e["updated"] != false {
-		t.Errorf("fine: %v", e)
+		t.Errorf("end: %v", e)
 	}
 	if want, _ := os.ReadFile(ipk); !bytes.Equal(received(), want) {
-		t.Error("file diverso")
+		t.Error("different file")
 	}
 }
 
@@ -694,7 +694,7 @@ func TestInstallLGRefused(t *testing.T) {
 	c := newTalk(t)
 	c.say(order{Do: "install", Kind: "lg", Address: address, Code: "A1b2C3", Files: []string{makeIPK(t, lgID, "0.8.2")}})
 	if e, _ := c.until("error", "done"); e["code"] != "refused" || !strings.Contains(e["message"].(string), "FAILED_IPKG") {
-		t.Errorf("errore: %v", e)
+		t.Errorf("error: %v", e)
 	}
 }
 
@@ -704,7 +704,7 @@ func TestInstallLGRefused(t *testing.T) {
 func TestRealADB(t *testing.T) {
 	adb := os.Getenv("PALINSESTRA_TEST_ADB")
 	if adb == "" {
-		t.Skip("senza PALINSESTRA_TEST_ADB")
+		t.Skip("without PALINSESTRA_TEST_ADB")
 	}
 	call := func(args ...string) string {
 		ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
@@ -724,25 +724,25 @@ func TestRealADB(t *testing.T) {
 		address := tv.listener.Addr().String()
 		if wireless {
 			if out := call("pair", tv.pairing.Addr().String(), "654321"); strings.Contains(out, "Successfully") {
-				t.Errorf("abbinata col codice sbagliato: %s", out)
+				t.Errorf("paired with the wrong code: %s", out)
 			}
 			if out := call("pair", tv.pairing.Addr().String(), tv.code); !strings.Contains(out, "Successfully paired") {
-				t.Fatalf("abbinamento: %s", out)
+				t.Fatalf("pairing: %s", out)
 			}
 		}
 		out := call("connect", address)
 		// With wired debugging the first response arrives before the TV says yes.
 		if !strings.Contains(out, "connected to") && (wireless || !strings.Contains(out, "failed to authenticate")) {
-			t.Fatalf("collegamento (senza fili: %v): %s", wireless, out)
+			t.Fatalf("connection (wireless: %v): %s", wireless, out)
 		}
 		time.Sleep(time.Second)
 		if out := call("-s", address, "install", "-r", apk); !strings.Contains(out, "Success") {
-			t.Errorf("installazione: %s\n%v", out, tv.commands)
+			t.Errorf("installation: %s\n%v", out, tv.commands)
 		}
 		if want, _ := os.ReadFile(apk); !bytes.Equal(tv.installed, want) {
-			t.Error("file diverso")
+			t.Error("different file")
 		}
-		t.Logf("comandi di adb: %q", tv.commands)
+		t.Logf("adb commands: %q", tv.commands)
 		call("disconnect", address)
 	}
 }

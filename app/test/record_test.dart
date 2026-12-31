@@ -74,7 +74,7 @@ void main() {
   // The real network (127.0.0.1 only): Flutter tests normally block it.
   setUp(() => HttpOverrides.global = null);
 
-  testWidgets('registra dalla guida: token, programma, annulla', (
+  testWidgets('records from the guide: token, schedule, cancel', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 900);
@@ -181,7 +181,7 @@ void main() {
     });
   });
 
-  testWidgets('guida TV aggiunta a mano, poi eliminata', (tester) async {
+  testWidgets('TV guide added by hand, then deleted', (tester) async {
     final t = (await tester.runAsync(testBackend))!;
     final file = File('${t.dir.path}/guida.xml')
       ..writeAsStringSync(xmltv([('uno.it', DateTime.now(), 'Prova')]));

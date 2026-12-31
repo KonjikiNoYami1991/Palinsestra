@@ -78,8 +78,8 @@ void main() {
     for (final e in l.playlist.document.entries) e.title,
   ];
 
-  group('originali intatti', () {
-    test('playlist da link: copia in cache e documento byte per byte', () async {
+  group('originals intact', () {
+    test('playlist from link: cached copy and byte-for-byte document', () async {
       body =
           '\uFEFF#EXTM3U x-tvg-url="http://e/g.xml"  ignota="1"\r\n'
           '#EXTINF:-1 tvg-id="uno" group-title="Italia | Sport" strano,Uno\r\n'
@@ -113,7 +113,7 @@ void main() {
   });
 
   group('URL', () {
-    test('download, poi 304 condizionale, poi contenuto nuovo', () async {
+    test('download, then conditional 304, then new content', () async {
       final s = urlSource();
       final first = await loader.load(s);
       expect(first.origin, LoadOrigin.downloaded);
@@ -135,7 +135,7 @@ void main() {
       expect(store.sourceStatus('u')!.etag, '"v2"');
     });
 
-    test('force e URL cambiato non sono condizionali', () async {
+    test('force and a changed URL are not conditional', () async {
       await loader.load(urlSource());
       await loader.load(urlSource(), force: true);
       expect(seen.last.value('if-none-match'), isNull);
@@ -143,43 +143,36 @@ void main() {
       expect(seen.last.value('if-none-match'), isNull);
     });
 
-    test(
-      'errore HTTP: ultima copia valida e errore senza credenziali',
-      () async {
-        await loader.load(urlSource());
-        status = 500;
-        final l = await loader.load(urlSource(), force: true);
-        expect(l.origin, LoadOrigin.cache);
-        expect(titles(l), ['Uno', 'Due']);
-        final st = store.sourceStatus('u')!;
-        expect(st.error, contains('HTTP 500'));
-        expect(st.error, isNot(contains('segreto')));
-        expect(st.errorAt, now);
-        expect(st.entries, 2);
+    test('HTTP error: last valid copy and error without credentials', () async {
+      await loader.load(urlSource());
+      status = 500;
+      final l = await loader.load(urlSource(), force: true);
+      expect(l.origin, LoadOrigin.cache);
+      expect(titles(l), ['Uno', 'Due']);
+      final st = store.sourceStatus('u')!;
+      expect(st.error, contains('HTTP 500'));
+      expect(st.error, isNot(contains('segreto')));
+      expect(st.errorAt, now);
+      expect(st.entries, 2);
 
-        status = 200; // it works again: the error disappears
-        await loader.load(urlSource(), force: true);
-        expect(store.sourceStatus('u')!.error, isNull);
-      },
-    );
+      status = 200; // it works again: the error disappears
+      await loader.load(urlSource(), force: true);
+      expect(store.sourceStatus('u')!.error, isNull);
+    });
 
-    test(
-      'pagina HTML o playlist vuota non sostituiscono la copia buona',
-      () async {
-        await loader.load(urlSource());
-        body =
-            '\n  <!DOCTYPE html><html><body>Abbonamento scaduto</body></html>';
-        var l = await loader.load(urlSource(), force: true);
-        expect(l.origin, LoadOrigin.cache);
-        expect(l.error, contains('HTML'));
-        body = '#EXTM3U\n';
-        l = await loader.load(urlSource(), force: true);
-        expect(l.error, contains('nessun canale'));
-        expect(titles(l), ['Uno', 'Due']);
-      },
-    );
+    test('HTML page or empty playlist do not replace the good copy', () async {
+      await loader.load(urlSource());
+      body = '\n  <!DOCTYPE html><html><body>Abbonamento scaduto</body></html>';
+      var l = await loader.load(urlSource(), force: true);
+      expect(l.origin, LoadOrigin.cache);
+      expect(l.error, contains('HTML'));
+      body = '#EXTM3U\n';
+      l = await loader.load(urlSource(), force: true);
+      expect(l.error, contains('nessun canale'));
+      expect(titles(l), ['Uno', 'Due']);
+    });
 
-    test('una lista JSON diventa M3U, anche dalla copia', () async {
+    test('a JSON list becomes M3U, from the copy too', () async {
       body = '[{"name":"Uno","url":"http://x/1"}]';
       var l = await loader.load(urlSource());
       expect(titles(l), ['Uno']);
@@ -193,7 +186,7 @@ void main() {
       expect(titles(l), ['Uno']);
     });
 
-    test('senza cache l\'errore arriva al chiamante', () async {
+    test('without a cache the error reaches the caller', () async {
       status = 404;
       await expectLater(
         loader.load(urlSource()),
@@ -206,7 +199,7 @@ void main() {
       expect(store.sourceStatus('u')!.error, contains('404'));
     });
 
-    test('server irraggiungibile', () async {
+    test('unreachable server', () async {
       final s = PlaylistSource(
         id: 'z',
         name: 'Z',
@@ -217,7 +210,7 @@ void main() {
       expect(store.sourceStatus('z')!.error, startsWith('Rete'));
     });
 
-    test('limite di dimensione', () async {
+    test('size limit', () async {
       final small = PlaylistLoader(
         store: store,
         cacheDir: '${tmp.path}/cache',
@@ -230,7 +223,7 @@ void main() {
       );
     });
 
-    test('intestazioni aggiunte dal decoratore (credenziali)', () async {
+    test('headers added by the decorator (credentials)', () async {
       final l = PlaylistLoader(
         store: store,
         cacheDir: '${tmp.path}/cache',
@@ -241,7 +234,7 @@ void main() {
       expect(seen.last.value('authorization'), 'Bearer x');
     });
 
-    test('hasChanged rispetta l\'intervallo di aggiornamento', () async {
+    test('hasChanged respects the update interval', () async {
       final s = urlSource();
       expect(loader.hasChanged(s), isTrue);
       await loader.load(s);
@@ -256,48 +249,45 @@ void main() {
     });
   });
 
-  group('aggiornamento adattivo', () {
+  group('adaptive update', () {
     const h = Duration(hours: 1);
     Duration? learned() => store.sourceStatus('u')!.nextInterval;
 
-    test(
-      'senza cambiamenti si allunga, con un cambiamento si accorcia',
-      () async {
-        final s = urlSource(); // every 6 h: limits 1 h 30 min – 24 h
+    test('without changes it grows longer, with a change shorter', () async {
+      final s = urlSource(); // every 6 h: limits 1 h 30 min – 24 h
+      await loader.load(s);
+      expect(learned(), isNull);
+      expect(loader.currentInterval(s), h * 6);
+      await loader.load(s); // 304
+      expect(learned(), h * 9);
+      expect(store.sourceStatus('u')!.unchanged, 1);
+      for (var i = 0; i < 6; i++) {
         await loader.load(s);
-        expect(learned(), isNull);
-        expect(loader.currentInterval(s), h * 6);
-        await loader.load(s); // 304
-        expect(learned(), h * 9);
-        expect(store.sourceStatus('u')!.unchanged, 1);
-        for (var i = 0; i < 6; i++) {
-          await loader.load(s);
-        }
-        expect(learned(), h * 24, reason: 'mai oltre base × 4');
-        expect(loader.nextCheckAt(s), now.add(h * 24));
-        now = now.add(h * 9);
-        expect(loader.hasChanged(s), isFalse, reason: 'ora vale 24 h, non 6');
+      }
+      expect(learned(), h * 24, reason: 'never beyond base × 4');
+      expect(loader.nextCheckAt(s), now.add(h * 24));
+      now = now.add(h * 9);
+      expect(loader.hasChanged(s), isFalse, reason: 'now it is 24 h, not 6');
 
-        body = better;
-        etag = '"v2"';
+      body = better;
+      etag = '"v2"';
+      await loader.load(s);
+      expect(learned(), h * 12);
+      expect(store.sourceStatus('u')!.unchanged, 0);
+      for (var i = 0; i < 6; i++) {
+        body = '$better#$i\n';
+        etag = '"c$i"';
         await loader.load(s);
-        expect(learned(), h * 12);
-        expect(store.sourceStatus('u')!.unchanged, 0);
-        for (var i = 0; i < 6; i++) {
-          body = '$better#$i\n';
-          etag = '"c$i"';
-          await loader.load(s);
-        }
-        expect(
-          learned(),
-          const Duration(minutes: 90),
-          reason: 'mai sotto base / 4',
-        );
-        now = DateTime.utc(2026, 12, 17, 20);
-      },
-    );
+      }
+      expect(
+        learned(),
+        const Duration(minutes: 90),
+        reason: 'never below base / 4',
+      );
+      now = DateTime.utc(2026, 12, 17, 20);
+    });
 
-    test('stessi byte riscaricati non contano come cambiamento', () async {
+    test('same bytes downloaded again do not count as a change', () async {
       etag = ''; // server without validators
       final s = urlSource();
       await loader.load(s);
@@ -311,26 +301,29 @@ void main() {
       now = DateTime.utc(2026, 12, 17, 20);
     });
 
-    test('rispetta max-age del server e la scelta di non adattare', () async {
-      cacheControl = 'public, max-age=72000'; // 20 h
-      final s = urlSource();
-      await loader.load(s);
-      await loader.load(s);
-      expect(learned(), h * 20);
-      expect(store.sourceStatus('u')!.serverFresh, h * 20);
+    test(
+      'respects max-age of the server and the choice not to adapt',
+      () async {
+        cacheControl = 'public, max-age=72000'; // 20 h
+        final s = urlSource();
+        await loader.load(s);
+        await loader.load(s);
+        expect(learned(), h * 20);
+        expect(store.sourceStatus('u')!.serverFresh, h * 20);
 
-      final fixed = s.copyWith(adaptive: false);
-      expect(loader.currentInterval(fixed), h * 6);
-      store.saveSource(fixed);
-      expect(store.sources().single.adaptive, isFalse);
-      // An error does not make it forget what it has learned.
-      status = 500;
-      await loader.load(s);
-      expect(learned(), h * 20);
-      expect(store.sourceStatus('u')!.error, isNotNull);
-    });
+        final fixed = s.copyWith(adaptive: false);
+        expect(loader.currentInterval(fixed), h * 6);
+        store.saveSource(fixed);
+        expect(store.sources().single.adaptive, isFalse);
+        // An error does not make it forget what it has learned.
+        status = 500;
+        await loader.load(s);
+        expect(learned(), h * 20);
+        expect(store.sourceStatus('u')!.error, isNotNull);
+      },
+    );
 
-    test('regole e intestazioni', () {
+    test('rules and headers', () {
       const a = AdaptiveRefresh();
       expect(a.bounds(h * 12), (min: h * 3, max: h * 48));
       expect(a.bounds(h), (min: const Duration(minutes: 30), max: h * 4));
@@ -359,7 +352,7 @@ void main() {
   });
 
   group('file', () {
-    test('lettura, cambiamenti e copia di riserva se sparisce', () async {
+    test('reading, changes and backup copy if it disappears', () async {
       final path = '${tmp.path}/lista.m3u';
       File(path).writeAsStringSync(good);
       final s = PlaylistSource(
@@ -390,7 +383,7 @@ void main() {
     });
   });
 
-  test('loadAll: ordine, sorgenti disabilitate, errori isolati', () async {
+  test('loadAll: order, disabled sources, isolated errors', () async {
     final path = '${tmp.path}/a.m3u';
     File(path).writeAsStringSync(better);
     final res = await loader.loadAll([
@@ -423,7 +416,7 @@ void main() {
     expect([for (final c in lib.allChannels) c.name], ['Uno', 'Due', 'Tre']);
   });
 
-  group('URL e credenziali', () {
+  group('URLs and credentials', () {
     test('redactUrl', () {
       expect(
         redactUrl('http://io:pw@h.it/get.php?username=io&password=pw&type=m3u'),
@@ -432,7 +425,7 @@ void main() {
       expect(redactUrl('http://h.it/a.m3u'), 'http://h.it/a.m3u');
       expect(redactUrl('/percorso/file.m3u'), '/percorso/file.m3u');
     });
-    test('coverLink: gli stessi esempi della TV LG', () {
+    test('coverLink: the same examples as the LG TV', () {
       final all =
           jsonDecode(File('test/cover_links.json').readAsStringSync()) as List;
       for (final one in all.cast<List<Object?>>()) {
@@ -446,7 +439,7 @@ void main() {
     });
   });
 
-  test('archivio v1 migrato a v2 senza perdere le sorgenti', () {
+  test('v1 database migrated to v2 without losing the sources', () {
     final path = '${tmp.path}/v1.db';
     final raw = sqlite3.open(path)
       ..execute('''

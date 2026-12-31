@@ -23,7 +23,7 @@ ListRecord list(String id, String url, [ListRecord more = const {}]) => {
 void main() {
   const a = 'http://x.it/a.m3u', b = 'http://x.it/b.m3u';
 
-  test('prima volta: unione senza doppioni', () {
+  test('first time: union without duplicates', () {
     final memory = SyncMemory();
     final plan = planSync(
       memory,
@@ -54,7 +54,7 @@ void main() {
     });
   });
 
-  test('stesso accesso Xtream scritto in due modi', () {
+  test('same Xtream login written in two ways', () {
     expect(
       listLinkKey({
         'type': 'm3u',
@@ -69,7 +69,7 @@ void main() {
     );
   });
 
-  group('dopo la prima volta', () {
+  group('after the first time', () {
     late SyncMemory memory;
     setUp(() {
       memory = SyncMemory();
@@ -92,13 +92,13 @@ void main() {
       'groups': ['x'],
     });
 
-    test('niente di nuovo, niente da fare', () {
+    test('nothing new, nothing to do', () {
       final p = plan([list('h1', a), list('h2', b)], [t1, list('t2', b)]);
       expect(p.isEmpty, isTrue);
       expect(p.missing, isEmpty);
     });
 
-    test('ogni modifica va dall\'altra parte; in conflitto vince qui', () {
+    test('every edit goes to the other side; in conflict ours wins', () {
       final p = plan(
         [
           list('h1', a, {'name': 'Qui'}),
@@ -118,8 +118,7 @@ void main() {
       });
     });
 
-    test('una modifica di un altro gestore durante il confronto resta da '
-        'fare', () {
+    test('an edit by another manager during the comparison is still to do', () {
       final here = [
         list('h1', a, {'name': 'Qui'}),
         list('h2', b),
@@ -147,7 +146,7 @@ void main() {
       expect(settle(after, after, null), isFalse);
     });
 
-    test('una playlist tolta si chiede, non si toglie', () {
+    test('a removed playlist is asked about, not removed', () {
       final p = plan([list('h2', b)], [t1, list('t2', b)]);
       expect(p.isEmpty, isTrue);
       expect(p.missing.single.goneHere, isTrue);
@@ -163,7 +162,7 @@ void main() {
       expect(plan([list('h2', b)], [t1, list('t2', b)]).isEmpty, isTrue);
     });
 
-    test('ordine delle playlist', () {
+    test('order of the playlists', () {
       expect(
         plan(
           [list('h2', b), list('h1', a)],
@@ -177,7 +176,7 @@ void main() {
       );
     });
 
-    test('la password cambiata si nota, ma non si scrive', () {
+    test('the changed password is noticed, but not written', () {
       ListRecord x(String id, String password) => list(id, '', {
         'link': {
           'type': 'xtream',

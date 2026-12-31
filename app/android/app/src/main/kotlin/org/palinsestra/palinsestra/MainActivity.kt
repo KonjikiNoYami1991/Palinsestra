@@ -131,7 +131,7 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    @Deprecated("Quella nuova vuole un'altra classe base di Flutter")
+    @Deprecated("The new one needs a different Flutter base class")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         if (requestCode != SAVE_REQUEST) {
             @Suppress("DEPRECATION")

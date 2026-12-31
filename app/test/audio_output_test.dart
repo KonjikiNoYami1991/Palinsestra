@@ -9,18 +9,18 @@ import 'package:palinsestra/src/stream_stats.dart';
 import 'helpers.dart';
 
 void main() {
-  test('si riempie solo quando le casse sono più dei canali', () {
+  test('it fills up only when there are more speakers than channels', () {
     expect(upmixFilter(2, 6), startsWith('pan=5.1|FL=c0|FR=c1|FC='));
     expect(upmixFilter(2, 8), startsWith('pan=7.1|'));
     expect(upmixFilter(1, 6), contains('FC=c0'));
     expect(upmixFilter(6, 8), contains('LFE=c3'));
     expect(upmixFilter(2, 2), isNull);
-    expect(upmixFilter(6, 2), isNull, reason: 'la riduzione la fa mpv');
+    expect(upmixFilter(6, 2), isNull, reason: 'mpv does the downmix');
     expect(upmixFilter(2, 1), isNull);
     expect(upmixFilter(3, 5), isNull);
   });
 
-  test('un riquadro usa meno risorse, e mai audio compresso', () async {
+  test('a tile uses fewer resources, and never compressed audio', () async {
     final s = AppSettings(
       audioOutput: AudioOutput.surround51,
       audioPassthrough: true,
@@ -36,7 +36,7 @@ void main() {
     expect(AppSettings.fromJson(s.toJson()).audioOutput, s.audioOutput);
   });
 
-  test('le info dicono che cosa entra e che cosa esce', () {
+  test('the info says what comes in and what goes out', () {
     String? out(StreamStats s) =>
         {for (final (a, b) in s.describe()) a: b}['Uscita audio'];
     expect(

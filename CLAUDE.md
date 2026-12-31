@@ -1,52 +1,53 @@
-# Palinsestra – istruzioni per Claude
+# Palinsestra – instructions for Claude
 
-Lettore IPTV multi-OS (solo sorgenti legali): Flutter + libmpv, EPG XMLTV, editor M3U lossless,
-compatibilità WorldLiveTV/Kodi via sidecar. Rispondi in **italiano**.
+Cross-platform IPTV player (legal sources only): Flutter + libmpv, XMLTV EPG, lossless M3U editor,
+WorldLiveTV/Kodi compatibility through a sidecar. Reply to the user in **Italian**.
 
-## Regole tassative
-- **Mai** il nome o cognome reale dell'utente in codice, commit, file o metadati.
-  Copyright: `Palinsestra contributors`. Autore dei commit: `Claude <noreply@anthropic.com>`.
-- Ogni file sorgente inizia con `SPDX-License-Identifier: GPL-3.0-or-later` (licenza del progetto).
-- Commenti e documentazione in italiano; identificatori in inglese.
-- Programma originale: da altri lettori solo idee di UX, mai codice, grafica, nomi o layout copiati.
+## Strict rules
+- **Never** the user's real first or last name in code, commits, files or metadata.
+  Copyright: `Palinsestra contributors`. Commit author: `Claude <noreply@anthropic.com>`.
+- Every source file starts with `SPDX-License-Identifier: GPL-3.0-or-later` (the project's licence).
+- **Everything in English** (user request, 31/12/2026): comments, technical documentation, TODO, test names, tool output
+  and commit messages. Only the READMEs and `docs/guide/` stay in the languages they are in.
+- Original program: from other players only UX ideas, never copied code, artwork, names or layouts.
 
-## Risparmio crediti (importante)
-- Setup: `tools/bootstrap.sh` (idempotente, non riscarica nulla se già presente).
-- Verifica: **solo** `tools/check.sh [pacchetto]`: format + analyze + test, output di una riga se va tutto bene.
-  Non lanciare `dart test` verboso, né comandi separati per format/analyze.
-- Leggi solo i file che servono (usa `grep`/`sed -n`); non rileggere `LICENSE` né file appena scritti.
-- Non usare subagent, ricerche web estese o screenshot se non richiesti.
-- Contesto e decisioni: `docs/MASTER.md` (comando `/avvio [argomento]`). Stato dei lavori: `TODO.md`
-  (aggiornali quando completi qualcosa). Non duplicare informazioni qui.
-- Se l'utente dice "segna" o "no codice": aggiorna solo TODO/documentazione, senza scrivere codice.
+## Saving credits (important)
+- Setup: `tools/bootstrap.sh` (idempotent, downloads nothing again if already present).
+- Verification: **only** `tools/check.sh [package]`: format + analyze + test, one line of output if all is well.
+  Do not run verbose `dart test`, nor separate commands for format/analyze.
+- Read only the files you need (use `grep`/`sed -n`); do not reread `LICENSE` or files just written.
+- Do not use subagents, extensive web searches or screenshots unless asked.
+- Context and decisions: `docs/MASTER.md` (command `/avvio [topic]`). State of the work: `TODO.md`
+  (update them when you complete something). Do not duplicate information here.
+- If the user says "segna" (note it down) or "no codice" (no code): update only TODO/documentation, without writing code.
 
-## Struttura
-- `packages/m3u_core/`: parser M3U. Invarianti: `parse(bytes).toBytes() == bytes` (c'è un fuzz test);
-  modifiche chirurgiche (cambia solo il token toccato); attributi/direttive sconosciuti mai persi.
-- `packages/epg_core/`: XMLTV in streaming (xml/xml.gz) + SQLite.
-- `packages/library_core/`: libreria canali (sorgenti, albero, varianti, ordine, failover sicuro) + archivio SQLite.
-- `packages/backend_core/`: servizi e archivi in un isolate (`Backend`), senza Flutter: condiviso tra app e server.
-  Anche gestione delle playlist da fuori, ricerca dei dispositivi e sincronia.
-- `packages/storage_core/`: cartella dati (variabili `PALINSESTRA_*_DIR`), apertura SQLite, backup. Gli archivi
-  si aprono **sempre** con `openDatabase`, mai con `sqlite3.open` diretto.
-- `packages/stream_core/`: inoltro degli stream, registratore e regole, condivisi tra app e server.
-- `app/`: Flutter (media_kit/libmpv): desktop, più i progetti `android/` e `ios/` (mai compilati in cloud).
-- `server/`: server facoltativo (Dart, Docker/LXC) che riusa i pacchetti: API, playlist/guida unificate,
-  inoltro degli stream. `web/` sono le pagine per guardare (`/`) e per gestire (`/admin`): dopo ogni modifica `dart tools/embed_tv.dart`.
-  Dettagli in `server/README.md`; verifica con `tools/check.sh server`.
-- `tv/`: TV LG, solo HTML/JS. `ui/` è l'interfaccia, anche del server; `remote/` la pagina per gestire le playlist da fuori,
-  anche dell'app Android (dopo ogni modifica, anche in `data/lcn/`, `dart tools/embed_tv.dart`);
-  `webos/` l'app con il suo servizio Node (sintassi da Node 12). Verifica con `tools/check.sh tv server`.
-- `vpn/`: Go, componente della VPN (OpenVPN, WireGuard) di app, server e TV LG (processo separato, proxy locale); verifica con
+## Structure
+- `packages/m3u_core/`: M3U parser. Invariants: `parse(bytes).toBytes() == bytes` (there is a fuzz test);
+  surgical edits (only the touched token changes); unknown attributes/directives never lost.
+- `packages/epg_core/`: streaming XMLTV (xml/xml.gz) + SQLite.
+- `packages/library_core/`: channel library (sources, tree, variants, order, safe failover) + SQLite database.
+- `packages/backend_core/`: services and databases in an isolate (`Backend`), without Flutter: shared by app and server.
+  Also playlist management from outside, device discovery and synchronisation.
+- `packages/storage_core/`: data folder (`PALINSESTRA_*_DIR` variables), opening SQLite, backup. Databases are
+  **always** opened with `openDatabase`, never directly with `sqlite3.open`.
+- `packages/stream_core/`: stream relay, recorder and rules, shared by app and server.
+- `app/`: Flutter (media_kit/libmpv): desktop, plus the `android/` and `ios/` projects (never compiled in the cloud).
+- `server/`: optional server (Dart, Docker/LXC) that reuses the packages: API, unified playlist/guide,
+  stream relay. `web/` holds the pages for watching (`/`) and managing (`/admin`): after every change `dart tools/embed_tv.dart`.
+  Details in `server/README.md`; verify with `tools/check.sh server`.
+- `tv/`: LG TV, HTML/JS only. `ui/` is the interface, the server's too; `remote/` the page for managing playlists from outside,
+  the Android app's too (after every change, in `data/lcn/` too, `dart tools/embed_tv.dart`);
+  `webos/` the app with its Node service (syntax from Node 12). Verify with `tools/check.sh tv server`.
+- `vpn/`: Go, VPN component (OpenVPN, WireGuard) of app, server and LG TV (separate process, local proxy); verify with
   `tools/check.sh vpn`.
-- `sidecar/wltv_resolver/`: Python, risolve `plugin://plugin.video.wltvhelper/...` (le playlist
-  WorldLiveTV non hanno URL diretti). Processo separato.
-- `site/index.html`: la pagina che compone i comandi del server (GitHub Pages, pubblicata solo a mano). Ogni opzione corrisponde a un
-  parametro degli script in `install/`, con le stesse regole: cambiandone uno si cambia l'altra.
-  `site/tv/` è la paginetta da aprire sulla TV per scaricare l'app. Verifica: `node tools/test_site.js`.
-- `third_party/`: dipendenze native: SQLite e mimalloc incluse, libmpv e ANGLE scaricate dai siti di origine (mai nel repository); `tools/deps.sh`.
-- Dettagli: `docs/ARCHITECTURE.md`.
+- `sidecar/wltv_resolver/`: Python, resolves `plugin://plugin.video.wltvhelper/...` (the WorldLiveTV
+  playlists have no direct URLs). Separate process.
+- `site/index.html`: the page that composes the server commands (GitHub Pages, published only by hand). Every option matches a
+  parameter of the scripts in `install/`, with the same rules: changing one means changing the other.
+  `site/tv/` is the small page to open on the TV to download the app. Verify: `node tools/test_site.js`.
+- `third_party/`: native dependencies: SQLite and mimalloc included, libmpv and ANGLE downloaded from their original sites (never in the repository); `tools/deps.sh`.
+- Details: `docs/ARCHITECTURE.md`.
 
 ## Git
-- Branch `main`. Commit piccoli, messaggi in italiano.
-- `.gitattributes`: i file `.m3u`/`.m3u8` sono `-text` (le fixture devono restare identiche byte per byte).
+- Branch `main`. Small commits, messages in English.
+- `.gitattributes`: `.m3u`/`.m3u8` files are `-text` (the fixtures must stay identical byte for byte).

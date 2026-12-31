@@ -1,7 +1,7 @@
 name: m3u_core
 description: >-
-  Parser e serializer M3U/M3U8 tollerante e senza perdite (round-trip byte per
-  byte), con API semantica per canali, attributi, #KODIPROP e #EXTVLCOPT.
+  Tolerant, lossless M3U/M3U8 parser and serializer (byte-for-byte round trip),
+  with a semantic API for channels, attributes, #KODIPROP and #EXTVLCOPT.
 version: 0.1.0
 publish_to: none
 

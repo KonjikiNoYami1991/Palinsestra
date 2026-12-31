@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/drm_badge.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('il segno DRM segue ciò che si scopre aprendo il canale', (
+  testWidgets('the DRM mark follows what opening the channel reveals', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 900);

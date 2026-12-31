@@ -54,7 +54,7 @@ Future<void> toggleRecording(
     if (!context.mounted) return;
   }
   if (server == null && !recorder.canRecord(channel)) {
-    say('"${channel.name}" non si può registrare');
+    say('"${channel.name}": ${recorder.recordingProblem(channel)}');
     return;
   }
   if (!await allowedToRecord(recorder, channel)) return;

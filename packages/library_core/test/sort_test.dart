@@ -41,14 +41,14 @@ void main() {
     ('Elite', '5'),
   ]);
 
-  test('playlist: ordine invariato', () {
+  test('playlist: order unchanged', () {
     expect(
       _names(sortChannels(channels, ChannelSort.playlist)),
       _names(channels),
     );
   });
 
-  test('alfabetico: naturale, senza maiuscole né accenti, stabile', () {
+  test('alphabetical: natural, ignoring case and accents, stable', () {
     expect(
       _names(sortChannels(channels, ChannelSort.name)),
       // "rai 2" comes before "Rai 2" in the playlist: on a tie it stays that
@@ -57,7 +57,7 @@ void main() {
     );
   });
 
-  test('per numero: senza numero in fondo, pari merito in ordine', () {
+  test('by number: without a number at the end, ties in order', () {
     expect(_names(sortChannels(channels, ChannelSort.number)), [
       'rai 2',
       'Canale 5',
@@ -69,7 +69,7 @@ void main() {
     ]);
   });
 
-  test('numero di canale: decimali e valori strani', () {
+  test('channel number: decimals and strange values', () {
     final c = _channels([('A', ' 5,1 '), ('B', 'x'), ('C', '')]);
     expect(c.map(channelNumber), [5.1, null, null]);
   });

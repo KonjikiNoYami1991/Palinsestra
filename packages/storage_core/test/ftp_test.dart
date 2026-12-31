@@ -88,7 +88,7 @@ void main() {
   };
   const path = '/liste/casa%20mia.m3u';
 
-  test('scarica, poi non riscarica se non è cambiato', () async {
+  test('downloads, then does not download again if unchanged', () async {
     final first = await ftpGet(server.url(path), headers: login);
     expect(await utf8.decodeStream(first.body!), _Server.content);
     expect(server.commands.take(2), ['USER tizio', 'PASS p:w']);
@@ -101,13 +101,13 @@ void main() {
     expect(server.commands.where((c) => c.startsWith('RETR')), hasLength(1));
   });
 
-  test('server vecchio: PASV, senza credere al suo indirizzo', () async {
+  test('old server: PASV, without trusting its address', () async {
     server.old = true;
     final f = await ftpGet(server.url(path), headers: login);
     expect(await utf8.decodeStream(f.body!), _Server.content);
   });
 
-  test('errori spiegati, senza credenziali; file a metà rifiutato', () async {
+  test('errors explained, without credentials; half a file refused', () async {
     Matcher says(String text) => throwsA(
       isA<FtpException>().having((e) => '$e', 'testo', contains(text)),
     );

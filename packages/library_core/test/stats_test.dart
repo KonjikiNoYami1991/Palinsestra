@@ -32,7 +32,7 @@ https://c.example/series/u/p/5.mp4
 void main() {
   final doc = M3uDocument.parse(utf8.encode(playlist));
 
-  test('qualità dal nome', () {
+  test('quality from the name', () {
     expect(StreamQuality.of('Rai 1 FHD'), StreamQuality.fhd);
     expect(StreamQuality.of('Rai 2 ᴴᴰ'), StreamQuality.hd);
     expect(StreamQuality.of('Canale (1080p)'), StreamQuality.fhd);
@@ -41,11 +41,11 @@ void main() {
     expect(
       StreamQuality.of('HDtv'),
       StreamQuality.unknown,
-      reason: 'parola intera',
+      reason: 'whole word',
     );
   });
 
-  test('conteggi su tutta la playlist e sulle voci visibili', () {
+  test('counts on the whole playlist and on the visible entries', () {
     final s = PlaylistStats.of(
       'p',
       doc,
@@ -94,7 +94,7 @@ void main() {
     expect('${s.groups}', isNot(contains('example')));
   });
 
-  test('catch-up dichiarato nell\'intestazione vale per tutte', () {
+  test('catch-up declared in the header applies to all', () {
     final d = M3uDocument.parse(
       utf8.encode('#EXTM3U catchup="append"\n#EXTINF:-1,A\nhttp://h/a\n'),
     );

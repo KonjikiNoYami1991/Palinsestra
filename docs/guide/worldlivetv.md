@@ -10,7 +10,7 @@ vedere subito qualcosa. Questa pagina parte dal programma appena installato e ar
 > WorldLiveTV è un progetto **indipendente**: Palinsestra non ne fa parte, non è approvata dai suoi autori e non include né
 > le sue liste né il suo componente. Li attivi tu, e il componente si scarica dai suoi autori solo quando usi quelle liste.
 > Quali canali puoi guardare lo decidono le emittenti: rispetta le loro condizioni, anche sul Paese da cui guardi
-> ([note legali](../NOTE_LEGALI.md)).
+> ([note legali](../LEGAL_NOTES.md#italiano)).
 
 ## Che cos'è, in due righe
 

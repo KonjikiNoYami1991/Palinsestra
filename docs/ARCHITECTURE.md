@@ -1,250 +1,250 @@
-# Architettura
+# Architecture
 
-## Panoramica
+## Overview
 
 ```
 ┌──────────────────────── app (Flutter) ────────────────────────┐
 │  UI (TV / desktop / mobile)  ·  Player (media_kit → libmpv)    │
-│  Playlist manager · Editor · Guida EPG · Cache loghi           │
+│  Playlist manager · Editor · EPG guide · Logo cache            │
 └───────┬───────────────────────┬───────────────────────┬───────┘
         │                       │                       │
    m3u_core · library_core  epg_core           wltv_resolver (sidecar)
- parser lossless        XMLTV streaming        plugin:// → URL reale
-                        + SQLite               (processo separato, GPL)
+ lossless parser        streaming XMLTV        plugin:// → real URL
+                        + SQLite               (separate process, GPL)
 ```
 
-## Server (facoltativo)
+## Server (optional)
 
-`server/` (Dart, headless) usa `backend_core`, lo stesso dell'app: libreria centralizzata, playlist e guida
-unificate, inoltro degli stream (una connessione per canale), sidecar WorldLiveTV, registrazioni e regole. In seguito:
-sincronizzazione tra dispositivi. Gira su Proxmox (LXC/VM)
-o NAS con Docker. I client funzionano anche senza server.
+`server/` (Dart, headless) uses `backend_core`, the same as the app: centralised library, unified playlist and
+guide, stream relay (one connection per channel), WorldLiveTV sidecar, recordings and rules. Later:
+synchronisation between devices. It runs on Proxmox (LXC/VM)
+or on a NAS with Docker. The clients work without a server too.
 
-`packages/stream_core` contiene inoltro degli stream (`StreamHub`), registratore (`Recorder`) e regole (`AutoRecorder`),
-usati da server e app. Nell'app li avvia `LocalRecorder` (`app/lib/src/local_recorder.dart`) dietro un indirizzo
-`127.0.0.1` con chiave casuale: se il canale in visione è anche in registrazione, il player passa da lì e la sorgente vede
-un solo collegamento.
+`packages/stream_core` contains the stream relay (`StreamHub`), recorder (`Recorder`) and rules (`AutoRecorder`),
+used by server and app. In the app they are started by `LocalRecorder` (`app/lib/src/local_recorder.dart`) behind a
+`127.0.0.1` address with a random key: if the channel being watched is also being recorded, the player goes through it and the source sees
+a single connection.
 
-## Principi
+## Principles
 
-1. **Round-trip senza perdite.** Il modello M3U conserva *tutto* quello che non
-   conosce: tag `#EXT…` sconosciuti, attributi nuovi, ordine e commenti.
-   Se apri e salvi senza modifiche, il file resta identico byte per byte.
-2. **Tolleranza.** BOM, CRLF/LF, virgolette mancanti, `#EXTGRP`, `#KODIPROP`,
-   `#EXTVLCOPT`, header nell'URL (`url|User-Agent=…`).
-3. **Due livelli.** Una vista semantica (canale, gruppo, logo, tvg-id) sopra
-   una vista grezza sempre modificabile.
-4. **Streaming ovunque.** EPG anche da centinaia di MB senza caricarli in RAM.
-5. **Licenza unica.** Tutto il progetto è `GPL-3.0-or-later`, compatibile con
-   libmpv (GPL/LGPL) e con `plugin.video.wltvhelper` (GPL-3.0-or-later). Il sidecar
-   resta comunque un processo separato, per motivi tecnici (aggiornabile in modo
-   indipendente, e un crash non blocca il player).
-6. **Intestazione SPDX** in ogni file sorgente:
+1. **Lossless round trip.** The M3U model keeps *everything* it does not
+   know: unknown `#EXT…` tags, new attributes, order and comments.
+   If you open and save without changes, the file stays identical byte for byte.
+2. **Tolerance.** BOM, CRLF/LF, missing quotes, `#EXTGRP`, `#KODIPROP`,
+   `#EXTVLCOPT`, headers in the URL (`url|User-Agent=…`).
+3. **Two levels.** A semantic view (channel, group, logo, tvg-id) above
+   a raw view that can always be edited.
+4. **Streaming everywhere.** EPGs of hundreds of MB too, without loading them into RAM.
+5. **Single licence.** The whole project is `GPL-3.0-or-later`, compatible with
+   libmpv (GPL/LGPL) and with `plugin.video.wltvhelper` (GPL-3.0-or-later). The sidecar
+   stays a separate process anyway, for technical reasons (it can be updated
+   independently, and a crash does not stop the player).
+6. **SPDX header** in every source file:
    `SPDX-License-Identifier: GPL-3.0-or-later`
 
-## Libreria canali
+## Channel library
 
-- Le sorgenti sono **file locali e/o URL**, mescolabili. Ogni canale ricorda la sua sorgente.
-- La lista grafica è un **albero costruito al volo**, mai una copia dei file. Le varianti dello
-  stesso canale si raggruppano in un nodo; i gruppi si annidano usando i separatori; un nodo con
-  un solo figlio resta piatto.
-- **Ordine:** di default quello della playlist (gruppi e canali per prima apparizione); ogni altro
-  ordinamento è una scelta esplicita dell'utente, stabile e persistente.
-- **Failover sicuro:** si passa solo tra varianti dello stesso canale (stesso `tvg-id` o
-  raggruppamento confermato). Mai su un canale diverso, nemmeno se ha un nome simile.
-- L'albero è una vista: le playlist originali non vengono toccate finché non le modifichi
-  nell'editor. Importazione parziale, voci nascoste, unioni, ordini e preferiti sono **regole**
-  salvate a parte, applicate sopra gli originali e reversibili (verificato da test byte per byte).
-- **Playlist separate di default:** ogni sorgente ha i suoi gruppi e canali; con più sorgenti
-  ognuna è una cartella di primo livello. Si uniscono solo le sorgenti che l'utente sceglie.
+- Sources are **local files and/or URLs**, which can be mixed. Every channel remembers its source.
+- The graphical list is a **tree built on the fly**, never a copy of the files. The variants of the
+  same channel are gathered in a node; groups nest using the separators; a node with
+  a single child stays flat.
+- **Order:** by default that of the playlist (groups and channels by first appearance); any other
+  sorting is an explicit choice of the user, stable and persistent.
+- **Safe failover:** it switches only between variants of the same channel (same `tvg-id` or
+  confirmed grouping). Never to a different channel, not even if it has a similar name.
+- The tree is a view: the original playlists are not touched until you edit them
+  in the editor. Partial import, hidden entries, unions, orders and favourites are **rules**
+  saved apart, applied on top of the originals and reversible (verified by tests byte for byte).
+- **Playlists separate by default:** every source has its own groups and channels; with several sources
+  each one is a top-level folder. Only the sources the user chooses are joined.
 
-## Playlist derivate (copie logiche) ed editor
+## Derived playlists (logical copies) and editor
 
-Decisione dell'utente (dicembre 2026). Gli originali non si modificano mai: si modifica solo una
-**playlist derivata** ("figlia"), creata apposta da una o più playlist ("madri").
+Decision of the user (December 2026). The originals are never modified: only a
+**derived playlist** ("child") is edited, created on purpose from one or more playlists ("parents").
 
-- **Famiglie a grafo:** ogni sorgente può avere più figlie, ogni figlia più madri, ogni figlia altre
-  figlie. Niente cicli (una playlist non può essere antenata di sé stessa). Le figlie sono sorgenti
-  della libreria come le altre: si accendono/spengono, entrano nei profili, hanno regole e priorità.
-- **Contenuto:** la figlia ha il **suo** documento M3U (senza perdite, modificabile con `m3u_core`) e,
-  per ogni voce, la provenienza: madre, voce della madre e com'era al momento della copia (base).
-- **Aggiornamenti dalle madri, scelta per figlia:** "segue le madri" (per ogni campo: se nella figlia
-  è uguale alla base prende il nuovo valore della madre, se l'hai cambiato vince il tuo; i conflitti
-  si mostrano) oppure "copia ferma" (si aggiorna solo a mano). Voce sparita dalla madre: resta nella
-  figlia come copia autonoma, segnalata da rivedere; mai cancellata da sola.
-- **Canali nuovi, scelta per collegamento madre→figlia:** includi, ignora, oppure da approvare.
-- **Rimozione di una sorgente con figlie** (anche figlia con figlie): si chiede, figlia per figlia,
-  se togliere i canali venuti da lì o tenerli come **copia autonoma** (stessi dati, URL compreso, senza
-  più aggiornamenti da quella madre).
-- **Visualizzazione:** nel gestore le figlie stanno sotto le madri (rientrate); una figlia con più
-  madri compare sotto ognuna con "anche da: …"; scheda "Famiglia" con madri e figlie. Il passaggio tra
-  originali e "mischioni" si fa coi profili.
-- **"Unisci con…" viene sostituita** da "Crea una figlia da queste playlist"; le unioni esistenti si
-  convertono in figlie (che seguono le madri e includono i nuovi canali).
-- **Editor** solo sulle figlie (su un originale: "Crea una figlia per modificarla"); esportazione in
-  file per altri programmi, credenziali inserite solo su richiesta esplicita.
+- **Families as a graph:** every source can have several children, every child several parents, every child other
+  children. No cycles (a playlist cannot be its own ancestor). Children are sources
+  of the library like the others: they are switched on/off, enter the profiles, have rules and priorities.
+- **Contents:** the child has **its own** M3U document (lossless, editable with `m3u_core`) and,
+  for every entry, the origin: parent, entry of the parent and how it was at the time of the copy (base).
+- **Updates from the parents, chosen per child:** "follow the parents" (for every field: if in the child
+  it is equal to the base it takes the parent's new value, if you changed it yours wins; conflicts
+  are shown) or "frozen copy" (updated only by hand). Entry gone from the parent: it stays in the
+  child as an independent copy, marked for review; never deleted by itself.
+- **New channels, chosen per parent→child link:** include, ignore, or to be approved.
+- **Removing a source with children** (including a child with children): it asks, child by child,
+  whether to remove the channels that came from there or keep them as an **independent copy** (same data, URL included, with
+  no more updates from that parent).
+- **Display:** in the manager the children are under the parents (indented); a child with several
+  parents appears under each with "also from: …"; "Family" tab with parents and children. Switching between
+  originals and "mixes" is done with profiles.
+- **"Join with…" is replaced** by "Create a child from these playlists"; the existing unions are
+  converted into children (which follow the parents and include the new channels).
+- **Editor** only on children (on an original: "Create a child to edit it"); export to a
+  file for other programs, credentials inserted only on explicit request.
 
-## Cronologia delle versioni
+## Version history
 
-Richiesta dell'utente (28 dicembre 2026): «alla googledrive, su tutta la suite, specialmente l'editor».
+Request of the user (28 December 2026): "Google Drive style, across the whole suite, especially the editor".
 
-- **Un archivio solo:** `history.dart` in library_core, tabelle `history_version` e `history_chunk` (archivio v12). Una versione è
-  lo stato **dopo** un gruppo di modifiche della stessa persona (pausa di 10 minuti, 30 al massimo). Si scrive nella stessa
-  transazione della modifica: o ci sono tutt'e due, o nessuna.
-- **Spazio:** i contenuti si dividono in pezzi nei punti decisi dal contenuto, compressi e salvati una volta sola: un canale
-  cambiato in un listone costa pochi KB. Quella in corso non ha copia: è il contenuto vivo.
-- **Tre ambiti** (`HistoryScope`): `editor` (contenuto di una figlia), `playlist` (impostazioni, filtro, regole, guide), `order`
-  (ordini, numeri, LCN; uno per utente dell'app). Una modifica nuova a una playlist passa da `_tracked` in `store.dart`.
-- **Chi:** `Backend.as(nome, …)` porta l'autore fino all'isolate; dalla sincronia e dalla pagina di gestione arriva il nome del
-  dispositivo. Ripristinare è una modifica normale, quindi si sincronizza e si può annullare.
-- **Credenziali:** quelle nel portachiavi non entrano mai in cronologia; i link delle voci dell'editor sì, come nella figlia.
-  Il confronto non mostra indirizzi. Se il link di allora porta a un altro server resta quello di adesso.
-- **TV LG:** stesse regole in `tv/webos/service/history.js`, liste intere compresse in IndexedDB accanto alle liste (60 per lista,
-  600 KB in tutto). Le richieste sono le stesse: `history`, `compare`, `restore`, `keep`.
-- **Fuori:** aggiornamenti dal fornitore (restano i riassunti in "Aggiornamenti", senza credenziali), preferiti, VPN,
-  impostazioni generali (backup).
+- **A single database:** `history.dart` in library_core, tables `history_version` and `history_chunk` (database v12). A version is
+  the state **after** a group of edits by the same person (10-minute pause, 30 at most). It is written in the same
+  transaction as the edit: either both are there, or neither.
+- **Space:** contents are split into chunks at points decided by the contents, compressed and saved only once: a channel
+  changed in a huge list costs a few KB. The current one has no copy: it is the live content.
+- **Three scopes** (`HistoryScope`): `editor` (contents of a child), `playlist` (settings, filter, rules, guides), `order`
+  (orders, numbers, LCN; one per app user). A new kind of edit to a playlist goes through `_tracked` in `store.dart`.
+- **Who:** `Backend.as(name, …)` carries the author to the isolate; from synchronisation and from the management page comes the name of the
+  device. Restoring is a normal edit, so it synchronises and can be undone.
+- **Credentials:** those in the keychain never enter the history; the links of the editor's entries do, as in the child.
+  The comparison does not show addresses. If the link of that time leads to another server, the current one stays.
+- **LG TV:** same rules in `tv/webos/service/history.js`, whole lists compressed in IndexedDB next to the lists (60 per list,
+  600 KB in all). The requests are the same: `history`, `compare`, `restore`, `keep`.
+- **Out:** updates from the provider (the summaries remain in "Updates", without credentials), favourites, VPN,
+  general settings (backup).
 
-## Rete, più finestre, più dispositivi
+## Network, several windows, several devices
 
-- **Rete:** ogni client HTTP nasce da `NetworkOptions.client` (storage_core), che legge le preferenze a ogni richiesta;
-  `Backend.setNetwork` le porta anche nell'isolate degli archivi, `MediaKitEngine.open` a mpv. Mai `HttpClient()` diretto.
-- **FTP:** `ftpGet` (storage_core) per playlist e guide; data e dimensione fanno da `ETag`.
-- **Finestre staccate:** secondo processo dell'app, senza archivi, che chiede tutto al primo su 127.0.0.1 con una chiave
-  usa e getta (`detached.dart`).
-- **Riquadri:** `PipSession` (`pip.dart`) tiene un `PlaybackController` per riquadro. Lo scambio non riapre i flussi:
-  `EngineSlot.exchange` inverte i motori sotto i controller. Un rifiuto della sorgente ferma il riquadro senza tentativi
-  automatici; se cade il grande subito dopo l'apertura di un riquadro della stessa sorgente, cede il riquadro.
-- **Uscita audio:** `audio_output.dart` (matrici `pan`), scelta in `MediaKitEngine._fitAudio`. La riduzione la fa mpv; in
-  automatico il riempimento serve solo con WASAPI, perché su Linux lo fanno PulseAudio e PipeWire. Su Windows e macOS la
-  libmpv usata è quella completa (`third_party/README.md`); telefoni e TV hanno quella ridotta, senza `pan`, `dynaudnorm`
-  e passaggio diretto: lì i comandi non si mostrano (`fullAudio`).
-- **Copia unica:** `single_instance.dart`; la seconda copia passa la playlist alla prima e si chiude.
-- **Sincronizzazione:** `SyncState.merge(base, locale, remoto)` in library_core, `/sync` sul server, `DeviceSync` nell'app.
+- **Network:** every HTTP client is born from `NetworkOptions.client` (storage_core), which reads the preferences at every request;
+  `Backend.setNetwork` takes them to the databases' isolate too, `MediaKitEngine.open` to mpv. Never a direct `HttpClient()`.
+- **FTP:** `ftpGet` (storage_core) for playlists and guides; date and size act as `ETag`.
+- **Detached windows:** second process of the app, without databases, which asks the first for everything on 127.0.0.1 with a
+  one-time key (`detached.dart`).
+- **Tiles:** `PipSession` (`pip.dart`) keeps one `PlaybackController` per tile. Swapping does not reopen the streams:
+  `EngineSlot.exchange` swaps the engines under the controllers. A refusal by the source stops the tile without automatic
+  attempts; if the main channel drops right after opening a tile of the same source, the tile gives way.
+- **Audio output:** `audio_output.dart` (`pan` matrices), chosen in `MediaKitEngine._fitAudio`. The downmix is done by mpv; in
+  automatic mode filling the speakers is needed only with WASAPI, because on Linux PulseAudio and PipeWire do it. On Windows and macOS the
+  libmpv used is the full one (`third_party/README.md`); phones and TVs have the reduced one, without `pan`, `dynaudnorm`
+  and passthrough: there the controls are not shown (`fullAudio`).
+- **Single copy:** `single_instance.dart`; the second copy hands the playlist to the first and closes.
+- **Synchronisation:** `SyncState.merge(base, local, remote)` in library_core, `/sync` on the server, `DeviceSync` in the app.
 
-## Canali protetti (DRM)
+## Protected channels (DRM)
 
-libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canali che dichiarano una protezione.
+libmpv does not handle DRM, so there is a second engine, used only for the channels that declare a protection.
 
-- `library_core/drm.dart` legge i dati dalle proprietà di InputStream Adaptive (`license_type`/`license_key`,
-  `drm_legacy`, `drm`) e dalla risposta del sidecar WorldLiveTV.
-- `stream_core/drm_gateway.dart` serve su 127.0.0.1, con un codice casuale, una pagina con Shaka Player
-  (`app/assets/drm/`). Fa da tramite per manifest, segmenti (ancora cifrati) e richieste di licenza, perché una pagina web
-  non può mandare le intestazioni volute dalla sorgente. La pagina prende i comandi da un WebSocket.
-- **La decifrazione è solo del modulo ufficiale (EME)** di chi apre la pagina: WebView2 su Windows
-  (`runner/drm_view.cpp`), WebView su Android (`DrmView.kt`), su Linux e macOS una
-  finestra di Chrome, Edge o Vivaldi con un profilo suo (`DrmHost.openWindow`), altrimenti il browser predefinito.
-- `HybridEngine` sceglie il motore; il failover resta quello di sempre.
-- Su Windows il video è una finestra di sistema sopra Flutter: la pagina gli lascia il posto (`VideoSlot`) e lo nasconde
-  sotto dialoghi e menù. La finestra è disabilitata, così mouse e tasti arrivano all'app.
-- Vincoli voluti: niente registrazioni né inoltro (`ServedChannel.relayable`), niente istantanee, e niente chiavi in
-  chiaro se il manifest dichiara solo un DRM commerciale (`publishedKeysNotAllowed`).
+- `library_core/drm.dart` reads the data from the InputStream Adaptive properties (`license_type`/`license_key`,
+  `drm_legacy`, `drm`) and from the response of the WorldLiveTV sidecar.
+- `stream_core/drm_gateway.dart` serves on 127.0.0.1, with a random code, a page with Shaka Player
+  (`app/assets/drm/`). It acts as a go-between for manifests, segments (still encrypted) and licence requests, because a web page
+  cannot send the headers the source wants. The page takes commands from a WebSocket.
+- **Decryption is done only by the official module (EME)** of whatever opens the page: WebView2 on Windows
+  (`runner/drm_view.cpp`), WebView on Android (`DrmView.kt`), on Linux and macOS a
+  Chrome, Edge or Vivaldi window with its own profile (`DrmHost.openWindow`), otherwise the default browser.
+- `HybridEngine` chooses the engine; failover stays the usual one.
+- On Windows the video is a system window above Flutter: the page leaves room for it (`VideoSlot`) and hides it
+  under dialogs and menus. The window is disabled, so mouse and keys reach the app.
+- Intended constraints: no recordings nor relay (`ServedChannel.relayable`), no snapshots, and no keys in
+  clear if the manifest declares only a commercial DRM (`publishedKeysNotAllowed`).
 - Mark next to the channel (`library_core/protection.dart`): `free`, `maybe` («DRM?»), `protected` («DRM»). For `plugin://` links the
   playlist says nothing, so `ProtectionMemory` (`protection.json`, one for the app and one for the server) remembers the outcome of each
   opening; the sidecar's `/v1/unprotected` reads the add-on's code and lists the broadcasters that never use a licence. Channels
   are never resolved in bulk, and an unknown one is never shown as free. The mark only informs: `relayable` does not look at the memory,
   so a channel that becomes free is opened, and corrected, by itself. APIs: `drm` = `yes`/`maybe`; playlist: `x-palinsestra-drm`.
 
-## YouTube e Twitch
+## YouTube and Twitch
 
-I due servizi permettono di mostrare i loro video altrove **solo** col loro lettore, senza niente davanti e senza toccare la
-pubblicità. Quindi non si estrae mai il flusso e si riusa la strada dei canali protetti.
+The two services allow their videos to be shown elsewhere **only** with their own player, with nothing in front and without touching
+the ads. So the stream is never extracted and the path of the protected channels is reused.
 
-- `library_core/official.dart` (`OfficialVideo.of`) riconosce i link dei due siti e quelli `plugin://` dei loro addon di Kodi;
-  `tv/webos/service/official.js` è lo stesso per la TV LG. Le due versioni vanno tenute uguali.
-- `DrmGateway.openOfficial` serve una seconda pagina (`app/assets/drm/official.*`) con una sua politica di sicurezza: carica
-  soltanto `www.youtube.com` e `player.twitch.tv`. L'app comanda pausa e volume con le API pubbliche dei due lettori.
-- YouTube vuole un `Referer` e il nome dell'app (`widget_referrer`); Twitch vuole il dominio che ospita il lettore (`parent`):
-  `127.0.0.1` è accettato, su qualunque porta.
-- `DrmEngine.openOfficial` sceglie dove: dentro l'app (Windows, Android), nel browser (Linux, macOS), fuori (`DrmPlace.outside`:
-  interfaccia TV, link che il lettore non sa aprire). Sotto la misura minima chiesta dal servizio il lettore non si mostra.
-- `OfficialPane` prende il posto di tutto il riquadro del video: comandi in una striscia sopra, mai davanti.
-- Il primo uso chiede conferma (`PlaybackController.askOfficial`), con i link a condizioni e privacy. Riquadri, multiview e
-  finestre staccate non chiedono, quindi non li aprono.
-- La VPN non vale nella pagina: con il blocco acceso il canale non si apre, e la ricerca automatica per Paese non ci prova.
-- Il server non li inoltra: nella playlist resta il link di partenza, alla TV dà `official`, che si apre col telecomando.
+- `library_core/official.dart` (`OfficialVideo.of`) recognises the links of the two sites and the `plugin://` ones of their Kodi addons;
+  `tv/webos/service/official.js` is the same for the LG TV. The two versions must be kept equal.
+- `DrmGateway.openOfficial` serves a second page (`app/assets/drm/official.*`) with a security policy of its own: it loads
+  only `www.youtube.com` and `player.twitch.tv`. The app controls pause and volume with the public APIs of the two players.
+- YouTube wants a `Referer` and the name of the app (`widget_referrer`); Twitch wants the domain that hosts the player (`parent`):
+  `127.0.0.1` is accepted, on any port.
+- `DrmEngine.openOfficial` chooses where: inside the app (Windows, Android), in the browser (Linux, macOS), outside (`DrmPlace.outside`:
+  TV interface, links the player cannot open). Below the minimum size asked by the service the player is not shown.
+- `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
+- The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and
+  detached windows do not ask, so they do not open them.
+- The VPN does not apply inside the page: with blocking on the channel does not open, and the automatic search by country does not try.
+- The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the remote control.
 
-## VPN dell'app
+## The app's VPN
 
-`vpn/` (Go) produce `palinsestra-vpn`, con wireguard-go, sing-openvpn e la pila di rete gVisor **in spazio utente**: niente
-scheda di rete, driver o amministratore. Ogni configurazione in uso ha il suo processo, che offre un proxy HTTP su una porta
-casuale di 127.0.0.1.
+`vpn/` (Go) produces `palinsestra-vpn`, with wireguard-go, sing-openvpn and the gVisor network stack **in user space**: no
+network card, driver or administrator. Every configuration in use has its own process, which offers an HTTP proxy on a random
+port of 127.0.0.1.
 
-- **Dove:** `VpnService` (`backend_core`, senza Flutter) è la stessa nell'app (`VpnController`, `app/lib/src/vpn.dart`) e nel server.
-- **Avvio:** gli passa configurazione, nome utente e password su stdin, mai negli
-  argomenti o in un file, e ne legge lo stato in JSON da stdout. Chiuso stdin, il processo esce: non sopravvive all'app.
-- **A richiesta** (`vpn/link.go`): il processo aspetta fermo; la prima richiesta al proxy collega il tunnel, 3 minuti senza
-  collegamenti lo chiudono. Chi chiede aspetta fino a 12 s; poi, senza blocco, il proxy apre dalla rete normale, col blocco
-  risponde 504. Così ripiego e ritorno non toccano il resto dell'app.
-- **Regole:** `NetworkOptions.routes` (`NetworkRoutes`), uguali in ogni isolate e nelle finestre staccate. `NetworkOptions.via`
-  esegue un lavoro per conto di `ChannelVariant.route` (canale, gruppi, playlist) con una zona di Dart: client HTTP, FTP e
-  sidecar guardano da lì quale regola vale, e vince la prima. Chi apre qualcosa per un canale o una playlist **deve** usarla.
-- **Cambi:** i collegamenti diretti che ora toccano a una VPN si chiudono; il player riapre solo se è cambiata la sua strada.
-- **Blocco per Paese** (`packages/backend_core/lib/src/country_rescue.dart`; solo se `auto` è acceso, di partenza è spento): quando `PlaybackController` ha finito le varianti, `StreamProbe` guarda
-  la risposta (451 o testo esplicito = dichiarato, 403 = possibile, altro = no, salvo i canali segnati Ⓖ nella playlist), `countriesOf` ricava il Paese del canale e
-  `VpnController.through` ripete la prova dalle VPN di quel Paese (al massimo 3, regola riservata `v:<id>`). Se va, salva una
-  regola del canale con `auto`; qualunque scelta dell'utente sulla sua strada vince o la cancella.
-- **Processo fermo:** `proxy` nullo. Senza blocco vale la rete normale, col blocco `VpnDownException`.
-- **DNS:** i nomi si risolvono nel tunnel. Fuori resta solo il nome del server VPN (e ciò che ripiega sulla rete normale).
-- **mpv:** serve `httpproxy` nella lista dei protocolli di media_kit, altrimenti i segmenti HLS in https falliscono;
-  `ytdl` resta spento, o un canale che non si apre verrebbe ritentato da yt-dlp fuori dalla VPN. Gli schemi non HTTP vanno
-  diretti, o si rifiutano col blocco; con `no_proxy` verso nomi esterni la VPN non parte, perché mpv salterebbe il proxy.
-- **Sidecar:** un processo solo; il proxy del canale va con ogni richiesta (`/v1/resolve?...&proxy=`).
-- **Rete di casa:** diretta, salvo `AllowedIPs` o `route` che nominano reti private. Fuori dalle reti della VPN il proxy
-  risponde 403.
-- **OpenVPN** (`vpn/ovpn.go`): solo `tun`, certificati dentro il file; script, file esterni, `tap` e 2FA rifiutati o ignorati.
-- **Android:** da Android 10 si eseguono solo i programmi della cartella delle librerie: il componente è dentro l'APK come
-  `libpalinsestra_vpn.so` (`tools/android.sh`), estratto all'installazione (`useLegacyPackaging`). Con cgo, perché i nomi si
-  cercano come fa Android. Niente `VpnService`: servirebbe solo a deviare tutto il dispositivo.
-- **Server:** `VpnService` con le chiavi in `vpn-keys.json` (600). Le regole valgono per tutti; `/tv/vpn` le fa scegliere a TV e
-  app collegate, `ServerVpn` (`library_core`) è il lato app.
-- **TV LG** (`tv/webos/service/vpn.js`): stesse regole riscritte in JavaScript, con lo stesso componente (ARM a 32 bit, statico).
-  LG vieta i moduli Node in C/C++ ma avviare un programma proprio funziona (provato su webOS con Node 20); il permesso di
-  esecuzione deve essere già nell'ipk, quindi si compila da Linux o macOS. Il lettore della TV non ha un proxy: i canali da
-  VPN passano da `/relay`. Stato e chiavi li salva la pagina, come le liste.
-- **Dal telefono:** azione `vpn` del protocollo di gestione, uguale su TV LG (`changeVpn`) e Android (`remote_vpn.dart`). Chiavi e
-  password entrano soltanto: `/api/state` non le contiene mai, e la sincronia delle playlist non porta le VPN.
-- **Prove:** `tools/check.sh vpn` usa i finti server WireGuard e OpenVPN di `vpn/fake`.
+- **Where:** `VpnService` (`backend_core`, without Flutter) is the same in the app (`VpnController`, `app/lib/src/vpn.dart`) and in the server.
+- **Start:** it passes configuration, user name and password on stdin, never in the
+  arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
+- **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 3 minutes without
+  connections close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
+  it answers 504. So fallback and return do not touch the rest of the app.
+- **Rules:** `NetworkOptions.routes` (`NetworkRoutes`), equal in every isolate and in the detached windows. `NetworkOptions.via`
+  runs a job on behalf of `ChannelVariant.route` (channel, groups, playlist) with a Dart zone: HTTP client, FTP and
+  sidecar look there for which rule applies, and the first wins. Whoever opens something for a channel or a playlist **must** use it.
+- **Changes:** direct connections that now belong to a VPN are closed; the player reopens only if its own route has changed.
+- **Block by country** (`packages/backend_core/lib/src/country_rescue.dart`; only if `auto` is on, off by default): when `PlaybackController` has run out of variants, `StreamProbe` looks at
+  the response (451 or explicit text = declared, 403 = possible, anything else = no, except the channels marked Ⓖ in the playlist), `countriesOf` works out the channel's country and
+  `VpnController.through` repeats the test from the VPNs of that country (3 at most, reserved rule `v:<id>`). If it works, it saves a
+  rule for the channel with `auto`; any choice of the user about its route wins or deletes it.
+- **Process stopped:** null `proxy`. Without blocking the normal network applies, with blocking `VpnDownException`.
+- **DNS:** names are resolved inside the tunnel. Only the name of the VPN server stays outside (and whatever falls back to the normal network).
+- **mpv:** it needs `httpproxy` in media_kit's list of protocols, otherwise HLS segments in https fail;
+  `ytdl` stays off, or a channel that does not open would be retried by yt-dlp outside the VPN. Non-HTTP schemes go
+  direct, or are refused with blocking; with `no_proxy` towards external names the VPN does not start, because mpv would skip the proxy.
+- **Sidecar:** a single process; the channel's proxy goes with every request (`/v1/resolve?...&proxy=`).
+- **Home network:** direct, except for `AllowedIPs` or `route` that name private networks. Outside the VPN's networks the proxy
+  answers 403.
+- **OpenVPN** (`vpn/ovpn.go`): `tun` only, certificates inside the file; scripts, external files, `tap` and 2FA refused or ignored.
+- **Android:** from Android 10 only programs in the libraries folder can be run: the component is inside the APK as
+  `libpalinsestra_vpn.so` (`tools/android.sh`), extracted on installation (`useLegacyPackaging`). With cgo, because names are
+  looked up the way Android does. No Android `VpnService`: it would only serve to divert the whole device.
+- **Server:** `VpnService` with the keys in `vpn-keys.json` (600). The rules apply to everyone; `/tv/vpn` lets linked TVs and
+  apps choose them, `ServerVpn` (`library_core`) is the app side.
+- **LG TV** (`tv/webos/service/vpn.js`): same rules rewritten in JavaScript, with the same component (32-bit ARM, static).
+  LG forbids Node modules in C/C++ but starting a program of one's own works (tested on webOS with Node 20); the execute
+  permission must already be in the ipk, so it is compiled from Linux or macOS. The TV's player has no proxy: channels
+  through a VPN go through `/relay`. State and keys are saved by the page, like the lists.
+- **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
+  passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
+- **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.
 
-## Installare su una TV
-Lo stesso `palinsestra-vpn` con `{"install": true}` come prima riga diventa l'installatore (`vpn/install*.go`): così non c'è un
-altro programma da distribuire. L'ipk della TV LG lo esclude (`-tags noinstaller`).
+## Installing on a TV
+The same `palinsestra-vpn` with `{"install": true}` as its first line becomes the installer (`vpn/install*.go`): so there is no
+other program to distribute. The LG TV's ipk leaves it out (`-tags noinstaller`).
 
-- **Android** (`install_adb.go`, `install_pair.go`): protocollo ADB riscritto quanto basta, senza il programma `adb`. Porta 5555 con
-  conferma sulla TV, o debug wireless (TLS 1.3, codice, SPAKE2 su Ed25519 come BoringSSL). La chiave nasce con il processo e muore con
-  lui: l'autorizzazione rimasta sulla TV non apre più niente. Alla fine `adb_enabled` a 0 e si controlla che la porta sia chiusa.
-- **LG** (`install_lg.go`): chiave da `:9991`, SSH su `:9922` come `prisoner`, poi gli stessi comandi di `ares-install`.
-- **Ricerca** (`install_scan.go`): porte note su ogni indirizzo della rete; il debug wireless usa porte casuali, chieste con mDNS
-  anche a ogni indirizzo (telefoni e container spesso non ricevono il multicast).
-- **Limiti voluti:** solo indirizzi di casa e solo i pacchetti di Palinsestra, letti dal manifesto del file.
-- **Sopra:** `TvInstaller` (`backend_core`) è lo stesso per l'app (`InstallPage`) e il server (`/v1/installer`). I file stanno in
-  `installers/` nella cartella dei dati; su Android c'è anche l'APK dell'app stessa. `DownloadPage` è la pagina del codice QR
-  (porta 8756 nell'app, `/installa` nel server).
-- **Prove:** `PALINSESTRA_TEST_ADB=/percorso/adb go test -run RealADB .` fa parlare la TV finta con il programma vero di Google.
-- Negozi e download pubblico: [DISTRIBUZIONE.md](DISTRIBUZIONE.md).
+- **Android** (`install_adb.go`, `install_pair.go`): ADB protocol rewritten as far as needed, without the `adb` program. Port 5555 with
+  confirmation on the TV, or wireless debugging (TLS 1.3, code, SPAKE2 on Ed25519 like BoringSSL). The key is born with the process and dies with
+  it: the authorisation left on the TV no longer opens anything. At the end `adb_enabled` to 0 and it checks that the port is closed.
+- **LG** (`install_lg.go`): key from `:9991`, SSH on `:9922` as `prisoner`, then the same commands as `ares-install`.
+- **Discovery** (`install_scan.go`): known ports on every address of the network; wireless debugging uses random ports, asked for with mDNS
+  to every address as well (phones and containers often do not receive multicast).
+- **Intended limits:** home addresses only and Palinsestra's packages only, read from the file's manifest.
+- **Above:** `TvInstaller` (`backend_core`) is the same for the app (`InstallPage`) and the server (`/v1/installer`). The files are in
+  `installers/` in the data folder; on Android there is also the APK of the app itself. `DownloadPage` is the page of the QR code
+  (port 8756 in the app, `/installa` on the server).
+- **Tests:** `PALINSESTRA_TEST_ADB=/path/adb go test -run RealADB .` makes the fake TV talk to Google's real program.
+- Stores and public download: [DISTRIBUTION.md](DISTRIBUTION.md).
 
-## Aggiornamenti dell'app
-Niente pacchetti pronti: il repository è senza release. Gli script d'installazione scrivono `install.json` (clone,
-commit, data) dentro l'app; `app/lib/src/updater.dart` fa `git fetch` in quel clone e guarda se tra quel commit e il ramo
-remoto cambia qualcosa che finisce nell'app. Per installare lancia lo stesso script con `PALINSESTRA_UPDATE_DIR` (stato e
-messaggi) e `PALINSESTRA_UPDATE_PID`: lo script compila a priorità bassa, scrive `ready`, aspetta che l'app si chiuda,
-scambia le cartelle (con ritorno indietro) e, se trova il file `restart`, la riapre. Le credenziali restano quelle di Git o
-di `gh`: il controllo non apre mai finestre che le chiedono. Se la cronologia pubblicata è stata riscritta e il commit
-installato non è più un antenato del ramo remoto, le novità si contano dalla data dell'installazione; lo script poi si
-riallinea da solo (`install/aggiorna.sh`). Nell'interfaccia: `UpdateButton` nella barra (sempre visibile sul computer),
-`UpdateNotice` sopra i canali, `UpdateSection` in Impostazioni e nella finestra dei menù; su telefoni e TV `MobileUpdateInfo`.
+## Updates of the app
+No ready-made packages: the repository has no releases. The install scripts write `install.json` (clone,
+commit, date) inside the app; `app/lib/src/updater.dart` runs `git fetch` in that clone and looks at whether anything that ends up
+in the app changes between that commit and the remote branch. To install, it runs the same script with `PALINSESTRA_UPDATE_DIR` (state and
+messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close,
+swaps the folders (with rollback) and, if it finds the `restart` file, reopens it. The credentials stay those of Git or
+of `gh`: the check never opens windows that ask for them. If the published history has been rewritten and the installed
+commit is no longer an ancestor of the remote branch, what is new is counted from the installation date; the script then
+realigns by itself (`install/aggiorna.sh`). In the interface: `UpdateButton` in the bar (always visible on the computer),
+`UpdateNotice` above the channels, `UpdateSection` in Settings and in the menu window; on phones and TVs `MobileUpdateInfo`.
 
-## Aggiornamenti del server
-Gli script scrivono `install.json` accanto al programma (commit, data, `linux` o `docker`, comando per aggiornare a mano; con
-Docker passa dall'argomento di build `PALINSESTRA_INSTALL`). `server/lib/src/updates.dart` chiede all'API pubblica di GitHub i
-commit successivi a quella data nelle cartelle che finiscono nel server, ogni `updateHours` ore: per data e non per antenati,
-quindi regge una cronologia riscritta. Il server non ha permessi per aggiornarsi: «Aggiorna adesso» scrive solo il file vuoto
-`update-request` tra i dati; `palinsestra-update.path` (systemd) lo vede e avvia da amministratore `palinsestra-update.service`,
-che esegue sempre e solo `install/server-linux.sh --update`. Passi ed esito stanno in `/var/lib/palinsestra-update`, che il
-server può solo leggere. La richiesta è rifiutata durante una registrazione. In Docker la pagina mostra il comando.
+## Updates of the server
+The scripts write `install.json` next to the program (commit, date, `linux` or `docker`, command to update by hand; with
+Docker it goes through the build argument `PALINSESTRA_INSTALL`). `server/lib/src/updates.dart` asks GitHub's public API for the
+commits after that date in the folders that end up in the server, every `updateHours` hours: by date and not by ancestors,
+so it withstands a rewritten history. The server has no permission to update itself: "Update now" only writes the empty file
+`update-request` among the data; `palinsestra-update.path` (systemd) sees it and starts, as administrator, `palinsestra-update.service`,
+which always and only runs `install/server-linux.sh --update`. Steps and outcome are in `/var/lib/palinsestra-update`, which the
+server can only read. The request is refused during a recording. In Docker the page shows the command.
 
-## Limiti noti
+## Known limits
 
-- VPN: non su iPhone e iPad; niente UDP, RTP, RTSP o RTMP da Internet; il modulo DRM può collegarsi per conto suo.
+- VPN: not on iPhone and iPad; no UDP, RTP, RTSP or RTMP from the Internet; the DRM module may connect on its own.
 
-- YouTube e Twitch: niente registrazione, riquadri, tracce, VPN; non su iPhone e iPad.
-- Canali protetti: niente SmoothStreaming (Shaka Player non lo legge), niente FairPlay su iPhone e iPad.
+- YouTube and Twitch: no recording, tiles, tracks, VPN; not on iPhone and iPad.
+- Protected channels: no SmoothStreaming (Shaka Player does not read it), no FairPlay on iPhone and iPad.

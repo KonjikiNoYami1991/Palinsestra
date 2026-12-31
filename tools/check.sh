@@ -27,12 +27,12 @@ for name in "${pkgs[@]}"; do
     cd "$ROOT/sidecar/wltv_resolver" || { fail=1; continue; }
     if command -v ruff >/dev/null 2>&1; then
       if ! ruff format --check . >/dev/null 2>&1; then
-        if [ "${CI:-}" = "true" ]; then echo "✗ sidecar: formato"; ruff format --check . 2>&1 | head -20; fail=1; continue; fi
-        ruff format . >/dev/null; echo "• sidecar: formattazione corretta automaticamente"
+        if [ "${CI:-}" = "true" ]; then echo "✗ sidecar: format"; ruff format --check . 2>&1 | head -20; fail=1; continue; fi
+        ruff format . >/dev/null; echo "• sidecar: formatting fixed automatically"
       fi
       if ! out="$(ruff check . 2>&1)"; then echo "✗ sidecar: ruff"; echo "$out" | head -40; fail=1; continue; fi
     else
-      echo "• sidecar: ruff mancante, salto formato e analisi (pip install ruff)"
+      echo "• sidecar: ruff is missing, skipping format and analysis (pip install ruff)"
     fi
     if ! out="$(python3 -m unittest discover -s tests -t . 2>&1)"; then
       echo "✗ sidecar: test"; echo "$out" | tail -60; fail=1; continue
@@ -41,11 +41,11 @@ for name in "${pkgs[@]}"; do
     continue
   fi
   if [ "$name" = vpn ]; then
-    command -v go >/dev/null 2>&1 || { echo "✗ vpn: Go mancante (https://go.dev/dl/)"; fail=1; continue; }
+    command -v go >/dev/null 2>&1 || { echo "✗ vpn: Go is missing (https://go.dev/dl/)"; fail=1; continue; }
     cd "$ROOT/vpn" || { fail=1; continue; }
     if [ -n "$(gofmt -l .)" ]; then
-      if [ "${CI:-}" = "true" ]; then echo "✗ vpn: formato"; gofmt -l .; fail=1; continue; fi
-      gofmt -w .; echo "• vpn: formattazione corretta automaticamente"
+      if [ "${CI:-}" = "true" ]; then echo "✗ vpn: format"; gofmt -l .; fail=1; continue; fi
+      gofmt -w .; echo "• vpn: formatting fixed automatically"
     fi
     if ! out="$(go vet ./... 2>&1 && go vet -tags noinstaller . 2>&1)"; then echo "✗ vpn: vet"; echo "$out" | head -20; fail=1; continue; fi
     if ! out="$(go test ./... 2>&1)"; then echo "✗ vpn: test"; echo "$out" | head -60; fail=1; continue; fi
@@ -53,7 +53,7 @@ for name in "${pkgs[@]}"; do
     continue
   fi
   if [ "$name" = tv ]; then
-    command -v node >/dev/null 2>&1 || { echo "✗ tv: Node.js mancante (https://nodejs.org/)"; fail=1; continue; }
+    command -v node >/dev/null 2>&1 || { echo "✗ tv: Node.js is missing (https://nodejs.org/)"; fail=1; continue; }
     cd "$ROOT/tv" || { fail=1; continue; }
     bad=0
     for f in ui/*.js remote/*.js webos/*.js webos/app/*.js webos/service/*.js webos/test/*.js; do
@@ -66,22 +66,22 @@ for name in "${pkgs[@]}"; do
   fi
   if [ "$name" = app ]; then
     d="$ROOT/app"; tool=flutter
-    command -v flutter >/dev/null 2>&1 || { echo "✗ app: Flutter mancante (tools/bootstrap.sh --flutter)"; fail=1; continue; }
+    command -v flutter >/dev/null 2>&1 || { echo "✗ app: Flutter is missing (tools/bootstrap.sh --flutter)"; fail=1; continue; }
   elif [ "$name" = server ]; then
     d="$ROOT/server"; tool=dart
   else
     d="$ROOT/packages/$name"; tool=dart
   fi
-  cd "$d" || { echo "✗ $name: pacchetto inesistente"; fail=1; continue; }
+  cd "$d" || { echo "✗ $name: no such package"; fail=1; continue; }
   dirs=(lib test); [ -d bin ] && dirs+=(bin)
   [ -f .dart_tool/package_config.json ] || $tool pub get >/dev/null 2>&1
   if ! dart format --output=none --set-exit-if-changed "${dirs[@]}" >/dev/null 2>&1; then
     # In CI (CI=true, set by GitHub Actions) an unformatted file is an error.
     if [ "${CI:-}" = "true" ]; then
-      echo "✗ $name: formato"; dart format --output=none "${dirs[@]}" 2>&1 | grep "^Changed" | head -20
+      echo "✗ $name: format"; dart format --output=none "${dirs[@]}" 2>&1 | grep "^Changed" | head -20
       fail=1; continue
     fi
-    dart format "${dirs[@]}" >/dev/null; echo "• $name: formattazione corretta automaticamente"
+    dart format "${dirs[@]}" >/dev/null; echo "• $name: formatting fixed automatically"
   fi
   if ! out="$($tool analyze --fatal-infos 2>&1)"; then
     echo "✗ $name: analyze"; echo "$out" | grep -E '^\s*(error|warning|info)' | head -20; fail=1; continue

@@ -14,7 +14,7 @@ List<EntrySummary> summary(List<U> entries) =>
     EntrySummary.ofDocument(src('a', entries).document);
 
 void main() {
-  group('regole automatiche', () {
+  group('automatic rules', () {
     final a = src('a', [
       ('Rai 1', 'ITA | Generali', null, 'http://x/1'),
       ('Rai Sport', 'ITA | SPORT', null, 'http://x/2'),
@@ -25,7 +25,7 @@ void main() {
     LibraryBuilder with_(List<SourceRule> rules) =>
         LibraryBuilder(LibraryRules(sourceRules: {'a': rules}));
 
-    test('nascondi gruppo e canale (senza maiuscole)', () {
+    test('hide group and channel (ignoring case)', () {
       final lib = with_(const [
         SourceRule(action: RuleAction.hideGroup, pattern: 'adulti'),
         SourceRule(action: RuleAction.hideChannel, pattern: 'locale'),
@@ -33,7 +33,7 @@ void main() {
       expect(titles(lib), ['Rai 1', 'Rai Sport']);
     });
 
-    test('rinomina gruppo e sposta canale', () {
+    test('rename group and move channel', () {
       final lib = with_(const [
         SourceRule(
           action: RuleAction.renameGroup,
@@ -56,7 +56,7 @@ void main() {
       expect(lib.group(['Sport'])!.channels.single.name, 'Rai Sport');
     });
 
-    test('le regole vedono il gruppo lasciato dalle precedenti', () {
+    test('rules see the group left by the previous ones', () {
       final lib = with_(const [
         SourceRule(
           action: RuleAction.renameGroup,
@@ -68,7 +68,7 @@ void main() {
       expect(titles(lib), isNot(contains('Film XXX')));
     });
 
-    test('regole disattivate, vuote o non valide non fanno nulla', () {
+    test('disabled, empty or invalid rules do nothing', () {
       final lib = with_(const [
         SourceRule(
           action: RuleAction.hideGroup,
@@ -85,7 +85,7 @@ void main() {
       expect(titles(lib), hasLength(4));
     });
 
-    test('JSON andata e ritorno; voci sconosciute scartate', () {
+    test('JSON round trip; unknown entries discarded', () {
       const r = SourceRule(
         action: RuleAction.moveChannel,
         pattern: 'x',
@@ -98,8 +98,8 @@ void main() {
     });
   });
 
-  group('cambiamenti tra aggiornamenti', () {
-    test('aggiunti, tolti, URL e gruppo cambiati', () {
+  group('changes between updates', () {
+    test('added, removed, changed URL and group', () {
       final before = summary([
         ('A', 'G1', null, 'http://x/a'),
         ('B', 'G1', null, 'http://x/b'),
@@ -120,7 +120,7 @@ void main() {
       );
     });
 
-    test("l'impronta ignora frammento e maiuscole dell'host", () {
+    test("the fingerprint ignores fragment and case of the host", () {
       expect(
         urlFingerprint('http://HOST/x#frag'),
         urlFingerprint('http://host/x'),
@@ -131,7 +131,7 @@ void main() {
       );
     });
 
-    test('archivio: prima volta niente, poi le differenze', () {
+    test('database: first time nothing, then the differences', () {
       final store = LibraryStore.inMemory();
       final v1 = summary([('A', 'G', null, 'http://x/a')]);
       final v2 = summary([
@@ -139,7 +139,7 @@ void main() {
         ('B', 'G', null, 'http://x/b'),
       ]);
       expect(store.recordUpdate('a', v1), isNull);
-      expect(store.recordUpdate('a', v1), isNull, reason: 'nulla di nuovo');
+      expect(store.recordUpdate('a', v1), isNull, reason: 'nothing new');
       final c = store.recordUpdate('a', v2, at: DateTime(2026, 12, 1))!;
       expect(c.added, 1);
       final h = store.changeHistory('a');
@@ -151,8 +151,8 @@ void main() {
     });
   });
 
-  group('cronologia delle scelte', () {
-    test('esportazione e importazione su un\'altra sorgente', () {
+  group('history of choices', () {
+    test('export and import on another source', () {
       final choices = SourceChoices(
         filter: SourceFilter(
           excludedGroups: const {'g'},
@@ -177,7 +177,7 @@ void main() {
     });
   });
 
-  test('abbinamenti alla guida: solo EPG, mai failover', () {
+  test('guide matches: EPG only, never failover', () {
     final store = LibraryStore.inMemory();
     const k = VariantKey('a', 'Canale X');
     store.setEpgLinks({k: 'Rai1.it'});
@@ -193,7 +193,11 @@ void main() {
     expect(x.variants.single.epgId, 'rai1.it');
     expect(x.variants.single.epgLinked, isTrue);
     expect(x.variants.single.tvgId, isNull);
-    expect(lib.allChannels, hasLength(2), reason: 'niente unione per la guida');
+    expect(
+      lib.allChannels,
+      hasLength(2),
+      reason: 'no union because of the guide',
+    );
 
     final exported = SourceChoices.decode('b', store.choices('a').encode());
     expect(exported.epgLinks, {const VariantKey('b', 'Canale X'): 'Rai1.it'});
@@ -206,7 +210,7 @@ void main() {
     store.close();
   });
 
-  test('regole caricate dal builder tramite archivio', () {
+  test('rules loaded by the builder through the database', () {
     final store = LibraryStore.inMemory();
     store.setSourceRules('a', const [
       SourceRule(action: RuleAction.hideChannel, pattern: 'b'),

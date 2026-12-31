@@ -30,7 +30,7 @@ class _Resolver implements PluginResolver {
 }
 
 void main() {
-  testWidgets('finestra staccata: canali, zapping, resolver, ritorno', (
+  testWidgets('detached window: channels, zapping, resolver, return', (
     tester,
   ) async {
     final t = (await tester.runAsync(testBackend))!;
@@ -162,46 +162,49 @@ void main() {
     link.close();
   });
 
-  test('la VPN accesa arriva alle finestre, anche quando cambia', () async {
-    final t = await testBackend();
-    t.playlistFile.writeAsStringSync('#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n');
-    final lib = LibraryController(t.backend);
-    await lib.addSource(name: 'Casa', location: t.playlistFile.path);
-    final address = Completer<String>();
-    final windows = DetachedWindows(
-      library: lib,
-      settings: AppSettings(),
-      start: (env) async => address.complete(env.values.single),
-    );
-    addTearDown(windows.close);
-    addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
-    await windows.open(lib.library!.allChannels.first);
-    final [port, key] = (await address.future).split(':');
-    const down = NetworkRoutes(
-      tunnels: {'ch': NetworkTunnel(block: true)},
-      rules: {'c:x': 'ch'},
-    );
-    NetworkOptions.routes = down;
-    final socket = await Socket.connect('127.0.0.1', int.parse(port));
-    addTearDown(socket.destroy);
-    socket.writeln('{"key":"$key"}');
-    final messages = StreamIterator(messagesOf(socket));
-    await messages.moveNext();
-    // The window knows which way to go before opening the channel.
-    expect(NetworkRoutes.fromJson(messages.current['routes']), down);
-    final first = lib.library!.allChannels.first;
-    expect(
-      channelFromJson(jsonDecode(jsonEncode(channelToJson(first))))!
-          .primary
-          .route,
-      first.primary.route,
-    );
-    NetworkOptions.routes = const NetworkRoutes();
-    await messages.moveNext();
-    expect(messages.current.keys, ['routes']);
-    expect(
-      NetworkRoutes.fromJson(messages.current['routes']),
-      const NetworkRoutes(),
-    );
-  });
+  test(
+    'the VPN that is on reaches the windows, even when it changes',
+    () async {
+      final t = await testBackend();
+      t.playlistFile.writeAsStringSync('#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n');
+      final lib = LibraryController(t.backend);
+      await lib.addSource(name: 'Casa', location: t.playlistFile.path);
+      final address = Completer<String>();
+      final windows = DetachedWindows(
+        library: lib,
+        settings: AppSettings(),
+        start: (env) async => address.complete(env.values.single),
+      );
+      addTearDown(windows.close);
+      addTearDown(() => NetworkOptions.routes = const NetworkRoutes());
+      await windows.open(lib.library!.allChannels.first);
+      final [port, key] = (await address.future).split(':');
+      const down = NetworkRoutes(
+        tunnels: {'ch': NetworkTunnel(block: true)},
+        rules: {'c:x': 'ch'},
+      );
+      NetworkOptions.routes = down;
+      final socket = await Socket.connect('127.0.0.1', int.parse(port));
+      addTearDown(socket.destroy);
+      socket.writeln('{"key":"$key"}');
+      final messages = StreamIterator(messagesOf(socket));
+      await messages.moveNext();
+      // The window knows which way to go before opening the channel.
+      expect(NetworkRoutes.fromJson(messages.current['routes']), down);
+      final first = lib.library!.allChannels.first;
+      expect(
+        channelFromJson(jsonDecode(jsonEncode(channelToJson(first))))!
+            .primary
+            .route,
+        first.primary.route,
+      );
+      NetworkOptions.routes = const NetworkRoutes();
+      await messages.moveNext();
+      expect(messages.current.keys, ['routes']);
+      expect(
+        NetworkRoutes.fromJson(messages.current['routes']),
+        const NetworkRoutes(),
+      );
+    },
+  );
 }

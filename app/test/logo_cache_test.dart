@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:palinsestra/src/logo_cache.dart';
 
 void main() {
-  test('loghi: una richiesta sola, copia vecchia senza rete, limite', () async {
+  test('logos: a single request, old copy without network, limit', () async {
     final dir = await Directory.systemTemp.createTemp('loghi');
     addTearDown(() => dir.delete(recursive: true));
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -27,7 +27,7 @@ void main() {
   });
   tearDown(() => store.close());
 
-  test('crea, applica, riconosce il profilo attivo e annulla', () {
+  test('creates, applies, recognises the active profile and undoes', () {
     final casa = store.saveProfile('Casa', {'a', 'b'});
     final sport = store.saveProfile(' Sport ', {'c'});
     expect([for (final p in store.profiles()) p.name], ['Casa', 'Sport']);
@@ -48,7 +48,7 @@ void main() {
     expect(activeProfile(store.profiles(), enabled(), existing())?.id, casa);
   });
 
-  test('aggiorna, elimina e sorgenti rimosse', () {
+  test('updates, deletes and removed sources', () {
     final id = store.saveProfile('Casa', {'a', 'b'});
     store.saveProfile('Tutto in casa', {'a', 'b', 'c'}, id: id);
     expect(store.profiles().single.name, 'Tutto in casa');
@@ -59,7 +59,11 @@ void main() {
 
     final solo = store.saveProfile('Solo B', {'b'});
     store.removeSource('b');
-    expect(store.applyProfile(solo), isNull, reason: 'non spegne tutto');
+    expect(
+      store.applyProfile(solo),
+      isNull,
+      reason: 'it does not switch everything off',
+    );
     expect(enabled(), {'a'});
 
     store.removeProfile(id);
@@ -69,7 +73,7 @@ void main() {
     expect(store.applyProfile(999), isNull);
   });
 
-  test('un profilo con playlist sparite corrisponde sulle rimaste', () {
+  test('a profile with playlists gone matches on the remaining ones', () {
     const p = SourceProfile(1, 'X', {'a', 'z'});
     expect(p.matches({'a'}, {'a', 'b'}), isTrue);
     expect(p.matches({'a', 'b'}, {'a', 'b'}), isFalse);

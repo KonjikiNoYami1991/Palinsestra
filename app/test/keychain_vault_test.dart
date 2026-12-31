@@ -44,7 +44,7 @@ class FakeSecretStore implements SecretStore {
 void main() {
   const creds = SourceCredentials(username: 'io', password: 'segreta');
 
-  test('salva, rilegge dopo un "riavvio", elimina', () async {
+  test('saves, reads back after a "restart", deletes', () async {
     final store = FakeSecretStore();
     await KeychainVault(store).write('epg:playlist:s1', creds);
     final key = store.data.keys.single;
@@ -59,7 +59,7 @@ void main() {
     expect(again.problem.value, isNull);
   });
 
-  test('portachiavi assente: solo memoria, avviso, niente file', () async {
+  test('no keychain: memory only, notice, no file', () async {
     final store = FakeSecretStore()..broken = true;
     final v = KeychainVault(store);
     await v.write('s1', creds);
@@ -68,7 +68,7 @@ void main() {
     expect(store.data, isEmpty);
   });
 
-  test('portachiavi bloccato: lo dice con le parole giuste', () async {
+  test('locked keychain: it says so in the right words', () async {
     final v = KeychainVault(
       FakeSecretStore()
         ..broken = true
@@ -78,13 +78,13 @@ void main() {
     expect(v.problem.value, startsWith('Portachiavi bloccato'));
   });
 
-  test('voce rovinata = credenziali mancanti', () async {
+  test('damaged entry = missing credentials', () async {
     final store = FakeSecretStore();
     store.data[KeychainVault.keyOf('s1')] = '{non json';
     expect(await KeychainVault(store).read('s1'), isNull);
   });
 
-  test('prune: via le credenziali di sorgenti sparite', () async {
+  test('prune: away with the credentials of sources that are gone', () async {
     final store = FakeSecretStore()..data['altra.app.chiave'] = 'x';
     final v = KeychainVault(store);
     await v.write('s1', creds);

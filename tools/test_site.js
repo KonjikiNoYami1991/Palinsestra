@@ -87,7 +87,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
   const page = await browser.newPage({ locale: 'it-IT' });
   let failed = 0, count = 0;
   const check = (what, ok, more = '') => { count++; if (!ok) { failed++; console.log(`✗ ${what}\n  ${String(more).trim().split('\n').slice(-4).join('\n  ')}`); } };
-  page.on('pageerror', (e) => check('errore nella pagina', false, e));
+  page.on('pageerror', (e) => check('error in the page', false, e));
   const open = async (target, values = {}, extra = {}) => {
     await page.goto('about:blank');
     await page.goto(`file://${root}/site/index.html#` + new URLSearchParams({ where: target, lang: 'it', ...extra, ...values }));
@@ -103,43 +103,43 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     if (want) check(name, r.ok && r.out.includes(want), `manca «${want}» in:\n${r.out}`);
     // The command, loaded back into the page, comes out identical.
     const back = await page.evaluate((c) => window.palinsestraSite.load(c), cmd);
-    check(name + ' ricaricato', back === null && (await text()) === cmd, back + await text());
+    check(name + ' reloaded', back === null && (await text()) === cmd, back + await text());
   }
   for (const [target, field, values] of wrong) for (const v of values) {
     await open(target);
     await page.evaluate(([t, k, x]) => { window.palinsestraSite.state.values[t][k] = x; document.querySelector('#lang').click(); document.querySelector('#lang').click(); }, [target, field, v]);
-    check(`${target} ${field}=«${v}» la pagina lo rifiuta`, await blocked());
+    check(`${target} ${field}=«${v}» the page refuses it`, await blocked());
     if (v === '') continue;
     const o = await page.evaluate(([t, k]) => window.palinsestraSite.FIELDS[t].find((f) => f.k === k).o, [target, field]);
     const mounts = () => v.split('\n').map((x) => { const [a, b, c, d] = x.split('|'); return ` --mount '${[a, b, c, d].filter((y, i) => i < 2 || y).join(':')}'`; }).join('');
     const r = field === 'mounts' ? run(target, `bash <(x) --lang it${mounts()}`) : run(target, target === 'proxmox' ? `bash <(x) --lang it ${o} '${v.replace(/'/g, "'\\''")}'` : `x/install/x.sh --update --lang it ${o} '${v}'`);
-    check(`${target} ${field}=«${v}» lo script lo rifiuta`, !r.ok, r.out);
+    check(`${target} ${field}=«${v}» the script refuses it`, !r.ok, r.out);
   }
   // Folders and disks with the buttons, as a person would do.
   await open('proxmox');
   await page.click('#f-add-disk');
-  check('la prima riga è per le registrazioni', await page.inputValue('#f-m0-to') === '/mnt/recordings' && await blocked());
+  check('the first row is for the recordings', await page.inputValue('#f-m0-to') === '/mnt/recordings' && await blocked());
   await page.keyboard.type('UUID=1234-ABCD');
-  check('UUID incollato', /--mount UUID=1234-ABCD:\/mnt\/recordings:recordings$/.test(await text()), await text());
+  check('pasted UUID', /--mount UUID=1234-ABCD:\/mnt\/recordings:recordings$/.test(await text()), await text());
   await page.fill('#f-m0-to', '/mnt/usb'); await page.click('#f-add-folder'); await page.keyboard.type('/srv/liste');
   await page.selectOption('#f-m1-use', 'playlists'); await page.check('#f-m1-ro');
-  check('seconda riga', /:\/mnt\/usb:recordings --mount \/srv\/liste:\/mnt\/playlists:ro:playlists$/.test(await text()) && !(await blocked()), await text());
+  check('second row', /:\/mnt\/usb:recordings --mount \/srv\/liste:\/mnt\/playlists:ro:playlists$/.test(await text()) && !(await blocked()), await text());
   await page.selectOption('#f-m1-use', 'backups');
-  check('le copie non possono essere in sola lettura', /:\/mnt\/backups:backups$/.test(await text()), await text());
+  check('the backups cannot be read-only', /:\/mnt\/backups:backups$/.test(await text()), await text());
   await page.goto('about:blank'); await page.goto(`file://${root}/site/index.html`);
-  check('tornando sulla pagina le righe restano', await page.locator('#f-m0-from').count() === 1 && await page.inputValue('#f-m0-from') === '1234-ABCD');
+  check('coming back to the page the rows stay', await page.locator('#f-m0-from').count() === 1 && await page.inputValue('#f-m0-from') === '1234-ABCD');
   await page.click('[data-drop="0"]');
-  check('riga tolta', !/UUID/.test(await text()) && /--mount \/srv\/liste:/.test(await text()), await text());
+  check('row removed', !/UUID/.test(await text()) && /--mount \/srv\/liste:/.test(await text()), await text());
   await page.click('#a-folders');
-  check('aggiungere a un container che c\'è', /--update --mount \/srv\/liste:/.test(await text()), await text());
+  check('adding to a container that exists', /--update --mount \/srv\/liste:/.test(await text()), await text());
   await page.fill('#f-unmounts', '/mnt/a, /mnt/b');
-  check('spazi rifiutati', await blocked());
+  check('spaces refused', await blocked());
   await page.fill('#f-unmounts', '/mnt/a,/mnt/b');
   const cmd = await text();
-  check('togliere', /--unmount \/mnt\/a --unmount \/mnt\/b$/.test(cmd) && !(await blocked()), cmd);
-  check('ricaricato', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
+  check('removing', /--unmount \/mnt\/a --unmount \/mnt\/b$/.test(cmd) && !(await blocked()), cmd);
+  check('reloaded', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
   await page.click('label:has(#t-docker)');
-  check('Docker non ha quella scelta', await page.locator('#a-folders').count() === 0 && /server-docker/.test(await text()));
+  check('Docker does not have that choice', await page.locator('#a-folders').count() === 0 && /server-docker/.test(await text()));
   // Export and import: the file leads back to the same choices, even after starting afresh.
   const saved = async () => { const [d] = await Promise.all([page.waitForEvent('download'), page.click('#export')]); return { name: d.suggestedFilename(), text: fs.readFileSync(await d.path(), 'utf8') }; };
   const imported = async (body, name = 'x.json') => {
@@ -158,7 +158,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     check(name, file.name === `palinsestra-${target}.json` && !/TOKEN|"tv"/.test(file.text), file.text);
     await open(target === 'linux' ? 'docker' : 'linux');
     const e = await imported(file.text);
-    check(name + ' e importato', !e && noSecret(await text()) === before, e + '\n' + before + '\n' + await text());
+    check(name + ' and imported', !e && noSecret(await text()) === before, e + '\n' + before + '\n' + await text());
   }
   // Wrong files: clear message and previous choices intact.
   const file = (o) => JSON.stringify({ kind: 'palinsestra-choices', version: 1, target: 'proxmox', options: {}, ...o });
@@ -166,41 +166,41 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
   const mine = await text();
   for (const bad of ['', '{', '{}', '[]', 'null', '{"kind":"altro","version":1}', file({ version: 2 }), file({ version: '1' }), file({ target: 'tv' }), file({ target: '__proto__' }), file({ options: [] }), file({ options: { cores: { a: 1 } } }), file({ options: { onboot: 'false' } }),
     file({ options: { sconosciuta: 'x' } }), '{"kind":"palinsestra-choices","version":1,"target":"proxmox","options":{"__proto__":"x"}}', file({ options: { ipmode: 'x' } }), file({ options: { mounts: 'x' } }), file({ options: { mounts: [{ from: '/a', to: '/b', use: 'x' }] } }), 'services:\n  x: 1', 'x'.repeat(200001)])
-    check(`file rifiutato: ${bad.slice(0, 90)}`, !!(await imported(bad)) && (await text()) === mine, await text());
+    check(`file refused: ${bad.slice(0, 90)}`, !!(await imported(bad)) && (await text()) === mine, await text());
   // Values that would try to slip commands in: they are loaded but the command is not copied, and no HTML becomes
   // real.
   for (const v of ['x; id', '$(id)', 'x\nid', '`id`', "'; id '", '<img src=x onerror=alert(1)>']) for (const options of [{ hostname: v }, { storage: v }, { sshkey: v }, { mounts: [{ from: v, to: '/mnt/v' }] }, { mounts: [{ from: '/srv/' + v, to: '/mnt/' + v, use: '' }] }, { cores: v }]) {
     const e = await imported(file({ options }));
-    check(`file con ${JSON.stringify(options)}`, (e || await blocked()) && (e || await page.isDisabled('#download')) && !(await page.locator('img').count()), await text());
+    check(`file with ${JSON.stringify(options)}`, (e || await blocked()) && (e || await page.isDisabled('#download')) && !(await page.locator('img').count()), await text());
   }
-  for (const v of ['a\n  x: 1', '/srv/a b/c', '/srv/"x/y']) { await imported(file({ target: 'docker', mode: 'compose', options: { base: v } })); check(`compose con «${v}»`, await blocked(), await text()); }
-  check('numeri accettati', !(await imported(file({ options: { cores: 4 } }))) && /--cores 4$/.test(await text()), await text());
-  check('anche lo script scaricato', !(await imported(`#!/usr/bin/env bash\n${mine}\n`, 'x.sh')) && (await text()) === mine, await text());
+  for (const v of ['a\n  x: 1', '/srv/a b/c', '/srv/"x/y']) { await imported(file({ target: 'docker', mode: 'compose', options: { base: v } })); check(`compose with «${v}»`, await blocked(), await text()); }
+  check('numbers accepted', !(await imported(file({ options: { cores: 4 } }))) && /--cores 4$/.test(await text()), await text());
+  check('the downloaded script too', !(await imported(`#!/usr/bin/env bash\n${mine}\n`, 'x.sh')) && (await text()) === mine, await text());
 
   // The compose file: valid for Docker, if it is there.
   const composes = [{}, composeValues];
   for (const values of composes) {
     await open('docker', values, { how: 'compose' });
     const yaml = await text(), file = path.join(tmp, 'docker-compose.yml');
-    check('compose senza problemi', !(await blocked()), await page.textContent('#problems'));
-    check('compose senza volumi di Docker', !/^volumes:/m.test(yaml));
+    check('compose without problems', !(await blocked()), await page.textContent('#problems'));
+    check('compose without Docker volumes', !/^volumes:/m.test(yaml));
     fs.writeFileSync(file, yaml);
     const r = spawnSync('docker', ['compose', '-f', file, 'config', '-q'], { encoding: 'utf8' });
-    if (r.error) console.log('  (Docker non c\'è: compose non convalidato)'); else check('docker compose config', r.status === 0, r.stderr);
+    if (r.error) console.log('  (no Docker: compose not validated)'); else check('docker compose config', r.status === 0, r.stderr);
   }
   // Nothing scrolls sideways, not even on a small phone.
   for (const width of [340, 700, 1280]) for (const target of ['proxmox', 'linux', 'docker']) for (const how of ['auto', 'compose', 'wizard']) for (const lang of ['it', 'en']) {
     await page.setViewportSize({ width, height: 800 });
     await open(target, target === 'proxmox' ? { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings\n/srv/liste|/mnt/liste|ro|playlists' } : {}, { how, lang });
     await page.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
-    check(`${target} ${how} ${lang} largo ${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    check(`${target} ${how} ${lang} width ${width}`, await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   }
   }
   if (half !== 'server') {
   // TVs and phones: fake GitHub, first without published files and then with them.
   const inside = (f) => fs.readFileSync(path.join(root, f), 'utf8');
   const qr = inside('tv/ui/qr.js');
-  check('codice QR uguale a tv/ui/qr.js', inside('site/index.html').includes(qr.slice(qr.indexOf('const qr'), qr.indexOf('if (typeof module')).trimEnd()));
+  check('QR code same as tv/ui/qr.js', inside('site/index.html').includes(qr.slice(qr.indexOf('const qr'), qr.indexOf('if (typeof module')).trimEnd()));
   let names = null;
   const files = ['palinsestra-standard.apk', 'palinsestra-legacy.apk', 'palinsestra-tv-lg.ipk'];
   const github = (r) => names === 'giù' ? r.abort() : r.fulfill({ status: names ? 200 : 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(names ? { assets: names.map((name) => ({ name })) } : {}) });
@@ -213,14 +213,14 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     await open('tv', { device, version, via, address: '192.168.7.9' }, { lang });
     if (device !== 'other') await page.waitForTimeout(30);
     const html = await page.innerHTML('#tv-result'), links = html.match(/releases\/latest\/download\/[\w.-]+/g) || [];
-    check(name + ' larghezza', await wide());
-    check(name + ' vuoto', (await page.innerText('#tv-result')).length > 80 && !/undefined|null|NaN/.test(html), html);
-    if (names !== files) check(name + ' senza file niente link', !links.length && !html.includes('github.io/Palinsestra/tv'), links);
+    check(name + ' width', await wide());
+    check(name + ' empty', (await page.innerText('#tv-result')).length > 80 && !/undefined|null|NaN/.test(html), html);
+    if (names !== files) check(name + ' without files no links', !links.length && !html.includes('github.io/Palinsestra/tv'), links);
     const no = ['fire6', 'vega', 'android7', 'webos6'].includes(version);
-    if (no) check(name + ' non installabile', !links.length && !/Downloader/.test(html));
+    if (no) check(name + ' not installable', !links.length && !/Downloader/.test(html));
     if (names === files && !no && via === 'server') {
       const want = ['fire7', 'android8'].includes(version) ? [files[1]] : version === 'fire8' || version === 'android10' ? [files[0]] : device === 'lg' ? [files[2]] : device === 'other' ? [] : files.slice(0, 2);
-      check(name + ' file giusti', links.map((l) => l.split('/').pop()).join() === want.join(), links);
+      check(name + ' right files', links.map((l) => l.split('/').pop()).join() === want.join(), links);
     }
   }
   names = files;
@@ -228,15 +228,15 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     await open('tv', { device: 'fire', via: 'server' });
     await page.fill('#tv-address', typed);
     const href = await page.locator('#tv-result a.main').count() ? await page.getAttribute('#tv-result a.main', 'href') : null;
-    check(`indirizzo «${typed}»`, href === (want && want + '/#h-install'), href);
-    check(`indirizzo «${typed}» segnalato`, !!(await page.textContent('#tv-address-e')) === !want);
+    check(`address «${typed}»`, href === (want && want + '/#h-install'), href);
+    check(`address «${typed}» reported`, !!(await page.textContent('#tv-address-e')) === !want);
   }
   // The buttons really change the choices, and going back to the server the command is still there.
   await open('tv');
   await page.click('#tv-device-lg'); await page.click('#tv-version-webos22'); await page.click('#tv-via-app');
-  check('scelte coi pulsanti', /Passphrase/.test(await page.innerText('#tv-result')) && await page.getAttribute('#tv-via-app', 'aria-pressed') === 'true');
+  check('choices with the buttons', /Passphrase/.test(await page.innerText('#tv-result')) && await page.getAttribute('#tv-via-app', 'aria-pressed') === 'true');
   await page.click('label:has(#t-linux)');
-  check('dalle TV al comando', /server-linux/.test(await text()) && await page.isHidden('#tv'));
+  check('from the TVs to the command', /server-linux/.test(await text()) && await page.isHidden('#tv'));
   // The little page to open on the TV.
   const agents = { 'Android 9; AFTMM': 'legacy', 'Android 11; AFTKA': 'standard', 'Android 14; AFTX': 'standard', 'Android 7.1.2; AFTN': 'vecchio', 'Android 10; K': 'scegli', 'X11; Linux x86_64': 'scegli' };
   for (names of [null, files, 'giù']) for (const [ua, want] of Object.entries(agents)) {
@@ -245,13 +245,13 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     await tv.route('https://api.github.com/**', github);
     await tv.goto(`file://${root}/site/tv/index.html`); await tv.waitForTimeout(80);
     const main = await tv.locator('a.file:not(.other)').evaluateAll((l) => l.map((a) => a.href.split('/').pop())), all = await tv.locator('a.file').count(), body = await tv.innerText('body');
-    if (names !== files) check(`pagina TV ${ua} ${names}`, !all, body);
-    else check(`pagina TV ${ua}`, want === 'vecchio' ? !all && /troppo vecchio/.test(body) : want === 'scegli' ? all === 2 : main.join() === `palinsestra-${want}.apk` && await tv.evaluate(() => document.activeElement.classList.contains('file')), body + main);
+    if (names !== files) check(`TV page ${ua} ${names}`, !all, body);
+    else check(`TV page ${ua}`, want === 'vecchio' ? !all && /troppo vecchio/.test(body) : want === 'scegli' ? all === 2 : main.join() === `palinsestra-${want}.apk` && await tv.evaluate(() => document.activeElement.classList.contains('file')), body + main);
     await ctx.close();
   }
   }
   await browser.close();
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(failed ? `✗ pagina: ${failed} di ${count} controlli non riusciti` : `✓ pagina${half ? ' ' + half : ''}: ${count} controlli`);
+  console.log(failed ? `✗ page: ${failed} of ${count} checks failed` : `✓ page${half ? ' ' + half : ''}: ${count} checks`);
   process.exit(failed ? 1 : 0);
 })();

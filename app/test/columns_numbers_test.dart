@@ -48,7 +48,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('le varianti si aprono sotto il canale e si guardano', (
+  testWidgets('variants open under the channel and can be watched', (
     tester,
   ) async {
     await start(tester);
@@ -67,11 +67,11 @@ void main() {
     await playback.stop();
   });
 
-  testWidgets('più playlist: «Tutti» in cima ai gruppi di ognuna', (
+  testWidgets('several playlists: "All" at the top of the groups of each', (
     tester,
   ) async {
     await start(tester);
-    expect(find.text('Tutti'), findsNothing, reason: 'è «Tutti i canali»');
+    expect(find.text('Tutti'), findsNothing, reason: 'it is "All channels"');
     await tester.runAsync(
       () =>
           lib.addSource(name: 'Seconda', location: lib.sources.first.location),
@@ -89,7 +89,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('colonne nascoste e riaperte, da pulsanti e da tasti', (
+  testWidgets('columns hidden and reopened, with buttons and with keys', (
     tester,
   ) async {
     await start(tester);
@@ -101,7 +101,7 @@ void main() {
     await tester.pump();
     expect(find.text('Radio Tre'), findsNothing);
     expect(settings.showGroups || settings.showChannels, isFalse);
-    expect(video.mounted, isTrue, reason: 'il video non si ricrea');
+    expect(video.mounted, isTrue, reason: 'the video is not created again');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
@@ -118,7 +118,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('i gruppi nascosti hanno sempre un pulsante per tornare', (
+  testWidgets('hidden groups always have a button to come back', (
     tester,
   ) async {
     await start(tester);
@@ -144,11 +144,11 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.keyB);
     await tester.pumpAndSettle();
     expect(find.text('Tutti i canali'), findsOneWidget);
-    expect(settings.showGroups, isTrue, reason: 'la scelta non cambia');
+    expect(settings.showGroups, isTrue, reason: 'the choice does not change');
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('un numero dato a un canale si digita dal tastierino', (
+  testWidgets('a number given to a channel is typed on the keypad', (
     tester,
   ) async {
     await start(tester);

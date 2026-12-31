@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: backend_core
 description: >-
-  Archivi, pianificatori e libreria canali in un isolate a parte, condivisi
-  tra l'app e il server.
+  Databases, schedulers and channel library in a separate isolate, shared
+  between the app and the server.
 version: 0.1.0
 publish_to: none
 

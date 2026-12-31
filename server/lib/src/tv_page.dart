@@ -1834,7 +1834,7 @@ function openRecordings() {
       const r = sorted()[i];
       if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? 'In pausa' : states[r.state] };
       const x = rules[i - recordings.length];
-      return { key: x.id, name: 'Sempre: ' + x.text, text: (x.channel || 'Tutti i canali') + ' · in programma ' + x.planned, right: x.enabled ? 'Regola' : 'Regola spenta' };
+      return { key: x.id, name: 'Sempre: ' + (x.label || x.text), text: (x.channel || 'Tutti i canali') + ' · in programma ' + x.planned, right: x.enabled ? 'Regola' : 'Regola spenta' };
     },
     open(i) {
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });

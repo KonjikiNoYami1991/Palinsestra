@@ -21,8 +21,8 @@ List<String> titles(DerivedState s) => [
 ];
 
 void main() {
-  group('sincronizzazione', () {
-    test('la prima volta copia tutte le madri, nell\'ordine', () {
+  group('synchronisation', () {
+    test('the first time it copies all the parents, in order', () {
       final s = DerivedState.empty('c', [
         const ParentLink('a'),
         const ParentLink('b'),
@@ -34,7 +34,7 @@ void main() {
       expect([for (final o in s.origins) o!.parentId], ['a', 'a', 'b']);
     });
 
-    test('le modifiche della madre arrivano, le tue restano', () {
+    test('the changes of the parent arrive, yours stay', () {
       final s = DerivedState.empty('c', [const ParentLink('a')]);
       syncDerived(s, {'a': doc(a1)});
       s.document.entries[1].group = 'Mio';
@@ -53,7 +53,7 @@ void main() {
       expect(s.origins[1]!.conflicts, isEmpty);
     });
 
-    test('modifiche chirurgiche: il resto della voce non cambia', () {
+    test('surgical edits: the rest of the entry does not change', () {
       const src =
           '#EXTM3U\n#EXTINF:-1 tvg-id="x"  group-title="G",Uno\n'
           '#EXTVLCOPT:http-user-agent=UA\nhttp://a/1\n';
@@ -63,7 +63,7 @@ void main() {
       expect(s.document.toText(), src.replaceAll('http://a/1', 'http://a/9'));
     });
 
-    test('canali nuovi: includi, da approvare, ignora', () {
+    test('new channels: include, to approve, ignore', () {
       final add = '$a1#EXTINF:-1,Quattro\nhttp://a/4\n';
       for (final policy in NewChannels.values) {
         final s = DerivedState.empty('c', [
@@ -100,7 +100,7 @@ void main() {
       expect(s.pending.map((p) => p.title), ['Due']);
     });
 
-    test('approvazione per gruppo e conflitti risolti con la madre', () {
+    test('approval by group and conflicts resolved with the parent', () {
       final s = DerivedState.empty('c', [
         const ParentLink('a', newChannels: NewChannels.review),
         const ParentLink('b'),
@@ -127,7 +127,7 @@ void main() {
       expect(s.summary().conflicts, isEmpty);
     });
 
-    test('una voce tolta dalla figlia non torna come nuova', () {
+    test('an entry removed from the child does not come back as new', () {
       final s = DerivedState.empty('c', [const ParentLink('a')]);
       syncDerived(s, {'a': doc(a1)});
       s.document.removeEntry(s.document.entries.first);
@@ -136,24 +136,20 @@ void main() {
       expect(titles(s), ['Due']);
     });
 
-    test(
-      'voce sparita dalla madre: resta, segnata; rinominata: si ritrova',
-      () {
-        final s = DerivedState.empty('c', [const ParentLink('a')]);
-        syncDerived(s, {'a': doc(a1)});
-        // "Uno" renamed (same address), "Due" gone.
-        const a2 =
-            '#EXTM3U\n#EXTINF:-1 group-title="News",Uno HD\nhttp://a/1\n';
-        final r = syncDerived(s, {'a': doc(a2)});
-        expect(titles(s), ['Uno HD', 'Due']);
-        expect(r.missing, 1);
-        expect(s.origins[1]!.missing, isTrue);
-        expect(s.origins[0]!.missing, isFalse);
-        expect(r.added, 0);
-      },
-    );
+    test('entry gone from the parent: stays, marked; renamed: found again', () {
+      final s = DerivedState.empty('c', [const ParentLink('a')]);
+      syncDerived(s, {'a': doc(a1)});
+      // "Uno" renamed (same address), "Due" gone.
+      const a2 = '#EXTM3U\n#EXTINF:-1 group-title="News",Uno HD\nhttp://a/1\n';
+      final r = syncDerived(s, {'a': doc(a2)});
+      expect(titles(s), ['Uno HD', 'Due']);
+      expect(r.missing, 1);
+      expect(s.origins[1]!.missing, isTrue);
+      expect(s.origins[0]!.missing, isFalse);
+      expect(r.added, 0);
+    });
 
-    test('madre non disponibile: niente viene considerato sparito', () {
+    test('parent not available: nothing is considered gone', () {
       final s = DerivedState.empty('c', [const ParentLink('a')]);
       syncDerived(s, {'a': doc(a1)});
       final r = syncDerived(s, {});
@@ -161,7 +157,7 @@ void main() {
       expect(s.origins.every((o) => !o!.missing), isTrue);
     });
 
-    test('copia ferma: si aggiorna solo a richiesta', () {
+    test('frozen copy: updated only on request', () {
       final s = DerivedState.empty('c', [const ParentLink('a')], follow: false);
       expect(syncDerived(s, {'a': doc(a1)}).changed, isFalse);
       expect(titles(s), isEmpty);
@@ -169,7 +165,7 @@ void main() {
       expect(titles(s), ['Uno', 'Due']);
     });
 
-    test('staccare una madre: copie autonome o voci rimosse', () {
+    test('detaching a parent: independent copies or removed entries', () {
       final s = DerivedState.empty('c', [
         const ParentLink('a'),
         const ParentLink('b'),
@@ -182,7 +178,7 @@ void main() {
       expect(s.known.containsKey('a'), isFalse);
     });
 
-    test('ordine e cicli', () {
+    test('order and cycles', () {
       final p = {
         'c': {'a', 'd'},
         'd': {'b'},
@@ -205,7 +201,7 @@ void main() {
     });
   });
 
-  group('archivio', () {
+  group('database', () {
     late LibraryStore store;
     setUp(() {
       store = LibraryStore.inMemory();
@@ -222,7 +218,7 @@ void main() {
     });
     tearDown(() => store.close());
 
-    test('crea, salva e rilegge una figlia', () {
+    test('creates, saves and reads back a child', () {
       store.createDerived(
         id: 'c',
         name: 'Mix',
@@ -251,7 +247,7 @@ void main() {
       );
     });
 
-    test('niente cicli tra figlie', () {
+    test('no cycles among children', () {
       store
         ..createDerived(id: 'c', name: 'C', parents: const [ParentLink('a')])
         ..createDerived(id: 'd', name: 'D', parents: const [ParentLink('c')]);
@@ -262,7 +258,7 @@ void main() {
       expect(() => store.saveDerivedState(c), throwsArgumentError);
     });
 
-    test('rimuovere una madre: si sceglie cosa togliere dalle figlie', () {
+    test('removing a parent: you choose what to remove from the children', () {
       store
         ..createDerived(
           id: 'c',
@@ -296,7 +292,7 @@ void main() {
       expect(store.childrenOf('b'), isEmpty);
     });
 
-    test('le vecchie unioni diventano figlie', () {
+    test('the old unions become children', () {
       final tmp = Directory.systemTemp.createTempSync('derived');
       addTearDown(() => tmp.deleteSync(recursive: true));
       final path = '${tmp.path}/lib.db';
@@ -344,7 +340,7 @@ void main() {
     });
   });
 
-  group('pianificatore', () {
+  group('scheduler', () {
     late Directory tmp;
     late LibraryStore store;
     late PlaylistLoader loader;
@@ -385,7 +381,7 @@ void main() {
     });
 
     test(
-      'solo la figlia attiva: le madri si caricano ma non si pubblicano',
+      'only the child is on: parents are loaded but not published',
       () async {
         final e = await sched.refresh();
         expect(e.playlists.map((p) => p.source.id), ['c']);
@@ -404,12 +400,12 @@ void main() {
       },
     );
 
-    test('"Aggiorna ora" della figlia carica anche le madri', () async {
+    test('"Update now" on the child loads the parents too', () async {
       final e = await sched.refreshNow(sourceId: 'c');
       expect(e.playlists.single.document.entries.length, 3);
     });
 
-    test('copia ferma: aggiorna dalle madri solo a richiesta', () async {
+    test('frozen copy: updates from the parents only on request', () async {
       await sched.refresh();
       final s = store.derivedState('c')!..follow = false;
       store.saveDerivedState(s);
@@ -421,14 +417,17 @@ void main() {
       expect(e2.playlists.single.document.entries[2].url, 'http://b/tre');
     });
 
-    test('attivare una madre la pubblica, disattivarla la toglie', () async {
-      await sched.refresh();
-      store.saveSource(store.sources().first.copyWith(enabled: true));
-      final e = await sched.refresh();
-      expect(e.changed, {'a'});
-      expect(e.playlists.map((p) => p.source.id), ['a', 'c']);
-      store.saveSource(store.sources().first.copyWith(enabled: false));
-      expect((await sched.refresh()).changed, {'a'});
-    });
+    test(
+      'turning a parent on publishes it, turning it off removes it',
+      () async {
+        await sched.refresh();
+        store.saveSource(store.sources().first.copyWith(enabled: true));
+        final e = await sched.refresh();
+        expect(e.changed, {'a'});
+        expect(e.playlists.map((p) => p.source.id), ['a', 'c']);
+        store.saveSource(store.sources().first.copyWith(enabled: false));
+        expect((await sched.refresh()).changed, {'a'});
+      },
+    );
   });
 }

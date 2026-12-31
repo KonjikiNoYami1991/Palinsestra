@@ -13,7 +13,7 @@ void main() {
   setUp(() => tmp = Directory.systemTemp.createTempSync('palinsestra-srv'));
   tearDown(() => tmp.deleteSync(recursive: true));
 
-  group('aggiornamenti', () {
+  group('updates', () {
     const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     ServerUpdates updates(
       Future<List<Object?>> Function(Uri) fetch, {
@@ -48,14 +48,14 @@ void main() {
       },
     };
 
-    test('install.json mancante o rovinato: versione sconosciuta', () {
+    test('install.json missing or damaged: unknown version', () {
       final file = File('${tmp.path}/x.json');
       expect(ServerInstall.read(file), isNull);
       file.writeAsStringSync('{"commit": "--x", "date": "ieri", "kind": "x"}');
       expect(ServerInstall.read(file), isNull);
     });
 
-    test('chiede a GitHub solo ciò che riguarda il server', () async {
+    test('asks GitHub only for what concerns the server', () async {
       final asked = <Uri>[];
       var news = false;
       final u = updates((uri) async {
@@ -84,7 +84,7 @@ void main() {
     });
 
     test(
-      'senza rete: in silenzio da solo, un messaggio se richiesto',
+      'without network: silent on its own, a message if asked for',
       () async {
         final u = updates((_) async => throw const SocketException('giù'));
         await u.check(quiet: true);
@@ -95,14 +95,14 @@ void main() {
       },
     );
 
-    test('il pulsante c\'è solo dove systemd è stato preparato', () {
+    test('the button is there only where systemd has been prepared', () {
       expect(updates((_) async => []).canRun, isTrue);
       expect(updates((_) async => [], kind: 'docker').canRun, isFalse);
       Directory('${tmp.path}/job').deleteSync();
       expect(updates((_) async => [], prepared: false).canRun, isFalse);
     });
 
-    test('la richiesta è un file vuoto; i passi li racconta lo script', () {
+    test('the request is an empty file; the script reports the steps', () {
       final u = updates((_) async => []);
       expect(u.job, isNull);
       u.ask();
@@ -120,7 +120,7 @@ void main() {
       expect(u.running, isFalse);
     });
 
-    test('una richiesta che nessuno raccoglie non resta lì', () {
+    test('a request nobody picks up does not stay there', () {
       final u = updates((_) async => []);
       final request = File('${tmp.path}/update-request')
         ..writeAsStringSync('')
@@ -132,7 +132,7 @@ void main() {
     });
   });
 
-  group('conversione per i browser', () {
+  group('conversion for browsers', () {
     String probe(List<Map<String, Object?>> streams) => jsonEncode({
       'streams': [
         for (final (i, s) in streams.indexed) {'index': i, ...s},
@@ -155,7 +155,7 @@ void main() {
       caps,
     );
 
-    test('si converte solo ciò che il browser non legge', () {
+    test('only what the browser cannot read is converted', () {
       (bool, bool) copies(ConversionPlan p) => (p.copyVideo, p.copyAudio);
       expect(copies(plan('h264', 'aac')), (true, true));
       expect(copies(plan('h264', 'ac3')), (true, false));
@@ -172,7 +172,7 @@ void main() {
       expect(args.indexOf('-ss'), lessThan(args.indexOf('-i')));
     });
 
-    test('ffprobe: copertine ignorate, risposte rotte rifiutate', () {
+    test('ffprobe: covers ignored, broken responses refused', () {
       final f = Converter.readFacts(
         probe([
           {
@@ -194,7 +194,7 @@ void main() {
       expect(Converter.readFacts(probe([]), live: true), isNull);
     });
 
-    test('una conversione sola per canale, col suo limite', () async {
+    test('a single conversion per channel, with its limit', () async {
       final http = await HttpServer.bind('127.0.0.1', 0);
       addTearDown(() => http.close(force: true));
       http.listen((r) async {
@@ -253,8 +253,8 @@ void main() {
     }, skip: Platform.isWindows ? 'script di shell' : false);
   });
 
-  group('accesso', () {
-    test('token: creato una volta, privato, con due livelli', () {
+  group('access', () {
+    test('token: created once, private, with two levels', () {
       final file = File('${tmp.path}/server-token');
       final a = AccessTokens.load(null, file);
       final b = AccessTokens.load(null, file);
@@ -270,7 +270,7 @@ void main() {
       expect(() => AccessTokens('corto'), throwsFormatException);
     });
 
-    test('rete locale', () {
+    test('local network', () {
       bool local(String a) => isLocalNetwork(InternetAddress(a));
       for (final a in [
         '127.0.0.1',
@@ -297,7 +297,7 @@ void main() {
     });
   });
 
-  test('configurazione: predefiniti ed errori chiari', () {
+  test('configuration: defaults and clear errors', () {
     final c = ServerConfig.fromEnvironment({
       'PALINSESTRA_DATA_DIR': '/data',
       'PALINSESTRA_PUBLIC_URL': 'https://tv.example/',
@@ -318,7 +318,7 @@ void main() {
     );
   });
 
-  test('TV: un codice vale una volta sola e scade', () async {
+  test('TV: a code is valid only once and expires', () async {
     final p = TvPairing(lifetime: const Duration(milliseconds: 50));
     final a = p.begin();
     expect(p.collect(a.key), (token: null, control: null));
@@ -334,27 +334,30 @@ void main() {
     }
   });
 
-  group('credenziali', () {
+  group('credentials', () {
     const secret = SourceCredentials(username: 'u', password: 'p');
 
-    test('si scrivono nel file, private, senza perdere le altre', () async {
-      final path = '${tmp.path}/secrets/c.json';
-      File(path)
-        ..createSync(recursive: true)
-        ..writeAsStringSync('{"altra":{"token":"t"}}');
-      final v = ServerVault(path);
-      await Future.wait([v.write('a', secret), v.write('b', secret)]);
-      expect((await v.read('a'))!.password, 'p');
-      expect((await v.read('altra'))!.token, 't');
-      await v.delete('a');
-      final saved = jsonDecode(File(path).readAsStringSync()) as Map;
-      expect(saved.keys, unorderedEquals(['altra', 'b']));
-      if (!Platform.isWindows) {
-        expect(File(path).statSync().mode & 0x1ff, 0x180);
-      }
-    });
+    test(
+      'they are written to the file, private, without losing the others',
+      () async {
+        final path = '${tmp.path}/secrets/c.json';
+        File(path)
+          ..createSync(recursive: true)
+          ..writeAsStringSync('{"altra":{"token":"t"}}');
+        final v = ServerVault(path);
+        await Future.wait([v.write('a', secret), v.write('b', secret)]);
+        expect((await v.read('a'))!.password, 'p');
+        expect((await v.read('altra'))!.token, 't');
+        await v.delete('a');
+        final saved = jsonDecode(File(path).readAsStringSync()) as Map;
+        expect(saved.keys, unorderedEquals(['altra', 'b']));
+        if (!Platform.isWindows) {
+          expect(File(path).statSync().mode & 0x1ff, 0x180);
+        }
+      },
+    );
 
-    test('senza file: guide in memoria, playlist rifiutate', () async {
+    test('without a file: guides in memory, playlists refused', () async {
       final v = ServerVault(null);
       await v.write('epg:playlist:a', secret);
       expect((await v.read('epg:playlist:a'))!.username, 'u');

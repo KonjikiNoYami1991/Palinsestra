@@ -11,7 +11,7 @@ import 'package:test/test.dart';
 void main() {
   tearDown(() => NetworkOptions.routes = const NetworkRoutes());
 
-  test('che cosa passa dal tunnel', () {
+  test('what goes through the tunnel', () {
     const all = NetworkTunnel(proxy: '127.0.0.1:1');
     // Home names are checked by the proxy; a number may be an address.
     for (final host in ['canali.example', '8.8.8.8', 'nas', '134744072']) {
@@ -29,7 +29,7 @@ void main() {
     expect(home.covers('127.0.0.1'), isFalse);
   });
 
-  test('da un processo all\'altro: nel dubbio non esce nulla', () {
+  test('from one process to another: if in doubt nothing goes out', () {
     const t = NetworkTunnel(proxy: '127.0.0.1:5', private: ['10.0.0.0/8']);
     expect(NetworkTunnel.fromJson(jsonDecode(jsonEncode(t.toJson()))), t);
     const routes = NetworkRoutes(
@@ -49,7 +49,7 @@ void main() {
     }
   });
 
-  test('VPN accesa ma ferma: la richiesta non parte', () async {
+  test('VPN on but down: the request does not leave', () async {
     NetworkOptions.routes = NetworkRoutes.all(const NetworkTunnel(block: true));
     final client = NetworkOptions.client();
     addTearDown(client.close);
@@ -69,7 +69,7 @@ void main() {
     );
   });
 
-  test('la VPN vince sul proxy delle preferenze e segue i cambi', () async {
+  test('the VPN wins over the preferences proxy and follows changes', () async {
     final proxy = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => proxy.close(force: true));
     proxy.listen((r) async {
@@ -94,7 +94,7 @@ void main() {
     expect(await utf8.decodeStream(r), 'dal tunnel');
   });
 
-  test('vince la regola più precisa', () {
+  test('the most specific rule wins', () {
     const ch = NetworkTunnel(proxy: '127.0.0.1:1');
     const uk = NetworkTunnel(proxy: '127.0.0.1:2');
     const rules = {'c:rsi': 'ch', 'g:svizzera': 'uk', 's:lista': null};
@@ -114,57 +114,52 @@ void main() {
     expect(all.of(['c:rsi']), isNull);
   });
 
-  test(
-    'ogni richiesta segue chi l\'ha chiesta, anche dopo un rinvio',
-    () async {
-      Future<HttpServer> server(String text, {String? to}) async {
-        final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-        addTearDown(() => s.close(force: true));
-        s.listen((r) async {
-          if (to != null && r.uri.path == '/') {
-            await r.response.redirect(Uri.parse(to));
-            return;
-          }
-          r.response.write('$text ${r.uri}');
-          await r.response.close();
-        });
-        return s;
-      }
+  test('every request follows whoever made it, after a redirect too', () async {
+    Future<HttpServer> server(String text, {String? to}) async {
+      final s = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => s.close(force: true));
+      s.listen((r) async {
+        if (to != null && r.uri.path == '/') {
+          await r.response.redirect(Uri.parse(to));
+          return;
+        }
+        r.response.write('$text ${r.uri}');
+        await r.response.close();
+      });
+      return s;
+    }
 
-      final vpn = await server('vpn', to: 'http://altro.example/fine');
-      final normal = await server('normale');
-      addTearDown(() => NetworkOptions.current = const NetworkOptions());
-      NetworkOptions.current = NetworkOptions(
-        proxy: '127.0.0.1:${normal.port}',
-      );
-      NetworkOptions.routes = NetworkRoutes(
-        tunnels: {'ch': NetworkTunnel(proxy: '127.0.0.1:${vpn.port}')},
-        rules: const {'c:rsi': 'ch'},
-      );
-      final client = NetworkOptions.client();
-      addTearDown(client.close);
-      Future<String> get() async {
-        await Future<void>.delayed(Duration.zero);
-        final req = await client.getUrl(Uri.parse('http://canali.example/'));
-        return utf8.decodeStream(await req.close());
-      }
+    final vpn = await server('vpn', to: 'http://altro.example/fine');
+    final normal = await server('normale');
+    addTearDown(() => NetworkOptions.current = const NetworkOptions());
+    NetworkOptions.current = NetworkOptions(proxy: '127.0.0.1:${normal.port}');
+    NetworkOptions.routes = NetworkRoutes(
+      tunnels: {'ch': NetworkTunnel(proxy: '127.0.0.1:${vpn.port}')},
+      rules: const {'c:rsi': 'ch'},
+    );
+    final client = NetworkOptions.client();
+    addTearDown(client.close);
+    Future<String> get() async {
+      await Future<void>.delayed(Duration.zero);
+      final req = await client.getUrl(Uri.parse('http://canali.example/'));
+      return utf8.decodeStream(await req.close());
+    }
 
-      expect(
-        await Future.wait([
-          NetworkOptions.via(['c:rsi', 's:x'], get),
-          get(),
-          NetworkOptions.via(['c:rai', 's:x'], get),
-        ]),
-        [
-          'vpn http://altro.example/fine',
-          'normale http://canali.example/',
-          'normale http://canali.example/',
-        ],
-      );
-    },
-  );
+    expect(
+      await Future.wait([
+        NetworkOptions.via(['c:rsi', 's:x'], get),
+        get(),
+        NetworkOptions.via(['c:rai', 's:x'], get),
+      ]),
+      [
+        'vpn http://altro.example/fine',
+        'normale http://canali.example/',
+        'normale http://canali.example/',
+      ],
+    );
+  });
 
-  test('VPN ferma senza blocco: rete normale, e poi di nuovo VPN', () {
+  test('VPN down without blocking: normal network, then VPN again', () {
     NetworkOptions.routes = NetworkRoutes.all(const NetworkTunnel());
     expect(NetworkOptions.tunnel, isNull);
     expect(
@@ -180,7 +175,7 @@ void main() {
     );
   });
 
-  test('collegamento grezzo (FTP) attraverso il CONNECT del proxy', () async {
+  test('raw connection (FTP) through the CONNECT of the proxy', () async {
     final proxy = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(proxy.close);
     final asked = Completer<String>();

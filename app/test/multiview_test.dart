@@ -12,7 +12,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  test('riquadri, audio da uno solo, disposizioni', () async {
+  test('tiles, audio from only one, layouts', () async {
     final engines = <FakeEngine>[];
     final session = MultiviewSession(
       MultiviewSupport(
@@ -37,13 +37,13 @@ void main() {
 
     session.layout = MultiviewLayout.two;
     expect(session.tiles, hasLength(2));
-    expect(session.audioTile, 0, reason: 'il riquadro 3 non c\'è più');
+    expect(session.audioTile, 0, reason: 'tile 3 no longer exists');
     session.toggleMaximized();
     expect(session.maximized, 1);
     session.dispose();
   });
 
-  testWidgets('dal player al multiview e ritorno', (tester) async {
+  testWidgets('from the player to multiview and back', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -88,7 +88,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.text('Multiview'), findsOneWidget);
-    expect(playback.channel, isNull, reason: 'il player principale si ferma');
+    expect(playback.channel, isNull, reason: 'the main player stops');
     expect(tiles.first.opened.single, 'http://flussi.example/tre');
     expect(find.text('Scegli un canale'), findsNWidgets(3));
 

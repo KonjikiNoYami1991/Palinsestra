@@ -74,7 +74,7 @@ void main() {
       for (final x in p.document.entries) x.title,
   ];
 
-  test('RetryBackoff raddoppia fino al massimo', () {
+  test('RetryBackoff doubles up to the maximum', () {
     const b = RetryBackoff(
       base: Duration(seconds: 30),
       max: Duration(minutes: 3),
@@ -86,29 +86,26 @@ void main() {
     expect(b.after(1000), const Duration(minutes: 3));
   });
 
-  test(
-    'primo giro carica tutto, poi solo allo scadere dell\'intervallo',
-    () async {
-      store.saveSource(url());
-      final first = await sched.refresh();
-      expect(first.changed, {'u'});
-      expect(titles(first), ['Uno']);
-      expect(hits, 1);
+  test('the first round loads everything, then only when it expires', () async {
+    store.saveSource(url());
+    final first = await sched.refresh();
+    expect(first.changed, {'u'});
+    expect(titles(first), ['Uno']);
+    expect(hits, 1);
 
-      final idle = await sched.refresh();
-      expect(idle.changed, isEmpty);
-      expect(hits, 1); // interval not expired: no request
+    final idle = await sched.refresh();
+    expect(idle.changed, isEmpty);
+    expect(hits, 1); // interval not expired: no request
 
-      now = now.add(const Duration(hours: 1));
-      body = two;
-      final due = await sched.refresh();
-      expect(due.changed, {'u'});
-      expect(titles(due), ['Due']);
-      expect(hits, 2);
-    },
-  );
+    now = now.add(const Duration(hours: 1));
+    body = two;
+    final due = await sched.refresh();
+    expect(due.changed, {'u'});
+    expect(titles(due), ['Due']);
+    expect(hits, 2);
+  });
 
-  test('"aggiorna ora" senza novità non ricostruisce la libreria', () async {
+  test('"update now" with nothing new does not rebuild the library', () async {
     store.saveSource(url());
     await sched.refresh();
     final e = await sched.refreshNow(sourceId: 'u');
@@ -117,7 +114,7 @@ void main() {
   });
 
   test(
-    'errori: copia valida in uso e nuovi tentativi con attesa crescente',
+    'errors: valid copy in use and new attempts with a growing wait',
     () async {
       store.saveSource(url());
       await sched.refresh();
@@ -149,7 +146,7 @@ void main() {
     },
   );
 
-  test('sorgente senza copia: errore, fuori dalla libreria', () async {
+  test('source without a copy: error, out of the library', () async {
     status = 404;
     store.saveSource(url());
     final e = await sched.refresh();
@@ -157,7 +154,7 @@ void main() {
     expect(e.errors['u'], contains('404'));
   });
 
-  test('aggiunte, rimosse, disabilitate, rinominate e riordinate', () async {
+  test('added, removed, disabled, renamed and reordered', () async {
     store
       ..saveSource(url(id: 'a'))
       ..saveSource(url(id: 'b'));
@@ -192,7 +189,7 @@ void main() {
     expect(hits, 4);
   });
 
-  test('file cambiato su disco', () async {
+  test('file changed on disk', () async {
     final path = '${tmp.path}/l.m3u';
     File(path).writeAsStringSync(one);
     store.saveSource(
@@ -206,7 +203,7 @@ void main() {
     expect(titles(e), ['Due']);
   });
 
-  test('start, eventi e giri che non si sovrappongono', () async {
+  test('start, events and rounds that do not overlap', () async {
     store.saveSource(url());
     final events = <RefreshEvent>[];
     final sub = sched.events.listen(events.add);

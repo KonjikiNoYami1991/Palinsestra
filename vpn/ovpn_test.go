@@ -47,7 +47,7 @@ func TestOpenVPN(t *testing.T) {
 		t.Fatal(code, body)
 	}
 	if s.Queries.Load() == 0 {
-		t.Fatal("il nome non è passato dal DNS del tunnel")
+		t.Fatal("the name did not go through the tunnel's DNS")
 	}
 }
 
@@ -84,7 +84,7 @@ func TestOpenVPNGone(t *testing.T) {
 	for {
 		var e statusEvent
 		if err := c.events.Decode(&e); err != nil || time.Now().After(limit) {
-			t.Fatal("la caduta non si vede", e, err)
+			t.Fatal("the drop is not visible", e, err)
 		}
 		if e.State != "up" {
 			return
@@ -110,11 +110,11 @@ func TestFallback(t *testing.T) {
 	// not that it answers.
 	_, err := link.Dial(t.Context(), "localhost.invalid:1")
 	if err == nil || err == errDown {
-		t.Fatal("non ha provato la rete normale:", err)
+		t.Fatal("it did not try the normal network:", err)
 	}
 	link.block = true
 	if _, err := link.Dial(t.Context(), "localhost.invalid:1"); err != errDown {
-		t.Fatal("bloccata, ma è uscita:", err)
+		t.Fatal("blocked, but it went out:", err)
 	}
 }
 
@@ -138,10 +138,10 @@ func TestDropWhileDialing(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), dialTimeout)
 	defer cancel()
 	if _, err := link.Dial(ctx, "localhost.invalid:1"); err == nil || err == errDown {
-		t.Fatal("non ha provato la rete normale:", err)
+		t.Fatal("it did not try the normal network:", err)
 	}
 	if d := time.Since(begun); d > 5*time.Second {
-		t.Fatal("ha aspettato troppo:", d)
+		t.Fatal("it waited too long:", d)
 	}
 }
 
@@ -154,7 +154,7 @@ func connect(t *testing.T, link *Link) {
 			return
 		}
 		if time.Now().After(limit) {
-			t.Fatal("non si collega")
+			t.Fatal("it does not connect")
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -173,16 +173,16 @@ func TestIdle(t *testing.T) {
 	}
 	link.tick(time.Now().Add(time.Hour))
 	if s, _ := link.current(); s.State != "up" {
-		t.Fatal("scollegata mentre serve:", s.State)
+		t.Fatal("disconnected while needed:", s.State)
 	}
 	c.Close()
 	link.tick(time.Now().Add(idleAfter / 2))
 	if s, _ := link.current(); s.State != "up" {
-		t.Fatal("scollegata troppo presto")
+		t.Fatal("disconnected too early")
 	}
 	link.tick(time.Now().Add(2 * idleAfter))
 	if s, _ := link.current(); s.State != "idle" {
-		t.Fatal("resta collegata:", s.State)
+		t.Fatal("it stays connected:", s.State)
 	}
 }
 
@@ -205,7 +205,7 @@ func TestParseOpenVPN(t *testing.T) {
 		"dhcp-option DNS 10.0.0.1\nroute 192.168.7.0 255.255.255.0\nauth-user-pass credenziali.txt\n" +
 		"up \"rm -rf /\"\nopzione-inventata 3\n" + ca
 	if !isOpenVPN(text) || isOpenVPN(conf("0.0.0.0/0")) || isOpenVPN("#EXTM3U\nhttp://a.example") {
-		t.Fatal("tipo non riconosciuto")
+		t.Fatal("type not recognised")
 	}
 	c, err := parseOpenVPN(text, "", "")
 	if err != nil {
@@ -230,7 +230,7 @@ func TestParseOpenVPN(t *testing.T) {
 		"porta":        "client\nremote a 99999\n" + ca,
 	} {
 		if _, err := parseOpenVPN(bad, "", ""); err == nil {
-			t.Errorf("%s: accettato", name)
+			t.Errorf("%s: accepted", name)
 		}
 	}
 }

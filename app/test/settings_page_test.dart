@@ -69,7 +69,7 @@ void main() {
   final page = find.byKey(const Key('settings-page'));
   final search = find.byKey(const Key('settings-search'));
 
-  test('nomi delle voci diversi tra loro, e la ricerca bada poco', () {
+  test('entry names all different, and the search is forgiving', () {
     final entries = settingsEntries(
       SettingsScope(
         AppSettings(file: File('settings.json')),
@@ -88,7 +88,9 @@ void main() {
     expect(found('xyzzy'), isEmpty);
   });
 
-  testWidgets('accanto al canale in visione, che non si ferma', (tester) async {
+  testWidgets('next to the channel being watched, which does not stop', (
+    tester,
+  ) async {
     await start(tester, const Size(1400, 900));
     await playback.play(lib.visibleChannels.first);
     await settle(tester);
@@ -100,7 +102,7 @@ void main() {
     expect(panel.left, 0);
     expect(pane.left, greaterThanOrEqualTo(panel.right));
     expect(pane.right, 1400);
-    expect(video.mounted, isTrue, reason: 'il video resta lo stesso');
+    expect(video.mounted, isTrue, reason: 'the video stays the same');
 
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester);
@@ -116,7 +118,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: linux);
 
-  testWidgets('solo da tastiera: cerca, arriva alla voce, la cambia', (
+  testWidgets('keyboard only: searches, reaches the entry, changes it', (
     tester,
   ) async {
     await start(tester, const Size(1400, 900));
@@ -141,7 +143,7 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: linux);
 
-  testWidgets('Esc vale anche da un menù a tendina', (tester) async {
+  testWidgets('Esc also works from a drop-down menu', (tester) async {
     await start(tester, const Size(1400, 900));
     await ctrl(tester, LogicalKeyboardKey.comma);
     await tester.enterText(search, 'buffer');
@@ -157,7 +159,7 @@ void main() {
     expect(page, findsNothing);
   }, variant: linux);
 
-  testWidgets('finestra stretta: prima le sezioni, poi le voci', (
+  testWidgets('narrow window: first the sections, then the entries', (
     tester,
   ) async {
     await start(tester, const Size(420, 800));
@@ -180,7 +182,7 @@ void main() {
     expect(page, findsNothing);
   }, variant: linux);
 
-  testWidgets('dai menù si arriva alla sezione giusta', (tester) async {
+  testWidgets('the menus lead to the right section', (tester) async {
     await start(tester, const Size(1400, 900));
     await tester.tap(find.text('Strumenti'));
     await tester.pumpAndSettle();

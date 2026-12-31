@@ -119,6 +119,9 @@ class LocalRecorder extends ChangeNotifier {
       index: () => library.library == null ? null : index,
       file: File('$_root${Platform.pathSeparator}record-rules.json'),
       log: debugPrint,
+      problemOf: (c) => StreamHub.isFile(c.node.primary)
+          ? ServedChannel.notRecordedLink
+          : c.recordingProblem(_hub.resolver),
     );
     _applySettings();
     settings.addListener(_applySettings);
@@ -287,12 +290,24 @@ class LocalRecorder extends ChangeNotifier {
     _changed();
   }
 
-  Future<List<FoundProgramme>> preview(RecordRule rule) => _auto.preview(rule);
+  Future<List<FoundProgramme>> preview(
+    RecordRule rule, {
+    Map<String, String>? blocked,
+  }) => _auto.preview(rule, blocked: blocked);
 
   /// Episodes a rule took so far, and programmes it left out at the last
   /// round because the provider had no free connection.
   int madeBy(String rule) => _auto.madeBy(rule);
   int skippedBy(String rule) => _auto.skippedBy(rule);
+
+  /// Channels a rule cannot record (DRM, YouTube…): name and reason.
+  Map<String, String> blockedBy(String rule) => _auto.blockedBy(rule);
+
+  /// Why the app cannot record this channel (`null` = it can).
+  String? recordingProblem(ChannelNode node) => canRecord(node)
+      ? null
+      : channelOf(node)?.recordingProblem(_hub.resolver) ??
+            ServedChannel.notRecordedLink;
 
   /// The rules as the text of a file, the same the server writes and reads.
   String exportRules() =>

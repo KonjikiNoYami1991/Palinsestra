@@ -37,7 +37,7 @@ class _Secrets implements SecretStore {
 }
 
 void main() {
-  test('la VPN dal telefono: file, prova, scelte per ogni livello', () async {
+  test('the VPN from the phone: file, test, choices for every level', () async {
     final t = await testBackend();
     final lib = LibraryController(t.backend);
     final list = File('${t.dir.path}/a.m3u')

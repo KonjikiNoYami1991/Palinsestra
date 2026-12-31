@@ -177,50 +177,56 @@ void main() {
     );
   }
 
-  test('film del server: si guardano e i visti seguono', () async {
-    final server = _Server();
-    await server.start();
-    addTearDown(() => server.http.close(force: true));
-    final a = await device(server), b = await device(server);
-    await until(() => a.media.sources.isNotEmpty && b.media.sources.isNotEmpty);
-    Future<MediaTitle> first(_Device d) async => (await d.media.titles(
-      CatalogQuery(sourceId: d.source, kind: MediaKind.movie),
-      offset: 0,
-      limit: 1,
-    )).single;
-    final film = await first(a), same = await first(b);
-    await a.media.playMovie(film);
-    expect(a.engine.opened.last, startsWith('${server.base}/movie/'));
-    expect(a.engine.opened.last, endsWith('/guarda/1.mkv'));
-    a.engine.line = const Timeline(
-      position: Duration(seconds: 1500),
-      start: Duration.zero,
-      end: Duration(seconds: 6000),
-      live: false,
-    );
-    a.engine.ready();
-    await pause();
-    await a.playback.stop();
-    a.media.toggleMyList(film);
-    await until(() => server.viewing['list']!.isNotEmpty);
+  test(
+    'films from the server: they play and the watched ones follow',
+    () async {
+      final server = _Server();
+      await server.start();
+      addTearDown(() => server.http.close(force: true));
+      final a = await device(server), b = await device(server);
+      await until(
+        () => a.media.sources.isNotEmpty && b.media.sources.isNotEmpty,
+      );
+      Future<MediaTitle> first(_Device d) async => (await d.media.titles(
+        CatalogQuery(sourceId: d.source, kind: MediaKind.movie),
+        offset: 0,
+        limit: 1,
+      )).single;
+      final film = await first(a), same = await first(b);
+      await a.media.playMovie(film);
+      expect(a.engine.opened.last, startsWith('${server.base}/movie/'));
+      expect(a.engine.opened.last, endsWith('/guarda/1.mkv'));
+      a.engine.line = const Timeline(
+        position: Duration(seconds: 1500),
+        start: Duration.zero,
+        end: Duration(seconds: 6000),
+        live: false,
+      );
+      a.engine.ready();
+      await pause();
+      await a.playback.stop();
+      a.media.toggleMyList(film);
+      await until(() => server.viewing['list']!.isNotEmpty);
 
-    await b.media.syncViewing(b.source);
-    expect(b.media.continueWatching.single.position.inSeconds, 1500);
-    expect(b.media.inMyList(same), isTrue);
+      await b.media.syncViewing(b.source);
+      expect(b.media.continueWatching.single.position.inSeconds, 1500);
+      expect(b.media.inMyList(same), isTrue);
 
-    // Removed on one, it disappears from the other too.
-    b.media.forget(b.media.continueWatching.single);
-    await until(
-      () => server.viewing['entries']!.values.any((v) => v['removed'] == true),
-    );
-    await a.media.syncViewing(a.source);
-    expect(a.media.continueWatching, isEmpty);
-    // Another user of the app has their own.
-    b.settings.addUser('Altro');
-    expect(b.media.inMyList(same), isFalse);
-  });
+      // Removed on one, it disappears from the other too.
+      b.media.forget(b.media.continueWatching.single);
+      await until(
+        () =>
+            server.viewing['entries']!.values.any((v) => v['removed'] == true),
+      );
+      await a.media.syncViewing(a.source);
+      expect(a.media.continueWatching, isEmpty);
+      // Another user of the app has their own.
+      b.settings.addUser('Altro');
+      expect(b.media.inMyList(same), isFalse);
+    },
+  );
 
-  test('server senza film: nessuna pagina vuota', () async {
+  test('server without films: no empty page', () async {
     final server = _Server(films: false);
     await server.start();
     addTearDown(() => server.http.close(force: true));
@@ -230,7 +236,7 @@ void main() {
     expect(await ServerRecorder(d.lib.backend).servers(), hasLength(1));
   });
 
-  testWidgets('registrazioni del server: permesso, elenco, regole', (
+  testWidgets('recordings of the server: permission, list, rules', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1200, 1000);

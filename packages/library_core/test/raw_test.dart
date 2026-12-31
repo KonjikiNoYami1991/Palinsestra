@@ -21,7 +21,7 @@ DerivedState child() {
 }
 
 void main() {
-  test('vista grezza: le voci tengono la madre e seguono gli altri campi', () {
+  test('raw view: entries keep the parent and follow the other fields', () {
     final s = child();
     final text = s.rawText
         .replaceFirst(',Rai 2', ',Rai Due')
@@ -30,7 +30,7 @@ void main() {
           '',
         )
         .replaceFirst('#EXTM3U\n', '#EXTM3U\n#EXTINF:-1,Mio\nhttp://m/1\n');
-    expect(s.applyRawText(text), 1, reason: "Sport Uno tolto");
+    expect(s.applyRawText(text), 1, reason: "Sport Uno removed");
     expect(
       [for (final e in s.document.entries) e.title],
       ['Mio', 'Rai 1 HD', 'Rai Due'],
@@ -57,7 +57,7 @@ void main() {
     expect(s.origins[1], isNull);
   });
 
-  test('esportazione senza credenziali', () {
+  test('export without credentials', () {
     final examples = jsonDecode(
       File('test/strip_links.json').readAsStringSync(),
     ) as List<Object?>;
@@ -75,7 +75,7 @@ void main() {
     expect(doc.entries.single.url, 'http://h/live/io/pw/1.ts');
   });
 
-  test('senza credenziali: anche opzioni e replay, non i loghi', () {
+  test('without credentials: options and catch-up too, not the logos', () {
     final doc = M3uDocument.parseString(
       '#EXTM3U\n'
       '#EXTINF:-1 tvg-logo="http://h/loghi/rai/1.png" '
@@ -90,7 +90,7 @@ void main() {
     expect(out.document.toText(), contains('http://h/loghi/rai/1.png'));
   });
 
-  test('la playlist come si vede: ordine, gruppi, numeri, nascosti', () {
+  test('the playlist as it is seen: order, groups, numbers, hidden ones', () {
     PlaylistSource src(String id) => PlaylistSource(
       id: id,
       name: id,
@@ -150,7 +150,7 @@ void main() {
     }
   });
 
-  test('abbinamento alla guida: sicuro, approssimato, mai numeri diversi', () {
+  test('guide matching: certain, approximate, never different numbers', () {
     final s = DerivedState.empty('c', const []);
     s
       ..addNewEntry(title: 'Rai 1 HD', url: 'http://a/1')
@@ -167,10 +167,10 @@ void main() {
     final by = {for (final g in got) g.index: g};
     expect(by[0]?.id, 'Rai1.it');
     expect(by[0]?.sure, isTrue);
-    expect(by.containsKey(1), isFalse, reason: 'Rai 3 non è Rai 2');
+    expect(by.containsKey(1), isFalse, reason: 'Rai 3 is not Rai 2');
     expect(by[2]?.id, 'SportItaliaHD.it');
     expect(by[2]?.sure, isFalse);
-    expect(by.containsKey(3), isFalse, reason: 'tvg-id già noto');
+    expect(by.containsKey(3), isFalse, reason: 'tvg-id already known');
     expect(s.setTvgIds({for (final g in got) g.index: g.id}), got.length);
     expect(s.document.entries.first.tvgId, 'Rai1.it');
   });

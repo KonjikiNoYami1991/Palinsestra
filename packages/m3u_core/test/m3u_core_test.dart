@@ -29,19 +29,19 @@ const sample =
     'plugin://plugin.video.wltvhelper/play/?ch=1\n';
 
 void main() {
-  group('round-trip byte per byte', () {
-    test('playlist tipica', () => expectRoundTrip(b(sample)));
+  group('byte-for-byte round trip', () {
+    test('typical playlist', () => expectRoundTrip(b(sample)));
 
     test('CRLF', () => expectRoundTrip(b(sample.replaceAll('\n', '\r\n'))));
 
     test(
-        'terminatori misti e \\r da solo',
+        'mixed terminators and \\r alone',
         () =>
             expectRoundTrip(b('#EXTM3U\r\n#EXTINF:-1,A\rhttp://a\nhttp://b')));
 
     test('BOM UTF-8', () => expectRoundTrip([0xEF, 0xBB, 0xBF, ...b(sample)]));
 
-    test('Latin-1 / byte non UTF-8', () {
+    test('Latin-1 / non UTF-8 bytes', () {
       final bytes = [
         ...b('#EXTINF:-1,Canal'),
         0xE9,
@@ -54,7 +54,7 @@ void main() {
       expect(doc.toBytes(), bytes);
     });
 
-    test('UTF-16 LE e BE con BOM', () {
+    test('UTF-16 LE and BE with BOM', () {
       const text = '#EXTM3U\r\n#EXTINF:-1 tvg-id="ç",Città 📺\r\nhttp://x\r\n';
       for (final little in [true, false]) {
         final bytes = <int>[little ? 0xFF : 0xFE, little ? 0xFE : 0xFF];
@@ -74,7 +74,7 @@ void main() {
       }
     });
 
-    test('UTF-16: surrogati spaiati e byte dispari restano identici', () {
+    test('UTF-16: unpaired surrogates and odd bytes stay identical', () {
       // Lone high surrogate (0xD800) in UTF-16 LE.
       expectRoundTrip([0xFF, 0xFE, 0x41, 0x00, 0x00, 0xD8, 0x0A, 0x00]);
       // Odd number of bytes: it is not UTF-16, it falls back on Latin-1.
@@ -83,18 +83,18 @@ void main() {
       expectRoundTrip(odd);
     });
 
-    test('file vuoto e solo spazi', () {
+    test('empty file and only spaces', () {
       expectRoundTrip([]);
       expectRoundTrip(b('   \n\n\t'));
     });
 
-    test('virgolette non chiuse, attributi attaccati, spazi strani', () {
+    test('unclosed quotes, attributes stuck together, strange spaces', () {
       expectRoundTrip(b('#EXTM3U\n'
           '#EXTINF: -1  tvg-id="a"tvg-name=\'B\' group-title="Rotto,Titolo\n'
           '  http://a  \n'));
     });
 
-    test('fuzz: 3000 documenti casuali', () {
+    test('fuzz: 3000 random documents', () {
       final rnd = Random(42);
       const pieces = [
         '#EXTM3U',
@@ -135,17 +135,17 @@ void main() {
     });
   });
 
-  group('lettura semantica', () {
+  group('semantic reading', () {
     final doc = M3uDocument.parse(b(sample));
     final entries = doc.entries;
 
-    test('canali ed EPG', () {
+    test('channels and EPG', () {
       expect(entries, hasLength(3));
       expect(doc.epgUrls,
           ['https://e.example/a.xml.gz', 'https://e.example/b.xml']);
     });
 
-    test('attributi noti', () {
+    test('known attributes', () {
       final e = entries[0];
       expect(e.title, 'Rai 1 HD');
       expect(e.tvgId, 'rai1.it');
@@ -154,14 +154,14 @@ void main() {
       expect(e.duration, '-1');
     });
 
-    test('titolo con virgola, #EXTGRP e attributi sconosciuti', () {
+    test('title with comma, #EXTGRP and unknown attributes', () {
       final e = entries[1];
       expect(e.title, 'Canale, con virgola');
       expect(e.group, 'Notizie');
       expect(e.unknownAttributes, {'novita-2027': 'sì'});
     });
 
-    test('KODIPROP prima di EXTINF: appartiene al canale che segue', () {
+    test('KODIPROP before EXTINF: it belongs to the channel that follows', () {
       const text = '#EXTM3U\n'
           '#KODIPROP:inputstream=inputstream.adaptive\r\n'
           '#KODIPROP:inputstream.adaptive.manifest_type=mpd\n'
@@ -190,7 +190,7 @@ void main() {
       );
     });
 
-    test('KODIPROP, EXTVLCOPT e header HTTP', () {
+    test('KODIPROP, EXTVLCOPT and HTTP headers', () {
       final e = entries[1];
       expect(e.kodiProps, {'inputstream': 'inputstream.adaptive'});
       expect(e.streamUrl, 'https://s.example/x.mpd');
@@ -200,17 +200,17 @@ void main() {
       });
     });
 
-    test('link plugin:// di Kodi', () {
+    test('plugin:// links of Kodi', () {
       expect(entries[2].isPluginUrl, isTrue);
       expect(entries[0].isPluginUrl, isFalse);
     });
 
-    test('URL senza #EXTINF', () {
+    test('URL without #EXTINF', () {
       final d = M3uDocument.parse(b('http://solo-url\n'));
       expect(d.entries.single.title, 'http://solo-url');
     });
 
-    test('#EXTINF orfano', () {
+    test('orphan #EXTINF', () {
       final d = M3uDocument.parse(
           b('#EXTINF:-1,Senza URL\n#EXTINF:-1,Ok\nhttp://ok\n'));
       expect(d.entries.single.title, 'Ok');
@@ -218,8 +218,8 @@ void main() {
     });
   });
 
-  group('modifiche chirurgiche', () {
-    test('durata di #EXTINF: cambia solo il suo token', () {
+  group('surgical edits', () {
+    test('duration of #EXTINF: only its token changes', () {
       String edit(String line, String? value) {
         final doc = M3uDocument.parse(b('$line\nhttp://x\n'));
         doc.entries.single.duration = value;
@@ -246,13 +246,13 @@ void main() {
       expect(() => doc.entries.single.duration = '', throwsArgumentError);
     });
 
-    test('durata su un canale senza #EXTINF', () {
+    test('duration on a channel without #EXTINF', () {
       final doc = M3uDocument.parse(b('#EXTM3U\nhttp://x\n'));
       doc.entries.single.duration = '10';
       expect(utf8.decode(doc.toBytes()), contains('#EXTINF:10,'));
     });
 
-    test('cambiare un attributo tocca solo quella riga', () {
+    test('changing an attribute touches only that line', () {
       final bytes = b(sample.replaceAll('\n', '\r\n'));
       final doc = M3uDocument.parse(bytes);
       doc.entries[0].setAttribute('tvg-logo', 'https://nuovo/logo.png');
@@ -264,12 +264,12 @@ void main() {
           expect(after[i],
               contains('tvg-logo="https://nuovo/logo.png" group-title'));
         } else {
-          expect(after[i], before[i], reason: 'riga $i modificata');
+          expect(after[i], before[i], reason: 'line $i modified');
         }
       }
     });
 
-    test('aggiungere e togliere attributi', () {
+    test('adding and removing attributes', () {
       final doc =
           M3uDocument.parseString('#EXTINF:-1 tvg-id="a",Titolo\nhttp://a\n');
       final e = doc.entries.single;
@@ -279,7 +279,7 @@ void main() {
       expect(e.extinfLine!.text, '#EXTINF:-1 tvg-chno="5",Titolo');
     });
 
-    test('virgolette sicure e chiusura delle virgolette rotte', () {
+    test('safe quotes and closing of broken quotes', () {
       final doc = M3uDocument.parseString(
           '#EXTINF:-1 tvg-id=abc group-title="Rotto,Titolo\nhttp://a\n');
       final e = doc.entries.single;
@@ -289,7 +289,7 @@ void main() {
           '#EXTINF:-1 tvg-id="con spazio" group-title="Sistemato",Titolo');
     });
 
-    test('titolo e gruppo coerenti con #EXTGRP', () {
+    test('title and group consistent with #EXTGRP', () {
       final doc =
           M3uDocument.parseString('#EXTINF:-1,Vecchio\n#EXTGRP:A\nhttp://a\n');
       final e = doc.entries.single;
@@ -298,7 +298,7 @@ void main() {
       expect(doc.toText(), '#EXTINF:-1,Nuovo, bello\n#EXTGRP:B\nhttp://a\n');
     });
 
-    test('KODIPROP aggiunti prima dell\'URL con lo stesso a capo', () {
+    test('KODIPROP added before the URL with the same line break', () {
       final doc = M3uDocument.parseString('#EXTINF:-1,A\r\nhttp://a\r\n');
       doc.entries.single
           .setKodiProp('inputstream.adaptive.manifest_type', 'mpd');
@@ -306,7 +306,7 @@ void main() {
           '#EXTINF:-1,A\r\n#KODIPROP:inputstream.adaptive.manifest_type=mpd\r\nhttp://a\r\n');
     });
 
-    test('aggiungere e spostare canali senza fondere righe', () {
+    test('adding and moving channels without merging lines', () {
       final doc = M3uDocument.parseString('#EXTM3U\n#EXTINF:-1,A\nhttp://a');
       doc.addEntry(M3uEntry.create(
           title: 'B', url: 'http://b', attributes: {'tvg-id': 'b'}));
@@ -316,7 +316,7 @@ void main() {
       expect(doc.entries.map((e) => e.title), ['B', 'A']);
     });
 
-    test('Latin-1 passa a UTF-8 solo se serve', () {
+    test('Latin-1 switches to UTF-8 only if needed', () {
       final doc = M3uDocument.parse(
           [...b('#EXTINF:-1,Canal'), 0xE9, ...b('\nhttp://x\n')]);
       doc.entries.single.title = 'Canale €';
@@ -325,7 +325,7 @@ void main() {
       expect(utf8.decode(out), '#EXTINF:-1,Canale €\nhttp://x\n');
     });
 
-    test('intestazione: aggiunta EPG', () {
+    test('header: EPG added', () {
       final doc = M3uDocument.parseString('#EXTINF:-1,A\nhttp://a\n');
       doc.setHeaderAttribute('x-tvg-url', 'https://e.example/g.xml.gz');
       expect(doc.toText(),

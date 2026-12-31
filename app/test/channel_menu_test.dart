@@ -11,7 +11,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'helpers.dart';
 
 void main() {
-  testWidgets('menù del canale: varianti, preferiti e informazioni', (
+  testWidgets('channel menu: variants, favourites and information', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1400, 900);

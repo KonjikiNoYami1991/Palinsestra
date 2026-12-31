@@ -36,7 +36,7 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Dipendenze incluse (sha256 e versioni)
+      - name: Included dependencies (sha256 and versions)
         run: tools/deps.sh verify
       - name: tools/check.sh app
         run: tools/check.sh app
@@ -65,25 +65,25 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Dipendenze di sistema (Linux)
+      - name: System dependencies (Linux)
         if: matrix.target == 'linux'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev
-      - name: Dipendenze incluse (macOS)
+      - name: Included dependencies (macOS)
         if: matrix.target == 'macos'
         run: (cd app && flutter pub get) && tools/deps.sh install macos
       - name: Build
         working-directory: app
         run: flutter build ${{ matrix.target }} --release
-      - name: Niente binari proprietari nel pacchetto (Windows)
+      - name: No proprietary binaries in the package (Windows)
         if: matrix.target == 'windows'
         shell: bash
         run: |
           if [ -e "${{ matrix.bundle }}/d3dcompiler_47.dll" ]; then
-            echo "d3dcompiler_47.dll non deve essere nel pacchetto"; exit 1
+            echo "d3dcompiler_47.dll must not be in the package"; exit 1
           fi
-      - name: Avvisi di licenza accanto all'eseguibile
+      - name: Licence notices next to the executable
         working-directory: app
         shell: bash
         run: dart tool/notices.dart ${{ matrix.target }} "$GITHUB_WORKSPACE/${{ matrix.bundle }}"

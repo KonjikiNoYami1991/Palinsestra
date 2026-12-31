@@ -1,31 +1,31 @@
 # Roadmap
 
-Visione per fasi. L'elenco operativo dettagliato è in [`TODO.md`](../TODO.md).
+Vision by phases. The detailed working list is in [`TODO.md`](../TODO.md).
 
-## Fase 0 – Fondamenta
-- [x] Repository e struttura
-- [x] Scelta della licenza (GPL-3.0-or-later)
-- [x] `m3u_core`: parser lossless e test di round-trip
-- [x] `epg_core`: lettore streaming XMLTV (xml / xml.gz) e SQLite
-- [x] `library_core`: modello della libreria canali (albero, varianti, ordine, failover sicuro)
+## Phase 0 – Foundations
+- [x] Repository and structure
+- [x] Choice of licence (GPL-3.0-or-later)
+- [x] `m3u_core`: lossless parser and round-trip tests
+- [x] `epg_core`: streaming XMLTV reader (xml / xml.gz) and SQLite
+- [x] `library_core`: channel library model (tree, variants, order, safe failover)
 
-## Fase 1 – MVP desktop
-- [x] App Flutter con player media_kit
-- [x] Playlist manager (URL / file, aggiornamento)
-- [x] Guida EPG a griglia
-- [x] Cache dei loghi su disco
+## Phase 1 – Desktop MVP
+- [x] Flutter app with media_kit player
+- [x] Playlist manager (URL / file, updates)
+- [x] Grid EPG guide
+- [x] Logo cache on disk
 
-## Fase 2 – Editor
-- [x] Vista semantica e vista grezza
-- [x] Undo/redo e cronologia delle versioni
-- [x] Associazione EPG fuzzy
-- [x] Validatore (duplicati, id senza guida, indirizzi non validi)
-- [x] Export: M3U standard, M3U per Kodi, JSON, CSV
+## Phase 2 – Editor
+- [x] Semantic view and raw view
+- [x] Undo/redo and version history
+- [x] Fuzzy EPG matching
+- [x] Validator (duplicates, ids without a guide, invalid addresses)
+- [x] Export: standard M3U, M3U for Kodi, JSON, CSV
 
-## Fase 3 – WorldLiveTV
-- [x] Sidecar `wltv_resolver`
-- [x] Aggiornamento automatico dei resolver
+## Phase 3 – WorldLiveTV
+- [x] `wltv_resolver` sidecar
+- [x] Automatic update of the resolvers
 
-## Fase 4 – Mobile e TV
-- [ ] Android / Android TV (interfaccia per telecomando): progetto scritto, da compilare e provare
-- [ ] iOS: progetto scritto, da compilare e provare
+## Phase 4 – Mobile and TV
+- [ ] Android / Android TV (remote-control interface): project written, to be compiled and tested
+- [ ] iOS: project written, to be compiled and tested

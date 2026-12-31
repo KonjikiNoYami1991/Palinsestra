@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 name: palinsestra
-description: Lettore IPTV multi-sistema per sorgenti legali.
+description: Cross-platform IPTV player for legal sources.
 publish_to: none
 version: 0.1.0+6
 

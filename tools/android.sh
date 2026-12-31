@@ -13,15 +13,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ $# -gt 0 ] || set -- standard legacy
 for flavor in "$@"; do
-  case "$flavor" in standard | legacy) ;; *) echo "✗ versione sconosciuta: $flavor (standard, legacy)" >&2; exit 2 ;; esac
+  case "$flavor" in standard | legacy) ;; *) echo "✗ unknown flavour: $flavor (standard, legacy)" >&2; exit 2 ;; esac
 done
-command -v flutter >/dev/null 2>&1 || { echo "✗ Flutter mancante (tools/bootstrap.sh --flutter)" >&2; exit 1; }
+command -v flutter >/dev/null 2>&1 || { echo "✗ Flutter is missing (tools/bootstrap.sh --flutter)" >&2; exit 1; }
 if [ -n "${PALINSESTRA_ANDROID_KEY:-}" ]; then
-  [ -f "$PALINSESTRA_ANDROID_KEY" ] || { echo "✗ chiave di firma non trovata: $PALINSESTRA_ANDROID_KEY" >&2; exit 1; }
+  [ -f "$PALINSESTRA_ANDROID_KEY" ] || { echo "✗ signing key not found: $PALINSESTRA_ANDROID_KEY" >&2; exit 1; }
   PALINSESTRA_ANDROID_KEY="$(realpath "$PALINSESTRA_ANDROID_KEY")"
   export PALINSESTRA_ANDROID_KEY
 else
-  echo "! firma con la chiave di prova di questo computer (PALINSESTRA_ANDROID_KEY non impostata)"
+  echo "! signing with this computer's debug key (PALINSESTRA_ANDROID_KEY is not set)"
 fi
 "$ROOT/tools/deps.sh" install android
 cd "$ROOT/app"
@@ -33,11 +33,11 @@ mkdir -p build/apk
 build_vpn() {
   local ndk out
   rm -rf build/vpn
-  command -v go >/dev/null 2>&1 || { echo "! Go mancante: APK senza VPN" >&2; return 0; }
+  command -v go >/dev/null 2>&1 || { echo "! Go is missing: APK without VPN" >&2; return 0; }
   # The same version as the app (`ndkVersion`), if it is there; otherwise the most recent.
   ndk="$(ls -d "$ANDROID_HOME"/ndk/28.* 2>/dev/null | sort -V | tail -1)"
   [ -n "$ndk" ] || ndk="$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | tail -1)"
-  [ -n "$ndk" ] || { echo "! NDK mancante: APK senza VPN" >&2; return 0; }
+  [ -n "$ndk" ] || { echo "! NDK is missing: APK without VPN" >&2; return 0; }
   ndk="$(ls -d "$ndk"/toolchains/llvm/prebuilt/*/bin)"
   for abi in armeabi-v7a:arm:armv7a-linux-androideabi26 arm64-v8a:arm64:aarch64-linux-android26; do
     IFS=: read -r abi goarch target <<<"$abi"
@@ -47,7 +47,7 @@ build_vpn() {
       GOWORK=off GOFLAGS=-mod=readonly go build -trimpath \
       -ldflags '-s -w -extldflags=-Wl,-z,max-page-size=16384' -o "$out" .)
   done
-  echo "✓ componente della VPN (arm 32 e 64 bit)"
+  echo "✓ VPN component (arm 32 and 64 bit)"
 }
 # WorldLiveTV component: its Python code goes where Chaquopy looks for it (see
 # app/android/app/build.gradle.kts). The add-on is not there: it is downloaded at first use.
@@ -57,10 +57,10 @@ copy_wltv() {
   cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" build/wltv/python/
   find build/wltv -name __pycache__ -prune -exec rm -rf {} +
   command -v python3.11 >/dev/null 2>&1 ||
-    { echo "✗ Python 3.11 mancante: serve a compilare la parte Python dell'app (apt install python3.11)" >&2; exit 1; }
+    { echo "✗ Python 3.11 is missing: it is needed to compile the Python part of the app (apt install python3.11)" >&2; exit 1; }
   echo "✓ componente WorldLiveTV"
 }
-[ -n "${ANDROID_HOME:-}" ] || { echo "✗ ANDROID_HOME non impostata" >&2; exit 1; }
+[ -n "${ANDROID_HOME:-}" ] || { echo "✗ ANDROID_HOME is not set" >&2; exit 1; }
 build_vpn
 copy_wltv
 for flavor in "$@"; do

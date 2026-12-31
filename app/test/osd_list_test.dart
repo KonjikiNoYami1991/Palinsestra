@@ -85,7 +85,7 @@ void main() {
     return m;
   }
 
-  testWidgets('nella barra: variante scritta, − e + per canale e variante', (
+  testWidgets('in the bar: variant written, − and + for channel and variant', (
     tester,
   ) async {
     await start(tester);
@@ -99,7 +99,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('osd-variant-plus')));
     await tester.pump();
-    expect(playback.channel!.key, c.key, reason: 'stesso canale');
+    expect(playback.channel!.key, c.key, reason: 'same channel');
     expect(playback.variantIndex, 1);
     expect(find.textContaining('Variante 2 di'), findsOneWidget);
     await tester.tap(find.byKey(const Key('osd-variant-minus')));
@@ -142,7 +142,7 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('la barra compare vicino ai bordi, non prima', (tester) async {
+  testWidgets('the bar appears near the edges, not before', (tester) async {
     await start(tester);
     await watch(tester);
     await tester.pump(const Duration(seconds: 6));
@@ -152,7 +152,7 @@ void main() {
     for (final y in [700.0, 780.0, 130.0]) {
       await m.moveTo(Offset(900, y));
       await tester.pump();
-      expect(opacity(tester), 0, reason: 'a $y non deve comparire');
+      expect(opacity(tester), 0, reason: 'at $y it must not appear');
     }
     // Close, but not attached.
     await m.moveTo(const Offset(900, 850));
@@ -166,59 +166,60 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('a schermo intero l\'elenco entra dal bordo ed esce da solo', (
-    tester,
-  ) async {
-    await start(tester);
-    await watch(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
-    await tester.pump();
-    final video = tester.element(find.byKey(const Key('video')));
-    final panel = find.byKey(const Key('edge-panel'));
-    final m = await mouse(tester);
-    await m.moveTo(const Offset(60, 450));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(panel, findsNothing);
-    // Just passing by: it does not open.
-    await m.moveTo(const Offset(10, 450));
-    await tester.pump(const Duration(milliseconds: 50));
-    await m.moveTo(const Offset(200, 450));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(panel, findsNothing);
+  testWidgets(
+    'in full screen the list enters from the edge and leaves by itself',
+    (tester) async {
+      await start(tester);
+      await watch(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.pump();
+      final video = tester.element(find.byKey(const Key('video')));
+      final panel = find.byKey(const Key('edge-panel'));
+      final m = await mouse(tester);
+      await m.moveTo(const Offset(60, 450));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(panel, findsNothing);
+      // Just passing by: it does not open.
+      await m.moveTo(const Offset(10, 450));
+      await tester.pump(const Duration(milliseconds: 50));
+      await m.moveTo(const Offset(200, 450));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(panel, findsNothing);
 
-    await m.moveTo(const Offset(10, 450));
-    await tester.pump(const Duration(milliseconds: 150));
-    await tester.pumpAndSettle();
-    expect(panel, findsOneWidget);
-    expect(find.text('Tutti i canali'), findsOneWidget);
-    expect(find.text('Radio Tre'), findsWidgets);
+      await m.moveTo(const Offset(10, 450));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(panel, findsOneWidget);
+      expect(find.text('Tutti i canali'), findsOneWidget);
+      expect(find.text('Radio Tre'), findsWidgets);
 
-    // Just beyond the panel it stays, further right it goes away.
-    await m.moveTo(const Offset(600, 450));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(panel, findsOneWidget);
-    await m.moveTo(const Offset(700, 450));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpAndSettle();
-    expect(panel, findsNothing);
-    expect(video.mounted, isTrue, reason: 'il video non si ricrea');
+      // Just beyond the panel it stays, further right it goes away.
+      await m.moveTo(const Offset(600, 450));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(panel, findsOneWidget);
+      await m.moveTo(const Offset(700, 450));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(video.mounted, isTrue, reason: 'the video is not created again');
 
-    // From the keyboard, and it waits for the mouse.
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
-    await tester.pumpAndSettle();
-    await m.moveTo(const Offset(900, 460));
-    await tester.pump(const Duration(milliseconds: 600));
-    expect(panel, findsOneWidget);
-    await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
-    await tester.pumpAndSettle();
-    expect(panel, findsNothing);
-    expect(settings.showChannels, isTrue);
-    expect(tester.takeException(), isNull);
-    await playback.stop();
-    await tester.pump(const Duration(seconds: 6));
-  });
+      // From the keyboard, and it waits for the mouse.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      await m.moveTo(const Offset(900, 460));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(panel, findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyC);
+      await tester.pumpAndSettle();
+      expect(panel, findsNothing);
+      expect(settings.showChannels, isTrue);
+      expect(tester.takeException(), isNull);
+      await playback.stop();
+      await tester.pump(const Duration(seconds: 6));
+    },
+  );
 
-  testWidgets('in finestra: solo con le colonne nascoste, e si può fermare', (
+  testWidgets('windowed: only with the columns hidden, and it can be pinned', (
     tester,
   ) async {
     await start(tester);
@@ -243,7 +244,7 @@ void main() {
     expect(find.text('Tutti i canali'), findsOneWidget);
   });
 
-  testWidgets('una playlist chiusa lascia subito sotto la seconda', (
+  testWidgets('a collapsed playlist leaves the second one right below', (
     tester,
   ) async {
     await start(tester, two: true);
@@ -291,7 +292,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('tasto destro: sul video e nell\'elenco', (tester) async {
+  testWidgets('right click: on the video and in the list', (tester) async {
     await start(tester);
     await watch(tester);
     await tester.pump(const Duration(seconds: 6));
@@ -331,9 +332,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('miniatura e finestra ridotta: barra di una riga', (
-    tester,
-  ) async {
+  testWidgets('miniature and reduced window: single-row bar', (tester) async {
     await start(tester);
     await watch(tester);
     final small = find.byKey(const Key('osd-small'));
@@ -370,13 +369,13 @@ void main() {
     await tester.pump(const Duration(seconds: 6));
   });
 
-  testWidgets('la barra resta per i secondi scelti', (tester) async {
+  testWidgets('the bar stays for the chosen seconds', (tester) async {
     await start(tester);
     settings.infoBarSeconds = 12;
     expect(
       AppSettings.fromJson(settings.toJson()).infoBarSeconds,
       12,
-      reason: 'qualunque numero, non solo quelli di prima',
+      reason: 'any number, not only the previous ones',
     );
     await watch(tester);
     await tester.pump(const Duration(seconds: 11));
@@ -401,7 +400,7 @@ void main() {
     await tester.pump(const Duration(seconds: 13));
   });
 
-  test('barra: le etichette dicono solo ciò che si sa', () {
+  test('bar: the labels only say what is known', () {
     expect(const StreamStats().summary, isEmpty);
     expect(
       const StreamStats(
