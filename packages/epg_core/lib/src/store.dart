@@ -532,25 +532,30 @@ final class EpgStore {
     required bool Function(EpgProgramme p) test,
     bool everywhere = false,
     int limit = 500,
+    Set<String>? channels,
   }) {
+    final wanted = channels == null
+        ? null
+        : {for (final c in channels) _key(c)};
     final loose = text.trim().toLowerCase().replaceAll(
       RegExp('[^bdfghjklmpqrtvwxz0-9]+'),
       '%',
     );
-    final channels = _db.select(
+    final rows = _db.select(
       'SELECT DISTINCT channel_id FROM programme '
       'WHERE start < ? AND IFNULL(stop, start + ?) > ? '
       "AND ${everywhere ? 'data' : 'title'} LIKE ?",
       [_secs(to), fallbackDuration.inSeconds, _secs(from), '%$loose%'],
     );
     final found = [
-      for (final c in channels)
-        for (final p in programmes(
-          c['channel_id'] as String,
-          from: from,
-          to: to,
-        ))
-          if (test(p)) p,
+      for (final c in rows)
+        if (wanted == null || wanted.contains(c['channel_id']))
+          for (final p in programmes(
+            c['channel_id'] as String,
+            from: from,
+            to: to,
+          ))
+            if (test(p)) p,
     ]..sort((a, b) => a.start.compareTo(b.start));
     return found.length > limit ? found.sublist(0, limit) : found;
   }

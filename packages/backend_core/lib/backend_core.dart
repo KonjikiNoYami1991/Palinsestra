@@ -18,6 +18,7 @@ export 'src/list_records.dart';
 export 'src/list_sync.dart';
 export 'src/programme_query.dart';
 export 'src/remote_page.dart';
+export 'src/safe_pattern.dart';
 export 'src/remote_view.dart';
 export 'src/services.dart';
 export 'src/tv_installer.dart';

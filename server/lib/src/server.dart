@@ -1802,6 +1802,26 @@ final class PalinsestraServer {
         await auto.save(_rule(await _body(req), viewer));
         res.statusCode = HttpStatus.created;
         return _json(res, _rules(viewer));
+      case ('GET', ['rules', 'export']):
+        res.headers.set(
+          'content-disposition',
+          'attachment; filename="palinsestra-rules.json"',
+        );
+        return _json(
+          res,
+          auto.export(auto.rules.where((r) => _seesRule(viewer, r))),
+        );
+      case ('POST', ['rules', 'import']):
+        try {
+          final body = await _body(req, max: 1024 * 1024);
+          final n = await auto.import(
+            body,
+            check: (r) => _checked(r, viewer),
+          );
+          return await _json(res, {'imported': n, 'rules': _rules(viewer)});
+        } on FormatException catch (e) {
+          throw ApiError(400, 'invalid', e.message);
+        }
       case ('POST', ['rules', 'preview']):
         return _json(
           res,
@@ -1821,8 +1841,11 @@ final class PalinsestraServer {
   /// A rule on all channels is a matter for those who see them all.
   bool _seesRule(_Viewer viewer, RecordRule r) {
     if (viewer.user == null) return true;
-    final c = _index?[r.channelId ?? ''];
-    return c != null && viewer.sees(c);
+    if (r.channelIds.isEmpty || r.groups.isNotEmpty) return false;
+    return r.channelIds.every((id) {
+      final c = _index?[id];
+      return c != null && viewer.sees(c);
+    });
   }
 
   Future<Map<String, Object?>> _status(HttpRequest req) async {
@@ -1926,6 +1949,8 @@ final class PalinsestraServer {
       if (_seesRule(viewer, r))
         {
           ...r.toJson(),
+          'made': auto.madeBy(r.id),
+          'skipped': auto.skippedBy(r.id),
           'planned': recorder.all
               .where(
                 (x) => x.rule == r.id && x.state == RecordingState.scheduled,
@@ -1935,22 +1960,35 @@ final class PalinsestraServer {
   ];
 
   RecordRule _rule(Map<String, Object?> body, _Viewer viewer, {String? id}) {
-    final channelId = _text(body, 'channelId');
-    final channel = channelId == null ? null : _library[channelId];
-    if (channelId == null && viewer.user != null) {
-      throw const ApiError(400, 'invalid', 'channelId: scegli un canale');
-    }
-    if (channelId != null && (channel == null || !viewer.sees(channel))) {
-      throw const ApiError(400, 'invalid', 'channelId: canale sconosciuto');
-    }
     try {
-      return RecordRule.fromJson({
+      // The names come from the library, never from who writes the rule.
+      final read = RecordRule.fromJson({
         ...body,
-        'channel': channel?.node.name,
+        'channelNames': null,
+        'channel': null,
       }, id: id ?? RecordRule.newId());
+      return _checked(read, viewer);
     } on FormatException catch (e) {
       throw ApiError(400, 'invalid', e.message);
     }
+  }
+
+  /// A user chooses among the channels they see; groups and "every channel"
+  /// belong to who sees them all.
+  RecordRule _checked(RecordRule rule, _Viewer viewer) {
+    if (viewer.user != null &&
+        (rule.channelIds.isEmpty || rule.groups.isNotEmpty)) {
+      throw const ApiError(400, 'invalid', 'channelId: scegli un canale');
+    }
+    final names = <String>[];
+    for (final id in rule.channelIds) {
+      final c = _library[id];
+      if (c == null || !viewer.sees(c)) {
+        throw const ApiError(400, 'invalid', 'channelId: canale sconosciuto');
+      }
+      names.add(c.node.name);
+    }
+    return RecordRule.fromJson({...rule.toJson(), 'channelNames': names});
   }
 
   static List<Object?> _found(List<FoundProgramme> all) => [
