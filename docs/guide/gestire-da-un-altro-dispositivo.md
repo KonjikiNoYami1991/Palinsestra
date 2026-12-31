@@ -90,6 +90,23 @@ Gli altri paesi non sono ancora stati cercati.
 Alcune regioni italiane sono unite come negli elenchi del ministero (per esempio Puglia e Basilicata). In più aree lo stesso
 numero cambia da una provincia all'altra: in quel caso i canali con lo stesso numero stanno vicini.
 
+### «Tutti»: una playlist intera in ordine di numero
+
+Ogni playlist ha in cima ai suoi gruppi la voce **Tutti**: i suoi canali in un elenco solo, dall'1 in su, come sul televisore.
+
+- **Un canale c'è una volta sola**, anche se la playlist lo mette in più gruppi: le versioni (SD, HD, riserva) stanno sotto.
+- **I canali senza numero sono in fondo**, nell'ordine della playlist. I gruppi e i canali nascosti restano nascosti.
+- **Non hai scelto il Paese?** Valgono i numeri scritti nella playlist e quelli dati da te; se non ce ne sono, resta l'ordine
+  della playlist. Un avviso ti ricorda dove scegliere Paese e regione.
+
+| Dove | Con più playlist | Con una sola |
+|---|---|---|
+| Computer, telefono, Android TV | **Tutti**, sotto il nome di ogni playlist | **Tutti i canali** |
+| TV LG, anche col server | **Tutti · nome della playlist**, sotto «Tutti i canali» | **Tutti i canali** |
+
+Un gruppo della playlist che si chiama già «Tutti» resta com'è, tra gli altri gruppi: nell'app la voce nuova si riconosce
+dall'icona con l'elenco numerato. Per l'elenco com'è scritto nella playlist, sul computer e sul telefono premi il suo nome.
+
 ### Canali senza numero LCN
 
 Non tutti i canali hanno un numero: alcuni trasmettono solo sul web o sul satellite, altri hanno nella playlist un nome che

@@ -364,6 +364,8 @@ Progetto deciso con l'utente: vedi `docs/ARCHITECTURE.md`, "Playlist derivate (c
       Fatti i gruppi: clic destro o pressione lunga › "Sposta su/giù", "Ordine della playlist" (per livello; i
       gruppi nuovi in fondo), salvato in `settings.json`. Mancano i canali nei gruppi con sottogruppi
 - [x] Ordinamento stabile: a parità di criterio si conserva l'ordine della playlist
+- [x] **«Tutti» di ogni playlist in ordine LCN** (richiesta utente) su app, Android TV, TV LG e server: regola in `all_channels.dart` e
+      `everyChannel` (`view.js`). Senza Paese scelto valgono i numeri della playlist. Mai provato su dispositivi veri
 - [~] **Ordinamento LCN** per paese e regione (richiesta utente), solo se scelto. Fatto: tabelle in `data/lcn/` (Italia con
       19 aree, Francia con oltremare, Stati Uniti, Hong Kong; tolti il 29/12 i paesi la cui fonte non permette il riuso), rigenerate dalle
       fonti ufficiali con `tools/lcn/feed.py`; scelta in due passi (Paese, poi nazionale o regione) uguale in app, server, TV

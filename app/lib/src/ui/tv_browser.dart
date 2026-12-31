@@ -61,7 +61,7 @@ class TvBrowser extends StatefulWidget {
   State<TvBrowser> createState() => TvBrowserState();
 }
 
-enum _Kind { menu, manage, search, clear, all, favorites, group }
+enum _Kind { menu, manage, search, clear, all, favorites, everything, group }
 
 class _Entry {
   const _Entry(
@@ -84,7 +84,10 @@ class _Entry {
 
   /// Mostra dei canali (le altre voci sono comandi).
   bool get opens =>
-      kind == _Kind.all || kind == _Kind.favorites || kind == _Kind.group;
+      kind == _Kind.all ||
+      kind == _Kind.favorites ||
+      kind == _Kind.everything ||
+      kind == _Kind.group;
 }
 
 class TvBrowserState extends State<TvBrowser> {
@@ -104,6 +107,7 @@ class TvBrowserState extends State<TvBrowser> {
   /// Gruppo aperto all'arrivo: ci si torna se non si sceglie niente.
   late final List<String> _oldPath = lib.groupPath;
   late final int? _oldList = lib.favoriteListId;
+  late final bool _oldEverything = lib.showsEverything;
   bool _chosen = false;
 
   /// Si è già premuto qualcosa.
@@ -114,6 +118,7 @@ class TvBrowserState extends State<TvBrowser> {
     super.initState();
     _oldPath;
     _oldList;
+    _oldEverything;
     _read();
     _channel = _playingIndex();
     if (_channels.isEmpty) _onGroups = true;
@@ -156,6 +161,16 @@ class TvBrowserState extends State<TvBrowser> {
       final subs = lib.subgroups(g);
       final closed = lib.isClosed(g);
       if (closed) return;
+      if (g.unit != null) {
+        yield _Entry(
+          _Kind.everything,
+          'Tutti',
+          depth: depth + 1,
+          icon: Icons.format_list_numbered,
+          count: lib.everythingOf(g).length,
+          group: g,
+        );
+      }
       for (final s in subs) {
         yield* tree(s, depth + 1);
       }
@@ -187,6 +202,7 @@ class TvBrowserState extends State<TvBrowser> {
       (e) => switch (e.kind) {
         _Kind.all => lib.favoriteListId == null && lib.groupPath.isEmpty,
         _Kind.favorites => e.list == lib.favoriteListId,
+        _Kind.everything => lib.isEverythingOf(e.group!),
         _Kind.group => lib.isShownAsSelected(e.group!),
         _ => false,
       },
@@ -218,6 +234,8 @@ class TvBrowserState extends State<TvBrowser> {
         lib.selectGroup(const []);
       case _Kind.favorites:
         lib.selectFavorites(e.list!);
+      case _Kind.everything:
+        lib.selectEverything(e.group!);
       case _Kind.group:
         lib.selectGroup(e.group!.path);
       default:
@@ -325,7 +343,12 @@ class TvBrowserState extends State<TvBrowser> {
         case final id?:
           lib.selectFavorites(id);
         case null:
-          lib.selectGroup(_oldPath);
+          final old = _oldPath.isEmpty ? null : lib.library?.group(_oldPath);
+          if (_oldEverything && old != null) {
+            lib.selectEverything(old);
+          } else {
+            lib.selectGroup(_oldPath);
+          }
       }
     }
     close();
@@ -449,6 +472,19 @@ class TvBrowserState extends State<TvBrowser> {
                       const Spacer(),
                       if (channel != null && !widget.locked(channel))
                         _Plate(child: _details(t, channel)),
+                      if (widget.onManage != null &&
+                          lib.query.isEmpty &&
+                          lib.everythingOrder != null &&
+                          lib.everythingOrder != AllOrder.lcn) ...[
+                        const SizedBox(height: 8),
+                        _Plate(
+                          child: Text(
+                            'Per l\'ordine della TV (LCN): Gestisci, la '
+                            'playlist, poi Paese e regione',
+                            style: t.bodySmall,
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 8),
                       _Plate(
                         child: Text(

@@ -133,6 +133,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('più playlist: «Tutti» sotto ognuna, e si torna lì', (
+    tester,
+  ) async {
+    await start(tester, managed: true);
+    await tester.runAsync(
+      () =>
+          lib.addSource(name: 'Seconda', location: lib.sources.first.location),
+    );
+    await settle(tester);
+    await press(tester, _left);
+    await press(tester, _down); // la prima playlist
+    await press(tester, _down);
+    expect(selected('Tutti'), findsOneWidget);
+    expect(lib.isEverythingOf(lib.topGroups.first), isTrue);
+    expect(find.textContaining('(LCN)'), findsOneWidget);
+
+    // Si guarda da lì; riaprendo l'elenco e uscendo, resta «Tutti».
+    await press(tester, _right);
+    await press(tester, _ok);
+    await press(tester, _ok);
+    await press(tester, _left);
+    await press(tester, _down);
+    expect(lib.isEverythingOf(lib.topGroups.first), isFalse);
+    await back(tester);
+    expect(lib.isEverythingOf(lib.topGroups.first), isTrue);
+    await tester.pump(const Duration(seconds: 3)); // la cronologia
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('OK tenuto premuto e ☰ aprono le opzioni', (tester) async {
     await start(tester);
     await hold(tester, _ok);

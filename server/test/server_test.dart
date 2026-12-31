@@ -1691,6 +1691,55 @@ $b/page
   });
 
   test(
+    '«Tutti» di ogni playlist: per numero o LCN, un canale una volta',
+    () async {
+      up.playlist =
+          '#EXTM3U\n'
+          '#EXTINF:-1 tvg-chno="9" group-title="Tutti",Solo web\nhttp://a/1\n'
+          '#EXTINF:-1 tvg-id="C5" group-title="Tutti",Canale 5\nhttp://a/2\n'
+          '#EXTINF:-1,Rete\nudp://@239.0.0.1:1\n'
+          '#EXTINF:-1 tvg-id="R1" group-title="Rai",Rai 1\nhttp://a/3\n'
+          '#EXTINF:-1 tvg-id="R1" group-title="HD",Rai 1 HD\nhttp://a/4\n';
+      await addList();
+      Future<(Object?, List<String>, Map<String, Object?>)> everything() async {
+        final r = await send(
+          'GET',
+          '/tv/channels',
+          token: server.tokens.player,
+        );
+        final d = jsonDecode(await text(r)) as Map<String, Object?>;
+        final all = (d['channels']! as List).cast<Map<String, Object?>>();
+        final p = (d['playlists']! as List).single as Map<String, Object?>;
+        expect(p['id'], 'p');
+        final rows = p['channels']! as List;
+        return (
+          p['order'],
+          [
+            for (final x in rows)
+              '${all[x is int ? x : (x as Map)['at']! as int]['name']}',
+          ],
+          rows.whereType<Map<String, Object?>>().single,
+        );
+      }
+
+      var (order, names, rai) = await everything();
+      expect(order, 'number');
+      expect(names, ['Solo web', 'Canale 5', 'Rai 1']);
+      expect(
+        [
+          for (final v in rai['variants']! as List)
+            ((v as Map)['name'], v['safe']),
+        ],
+        [('Rai 1', true), ('Rai 1 HD', true)],
+      );
+      await server.lists.view.sort('p', 'lcn:it');
+      (order, names, rai) = await everything();
+      expect(order, 'lcn');
+      expect(names, ['Rai 1', 'Canale 5', 'Solo web']);
+    },
+  );
+
+  test(
     'YouTube e Twitch: la TV li apre da sé, il server non li tocca',
     () async {
       up.playlist =

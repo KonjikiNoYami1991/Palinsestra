@@ -67,6 +67,28 @@ void main() {
     await playback.stop();
   });
 
+  testWidgets('più playlist: «Tutti» in cima ai gruppi di ognuna', (
+    tester,
+  ) async {
+    await start(tester);
+    expect(find.text('Tutti'), findsNothing, reason: 'è «Tutti i canali»');
+    await tester.runAsync(
+      () =>
+          lib.addSource(name: 'Seconda', location: lib.sources.first.location),
+    );
+    await tester.pump();
+    final first = lib.topGroups.first;
+    final tile = find.byKey(ValueKey('everything-${first.pathKey}'));
+    await tester.tap(tile);
+    await tester.pump();
+    expect(lib.isEverythingOf(first), isTrue);
+    expect(tester.widget<ListTile>(tile).selected, isTrue);
+    lib.toggleGroup(first);
+    await tester.pump();
+    expect(tile, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('colonne nascoste e riaperte, da pulsanti e da tasti', (
     tester,
   ) async {

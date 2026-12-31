@@ -177,6 +177,9 @@ Fuori da `/v1`: `GET /health` (senza token) e, col token dei player, `/playlist.
 Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza token: codice e ritiro del token), `GET
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
 
+`GET /tv/channels` dà anche `playlists: [{id, name, order, channels}]`, cioè «Tutti» di ogni playlist: `order` è `lcn`, `number` o
+`list`; `channels` sono posizioni nell'elenco dei canali, già ordinate e senza doppioni, oppure `{at, variants}` per chi sta in più gruppi.
+
 `GET /tv/link?channel=<id>` dà il link di ogni versione del canale: `{versions: [{id, name, url, hidden, server, serverHidden, source}], provider}`.
 `url` è quello originale (`provider: true`) solo con il token di amministrazione o per un utente con `providerLinks`; per tutti gli altri
 è quello del server. `hidden` è lo stesso link con le credenziali coperte.

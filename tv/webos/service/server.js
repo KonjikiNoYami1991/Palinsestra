@@ -15,7 +15,7 @@ const { Lcn, isLcn, nameKey } = require('./lcn');
 const { geoBlocked, clean } = require('./marks');
 const { sets, freeFirst, merged, certain } = require('./variants');
 const { records, patched, channelId } = require('./sync');
-const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering, hides, idsOf } = require('./view');
+const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering, hides, idsOf, everyChannel } = require('./view');
 const { cleanRules, applyRules } = require('./rules');
 const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
@@ -285,7 +285,7 @@ class LocalServer {
       for (const g of groupsOf(data.entries, list.view)) {
         if (!g.shown) continue;
         for (const e of channelsOf(g, list.view, table)) {
-          if (!hidden(e)) found.push({ group: e.group, tvgId: e.tvgId, plain: e.plain, same: e.same, entry: e, number: number(e) });
+          if (!hidden(e)) found.push({ group: e.group, tvgId: e.tvgId, plain: e.plain, same: e.same, entry: e, number: number(e), list: list.id });
         }
       }
     }
@@ -305,10 +305,40 @@ class LocalServer {
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
       return c;
     });
+    const playlists = active.map((list) => this.everything(list, channels, found));
     this.byId = byId;
     this.heads = heads;
     this.shown = shown;
-    this.answer = JSON.stringify({ channels, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0 });
+    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0 });
+  }
+
+  /**
+   * «Tutti» di una lista: posizioni in `channels`, già in ordine. Chi sta in
+   * più gruppi ha anche `variants`, quelle di tutti i gruppi insieme.
+   */
+  everything(list, channels, found) {
+    const lcn = this.lcn.table(sortOf(list)) !== null, items = [];
+    found.forEach((all, at) => {
+      if (!all.some((f) => f.list === list.id)) return;
+      const c = channels[at], e = all[0].entry;
+      items.push({ at, key: certain(e) || 'n' + e.plain, number: lcn && !c.lcn ? null : c.number });
+    });
+    const order = everyChannel(items);
+    return {
+      id: list.id, name: list.name,
+      order: lcn ? 'lcn' : items.some((x) => x.number !== null) ? 'number' : 'list',
+      channels: order.map((all) => {
+        if (all.length === 1) return all[0];
+        // Senza lo stesso `tvg-id` il nome uguale non basta per passare da soli
+        // all'altra versione: si può solo scegliere.
+        const sure = !!certain(found[all[0]][0].entry);
+        const versions = [].concat(...all.map((at, i) => {
+          const c = channels[at], own = c.variants || [{ id: c.id, name: c.name, kind: c.kind, official: c.official, geo: c.geo, safe: true }];
+          return i && !sure ? own.map((v) => Object.assign({}, v, { safe: false })) : own;
+        }));
+        return { at: all[0], variants: versions.filter((v) => !v.geo).concat(versions.filter((v) => v.geo)) };
+      }),
+    };
   }
 
   async loadGuides(mine) {

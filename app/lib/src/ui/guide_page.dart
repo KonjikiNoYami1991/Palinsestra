@@ -195,7 +195,9 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       return list?.name ?? 'Preferiti';
     }
     final path = lib.groupPath;
-    final base = path.isEmpty ? 'Tutti i canali' : path.join(' › ');
+    final base = path.isEmpty
+        ? 'Tutti i canali'
+        : [...path, if (lib.showsEverything) 'Tutti'].join(' › ');
     return lib.query.isEmpty ? base : '$base · "${lib.query}"';
   }
 

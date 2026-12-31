@@ -299,8 +299,11 @@ class _TvGuideState extends State<TvGuide> {
             MenuCommand('Tutti i canali', () => lib.selectGroup(const [])),
             for (final l in lib.favoriteLists)
               MenuCommand('★ ${l.name}', () => lib.selectFavorites(l.id)),
-            for (final g in lib.topGroups)
+            for (final g in lib.topGroups) ...[
+              if (g.unit != null)
+                MenuCommand('Tutti · ${g.name}', () => lib.selectEverything(g)),
               MenuCommand(g.name, () => lib.selectGroup(g.path)),
+            ],
           ]),
           MenuCommand('Cerca una trasmissione…', widget.onSearch),
           MenuCommand('Guide TV: aggiungi o togli…', widget.onGuides),

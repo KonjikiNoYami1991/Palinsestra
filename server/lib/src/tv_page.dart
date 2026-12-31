@@ -428,7 +428,7 @@ async function start() {
     const data = await get('channels');
     numbered = data.numbered;
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
-    setChannels(data.channels);
+    setChannels(data.channels, data.playlists);
     awaitGuide();
     if (view === 'pair') show('browse');
     // Solo dall'app: le liste che non si sono caricate.
@@ -449,33 +449,46 @@ async function start() {
   }
 }
 
-function setChannels(all) {
-  const oldGroup = groups[group] ? groups[group].name : null;
+/// «Tutti» di una playlist, già in ordine: posizioni in [all], con le versioni
+/// di tutti i gruppi per chi sta in più d'uno.
+const listOfAll = (p, all) => p.channels.map((x) => (typeof x === 'number' ? all[x] : Object.assign({}, all[x.at], { variants: x.variants })));
+
+function setChannels(all, playlists) {
+  const oldGroup = groups[group] ? entryKey(groups[group]) : null;
   const oldId = shown[selected] ? shown[selected].id : store.get(LAST);
   channels = all;
   // Coi numeri del digitale terrestre «Tutti i canali» comincia da quelli.
   const lcn = all.filter((c) => c.lcn).sort((a, b) => a.number - b.number);
-  const byName = new Map([[ALL, (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again)]]);
+  const byName = new Map();
   for (const c of all) {
     c.groupName = c.group.join(' › ') || 'Senza gruppo';
     if (!byName.has(c.groupName)) byName.set(c.groupName, []);
     byName.get(c.groupName).push(c);
   }
-  groups = [...byName].map(([name, list]) => ({ name, list }));
+  // I gruppi della playlist hanno una chiave loro: uno può chiamarsi «Tutti».
+  groups = [...byName].map(([name, list]) => ({ key: 'g:' + name, name, list }));
+  const lists = (playlists || []).filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
+  if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: 'Tutti · ' + p.name, list: listOfAll(p, all), order: p.order })));
+  // Con una playlist sola «Tutti i canali» è già il suo «Tutti».
+  groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
-  if (playing) playing = all.find((c) => c.id === playing.id) || playing;
-  const same = groups.findIndex((g) => g.name === oldGroup);
-  openGroup(same < 0 ? groups.findIndex((g) => g.name === ALL) : same, oldId);
+  const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
+  if (playing) playing = joined || all.find((c) => c.id === playing.id) || playing;
+  const same = groups.findIndex((g) => entryKey(g) === oldGroup);
+  openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
 
 /// Dalla voce in cima ai gruppi: la guida di tutti i canali.
 function openGuideOfAll() {
-  openGroup(groups.findIndex((g) => g.name === ALL), playing ? playing.id : store.get(LAST));
+  openGroup(groups.findIndex((g) => g.key === ALL), playing ? playing.id : store.get(LAST));
   column = 'channels';
   guide.open();
 }
+
+/// Chi è una voce dell'elenco dei gruppi, anche con due nomi uguali.
+const entryKey = (g) => g.key || g.name;
 
 function openGroup(index, id) {
   group = index;
@@ -516,7 +529,7 @@ function render() {
   drawList($('groups'), groups.length, group, (i, old) => {
     const g = groups[i];
     const e = element('div', 'row');
-    e.dataset.key = g.name;
+    e.dataset.key = entryKey(g);
     e.append(element('span', 'name', g.name), element('span', 'count', g.open ? '' : g.list.length));
     return e;
   });
@@ -542,7 +555,8 @@ function render() {
     return e;
   });
   write($('hints'), column === 'groups'
-    ? '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
+    ? (groups[group].order && groups[group].order !== 'lcn' ? 'Ordine della TV (LCN): ' + (host ? '«Gestisci», la playlist, poi il Paese' : 'scegli il Paese dalla pagina del server') + ' · ' : '')
+      + '↑ ↓ gruppo · OK o → canali · Indietro ' + (playing ? 'torna al video' : 'esce')
     : 'OK guarda · ← gruppi · numeri vai al canale · → ' + (extra && extra.active() ? 'che cosa c\'è, registra, preferiti, link · verde guida TV' : 'guida TV, link') + (extra && extra.vpn ? ' · giallo VPN' : '') + ' · Indietro ' + (playing ? 'torna al video' : 'esce'));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
@@ -1020,7 +1034,7 @@ function goToNumber() {
   let c = numbered ? same.find((x) => x.lcn) || same.find((x) => x.groupName === here) || same[0] : shown[number - 1];
   if (!c && numbered) {
     c = channels.find((x) => x.number === number && x.lcn) || channels.find((x) => x.number === number);
-    if (c) openGroup(0, c.id);
+    if (c) openGroup(groups.findIndex((g) => g.key === ALL), c.id);
   }
   if (c && view === 'guide') guide.select(c); else if (c) play(c); else say('Nessun canale ' + number + '.');
 }
