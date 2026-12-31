@@ -630,7 +630,9 @@ class _VpnSectionState extends State<VpnSection> {
             const SizedBox(height: 8),
             _rules(
               p.id,
-              tr('Only these go through it:', 'Ci passano solo questi:'),
+              vpn.everything == p.id
+                  ? tr('Chosen one by one:', 'Scelti uno per uno:')
+                  : tr('Only these go through it:', 'Ci passano solo questi:'),
             ),
             CheckboxListTile(
               key: Key('vpn-all-${p.name}'),

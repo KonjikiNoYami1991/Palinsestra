@@ -4875,7 +4875,6 @@ class _VpnButton extends StatelessWidget {
 
   /// Which VPNs are connected, and what for.
   String _text(ChannelNode? channel, VpnProfile? through) {
-    if (vpn.problem case final problem?) return problem;
     if (!vpn.enabled) {
       return tr(
         'The VPNs are off: everything uses the normal network.',
@@ -4887,6 +4886,7 @@ class _VpnButton extends StatelessWidget {
         if (vpn.stateOf(p.id) == VpnState.up) p,
     ];
     return [
+      ?vpn.problem,
       if (channel != null)
         through == null
             ? tr(
@@ -4946,7 +4946,10 @@ class _VpnButton extends StatelessWidget {
         ),
         onSelected: (act) => act(),
         itemBuilder: (_) => [
-          PopupMenuItem(enabled: false, child: Text(text)),
+          PopupMenuItem(
+            enabled: false,
+            child: Text(text, style: TextStyle(color: colors.onSurface)),
+          ),
           if (channel != null && channel.primary.route.isNotEmpty)
             PopupMenuItem(
               key: const Key('vpn-quick-channel'),
