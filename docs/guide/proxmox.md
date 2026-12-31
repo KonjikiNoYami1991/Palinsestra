@@ -189,14 +189,16 @@ Serve Proxmox VE 8 o successivo; consigliato il 9. La versione 8 non riceve più
 
 ## Che cosa è stato provato
 
-Prove del 29 e 30 dicembre 2026, su un **Proxmox VE 9.3 vero ma dentro una macchina virtuale**, non su un mini PC di casa.
+Prove del 29, 30 e 31 dicembre 2026, su un **Proxmox VE 9.3 vero ma dentro una macchina virtuale**, non su un mini PC di casa.
 
 ✅ **Provato:** creazione dall'inizio alla fine, aggiornamento con lo stesso comando, cartella delle registrazioni sull'host, su un NAS di prova via NFS e via SMB,
 interruzione a metà (resta tutto come prima), backup e ripristino di Proxmox, rimozione con il salvataggio dei dati.
+Cartelle e dischi: dischi USB **emulati** ext4, exFAT e NTFS collegati per UUID, aggiunti e tolti anche da un container che c'è già, sola lettura, riaccensione
+con un disco staccato.
 
 ✅ **Riuscito anche su un Proxmox di casa:** la creazione automatica, con i valori di partenza.
 
-⚠️ **Mai provato:** NAS veri (i menù cambiano secondo la marca), Proxmox VE 8, processori ARM, canali
+⚠️ **Mai provato:** dischi USB veri, NAS veri (i menù cambiano secondo la marca), Proxmox VE 8, processori ARM, canali
 WorldLiveTV veri. Se qualcosa non torna, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 ---
