@@ -199,6 +199,11 @@ link. Altrimenti:
 4. Scegli che cosa ci passa: **Passa da** nella pagina di una lista, oppure ⠿ accanto a un gruppo o a un canale. Sulla TV
    basta il tasto **giallo** su un canale.
 
+Il modo più comodo di scegliere è dall'elenco: tasto **giallo** su un gruppo o su un canale. La finestra dice da dove passa adesso e
+perché, e in un passo scegli **questo canale**, **tutto il gruppo**, **tutta la playlist** o **più canali** (con **OK** li fai passare
+o li togli, uno per uno). Accanto a ciò che passa da una VPN c'è scritto **VPN**. La VPN si scollega da sola mezzo minuto dopo che non
+serve più; per chiuderla prima, **Gestisci** → **VPN** → la VPN → **Scollega subito**.
+
 **Cerca da sola la VPN giusta** è spenta di partenza. Accendila solo per i canali che hai il diritto di vedere anche da dove
 sei, per esempio con il tuo abbonamento in viaggio: se uno non si apre, la TV prova la VPN del suo Paese e se lo ricorda.
 
@@ -220,14 +225,14 @@ sei, per esempio con il tuo abbonamento in viaggio: se uno non si apre, la TV pr
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
 | → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: guida, VPN e link |
 | verde | guida TV | guida TV |
-| giallo, senza server e con almeno una VPN | da dove passa il canale | da dove passa il canale |
+| giallo, con almeno una VPN | senza server: la VPN del canale | su un gruppo: la sua VPN; su un canale, senza server: la sua VPN |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
 Con il server ci sono anche questi:
 
 | Tasto | Fa |
 |---|---|
-| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi; qui c'è anche **Passa da…**, per la VPN |
+| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi; qui c'è anche **VPN…** |
 | rosso | registra, o ferma la registrazione |
 | giallo | aggiunge o toglie dai preferiti |
 | blu | cerca |

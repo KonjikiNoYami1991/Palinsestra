@@ -50,6 +50,7 @@ import 'touch_scope.dart';
 import 'guide_page.dart';
 import '../keep_awake.dart';
 import '../updater.dart' show UpdateStage;
+import '../server_vpn_marks.dart';
 import '../vpn.dart';
 import '../window.dart';
 import 'pip_view.dart';
@@ -59,7 +60,7 @@ import 'playlist_manager.dart';
 import 'official_pane.dart';
 import 'parental_dialog.dart';
 import 'profile_menu.dart';
-import 'server_vpn_dialog.dart';
+import 'vpn_choice.dart';
 import 'settings_entries.dart';
 import 'settings_page.dart';
 import 'media_page.dart';
@@ -2101,6 +2102,8 @@ class _HomePageState extends State<HomePage> {
                   vpn,
                   label: live.name,
                   route: live.primary.route,
+                  sources: lib.sources,
+                  among: lib.visibleChannels,
                 ),
               ),
             _ => switch (live == null ? null : serverVpnOf(live)) {
@@ -2109,8 +2112,13 @@ class _HomePageState extends State<HomePage> {
                 parental,
                 _vpnLocked,
                 () async {
-                  if (await showServerVpnChoice(context, server) &&
-                      player.channel?.key == live!.key) {
+                  if (await showServerVpnChoice(
+                        context,
+                        server,
+                        label: live!.name,
+                        among: lib.visibleChannels,
+                      ) &&
+                      player.channel?.key == live.key) {
                     // Whoever is watching restarts from the new route.
                     await player.play(live);
                   }
@@ -3232,12 +3240,19 @@ class _GroupPanel extends StatelessWidget {
                       size: 20,
                     ),
                   ),
-            title: Text(
-              g.name,
-              overflow: TextOverflow.ellipsis,
-              style: g.unit == null
-                  ? null
-                  : const TextStyle(fontWeight: FontWeight.w600),
+            title: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    g.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: g.unit == null
+                        ? null
+                        : const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                VpnBadge.group(g, vpn),
+              ],
             ),
             trailing: Text('${g.allChannels.length}'),
             onTap: () {
@@ -3462,7 +3477,28 @@ Future<void> _showGroupMenu(
         parental,
         label: g.name,
         route: RouteTarget.routeOf(g),
+        library: library,
+        among: g.allChannels.toList(),
       ),
+      if (g.unit == null)
+        if (g.allChannels.firstOrNull case final first?)
+          if (serverVpnOf(first) case final server?)
+            PopupMenuItem(
+              key: const Key('group-server-vpn'),
+              value: () => _guarded(
+                context,
+                parental,
+                _vpnLocked,
+                () => showServerVpnChoice(
+                  context,
+                  server,
+                  label: g.name,
+                  group: true,
+                  among: g.allChannels.toList(),
+                ),
+              ),
+              child: Text(tr('Server VPN…', 'VPN del server…')),
+            ),
       if (g.unit != null) ...[
         const PopupMenuDivider(),
         if (library.sources.where((s) => s.id == g.unit).firstOrNull
@@ -3702,7 +3738,13 @@ class _ChannelPanel extends StatelessWidget {
                       : const Icon(Icons.refresh),
                 ),
                 if (tools?.vpn case final vpn?)
-                  _VpnButton(vpn: vpn, onOpen: onVpn),
+                  _VpnButton(
+                    vpn: vpn,
+                    playback: playback,
+                    library: library,
+                    parental: parental,
+                    onOpen: onVpn,
+                  ),
                 IconButton(
                   tooltip: tr('Settings', 'Impostazioni'),
                   onPressed: onSettings,
@@ -4060,6 +4102,7 @@ class _ChannelTile extends StatelessWidget {
               child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
             DrmBadge(channel.protection),
+            VpnBadge.channel(channel, vpn),
           ],
         ),
         subtitle: locked
@@ -4193,6 +4236,8 @@ Future<void> _showChannelMenu(
         parental,
         label: channel.name,
         route: channel.primary.route,
+        library: library,
+        among: library.visibleChannels,
       ),
       if (serverVpnOf(channel) case final server?)
         PopupMenuItem(
@@ -4201,14 +4246,17 @@ Future<void> _showChannelMenu(
             context,
             parental,
             _vpnLocked,
-            () => showServerVpnChoice(context, server),
-          ),
-          child: Text(
-            tr(
-              'Server VPN for this channel…',
-              'VPN del server per questo canale…',
+            () => showServerVpnChoice(
+              context,
+              server,
+              label: channel.name,
+              among: library.visibleChannels,
             ),
           ),
+          child: Text(switch (ServerVpnMarks.instance.of(server)) {
+            final name? => tr('Server VPN: $name…', 'VPN del server: $name…'),
+            _ => tr('Server VPN…', 'VPN del server…'),
+          }),
         ),
       PopupMenuItem(
         value: () => _showChannelInfo(context, channel, library),
@@ -4264,6 +4312,8 @@ PopupMenuItem<VoidCallback>? _vpnMenuItem(
   ParentalControl parental, {
   required String label,
   required List<String> route,
+  required LibraryController library,
+  required List<ChannelNode> among,
 }) {
   if (vpn == null || vpn.profiles.isEmpty || route.isEmpty) return null;
   return PopupMenuItem(
@@ -4272,12 +4322,19 @@ PopupMenuItem<VoidCallback>? _vpnMenuItem(
       context,
       parental,
       _vpnLocked,
-      () => showVpnChoice(context, vpn, label: label, route: route),
+      () => showVpnChoice(
+        context,
+        vpn,
+        label: label,
+        route: route,
+        sources: library.sources,
+        among: among,
+      ),
     ),
     child: Text(
       tr(
-        'Goes through: ${vpn.profileOf(route)?.name ?? 'normal network'}…',
-        'Passa da: ${vpn.profileOf(route)?.name ?? 'rete normale'}…',
+        'VPN: ${vpn.profileOf(route)?.name ?? 'normal network'}…',
+        'VPN: ${vpn.profileOf(route)?.name ?? 'rete normale'}…',
       ),
     ),
   );
@@ -4798,30 +4855,143 @@ class _NameDialogState extends State<_NameDialog> {
   );
 }
 
-/// Shield with the VPN state; it is not there until one is imported.
+/// Shield of the channel being watched: full only if it goes through a VPN. It
+/// opens what one wants to know and do at once. It is not there until a VPN is
+/// imported.
 class _VpnButton extends StatelessWidget {
-  const _VpnButton({required this.vpn, required this.onOpen});
+  const _VpnButton({
+    required this.vpn,
+    required this.playback,
+    required this.library,
+    required this.parental,
+    required this.onOpen,
+  });
 
   final VpnController vpn;
+  final PlaybackController playback;
+  final LibraryController library;
+  final ParentalControl parental;
   final VoidCallback onOpen;
+
+  /// Which VPNs are connected, and what for.
+  String _text(ChannelNode? channel, VpnProfile? through) {
+    if (vpn.problem case final problem?) return problem;
+    if (!vpn.enabled) {
+      return tr(
+        'The VPNs are off: everything uses the normal network.',
+        'Le VPN sono spente: tutto usa la rete normale.',
+      );
+    }
+    final up = [
+      for (final p in vpn.profiles)
+        if (vpn.stateOf(p.id) == VpnState.up) p,
+    ];
+    return [
+      if (channel != null)
+        through == null
+            ? tr(
+                '${channel.name} uses the normal network.',
+                '${channel.name} usa la rete normale.',
+              )
+            : tr(
+                '${channel.name} goes through ${through.name}. '
+                    '${vpnProfileText(vpn, through)}.',
+                '${channel.name} passa da ${through.name}. '
+                    '${vpnProfileText(vpn, through)}.',
+              ),
+      for (final p in up)
+        if (p.id != through?.id)
+          tr(
+            '${p.name} is still connected: if nothing uses it, it disconnects by '
+                'itself in half a minute.',
+            '${p.name} è ancora collegata: se non serve più, si scollega da '
+                'sola in mezzo minuto.',
+          ),
+      if (up.isEmpty && through == null)
+        tr('No VPN is connected.', 'Nessuna VPN è collegata.'),
+    ].join('\n');
+  }
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: vpn,
-    builder: (context, _) => vpn.profiles.isEmpty && vpn.problem == null
-        ? const SizedBox.shrink()
-        : IconButton(
-            key: const Key('open-vpn'),
-            tooltip: 'VPN: ${vpnStatusText(vpn)}',
-            onPressed: onOpen,
-            color: switch (vpn.state) {
-              VpnState.up => Theme.of(context).colorScheme.primary,
-              VpnState.down ||
-              VpnState.failed => Theme.of(context).colorScheme.error,
-              _ => null,
-            },
-            icon: Icon(vpnIcon(vpn.state)),
+    listenable: Listenable.merge([vpn, playback]),
+    builder: (context, _) {
+      if (vpn.profiles.isEmpty && vpn.problem == null) {
+        return const SizedBox.shrink();
+      }
+      final channel = playback.channel;
+      final route = (playback.variant ?? channel?.primary)?.route ?? const [];
+      final through = !vpn.enabled || route.isEmpty
+          ? null
+          : vpn.profileOf(route);
+      final state = through == null ? VpnState.off : vpn.stateOf(through.id);
+      final bad = switch (vpn.state) {
+        VpnState.down || VpnState.failed => true,
+        _ => false,
+      };
+      final colors = Theme.of(context).colorScheme;
+      final text = _text(channel, through);
+      Future<void> guarded(Future<void> Function() act) =>
+          _guarded(context, parental, _vpnLocked, act);
+      return PopupMenuButton<VoidCallback>(
+        key: const Key('open-vpn'),
+        tooltip: 'VPN: $text',
+        icon: Icon(
+          vpnIcon(bad ? vpn.state : state),
+          color: bad
+              ? colors.error
+              : state == VpnState.up
+              ? colors.primary
+              : null,
+        ),
+        onSelected: (act) => act(),
+        itemBuilder: (_) => [
+          PopupMenuItem(enabled: false, child: Text(text)),
+          if (channel != null && channel.primary.route.isNotEmpty)
+            PopupMenuItem(
+              key: const Key('vpn-quick-channel'),
+              value: () => unawaited(
+                guarded(
+                  () => showVpnChoice(
+                    context,
+                    vpn,
+                    label: channel.name,
+                    route: channel.primary.route,
+                    sources: library.sources,
+                    among: library.visibleChannels,
+                  ),
+                ),
+              ),
+              child: Text(
+                tr('VPN for ${channel.name}…', 'VPN per ${channel.name}…'),
+              ),
+            ),
+          for (final p in vpn.profiles)
+            if (vpn.stateOf(p.id) case VpnState.up || VpnState.connecting)
+              PopupMenuItem(
+                key: Key('vpn-quick-off-${p.name}'),
+                value: () => vpn.disconnect(p.id),
+                child: Text(
+                  tr('Disconnect ${p.name} now', 'Scollega subito ${p.name}'),
+                ),
+              ),
+          PopupMenuItem(
+            key: const Key('vpn-quick-switch'),
+            value: () => unawaited(guarded(() => vpn.setEnabled(!vpn.enabled))),
+            child: Text(
+              vpn.enabled
+                  ? tr('Turn the VPNs off', 'Spegni le VPN')
+                  : tr('Turn the VPNs on', 'Accendi le VPN'),
+            ),
           ),
+          PopupMenuItem(
+            key: const Key('vpn-quick-all'),
+            value: onOpen,
+            child: Text(tr('All the VPNs…', 'Tutte le VPN…')),
+          ),
+        ],
+      );
+    },
   );
 }
 

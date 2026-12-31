@@ -533,7 +533,27 @@ class VpnService {
     String label,
     String? vpn, {
     bool only = false,
+  }) => chooseAll([(route, at, label)], vpn, only: only);
+
+  /// [choose] for many: the connections are dropped only once.
+  Future<void> chooseAll(
+    Iterable<(List<String> route, int at, String label)> what,
+    String? vpn, {
+    bool only = false,
   }) async {
+    for (final (route, at, label) in what) {
+      _choose(route, at, label, vpn, only: only);
+    }
+    await _changed();
+  }
+
+  void _choose(
+    List<String> route,
+    int at,
+    String label,
+    String? vpn, {
+    required bool only,
+  }) {
     final target = route[at], wider = route.sublist(at + 1);
     if (only && vpn != null) {
       wider
@@ -546,7 +566,6 @@ class VpnService {
     } else {
       _put(VpnRule(target: target, label: label, vpn: vpn));
     }
-    await _changed();
   }
 
   void _put(VpnRule rule) {

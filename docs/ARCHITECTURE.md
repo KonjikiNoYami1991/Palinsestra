@@ -189,12 +189,18 @@ port of 127.0.0.1.
 - **Where:** `VpnService` (`backend_core`, without Flutter) is the same in the app (`VpnController`, `app/lib/src/vpn.dart`) and in the server.
 - **Start:** it passes configuration, user name and password on stdin, never in the
   arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
-- **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 3 minutes without
-  connections close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
+- **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 30 seconds without
+  connections (or 10 minutes with connections that carry nothing) close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
   it answers 504. So fallback and return do not touch the rest of the app.
 - **Rules:** `NetworkOptions.routes` (`NetworkRoutes`), equal in every isolate and in the detached windows. `NetworkOptions.via`
   runs a job on behalf of `ChannelVariant.route` (channel, groups, playlist) with a Dart zone: HTTP client, FTP and
   sidecar look there for which rule applies, and the first wins. Whoever opens something for a channel or a playlist **must** use it.
+- **One client per route** (`NetworkOptions.client`): Dart's `HttpClient` keeps https connections opened through a proxy in the pool of
+  the site alone, so a direct channel of the same site would reuse the VPN's. Every tunnel has its own inner client: never put
+  routes back into one `findProxy`.
+- **Choosing:** `VpnService.choose(route, level, label, vpn, only:)`. `only` = just this one: with a VPN the wider choices that use one
+  go; without, no choice is left behind unless a wider one would still send it through a VPN. The same in `tv/webos/service/vpn.js`
+  (`picked`) and in `PUT /tv/vpn`. A new VPN applies to nothing; `everything` is asked for twice and shown as a warning.
 - **Changes:** direct connections that now belong to a VPN are closed; the player reopens only if its own route has changed.
 - **Block by country** (`packages/backend_core/lib/src/country_rescue.dart`; only if `auto` is on, off by default): when `PlaybackController` has run out of variants, `StreamProbe` looks at
   the response (451 or explicit text = declared, 403 = possible, anything else = no, except the channels marked Ⓖ in the playlist), `countriesOf` works out the channel's country and

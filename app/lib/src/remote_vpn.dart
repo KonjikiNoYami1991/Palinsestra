@@ -124,6 +124,8 @@ class RemoteVpn {
           final id = data['everything'];
           await vpn.setEverything(id == null ? null : _find(id).id);
         }
+      case 'disconnect':
+        vpn.disconnect(_find(data['vpn']).id);
       case 'test':
         final problem = await vpn.test(_find(data['vpn']).id);
         if (problem != null) throw RemoteRefused(problem);

@@ -455,9 +455,12 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
 
 ## Integrated VPN (user request, on all the platforms of the release)
 - [x] **OpenVPN and WireGuard on desktop**: import from file or text, several configurations together, connection on request and
-      disconnection after 3 minutes, keys in the keychain. In user space, without an administrator (`vpn/`,
+      disconnection 30 seconds after the last use, keys in the keychain. In user space, without an administrator (`vpn/`,
       `app/lib/src/vpn.dart`; see `docs/ARCHITECTURE.md`)
 - [x] Choice by playlist, group and channel, with exclusions (`NetworkRoutes`, `RouteTarget`); optional blocking if it drops
+- [x] **Only where it is needed** (user request of 31/12): channels outside the VPN no longer reuse its connections; one-step choice from
+      channel, group and player, several channels together, marks in the lists, who is using it and why, immediate disconnection.
+      Tried in the browser with a test OpenVPN server; never on a real TV, Android or a real VPN service
 - [ ] Import from a QR code; logos through their channel's VPN; one-time codes (2FA) of OpenVPN
 - [x] Android, Android TV and Fire TV, LG TV and server (user request of 28/12), without `VpnService`: same component, choice from
       remote control, phone and linked apps. Never tested on Android nor with a real VPN service

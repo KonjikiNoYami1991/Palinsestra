@@ -165,8 +165,8 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET groups` | gruppi che si possono nascondere |
 | `GET vpn` · `POST vpn` | VPN, scelte e stato · aggiungi (`config`, e volendo `name`, `username`, `password`) |
 | `PATCH vpn` | `enabled`, `auto` (cerca la VPN per i canali non disponibili da qui, `false` di partenza), `everything` (VPN di tutto il resto, `null` = nessuna) |
-| `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale) · toglila |
-| `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero |
+| `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale; più insieme con `items`) · toglila |
+| `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` · `POST vpn/<id>/disconnect` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero · si scollega subito |
 | `POST lists` | indirizzo temporaneo (12 ore) della pagina `/lists/`, con gruppi, ordine e numeri |
 | `GET installer` | file, TV trovate e stato dell'installazione |
 | `POST installer/files` | aggiunge un `.apk` o `.ipk` di Palinsestra (il corpo è il file) |
@@ -196,7 +196,8 @@ casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senz
 `url` è quello originale (`provider: true`) solo con il token di amministrazione o per un utente con `providerLinks`; per tutti gli altri
 è quello del server. `hidden` è lo stesso link con le credenziali coperte.
 `GET /tv/vpn?channel=&of=` dice da dove passa un canale, il suo gruppo o la sua playlist (`of`: `channel`, `group`, `playlist`);
-`PUT` lo cambia (`{"vpn": id o null}` o `{"inherit": true}`), ma non con il token di un utente.
+`PUT` lo cambia (`{"vpn": id o null}`, con `"only": true` per «solo questo», o `{"inherit": true}`), ma non con il token di un
+utente. Senza `channel` elenca i canali che passano da una VPN.
 
 `GET /sync` e `PUT /sync` (stesso token dei lettori) tengono preferiti e promemoria in comune tra le app: `{rev, state}`,
 `409` se nel frattempo è cambiato qualcosa, al massimo 1 MB. Stanno in `<dati>/sync/`, un file per utente.

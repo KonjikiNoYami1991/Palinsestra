@@ -159,6 +159,7 @@ const remoteHtml = r'''
     <label class="check"><input id="vpn-on" type="checkbox" class="switch" role="switch"> VPN accese</label>
     <label for="vpn-everything">Tutto ciò che non ha una scelta sua passa da</label>
     <select id="vpn-everything"></select>
+    <div id="vpn-all" hidden><p class="info">Tutti i canali passano da una VPN, che resta collegata qualunque cosa guardi.</p><button type="button">Solo per ciò che scelgo io</button></div>
     <p class="info">Per una sola playlist, gruppo o canale: aprilo dall'elenco delle playlist, o tocca ⠿ accanto al nome.</p>
     <label class="check"><input id="vpn-auto" type="checkbox" class="switch" role="switch" aria-describedby="vpn-auto-note"> Se un canale non è disponibile da qui, cerca da sola la VPN giusta</label>
     <p class="info" id="vpn-auto-note">Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.</p>
@@ -315,6 +316,8 @@ if (T(true, false)) {
     'Se un canale non è disponibile da qui, cerca da sola la VPN giusta': 'If a channel is not available from here, find the right VPN by itself',
     'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.': 'Use it only for channels you have the right to watch from here too, for example with your subscription while you are travelling.',
     'Scelte fatte': 'Choices made', 'Aggiungi una VPN': 'Add a VPN',
+    'Tutti i canali passano da una VPN, che resta collegata qualunque cosa guardi.': 'All channels go through a VPN, which stays connected whatever you watch.',
+    'Solo per ciò che scelgo io': 'Only for what I choose',
     'Serve il file .ovpn (OpenVPN) o .conf (WireGuard) che dà il tuo servizio VPN. Vale solo per Palinsestra, non per il resto del dispositivo.': 'You need the .ovpn (OpenVPN) or .conf (WireGuard) file your VPN service gives you. It applies only to Palinsestra, not to the rest of the device.',
     'Oppure incolla il testo': 'Or paste the text', 'Testo del file': 'Text of the file', 'Casa': 'Home',
     'Utente (solo se il servizio lo chiede)': 'User (only if the service asks for it)', 'Aggiungi': 'Add',
@@ -709,7 +712,7 @@ function setRoute(r, value) {
   return change('vpn', data, T('Done. “', 'Fatto. «') + r.name + T('”: ', '»: ') + (value === '-' ? T('no choice of its own.', 'nessuna scelta sua.') : vpnName(value) + '.'));
 }
 
-const vpnState = (p) => ({ off: state.vpn.on ? T('Nothing goes through it yet', 'Non ci passa ancora nulla') : T('Off', 'Spenta'), idle: T('Ready: it connects by itself when needed', 'Pronta: si collega da sola quando serve'), connecting: T('Connecting…', 'Si collega…'), up: T('Connected', 'Collegata') })[p.state] || p.problem || T('No answer', 'Non risponde');
+const vpnState = (p) => ({ off: state.vpn.on ? T('Nothing goes through it yet', 'Non ci passa ancora nulla') : T('Off', 'Spenta'), idle: T('Disconnected: it connects by itself when needed', 'Scollegata: si collega da sola quando serve'), connecting: T('Connecting…', 'Si collega…'), up: T('Connected', 'Collegata') })[p.state] || p.problem || T('No answer', 'Non risponde');
 
 function drawVpn() {
   const v = state.vpn;
@@ -717,6 +720,7 @@ function drawVpn() {
   $('vpn-on').checked = v.on;
   $('vpn-auto').checked = v.auto;
   routes($('vpn-everything'), null, v.everything);
+  $('vpn-all').hidden = !v.everything;
   // Whoever is typing or choosing must not be interrupted.
   if ($('vpn-list').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON') return;
   const focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.is : null;
@@ -757,6 +761,7 @@ function vpnRow(p) {
   country.maxLength = 2;
   country.onchange = () => { const value = country.value; country.blur(); vpnChange({ do: 'set', vpn: p.id, country: value }, T('Saved.', 'Salvato.')); };
   label.append(country);
+  if (p.state === 'up' || p.state === 'connecting') row.append(button(T('Disconnect now', 'Scollega subito'), 'off ' + p.id, () => { vpnChange({ do: 'disconnect', vpn: p.id }, T('Disconnected. If a channel that goes through it is open, it connects again.', 'Scollegata. Se è aperto un canale che ci passa, si ricollega.')); }));
   row.append(button(T('Test', 'Prova'), 'test ' + p.id, async (b) => {
     b.disabled = true;
     say(T('Connecting to “', 'Mi collego a «') + p.name + T('”…', '»…'));
@@ -786,7 +791,12 @@ function vpnRow(p) {
 $('route').onchange = async () => { const list = listNow(), value = $('route').value; await change('vpn', Object.assign({ do: 'rule', of: 'playlist', id: list.id }, value === '-' ? { inherit: true } : { vpn: value || null }), T('Done.', 'Fatto.')); settle(); };
 $('vpn-on').onchange = () => vpnChange({ do: 'general', on: $('vpn-on').checked });
 $('vpn-auto').onchange = () => vpnChange({ do: 'general', auto: $('vpn-auto').checked });
-$('vpn-everything').onchange = () => vpnChange({ do: 'general', everything: $('vpn-everything').value || null }, T('Done.', 'Fatto.'));
+$('vpn-all').querySelector('button').onclick = () => vpnChange({ do: 'general', everything: null }, T('Done: only what you chose goes through a VPN.', 'Fatto: passa da una VPN solo ciò che hai scelto.'));
+$('vpn-everything').onchange = () => {
+  const value = $('vpn-everything').value;
+  if (value && !confirm(T('All channels will go through ', 'Tutti i canali passeranno da ') + vpnName(value) + T(', also those that do not need it. Go on?', ', anche quelli che non ne hanno bisogno. Vado avanti?'))) { drawVpn(); return; }
+  vpnChange({ do: 'general', everything: value || null }, T('Done.', 'Fatto.'));
+};
 $('vpn-file').onchange = () => { const f = $('vpn-file').files[0]; if (f && !$('vpn-name').value) $('vpn-name').value = f.name.replace(/\.(ovpn|conf)$/i, '').slice(0, 60); };
 $('vpn-add').onsubmit = async (e) => {
   e.preventDefault();

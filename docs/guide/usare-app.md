@@ -332,8 +332,8 @@ dell'abbonamento, non un guasto.
 ## 🛡️ VPN
 
 Palinsestra può far passare da una VPN **solo quello che scegli tu**: un canale, un gruppo, una playlist, oppure tutto. La VPN
-si collega da sola quando apri qualcosa che ci passa e si scollega **dopo tre minuti che non serve più**: non devi ricordarti
-niente. Gli altri programmi del computer restano sulla rete normale e non serve il permesso di amministratore.
+si collega da sola quando apri qualcosa che ci passa e si scollega **mezzo minuto dopo che non serve più**: non devi
+ricordarti niente. Una VPN appena aggiunta non vale per nulla finché non scegli. Gli altri programmi del computer restano sulla rete normale e non serve il permesso di amministratore.
 
 Palinsestra non fornisce una VPN: ci vuole la tua. Va bene qualunque servizio (o router, o server tuo) che dia un file
 **`.ovpn`** (OpenVPN) o **`.conf`** (WireGuard). C'è su Windows, macOS, Linux e Android
@@ -358,18 +358,32 @@ Puoi aggiungerne quante ne vuoi, per esempio una per Paese, e usarle insieme per
 
 ### Scegliere che cosa ci passa
 
-- **Dal canale o dal gruppo:** clic destro (o pressione lunga) › **Passa da: …**, poi la VPN, **Sempre dalla rete normale**, o
-  **Automatico** per togliere la scelta.
+- **Dal canale o dal gruppo, la strada più corta:** clic destro (o pressione lunga, anche dal telecomando) › **VPN: …**. La
+  finestra dice da dove passa adesso e perché; poi basta un clic: **Questo canale**, **Tutto il gruppo**, **Tutta la playlist**.
+  Se il gruppo passa già da una VPN c'è anche **Solo questo canale, e non più tutto il gruppo**.
+- **Più canali insieme:** nella stessa finestra, **Più canali…**: cerca, spunta quelli che vuoi, **Salva**.
+- **Per tornare indietro:** stessa finestra, sotto **Non usare la VPN**.
+- **Mentre guardi:** lo **scudo** nella barra, poi **VPN per** seguito dal nome del canale.
 - **Dalla finestra della VPN:** **Aggiungi…** e cerca playlist, gruppo o canale. La **×** lo toglie.
-- **Tutto il resto:** spunta **Anche tutto il resto di Palinsestra**. Sotto compare **Sempre dalla rete normale**, dove metti le
-  eccezioni.
+- **Tutto:** spunta **Anche tutti gli altri canali**. Serve di rado: ci passa ogni canale e la VPN resta collegata finché guardi
+  qualcosa, per questo l'app chiede conferma. Sotto compare **Sempre dalla rete normale**, dove metti le eccezioni. Per tornare
+  indietro, **Solo per ciò che scelgo io**: le altre scelte restano.
 
 Vince sempre la scelta **più precisa**: prima il canale, poi il gruppo, poi la playlist, poi il resto. Vale anche per
 registrazioni, multiview e finestre staccate. Se scegli una playlist intera ci passano anche il suo download e la sua guida.
 
-> **Esempio.** Vuoi che solo il gruppo «Lavoro» passi dalla VPN dell'ufficio. Clic destro sul gruppo › **Passa da** › la
-> VPN. Apri un canale di quel gruppo e si collega; passi a un altro gruppo e quello va dalla rete normale; dopo tre minuti la VPN
-> si scollega.
+> **Esempio.** Vuoi che solo il gruppo «Lavoro» passi dalla VPN dell'ufficio. Clic destro sul gruppo › **VPN** ›
+> **Tutto il gruppo «Lavoro»**. Apri un canale di quel gruppo e si collega; passi a un altro gruppo e quello va dalla rete
+> normale; dopo mezzo minuto la VPN si scollega.
+
+### Capire a colpo d'occhio
+
+- **VPN** accanto al nome di un canale o di un gruppo: passa da una VPN. Col mouse sopra leggi quale.
+- **Lo scudo** parla del canale che stai guardando: pieno se passa da una VPN collegata, vuoto se usa la rete normale, rosso se una
+  VPN ha un problema. Cliccalo per leggere quale VPN è collegata, **scollegarla subito** o **spegnere tutte le VPN**.
+
+Se scolleghi una VPN mentre guardi un canale che ci passa, si ricollega da sola: per evitarlo togli il canale dalla VPN o spegni
+le VPN.
 
 ### Trovare da sola la VPN giusta
 
@@ -383,7 +397,7 @@ apre e sembra riservato a un altro Paese, Palinsestra prova da sola la VPN **di 
 hai importato. Se da lì si vede, il canale riparte, un avviso te lo dice e **la scelta resta solo per quel canale**.
 
 - **Non ti va?** Premi **Annulla** nell'avviso: quel canale resterà sulla rete normale. Più tardi puoi cambiare idea con clic
-  destro › **Passa da: …** (**Automatico** toglie la scelta).
+  destro › **VPN: …**.
 - **Le tue scelte vincono sempre.** Se hai già deciso per il canale, il suo gruppo, la sua playlist o tutto il resto,
   l'app non prova nulla.
 - **Il Paese della VPN** si ricava dal nome del file o del server. Controlla **Paese** nella finestra della VPN e, se è sbagliato

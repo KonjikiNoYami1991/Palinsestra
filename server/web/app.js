@@ -553,6 +553,8 @@ setInterval(drawFacts, 2000);
 
 // ---------------------------------------------------------------------- VPN
 
+/// "Only the group", not "only the whole group".
+const justIt = (t) => t.replace(/^tutt[oa] /, '').replace(/^the whole /, 'the ');
 const VPN_WHAT = { channel: (n) => T('this channel', 'questo canale'), group: (n) => T('the whole group “', 'tutto il gruppo «') + n + T('”', '»'), playlist: (n) => T('the whole playlist “', 'tutta la playlist «') + n + T('”', '»') };
 
 /// Which way a channel goes, why, and how to change it in one step. With [g] it starts from a
@@ -588,7 +590,7 @@ function vpnCard(c, g) {
       make('h3', null, T('Send through ', 'Fai passare da ') + name(from)),
       make('div', { class: 'steps' },
         scopes.map((s, i) => goes(i) !== from && button(cap(VPN_WHAT[s.of](s.label)), () => put(s.of, { vpn: from }, T('Done: ', 'Fatto: ') + VPN_WHAT[s.of](s.label) + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain')),
-        wide.length > 0 && button(T('Only ', 'Solo ') + whom + T(', and no longer ', ', e non più ') + wide.map((s) => VPN_WHAT[s.of](s.label)).join(T(' and ', ' e ')), () => put(scopes[0].of, { vpn: from, only: true }, T('Done: only ', 'Fatto: solo ') + whom + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain'),
+        wide.length > 0 && button(T('Only ', 'Solo ') + justIt(whom) + T(', and no longer ', ', e non più ') + wide.map((s) => VPN_WHAT[s.of](s.label)).join(T(' and ', ' e ')), () => put(scopes[0].of, { vpn: from, only: true }, T('Done: only ', 'Fatto: solo ') + justIt(whom) + T(' goes through ', ' passa da ') + name(from) + '.'), 'plain'),
         button(T('Several channels…', 'Più canali…'), () => vpnMany(g || groups.find((x) => x.key === 'g:' + c.groupName) || { name: c.groupName, list: [c] }, from, name(from), changed), 'plain')),
       (current || scopes.some((s) => s.own)) && [make('h3', null, T('Do not use the VPN', 'Non usare la VPN')), make('div', { class: 'steps' },
         current && button(cap(whom) + T(': normal network', ': rete normale'), () => put(scopes[0].of, { vpn: null, only: true }, cap(whom) + T(' uses the normal network.', ' usa la rete normale.')), 'plain'),

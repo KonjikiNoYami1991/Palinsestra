@@ -35,8 +35,8 @@ String vpnProfileText(VpnController vpn, VpnProfile p) {
       'Non ci passa ancora nulla',
     ),
     VpnState.idle => tr(
-      'Ready: it connects by itself when needed',
-      'Pronta: si collega da sola quando serve',
+      'Disconnected: it connects by itself when needed',
+      'Scollegata: si collega da sola quando serve',
     ),
     VpnState.connecting =>
       why == null ? tr('Connecting…', 'Si collega…') : '$why: $meanwhile',
@@ -65,93 +65,13 @@ String vpnStatusText(VpnController vpn) {
 
 IconData vpnIcon(VpnState state) => switch (state) {
   VpnState.off => Icons.shield_outlined,
-  VpnState.idle => Icons.shield,
+  VpnState.idle => Icons.shield_outlined,
   VpnState.up => Icons.verified_user,
   VpnState.connecting => Icons.sync_lock,
   VpnState.down || VpnState.failed => Icons.gpp_bad_outlined,
 };
 
 bool _isBad(VpnState s) => s == VpnState.down || s == VpnState.failed;
-
-/// Which way a channel, group or playlist goes: [route] are its targets
-/// (`ChannelVariant.route`), the first being the one the rule is given to.
-Future<void> showVpnChoice(
-  BuildContext context,
-  VpnController vpn, {
-  required String label,
-  required List<String> route,
-}) async {
-  final target = route.first;
-  final rule = vpn.rule(target);
-  final inherited = vpn.profileOf(route.skip(1).toList());
-  const auto = '-', direct = '';
-  final picked = await showDialog<String>(
-    context: context,
-    builder: (context) => AlertDialog(
-      title: Text(tr('Where “$label” goes through', 'Da dove passa "$label"')),
-      scrollable: true,
-      content: RadioGroup<String>(
-        groupValue: rule == null ? auto : rule.vpn ?? direct,
-        onChanged: (v) => Navigator.pop(context, v),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            RadioListTile(
-              key: const Key('vpn-choice-auto'),
-              value: auto,
-              autofocus: true,
-              title: Text(tr('Automatic', 'Automatico')),
-              subtitle: Text(
-                tr(
-                  'Like what contains it: ${inherited?.name ?? 'normal network'}',
-                  'Come ciò che lo contiene: '
-                      '${inherited?.name ?? 'rete normale'}',
-                ),
-              ),
-            ),
-            for (final p in vpn.profiles)
-              RadioListTile(
-                key: Key('vpn-choice-${p.name}'),
-                value: p.id,
-                title: Text(tr('Always from ${p.name}', 'Sempre da ${p.name}')),
-                subtitle: Text(
-                  tr(
-                    'It connects and disconnects by itself',
-                    'Si collega e si scollega da sola',
-                  ),
-                ),
-              ),
-            RadioListTile(
-              key: const Key('vpn-choice-direct'),
-              value: direct,
-              title: Text(
-                tr(
-                  'Always from the normal network',
-                  'Sempre dalla rete normale',
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(tr('Cancel', 'Annulla')),
-        ),
-      ],
-    ),
-  );
-  if (picked == null) return;
-  if (picked == auto) return vpn.clearRule(target);
-  await vpn.setRule(
-    VpnRule(
-      target: target,
-      label: label,
-      vpn: picked == direct ? null : picked,
-    ),
-  );
-}
 
 /// Import of the configurations and choice of what goes through them.
 class VpnSection extends StatefulWidget {
@@ -415,6 +335,82 @@ class _VpnSectionState extends State<VpnSection> {
     }
   }
 
+  /// It takes every channel through the VPN: never by an absent-minded click.
+  Future<void> _setEverything(VpnProfile p, bool on) async {
+    if (on) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            tr(
+              'Send every channel through ${p.name}?',
+              'Far passare ogni canale da ${p.name}?',
+            ),
+          ),
+          content: Text(
+            tr(
+              'Also those that do not need it: the VPN stays connected whatever '
+                  'you watch. To choose only some, use “Add…” or right click '
+                  'a channel or a group.',
+              'Anche quelli che non ne hanno bisogno: la VPN resta collegata '
+                  'qualunque cosa guardi. Per sceglierne solo alcuni usa '
+                  '"Aggiungi…" o il tasto destro su un canale o un gruppo.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(tr('Cancel', 'Annulla')),
+            ),
+            FilledButton(
+              key: const Key('vpn-all-ok'),
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr('Everything', 'Tutto')),
+            ),
+          ],
+        ),
+      );
+      if (ok != true) return;
+    }
+    await vpn.setEverything(on ? p.id : null);
+  }
+
+  /// Said out loud: with this choice the VPN never disconnects while watching.
+  Widget _everythingWarning(BuildContext context, VpnProfile p) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('vpn-everything-warning'),
+      color: colors.tertiaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              tr(
+                'All channels go through ${p.name}, so it stays connected '
+                    'whatever you watch. If you need it only for some, press here: '
+                    'the choices already made stay as they are.',
+                'Tutti i canali passano da ${p.name}, quindi resta collegata '
+                    'qualunque cosa guardi. Se ti serve solo per alcuni, premi '
+                    'qui: le scelte già fatte restano come sono.',
+              ),
+              style: TextStyle(color: colors.onTertiaryContainer),
+            ),
+            const SizedBox(height: 8),
+            FilledButton(
+              key: const Key('vpn-only-chosen'),
+              onPressed: () => vpn.setEverything(null),
+              child: Text(
+                tr('Only for what I choose', 'Solo per ciò che scelgo io'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _rules(String? id, String title) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
@@ -609,6 +605,12 @@ class _VpnSectionState extends State<VpnSection> {
                     ),
                   ),
                 ),
+                if (state == VpnState.up || state == VpnState.connecting)
+                  TextButton(
+                    key: Key('vpn-off-${p.name}'),
+                    onPressed: () => vpn.disconnect(p.id),
+                    child: Text(tr('Disconnect now', 'Scollega subito')),
+                  ),
                 if (state == VpnState.failed)
                   TextButton(
                     onPressed: () {
@@ -628,7 +630,7 @@ class _VpnSectionState extends State<VpnSection> {
             const SizedBox(height: 8),
             _rules(
               p.id,
-              tr('These always go through it:', 'Ci passano sempre:'),
+              tr('Only these go through it:', 'Ci passano solo questi:'),
             ),
             CheckboxListTile(
               key: Key('vpn-all-${p.name}'),
@@ -636,12 +638,12 @@ class _VpnSectionState extends State<VpnSection> {
               dense: true,
               title: Text(
                 tr(
-                  'Everything else in Palinsestra too',
-                  'Anche tutto il resto di Palinsestra',
+                  'All the other channels too (rarely needed)',
+                  'Anche tutti gli altri canali (serve di rado)',
                 ),
               ),
               value: vpn.everything == p.id,
-              onChanged: (on) => vpn.setEverything(on ?? false ? p.id : null),
+              onChanged: (on) => _setEverything(p, on ?? false),
             ),
             SwitchListTile(
               key: Key('vpn-block-${p.name}'),
@@ -699,10 +701,10 @@ class _VpnSectionState extends State<VpnSection> {
                   )
                 : tr(
                     'The VPN connects by itself when you open something that goes '
-                        'through it, and disconnects after three minutes without use. '
+                        'through it, and disconnects half a minute after you stop using it. '
                         'Other programs stay as they are.',
                     'La VPN si collega da sola quando apri qualcosa che ci '
-                        'passa, e si scollega dopo tre minuti che non serve. '
+                        'passa, e si scollega mezzo minuto dopo che non serve più. '
                         'Gli altri programmi restano come sono.',
                   ),
           ),
@@ -751,6 +753,8 @@ class _VpnSectionState extends State<VpnSection> {
                 style: TextStyle(color: t.colorScheme.error),
               ),
             ),
+          if (vpn.profile(vpn.everything) case final all?)
+            _everythingWarning(context, all),
           for (final p in vpn.profiles) _card(context, p),
           if (vpn.everything != null || vpn.rules.any((r) => r.vpn == null))
             Padding(

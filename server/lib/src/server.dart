@@ -1123,8 +1123,19 @@ final class PalinsestraServer {
 
   Future<void> _channelVpn(HttpRequest req, _Viewer viewer) async {
     _allow(req, const {'GET', 'PUT'});
-    final id = req.uri.queryParameters['channel'] ?? '';
-    final channel = _library[id];
+    final id = req.uri.queryParameters['channel'];
+    if (id == null && req.method == 'GET') {
+      // For the marks of the linked apps, which have the list from the M3U.
+      return _json(req.response, {
+        'channels': {
+          if (vpn.enabled)
+            for (final c in _index?.channels ?? const <ServedChannel>[])
+              if (viewer.sees(c))
+                c.id: ?vpn.profileOf(c.node.primary.route)?.name,
+        },
+      });
+    }
+    final channel = _library[id ?? ''];
     if (channel == null || !viewer.sees(channel)) throw _notFound;
     final route = channel.node.primary.route;
     final levels = {

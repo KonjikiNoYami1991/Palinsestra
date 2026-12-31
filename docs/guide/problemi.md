@@ -184,9 +184,19 @@ Nella finestra della VPN premi **Prova** e leggi che cosa dice. Nell'ordine:
 5. **Windows ha chiesto il permesso del firewall** per `palinsestra-vpn`? Consentilo.
 6. **Data e ora** del computer sono giuste?
 
+### La VPN resta collegata, o vale per tutti i canali
+
+Una VPN serve solo ai canali, ai gruppi e alle playlist che scegli, e si scollega mezzo minuto dopo che non serve più. Se non è così:
+
+- **Hai scelto di farci passare tutto.** La pagina o la finestra della VPN lo scrive: **Tutti i canali passano da…**. Premi **Solo per
+  ciò che scelgo io**.
+- **Qualcuno sta guardando o registrando** un canale che ci passa. La pagina del server dice quale; nell'app clicca lo scudo.
+- **La versione è precedente al 31 dicembre 2026.** Un difetto faceva riusare la VPN anche ad altri canali dello stesso sito, e così
+  non si scollegava. Aggiorna l'app o il server.
+
 ### Il canale si vede, ma non dalla VPN
 
-- Clic destro sul canale: **Passa da** dice da dove passa adesso.
+- Clic destro sul canale: **VPN** dice da dove passa adesso.
 - Con **Se cade, blocca** spento, quando la VPN non funziona si usa la rete normale: lo scudo diventa rosso e lo dice.
 - I canali `udp://`, `rtp://`, `rtsp://` e `rtmp://` non possono passarci.
 
@@ -196,7 +206,7 @@ Compare solo se hai acceso **Trova da sola la VPN giusta**, da usare per i canal
 La sorgente ha rifiutato il collegamento. Il resto del messaggio dice che cosa manca:
 
 - **«Non hai una VPN di lì»**: tra quelle importate non ce n'è una di quel Paese. Se c'è, controlla **Paese** nella finestra VPN.
-- **«Non so di che Paese è il canale»**: clic destro sul canale › **Passa da** › la VPN giusta.
+- **«Non so di che Paese è il canale»**: clic destro sul canale › **VPN** › la VPN giusta.
 - **«Non si apre nemmeno da…»**: può essere un link scaduto, un abbonamento, o un'emittente che non
   permette le VPN: in quel caso il canale da qui non si può vedere.
 
@@ -206,7 +216,7 @@ Dopo una prova andata male l'app aspetta dieci minuti prima di rifarla, o riprov
 ### Con la VPN un canale non si apre
 
 - **«Non può passare dalla VPN»**: è un tipo di flusso che la VPN dell'app non porta, e hai acceso il blocco. Clic destro ›
-  **Passa da** › **Sempre dalla rete normale**, se ti va bene.
+  **VPN** › **Questo canale: rete normale**, se ti va bene.
 - **Altri canali funzionano**: molte emittenti non permettono le VPN. Togli la VPN da quel canale.
 
 ### Con la VPN va a scatti

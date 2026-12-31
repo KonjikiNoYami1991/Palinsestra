@@ -319,10 +319,11 @@ function render() {
   });
   const [from, to] = drawList($('channels'), shown.length, selected, (i, old) => {
     const c = shown[i];
-    let e = old.get(c.id);
+    const key = c.id + '|' + (c.vpn || '');
+    let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
-      e.dataset.key = c.id;
+      e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
       name.append(element('span', '', c.name), drmMark(c), vpnMark(c));

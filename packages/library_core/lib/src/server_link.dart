@@ -748,7 +748,16 @@ final class ServerVpnChoice {
     required this.vpn,
     required this.inherited,
     required this.profiles,
+    this.scopes = const [],
+    this.reason,
   });
+
+  /// The choice made at each level (`vpn` null = normal network); empty from an
+  /// older server.
+  final List<({String level, String label, bool own, String? vpn})> scopes;
+
+  /// The name of the choice in force, if any.
+  final String? reason;
 
   /// `channel`, `group` or `playlist`, and which of these can be chosen.
   final String level;
@@ -795,6 +804,21 @@ final class ServerVpnChoice {
             if (p case {'id': final String id, 'name': final String name})
               (id: id, name: name),
         ],
+        scopes: [
+          if (j['scopes'] case final List<Object?> all)
+            for (final x in all)
+              if (x case {'of': final String of})
+                (
+                  level: of,
+                  label: '${x['label'] ?? ''}',
+                  own: x['own'] == true,
+                  vpn: x['vpn'] as String?,
+                ),
+        ],
+        reason: switch (j['why']) {
+          {'label': final String label} => label,
+          _ => null,
+        },
       ),
     _ => null,
   };
@@ -828,8 +852,30 @@ final class ServerVpn {
   Future<ServerVpnChoice> read([String level = 'channel']) => _call(level);
 
   /// Goes through VPN [id]; `null` = normal network.
-  Future<ServerVpnChoice> choose(String level, String? id) =>
-      _call(level, {'vpn': id});
+  ///
+  /// With [only]: just this one. The wider choices that use a VPN are dropped,
+  /// or, without a VPN, nothing is left behind if it is not needed.
+  Future<ServerVpnChoice> choose(
+    String level,
+    String? id, {
+    bool only = false,
+  }) => _call(level, {'vpn': id, if (only) 'only': true});
+
+  /// Name of the VPN of every channel of the server that goes through one, by
+  /// id; empty from an older server.
+  Future<Map<String, String>> marks() => _talk(timeout, (client) async {
+    final (code, data) = await _send(
+      client,
+      base.resolve('tv/vpn'),
+      token: token,
+    );
+    return {
+      if (code == HttpStatus.ok)
+        if (data case {'channels': final Map<String, Object?> all})
+          for (final MapEntry(:key, :value) in all.entries)
+            if (value is String) key: value,
+    };
+  });
 
   /// Goes back to following the group, the playlist or the general choice.
   Future<ServerVpnChoice> inherit(String level) =>

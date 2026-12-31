@@ -275,11 +275,27 @@ d'installazione preparano tutto; non servono permessi speciali per il contenitor
 
 1. Nella pagina del server, alla voce **VPN**, scegli il file `.ovpn` o `.conf` e, se servono, scrivi utente e password.
 2. Premi **Prova**.
-3. In **Canale, gruppo o playlist** scegli che cosa ci passa, oppure usa la VPN per tutto.
+3. In **Scegli canali, gruppi o playlist** cerca, spunta tutto ciò che vuoi (anche con più ricerche) e premi **Salva la scelta**.
+   Finché non scegli, la VPN non vale per nulla.
 
-**Dalle TV e dalle app collegate** si sceglie senza tornare qui: sulla TV → su un canale, poi **Passa da…**; nell'app clic destro
-(o pressione lunga) sul canale, poi **VPN del server per questo canale…**. Vale per tutti quelli che guardano, quindi un
-**utente** con i suoi indirizzi non la può cambiare.
+In cima leggi sempre **quale VPN è collegata e per quale canale**; sotto ognuna, per che cosa vale. Si scollega da sola mezzo
+minuto dopo che nessuno guarda più un canale che ci passa. **Scollega subito** la chiude adesso, ma se qualcuno sta guardando da lì
+si ricollega: in quel caso togli il canale dall'elenco o spegni le VPN.
+
+**Ci passano tutti i canali?** Se c'è l'avviso **Tutti i canali passano da…**, premi **Solo per ciò che scelgo io**. Le scelte che
+hai già fatto restano. Farci passare tutto si può ancora, in **Avanzate**.
+
+Il modo più comodo è però **da dove guardi**, senza entrare nell'amministrazione:
+
+| Dove | Come |
+|---|---|
+| Browser | clic destro su un canale o su un gruppo, oppure il pulsante **VPN** sotto il video |
+| TV | col tasto **giallo** su un gruppo; su un canale **→**, poi **VPN**; oppure **VPN** nella barra sul video |
+| App | clic destro (o pressione lunga) su un canale o un gruppo, poi **VPN del server…** |
+
+In un passo scegli **questo canale**, **tutto il gruppo**, **tutta la playlist** o **più canali** insieme, e leggi da dove passa
+adesso e perché. Accanto ai canali e ai gruppi che passano da una VPN c'è scritto **VPN**. La scelta vale per tutti quelli che
+guardano, quindi un utente con i suoi limiti non può cambiarla.
 
 **Trova da sola la VPN giusta** è spenta di partenza. Accendila solo per i canali che hai il diritto di vedere anche da dove
 sei: se uno non si apre, il server prova la VPN del suo Paese e se lo ricorda. Le registrazioni seguono le stesse scelte.

@@ -10,6 +10,7 @@ import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:backend_core/backend_core.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/ui/vpn_choice.dart';
 import 'package:palinsestra/src/ui/vpn_section.dart';
 import 'package:palinsestra/src/vpn.dart';
 import 'package:storage_core/storage_core.dart';
@@ -483,6 +484,23 @@ cat >/dev/null
     });
   });
 
+  test('"only this" drops the wider choices, and out leaves nothing', () async {
+    final vpn = await load();
+    await vpn.add('svizzera', 'BUONA');
+    final id = vpn.profiles.single.id;
+    const route = ['c:1', 'g:a/G', 's:a'];
+    await vpn.choose(route, 1, 'G', id);
+    await vpn.choose(route, 0, 'Uno', null, only: true);
+    // The group would take it back: the normal network has to be written down.
+    expect(vpn.profileOf(route), isNull);
+    expect(vpn.rule('c:1'), isNotNull);
+    await vpn.choose(route, 0, 'Uno', id, only: true);
+    expect(vpn.rules.map((r) => r.target), ['c:1']);
+    await vpn.chooseAll([(route, 0, 'Uno')], null, only: true);
+    expect(vpn.rules, isEmpty);
+    await vpn.close();
+  }, skip: Platform.isWindows);
+
   test('what libmpv cannot send through the VPN', () {
     String? out(String url) => EngineNotice.outsideVpn(ready, url);
     expect(out('https://a.example/x.m3u8'), isNull);
@@ -549,18 +567,45 @@ cat >/dev/null
     await tester.ensureVisible(find.text('apri'));
     await tap(find.text('apri'));
     await tester.pumpAndSettle();
-    expect(find.text('Come ciò che lo contiene: rete normale'), findsOneWidget);
-    await tap(find.byKey(const Key('vpn-choice-svizzera')));
+    expect(find.text('Adesso usa la rete normale.'), findsOneWidget);
+    await tap(find.byKey(const Key('vpn-step-0')));
     await waitFor(() => vpn.state == VpnState.idle);
     await tester.pumpAndSettle();
     expect(find.widgetWithText(InputChip, 'RSI LA 1'), findsOneWidget);
-    expect(find.textContaining('Pronta'), findsOneWidget);
+    expect(find.textContaining('Scollegata'), findsOneWidget);
     final block = find.byKey(const Key('vpn-block-svizzera'));
     expect(tester.widget<SwitchListTile>(block).value, isFalse);
     await tester.runAsync(vpn.flush);
     expect(jsonDecode(file.readAsStringSync())['rules'], [
       {'target': 'c:rsi', 'label': 'RSI LA 1', 'vpn': vpn.profiles.single.id},
     ]);
+
+    // Out again, in one step and without leaving a choice behind.
+    await tester.ensureVisible(find.text('apri'));
+    await tap(find.text('apri'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Adesso passa da svizzera, scelta per questo canale.'),
+      findsOneWidget,
+    );
+    await tap(find.byKey(const Key('vpn-direct')));
+    await waitFor(() => vpn.rules.isEmpty);
+    await tester.pumpAndSettle();
+
+    // Everything through the VPN: only after saying yes, and with the way out
+    // in plain sight.
+    final all = find.byKey(const Key('vpn-all-svizzera'));
+    await tester.ensureVisible(all);
+    await tap(all);
+    await tester.pumpAndSettle();
+    expect(vpn.everything, isNull);
+    await tap(find.byKey(const Key('vpn-all-ok')));
+    await waitFor(() => vpn.everything != null);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('vpn-only-chosen')));
+    await tap(find.byKey(const Key('vpn-only-chosen')));
+    await waitFor(() => vpn.everything == null);
+    await tester.pumpAndSettle();
     await tester.runAsync(vpn.close);
   }, skip: Platform.isWindows);
 }

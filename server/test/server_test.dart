@@ -1008,6 +1008,10 @@ $b/page
         [for (final s in only['scopes'] as List) (s as Map)['vpn']],
         [id, null, null],
       );
+      final marks = await send('GET', path.split('?').first, token: player);
+      expect(jsonDecode(await text(marks)), {
+        'channels': {Uri.parse(rsi).pathSegments.last: 'Svizzera'},
+      });
       // Out of the VPN, without leaving a choice behind.
       expect((await ask('PUT', {'vpn': null, 'only': true}))['own'], false);
       expect((await ask('PUT', {'inherit': true}))['own'], false);

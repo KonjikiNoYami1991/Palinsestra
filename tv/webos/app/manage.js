@@ -600,7 +600,7 @@
 
   // ------------------------------------------------------------------ VPN
 
-  const vpnState = (p) => ({ off: state.vpn.on ? T('Nothing goes through it yet', 'Non ci passa ancora nulla') : T('Off', 'Spenta'), idle: T('Ready: it connects by itself when needed', 'Pronta: si collega da sola quando serve'), connecting: T('Connecting…', 'Si collega…'), up: T('Connected', 'Collegata') })[p.state] || p.problem || T('No answer', 'Non risponde');
+  const vpnState = (p) => ({ off: state.vpn.on ? T('Nothing goes through it yet', 'Non ci passa ancora nulla') : T('Off', 'Spenta'), idle: T('Disconnected: it connects by itself when needed', 'Scollegata: si collega da sola quando serve'), connecting: T('Connecting…', 'Si collega…'), up: T('Connected', 'Collegata') })[p.state] || p.problem || T('No answer', 'Non risponde');
   const vpn = (data, done, wait) => change('vpn', data, done, wait);
 
   function vpnPage() {
@@ -613,7 +613,7 @@
         return [
           ...(any ? [
             { name: T('VPNs on', 'VPN accese'), right: yes(v.on), open: () => vpn({ do: 'general', on: !v.on }) },
-            { name: T('Everything else goes through', 'Tutto il resto passa da'), text: T('What has no choice of its own', 'Ciò che non ha una scelta sua'), right: vpnName(v.everything), open: () => chooseWay(T('Everything that has no choice of its own', 'Tutto ciò che non ha una scelta sua'), null, v.everything, (way) => vpn({ do: 'general', everything: way.vpn }, T('Done.', 'Fatto.'))) },
+            { name: T('Everything else goes through', 'Tutto il resto passa da'), text: T('What has no choice of its own', 'Ciò che non ha una scelta sua'), right: vpnName(v.everything), open: () => chooseWay(T('Everything that has no choice of its own', 'Tutto ciò che non ha una scelta sua'), null, v.everything, (way) => { const go = () => vpn({ do: 'general', everything: way.vpn }, T('Done.', 'Fatto.')); if (way.vpn) sure(T('Send every channel through ', 'Far passare ogni canale da ') + vpnName(way.vpn) + '?', T('Also those that do not need it: the VPN stays connected whatever you watch.', 'Anche quelli che non ne hanno bisogno: la VPN resta collegata qualunque cosa guardi.'), T('Everything through the VPN', 'Tutto dalla VPN'), go); else go(); }) },
             { name: T('Find the right VPN by itself', 'Cerca da sola la VPN giusta'), text: T('If a channel is not available from here', 'Se un canale non è disponibile da qui'), right: yes(v.auto), open: () => (v.auto ? vpn({ do: 'general', auto: false }) : sure(T('Find the right VPN by itself', 'Trova da sola la VPN giusta'), T('Use it only for channels you have the right to watch from here too, for example with your subscription while you are travelling.', 'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.'), T('Turn on', 'Accendi'), () => vpn({ do: 'general', auto: true }))) },
           ] : []),
           ...v.profiles.map((p) => ({ key: p.id, name: p.name, text: join(p.kind, vpnState(p)), right: p.country.toUpperCase(), open: () => oneVpn(p.id) })),
@@ -633,6 +633,7 @@
         const p = vpnOf(id);
         if (!p) return [];
         return [
+          ...(p.state === 'up' || p.state === 'connecting' ? [{ name: T('Disconnect now', 'Scollega subito'), text: T('If a channel that goes through it is open, it connects again', 'Se è aperto un canale che ci passa, si ricollega'), open: () => vpn({ do: 'disconnect', vpn: id }, T('Disconnected.', 'Scollegata.')) }] : []),
           { name: T('Test', 'Prova'), text: T('It connects now and tells if it works', 'Si collega adesso e dice se va'), open: () => vpn({ do: 'test', vpn: id }, T('The VPN “', 'La VPN «') + p.name + T('” works.', '» funziona.'), T('Connecting to “', 'Mi collego a «') + p.name + T('”…', '»…')) },
           { name: T('If it drops, stop the channels', 'Se cade, ferma i canali'), text: T('Instead of using the normal network', 'Invece di usare la rete normale'), right: yes(p.block), open: () => vpn({ do: 'set', vpn: id, block: !p.block }) },
           { name: T('Country', 'Paese'), text: T('Needed to choose the right VPN by itself', 'Serve per scegliere da sola la VPN giusta'), right: p.country.toUpperCase(), open: () => type({ name: T('Country (two-letter code, for example CH)', 'Paese (sigla di due lettere, per esempio CH)'), value: p.country.toUpperCase(), max: 2 }, (country) => vpn({ do: 'set', vpn: id, country }, T('Saved.', 'Salvato.'))) },

@@ -276,6 +276,8 @@ function checkReminders() {
 
 // --------------------------------------------------------------------- VPN
 
+/// "Only the group", not "only the whole group".
+const justIt = (t) => t.replace(/^tutt[oa] /, '').replace(/^the whole /, 'the ');
 const VPN_WHAT = { channel: () => T('this channel', 'questo canale'), group: (n) => T('the whole group', 'tutto il gruppo') + quoted(n), playlist: (n) => T('the whole playlist', 'tutta la playlist') + quoted(n) };
 const quoted = (n) => (n ? T(' “', ' «') + n + T('”', '»') : '');
 const capital = (t) => t[0].toUpperCase() + t.slice(1);
@@ -307,7 +309,7 @@ function chooseVpn(c, done, g, from) {
     const why = cause ? T('\nChosen for ', '\nScelta per ') + whom(cause) + '.' : !g && v.why ? T('\nChosen for ', '\nScelta per ') + quoted(v.why.label).trim() + '.' : current && v.scopes ? T('\nEverything goes through it: it is changed ', '\nCi passa tutto: si cambia ') + (host ? T('from “Manage”, under VPN.', 'da «Gestisci», alla voce VPN.') : T('from the server\'s page.', 'dalla pagina del server.')) : '';
     const options = [];
     scopes.forEach((x, i) => { if (goes(i) !== from) options.push([capital(whom(x)) + through, put(x.of, { vpn: from })]); });
-    if (wide.length) options.push([T('Only ', 'Solo ') + whom(first) + through + T(', and no longer ', ', e non più ') + wide.map(whom).join(T(' and ', ' e ')), put(first.of, { vpn: from, only: true })]);
+    if (wide.length) options.push([T('Only ', 'Solo ') + justIt(whom(first)) + through + T(', and no longer ', ', e non più ') + wide.map(whom).join(T(' and ', ' e ')), put(first.of, { vpn: from, only: true })]);
     options.push([T('Several channels', 'Più canali') + through + '…', () => chooseMany(g || groups.find((x) => x.key === 'g:' + c.groupName) || { name: c.groupName, list: [c] }, from, nameOf(from), path, changed)]);
     if (current) options.push([capital(whom(first)) + T(': normal network', ': rete normale'), put(first.of, { vpn: null, only: true })]);
     for (const x of wide) options.push([T('Remove the VPN from ', 'Togli la VPN a ') + whom(x), put(x.of, { vpn: null, only: true })]);
