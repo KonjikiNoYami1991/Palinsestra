@@ -950,8 +950,20 @@ $b/page
         body: {'target': group['target'], 'vpn': id},
       );
       expect(await text(await send('GET', srf)), 'SVIZ');
-      // The channel wins over its group.
-      await api('PUT', 'vpn/rules', body: {'channel': channel, 'vpn': null});
+      // Nothing else goes through it, and it says what it applies to.
+      expect((await api('GET', 'vpn') as Map)['everything'], isNull);
+      // Several in one go; the channel wins over its group.
+      await api(
+        'PUT',
+        'vpn/rules',
+        body: {
+          'items': [
+            {'channel': channel},
+          ],
+          'vpn': null,
+        },
+      );
+      await api('POST', 'vpn/$id/disconnect');
       expect((await send('GET', rsi)).statusCode, 502);
 
       await api('DELETE', 'vpn/$id');
@@ -977,6 +989,12 @@ $b/page
         'own': false,
         'vpn': null,
         'inherited': null,
+        'scopes': [
+          {'of': 'channel', 'label': 'RSI', 'own': false},
+          {'of': 'group', 'label': 'G', 'own': false},
+          {'of': 'playlist', 'label': 'Prova', 'own': false},
+        ],
+        'why': null,
         'profiles': [
           {'id': id, 'name': 'Svizzera', 'state': 'off'},
         ],

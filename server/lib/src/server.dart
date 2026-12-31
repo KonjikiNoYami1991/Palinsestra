@@ -947,6 +947,14 @@ final class PalinsestraServer {
           'kindName': p.kindName,
           'state': vpn.stateOf(p.id).name,
           'problem': vpn.problemOf(p.id),
+          // What is being watched or recorded through it right now.
+          'using': [
+            if (vpn.enabled)
+              for (final s in hub.active)
+                if (_index?[s.channelId]?.node.primary.route case final route?
+                    when vpn.profileOf(route)?.id == p.id)
+                  s.name,
+          ],
         },
     ],
     'rules': [for (final r in vpn.rules) r.toJson()],
@@ -1036,6 +1044,26 @@ final class PalinsestraServer {
 
   Future<void> _setVpnRule(Map<String, Object?> body) async {
     final id = _vpnChoice(body, 'vpn');
+    // Many together: `items` is a list of `{channel}` or `{target}`.
+    if (_typed<List<Object?>>(body, 'items') case final items?) {
+      final groups = {for (final t in _vpnTargets()) t['target']: t['label']};
+      return vpn.setRules([
+        for (final i in items)
+          switch (i) {
+            {'channel': final String c} when _library[c] != null => VpnRule(
+              target: _targetOf(_library[c]!),
+              label: _library[c]!.node.name,
+              vpn: id,
+            ),
+            {'target': final String t} when groups[t] != null => VpnRule(
+              target: t,
+              label: groups[t]! as String,
+              vpn: id,
+            ),
+            _ => throw _notFound,
+          },
+      ]);
+    }
     if (_text(body, 'channel') case final channel?) {
       final c = _library[channel] ?? (throw _notFound);
       return vpn.setRule(
@@ -1139,6 +1167,19 @@ final class PalinsestraServer {
       'own': vpn.rule(target) != null,
       'vpn': vpn.profileOf(chosen)?.id,
       'inherited': vpn.profileOf(chosen.sublist(1))?.id,
+      // Everything in one go, for whoever chooses in a single step.
+      'scopes': [
+        for (final MapEntry(:key, :value) in levels.entries)
+          {
+            'of': key,
+            'label': value.$2,
+            'own': vpn.rule(route[value.$1]) != null,
+          },
+      ],
+      'why': switch (vpn.reasonOf(route)) {
+        final r? => {'label': r.label, 'channel': r.target == route.first},
+        _ => null,
+      },
       'profiles': [
         for (final p in vpn.profiles)
           {'id': p.id, 'name': p.name, 'state': vpn.stateOf(p.id).name},
@@ -1594,6 +1635,10 @@ final class PalinsestraServer {
       case ('DELETE', ['vpn', final id]):
         _vpnProfile(id);
         await vpn.remove(id);
+        return _json(res, _vpn());
+      case ('POST', ['vpn', final id, 'disconnect']):
+        _vpnProfile(id);
+        vpn.disconnect(id);
         return _json(res, _vpn());
       case ('POST', ['vpn', final id, 'test']):
         _vpnProfile(id);
@@ -2288,6 +2333,7 @@ final class PalinsestraServer {
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,
+        if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
         // page.
         if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
