@@ -251,7 +251,7 @@ la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
 | Sistema | Dove si vede |
 |---|---|
 | Windows | dentro l'app; se lì manca il modulo giusto, si apre nel browser |
-| Linux, Mac | nel browser predefinito, comandato dall'app: usa Chrome, Edge o Firefox |
+| Linux, Mac | in una finestra a parte, senza schede né barra degli indirizzi, che si apre e si chiude da sola. Serve Chrome, Edge o Vivaldi installato; se non c'è, nel browser predefinito |
 | Android | dentro l'app |
 | iPhone, iPad | non si vede |
 
@@ -267,7 +267,7 @@ pubblicità e i suoi comandi. Vale per i link messi in una playlist e per i cana
 | Sistema | Dove si vede |
 |---|---|
 | Windows | dentro l'app; senza il componente WebView2, nel browser |
-| Linux, Mac | nel browser predefinito; pausa e volume si comandano anche dall'app |
+| Linux, Mac | nella stessa finestra a parte, o nel browser predefinito; pausa e volume si comandano anche dall'app |
 | Android, telefoni e tablet | dentro l'app |
 | Android TV, Fire TV, TV LG | nell'app di YouTube, se c'è, altrimenti nel browser della TV |
 | iPhone, iPad | non ancora: copia l'indirizzo da **Mostra link** |

@@ -131,7 +131,8 @@ libmpv non gestisce i DRM, quindi c'è un secondo motore, usato solo per i canal
   (`app/assets/drm/`). Fa da tramite per manifest, segmenti (ancora cifrati) e richieste di licenza, perché una pagina web
   non può mandare le intestazioni volute dalla sorgente. La pagina prende i comandi da un WebSocket.
 - **La decifrazione è solo del modulo ufficiale (EME)** di chi apre la pagina: WebView2 su Windows
-  (`runner/drm_view.cpp`), WebView su Android (`DrmView.kt`), il browser predefinito su Linux e macOS.
+  (`runner/drm_view.cpp`), WebView su Android (`DrmView.kt`), su Linux e macOS una
+  finestra di Chrome, Edge o Vivaldi con un profilo suo (`DrmHost.openWindow`), altrimenti il browser predefinito.
 - `HybridEngine` sceglie il motore; il failover resta quello di sempre.
 - Su Windows il video è una finestra di sistema sopra Flutter: la pagina gli lascia il posto (`VideoSlot`) e lo nasconde
   sotto dialoghi e menù. La finestra è disabilitata, così mouse e tasti arrivano all'app.

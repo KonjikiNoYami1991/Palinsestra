@@ -32,7 +32,100 @@ enum DrmPlace {
 
 /// Parti che dipendono dal sistema (finte nei test).
 class DrmHost {
-  const DrmHost();
+  const DrmHost({this.windowProfile});
+
+  /// Cartella del browser usato come finestra senza barre (`null` = mai):
+  /// separata da quello di tutti i giorni, così si apre e si chiude da sola.
+  final String? windowProfile;
+
+  static Process? _window;
+  static Future<void>? _closing;
+
+  /// Browser col modulo Widevine che sanno mostrare una pagina sola, senza
+  /// schede né indirizzo. Su Windows serve il riquadro dentro l'app.
+  static List<String> windowBrowsers({
+    String? os,
+    Map<String, String>? environment,
+  }) {
+    final env = environment ?? Platform.environment;
+    switch (os ?? Platform.operatingSystem) {
+      case 'macos':
+        return [
+          for (final name in const [
+            'Google Chrome',
+            'Microsoft Edge',
+            'Vivaldi',
+          ])
+            for (final root in ['', env['HOME'] ?? ''])
+              '$root/Applications/$name.app/Contents/MacOS/$name',
+        ];
+      case 'linux':
+        return [
+          for (final name in const [
+            'google-chrome-stable',
+            'google-chrome',
+            'microsoft-edge-stable',
+            'vivaldi-stable',
+          ])
+            for (final dir in (env['PATH'] ?? '').split(':'))
+              if (dir.isNotEmpty) '$dir/$name',
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  static List<String> windowArguments(Uri address, String profile) => [
+    '--app=$address',
+    '--user-data-dir=$profile',
+    '--no-first-run',
+    '--no-default-browser-check',
+    '--disable-features=Translate',
+    // La finestra la apre l'app perché l'utente ha scelto un canale.
+    '--autoplay-policy=no-user-gesture-required',
+    // Qui non si salva nessuna password: niente richieste del portachiavi.
+    if (Platform.isMacOS) '--use-mock-keychain' else '--password-store=basic',
+  ];
+
+  /// Apre [address] in una finestra sua. Falso se non c'è un browser adatto.
+  Future<bool> openWindow(Uri address) async {
+    final profile = windowProfile;
+    if (profile == null) return false;
+    for (final program in windowBrowsers()) {
+      if (!File(program).existsSync()) continue;
+      await closeWindow();
+      try {
+        final p = await Process.start(
+          program,
+          windowArguments(address, profile),
+        );
+        unawaited(p.stdout.drain<void>());
+        unawaited(p.stderr.drain<void>());
+        _window = p;
+        return true;
+      } on ProcessException {
+        continue;
+      }
+    }
+    return false;
+  }
+
+  /// Chiude la finestra aperta da [openWindow], e solo quella.
+  Future<void> closeWindow() {
+    final p = _window;
+    _window = null;
+    if (p == null) return _closing ?? Future.value();
+    p.kill();
+    return _closing = p.exitCode
+        .timeout(
+          const Duration(seconds: 3),
+          onTimeout: () {
+            p.kill(ProcessSignal.sigkill);
+            return 0;
+          },
+        )
+        .then((_) {});
+  }
 
   /// Canale scritto nel runner di Windows (`windows/runner/drm_view.cpp`).
   static const channel = MethodChannel('palinsestra/drm');
@@ -304,7 +397,7 @@ final class DrmEngine implements PlaybackEngine {
       if (turn == _opened && !gateway.connected) {
         _fail(
           browser
-              ? 'La pagina del canale non si è aperta nel browser'
+              ? 'La pagina del canale non si è aperta'
               : 'Il lettore ${_kind()} non risponde',
           retry: true,
         );
@@ -336,21 +429,45 @@ final class DrmEngine implements PlaybackEngine {
 
   bool _embeddedWorks = true;
 
-  /// (Ri)apre la pagina nel browser.
-  Future<void> showBrowser() =>
-      host.openBrowser(address!.replace(query: 'browser'));
+  /// La pagina sta in una finestra sua, non in una scheda del browser.
+  final inWindow = ValueNotifier<bool>(false);
+  bool _windowWorks = true;
+
+  /// Si sta aprendo la pagina: se intanto si chiude quella di prima, va bene.
+  bool _launching = false;
+
+  /// (Ri)apre la pagina: in una finestra sua, o nel browser predefinito.
+  Future<void> showBrowser() async {
+    final page = address!.replace(query: 'browser');
+    _launching = true;
+    try {
+      inWindow.value = _windowWorks && await host.openWindow(page);
+      if (!inWindow.value) await host.openBrowser(page);
+    } on Object {
+      _launching = false;
+      rethrow;
+    }
+  }
 
   void _onEvent(Map<String, Object?> e) {
     if (!_open) return;
     switch (e['ev']) {
       case 'connected':
+        _launching = false;
         _noRoom = false;
         _patience?.cancel();
       case 'disconnected':
         // Riquadro tolto apposta: torna quando c'è di nuovo spazio.
         if (_official != null && _noRoom) return;
+        if (_launching) return;
         if (place.value == DrmPlace.browser) {
-          _fail('La pagina del canale nel browser è stata chiusa');
+          // Sul Mac chiudere la finestra non chiude il programma.
+          unawaited(host.closeWindow());
+          _fail(
+            inWindow.value
+                ? 'La finestra del canale è stata chiusa'
+                : 'La pagina del canale nel browser è stata chiusa',
+          );
         } else if (place.value == DrmPlace.embedded) {
           // Il riquadro si toglie: al prossimo tentativo se ne crea uno nuovo.
           place.value = null;
@@ -412,6 +529,19 @@ final class DrmEngine implements PlaybackEngine {
         unawaited(_show(DrmPlace.browser, _opened));
         return;
       }
+      if (place.value == DrmPlace.browser && inWindow.value) {
+        // Il browser predefinito può avere il modulo che qui manca.
+        _windowWorks = false;
+        _launching = true;
+        place.value = null;
+        final turn = _opened;
+        unawaited(
+          host.closeWindow().then((_) async {
+            if (turn == _opened) await _show(DrmPlace.browser, turn);
+          }),
+        );
+        return;
+      }
       return _fail(
         'Manca il modulo ${session.drm.label} ufficiale'
         '${place.value == DrmPlace.browser ? ': prova con Chrome, Edge o Firefox come browser predefinito' : ' su questo dispositivo'}',
@@ -439,7 +569,9 @@ final class DrmEngine implements PlaybackEngine {
     place.value = null;
     onTop.value = false;
     waitingForClick.value = false;
+    _launching = false;
     _gateway?.stop();
+    unawaited(host.closeWindow());
   }
 
   void _command(String name, Object? value) {
@@ -583,6 +715,7 @@ final class DrmEngine implements PlaybackEngine {
   @override
   Future<void> dispose() async {
     await stop();
+    await host.closeWindow();
     await _gateway?.close();
   }
 }

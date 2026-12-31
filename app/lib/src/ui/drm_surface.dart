@@ -35,7 +35,18 @@ class DrmSurface extends StatelessWidget {
         address: '${engine.address}',
       ),
       DrmPlace.embedded => _WindowsView(address: '${engine.address}'),
-      DrmPlace.browser => _InBrowser(engine: engine),
+      DrmPlace.browser => ValueListenableBuilder(
+        valueListenable: engine.inWindow,
+        builder: (context, window, _) => window
+            ? _InBrowser(
+                engine: engine,
+                text:
+                    'Canale protetto: si guarda nella finestra qui accanto, '
+                    'che ha il modulo DRM ufficiale',
+                button: 'Riapri la finestra',
+              )
+            : _InBrowser(engine: engine),
+      ),
       _ => const SizedBox.expand(),
     },
   );
@@ -113,9 +124,16 @@ class _OfficialState extends State<_Official> {
           },
         );
       case DrmPlace.browser:
-        return _InBrowser(
-          engine: engine,
-          text: 'Si guarda nel browser, col lettore ufficiale di $name',
+        return ValueListenableBuilder(
+          valueListenable: engine.inWindow,
+          builder: (context, window, _) => _InBrowser(
+            engine: engine,
+            text: window
+                ? 'Si guarda nella finestra qui accanto, col lettore ufficiale '
+                      'di $name'
+                : 'Si guarda nel browser, col lettore ufficiale di $name',
+            button: window ? 'Riapri la finestra' : 'Riapri la pagina',
+          ),
         );
       case DrmPlace.outside:
         return _InBrowser(
@@ -162,7 +180,7 @@ class _InBrowser extends StatelessWidget {
               liveRegion: true,
               child: Text(
                 waiting
-                    ? 'Il browser aspetta un tuo clic su "Avvia il video"'
+                    ? 'La pagina aspetta un tuo clic su "Avvia il video"'
                     : text,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Colors.white),

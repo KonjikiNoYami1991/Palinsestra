@@ -101,7 +101,11 @@ Future<void> main(List<String> args) async {
   LogoCache.instance = logos;
   unawaited(logos.trim());
   final clear = EngineSlot(MediaKitEngine());
-  final drm = DrmEngine();
+  final drm = DrmEngine(
+    host: DrmHost(
+      windowProfile: '${data.cache}${Platform.pathSeparator}player-window',
+    ),
+  );
   final engine = HybridEngine(clear, drm);
   final library = LibraryController(backend);
   final dataRoot = data.root;

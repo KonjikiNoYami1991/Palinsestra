@@ -43,6 +43,11 @@ class _Host extends DrmHost {
   _Host(this.where);
 
   final DrmPlace where;
+
+  /// C'è un browser che fa da finestra.
+  bool window = false;
+  final windows = <Uri>[];
+  int closed = 0;
   final opened = <Uri>[];
   final commands = <Map<String, Object?>>[];
   WebSocket? page;
@@ -57,8 +62,27 @@ class _Host extends DrmHost {
   Future<List<int>> asset(String name) async => utf8.encode(name);
 
   @override
-  Future<void> openBrowser(Uri address) async {
+  Future<bool> openWindow(Uri address) async {
+    if (!window) return false;
+    windows.add(address);
+    await _connect(address);
+    return true;
+  }
+
+  @override
+  Future<void> closeWindow() async {
+    if (!window) return;
+    closed++;
+    await page?.close();
+  }
+
+  @override
+  Future<void> openBrowser(Uri address) {
     opened.add(address);
+    return _connect(address);
+  }
+
+  Future<void> _connect(Uri address) async {
     page = await WebSocket.connect(
       '${address.replace(scheme: 'ws', query: '')}'.replaceFirst('?', 'ws'),
       headers: {'Origin': address.origin},
@@ -174,6 +198,44 @@ void main() {
     expect(p.message, contains('è stata chiusa'));
     await p.retryNow();
     await _until(() => host.opened.length == 2);
+  });
+
+  test('finestra sua: niente browser, si chiude cambiando canale', () async {
+    final host = _Host(DrmPlace.browser)..window = true;
+    start(host);
+    await p.play(_node(_protected));
+    await _until(() => host.commands.isNotEmpty);
+    expect((host.windows.length, host.opened.length), (1, 0));
+    expect(drm.inWindow.value, isTrue);
+    host.say('playing');
+    await _until(() => p.state == PlaybackState.playing);
+    await p.play(_node('#EXTM3U\n#EXTINF:-1,Due\nhttp://s/due\n'));
+    await _until(() => host.closed == 1);
+    expect(clear.opened, ['http://s/due']);
+  });
+
+  test('finestra senza il modulo DRM: si passa al browser', () async {
+    final host = _Host(DrmPlace.browser)..window = true;
+    start(host);
+    await p.play(_node(_protected));
+    await _until(() => host.commands.isNotEmpty);
+    host.say('error', {'code': 6001});
+    await _until(() => host.opened.length == 1);
+    expect(p.state, isNot(PlaybackState.failed));
+    expect(drm.inWindow.value, isFalse);
+  });
+
+  test('browser che fanno da finestra', () {
+    final mac = DrmHost.windowBrowsers(
+      os: 'macos',
+      environment: {'HOME': '/Users/io'},
+    );
+    expect(
+      mac.first,
+      '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    );
+    expect(mac[1], startsWith('/Users/io/Applications/'));
+    expect(DrmHost.windowBrowsers(os: 'windows'), isEmpty);
   });
 
   test('dove non si può, passa alla variante in chiaro o lo dice', () async {

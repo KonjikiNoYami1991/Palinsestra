@@ -205,7 +205,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 | Il sito del canale non ha risposto in tempo | riprova più tardi |
 | Il canale WorldLiveTV non è disponibile in questo momento | prova un'altra variante, o più tardi |
 | Il sito del canale ha dato una risposta che il componente WorldLiveTV non capisce | riprova tra poco; se continua, il sito è forse cambiato: riprova tra qualche giorno |
-| Canale protetto da DRM | si vede solo nell'app (su Mac e Linux si apre nel browser), non passando dal server: Canale 5 e La7, per esempio |
+| Canale protetto da DRM | si vede solo nell'app (su Mac e Linux in una finestra a parte), non passando dal server: Canale 5 e La7, per esempio |
 | Link WorldLiveTV non riconosciuto | aggiorna la playlist |
 | Questo canale in Kodi si apre con un altro componente | Palinsestra sa aprire quelli di YouTube e Twitch, non gli altri |
 
