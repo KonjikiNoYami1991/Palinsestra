@@ -29,8 +29,8 @@ COPY --from=vpn /palinsestra-vpn /opt/palinsestra/bin/
 COPY LICENSE /opt/palinsestra/
 COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
 COPY third_party/hls/LICENSE /opt/palinsestra/LICENSE.hls
-# Che versione è (JSON, da install/server-docker.sh): la pagina di amministrazione la mostra e dice
-# se ce n'è una nuova. Senza, il server funziona lo stesso.
+# Which version it is (JSON, from install/server-docker.sh): the administration page shows it and
+# says whether there is a new one. Without it, the server works just the same.
 ARG PALINSESTRA_INSTALL=""
 RUN if [ -n "$PALINSESTRA_INSTALL" ]; then printf '%s\n' "$PALINSESTRA_INSTALL" > /opt/palinsestra/install.json; fi
 ENV PALINSESTRA_DATA_DIR=/data

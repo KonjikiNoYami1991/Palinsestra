@@ -129,23 +129,23 @@ class AppUpdater extends ChangeNotifier {
   /// What changed, most recent first.
   List<String> changes = const [];
 
-  /// Di quando è la versione nuova, se si sa.
+  /// When the new version is from, if known.
   DateTime? latest;
 
-  /// Ultimo controllo riuscito.
+  /// Last successful check.
   DateTime? checkedAt;
 
-  /// A che passo è lo script mentre [stage] è [UpdateStage.building]:
-  /// `null` (scarica), `tools`, `build`.
+  /// Which step the script is at while [stage] is [UpdateStage.building]:
+  /// `null` (download), `tools`, `build`.
   String? step;
 
-  /// Da quando lavora lo script.
+  /// Since when the script has been working.
   DateTime? buildingSince;
 
   /// What did not work, if [stage] is [UpdateStage.failed].
   String? problem;
 
-  /// C'è qualcosa da far notare: un pallino sul pulsante della barra.
+  /// There is something to point out: a dot on the toolbar button.
   bool get wantsAttention =>
       _stage == UpdateStage.available ||
       _stage == UpdateStage.ready ||
@@ -245,9 +245,9 @@ class AppUpdater extends ChangeNotifier {
           'Non riesco a controllare: verifica la rete e l\'accesso a GitHub.',
         );
       }
-      // Se la cronologia pubblicata è stata riscritta, la copia installata
-      // non ha più antenati in comune con quella nuova: si guarda la data,
-      // altrimenti ogni modifica di sempre sembrerebbe una novità.
+      // If the published history has been rewritten, the installed copy no
+      // longer has ancestors in common with the new one: the date is used,
+      // otherwise every change ever made would look like news.
       final known = await git([
         'merge-base',
         '--is-ancestor',

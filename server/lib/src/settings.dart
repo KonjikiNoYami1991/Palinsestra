@@ -57,8 +57,8 @@ final class ServerSettings {
       _saved['maxConversions'] as int? ?? defaultMaxConversions;
   static const defaultMaxConversions = 2;
 
-  /// Ogni quante ore chiedere a GitHub se c'è una versione nuova (zero =
-  /// mai).
+  /// Every how many hours to ask GitHub whether there is a new version (zero =
+  /// never).
   int get updateHours => _saved['updateHours'] as int? ?? defaultUpdateHours;
   static const defaultUpdateHours = 6;
 

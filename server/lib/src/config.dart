@@ -72,7 +72,7 @@ final class ServerConfig {
       backupEvery: Duration(hours: number(envBackupHours, 24, min: 0)),
       minFreeGb: number(envMinFreeGb, 5, min: 1),
       backupKeep: number(envBackupKeep, 7, min: 1),
-      // Accanto al programma: <cartella>/bin/palinsestra_server.
+      // Next to the program: <folder>/bin/palinsestra_server.
       installFile:
           '${File(Platform.resolvedExecutable).parent.parent.path}/install.json',
     );
@@ -117,10 +117,10 @@ final class ServerConfig {
   /// GB to always leave free on the recordings disk.
   final int minFreeGb;
 
-  /// Dove gli script scrivono da quale versione viene il server.
+  /// Where the scripts write which version the server comes from.
   final String? installFile;
 
-  /// Dove lo script racconta l'aggiornamento chiesto dalla pagina: una
-  /// cartella dell'amministratore, che il server può solo leggere.
+  /// Where the script reports on the update requested from the page: a folder
+  /// of the administrator, which the server can only read.
   final String updateDir;
 }

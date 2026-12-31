@@ -62,12 +62,12 @@ void main() {
         asked.add(uri);
         final part = uri.queryParameters['path'];
         return [
-          // La versione installata può tornare indietro: non conta.
+          // The installed version may go back: it does not count.
           if (part == 'server')
             commit(sha, 'Installata', '2026-12-30T09:00:00Z'),
           if (news && part == 'server')
             commit('b' * 40, 'Pagina nuova', '2026-12-31T08:00:00Z'),
-          // Lo stesso commit tocca due parti: si conta una volta.
+          // The same commit touches two parts: it is counted once.
           if (news && (part == 'packages' || part == 'vpn'))
             commit('c' * 40, 'Correzione', '2026-12-31T09:00:00Z'),
         ];
@@ -109,7 +109,7 @@ void main() {
       expect(File('${tmp.path}/update-request').readAsStringSync(), isEmpty);
       expect(u.job, {'step': 'asked'});
       expect(u.running, isTrue);
-      // systemd raccoglie la richiesta e lo script comincia.
+      // systemd picks up the request and the script begins.
       File('${tmp.path}/update-request').deleteSync();
       File('${tmp.path}/job/state').writeAsStringSync('build');
       expect(u.job!['step'], 'build');

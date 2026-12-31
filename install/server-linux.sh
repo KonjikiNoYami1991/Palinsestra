@@ -24,9 +24,9 @@ WLTV_DEST=/opt/palinsestra-wltv
 WLTV_UNIT=/etc/systemd/system/palinsestra-wltv.service
 WLTV_ENV=/etc/palinsestra/worldlivetv.env
 TOOLS=/opt/palinsestra-build
-# Aggiornamento chiesto dalla pagina di amministrazione: il server lascia il file REQUEST, systemd lo vede
-# (UPDATE_PATH) e avvia questo script come amministratore (UPDATE_UNIT), sempre e solo con --update.
-# A che punto si è lo si scrive in UPDATE_DIR, che il server può leggere ma non cambiare.
+# Update requested from the administration page: the server leaves the file REQUEST, systemd sees it
+# (UPDATE_PATH) and starts this script as administrator (UPDATE_UNIT), always and only with --update. How
+# far it has got is written in UPDATE_DIR, which the server can read but not change.
 REQUEST="$DATA/update-request"
 UPDATE_DIR=/var/lib/palinsestra-update
 UPDATE_UNIT=/etc/systemd/system/palinsestra-update.service
@@ -87,7 +87,8 @@ EOF
   fi
 }
 
-# Avviato dalla pagina: PALINSESTRA_UPDATE_STATUS è la cartella dove raccontare i passi e l'esito.
+# Started from the page: PALINSESTRA_UPDATE_STATUS is the folder where the steps and the outcome are
+# reported.
 STATUS="${PALINSESTRA_UPDATE_STATUS:-}"
 step() { [ -z "$STATUS" ] || printf '%s' "$1" >"$STATUS/state"; }
 [ -z "$STATUS" ] || trap 'if [ $? = 0 ]; then step "done"; else step failed; fi' EXIT
@@ -421,9 +422,9 @@ if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
 run rm -rf "$DEST"
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
-# Che versione è e come si aggiorna: lo mostra la pagina di amministrazione.
+# Which version it is and how to update it: the administration page shows it.
 if [ "$DRY" = 0 ]; then server_origin "$ROOT" linux "sudo $ROOT/install/server-linux.sh --update" >"$DEST/install.json"; fi
-# «Aggiorna adesso» dalla pagina: solo da un clone, e solo se il percorso si può scrivere tale e quale in systemd.
+# "Update now" from the page: only from a clone, and only if the path can be written as it is in systemd.
 case "$ROOT" in
   *[!A-Za-z0-9._/-]*) page_update=0 ;;
   *) if [ -e "$ROOT/.git" ]; then page_update=1; else page_update=0; fi ;;
@@ -521,7 +522,7 @@ run systemctl daemon-reload
   fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
 work "Avvio il server" "Starting the server" systemctl enable --now palinsestra ||
   fail "Il server non si avvia." "The server does not start."
-# Una richiesta rimasta lì da prima non deve far ripartire subito un altro aggiornamento.
+# A request left there from before must not start another update right away.
 if [ "$page_update" = 1 ]; then
   run rm -f "$REQUEST"
   run systemctl enable --quiet --now palinsestra-update.path
@@ -545,7 +546,7 @@ ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
 info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \
   "Open in your browser:  http://${ip:-address-of-this-machine}:$port"
-# Mai nel registro che legge la pagina.
+# Never in the log the page reads.
 if [ -z "$STATUS" ] && [ -r "$DATA/server-token" ]; then info "Token per entrare: $(cat "$DATA/server-token")" \
   "Sign-in token: $(cat "$DATA/server-token")"; fi
 [ "$WLTV" = 0 ] || systemctl is-active --quiet palinsestra-wltv ||

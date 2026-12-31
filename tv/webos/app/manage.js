@@ -13,14 +13,14 @@
   let state = null, queue = Promise.resolve(), pending = 0, timer = null;
   let undo = null;     // the last move: { text, action, data }
   let pairing = null;  // the code is showing: how many devices there were before
-  // Il numero di versione sta in appinfo.json, accanto alla pagina.
+  // The version number is in appinfo.json, next to the page.
   let version = '';
   try {
     const x = new XMLHttpRequest();
     x.open('GET', 'appinfo.json');
-    x.onload = () => { try { version = String(JSON.parse(x.responseText).version || ''); } catch (e) { /* resta vuota */ } };
+    x.onload = () => { try { version = String(JSON.parse(x.responseText).version || ''); } catch (e) { /* it stays empty */ } };
     x.send();
-  } catch (e) { /* resta vuota */ }
+  } catch (e) { /* it stays empty */ }
 
   const count = (n, one, many) => (n === 1 ? '1 ' + one : n.toLocaleString('it-IT') + ' ' + many);
   const channelsOf = (n) => count(n, 'canale', 'canali');

@@ -21,15 +21,15 @@ String _date(DateTime t) {
       '${two(l.hour)}:${two(l.minute)}';
 }
 
-/// I passi dello script, nell'ordine: scarica, strumenti, compila.
+/// The script's steps, in order: download, tools, compile.
 (int, String) _step(String? step) => switch (step) {
   'build' => (3, 'Compilo la versione nuova: è la parte più lunga'),
   'tools' => (2, 'Preparo gli strumenti'),
   _ => (1, 'Scarico le novità'),
 };
 
-/// Pulsante degli aggiornamenti nella barra: sempre visibile, con un pallino
-/// quando c'è qualcosa da fare e una rotella mentre lavora.
+/// Updates button in the toolbar: always visible, with a dot when there is
+/// something to do and a wheel while it works.
 class UpdateButton extends StatelessWidget {
   const UpdateButton({super.key, required this.updater});
 
@@ -73,8 +73,8 @@ class UpdateButton extends StatelessWidget {
   }
 }
 
-/// Apre la finestra degli aggiornamenti; se non c'è niente in corso,
-/// intanto controlla.
+/// Opens the updates window; if nothing is under way, it checks in the
+/// meantime.
 void openUpdates(BuildContext context, AppUpdater? updater) {
   if (updater != null &&
       const {
@@ -325,7 +325,7 @@ class UpdateSection extends StatelessWidget {
   }
 }
 
-/// Su telefoni, tablet e TV: l'app non si aggiorna da sola, e lo dice.
+/// On phones, tablets and TVs: the app does not update itself, and says so.
 class MobileUpdateInfo extends StatelessWidget {
   const MobileUpdateInfo({super.key});
 

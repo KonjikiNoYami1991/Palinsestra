@@ -141,8 +141,8 @@ ask() {
   case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y|yes|Yes|YES) ;; *) return 1 ;; esac
 }
 
-# server_origin RADICE TIPO COMANDO: da quale versione viene il server e come si aggiorna a mano, in JSON.
-# Lo legge la pagina di amministrazione (server/lib/src/updates.dart). Niente, se RADICE non è un clone.
+# server_origin ROOT KIND COMMAND: which version the server comes from and how to update it by hand, in
+# JSON. The administration page reads it (server/lib/src/updates.dart). Nothing, if ROOT is not a clone.
 server_origin() {
   local commit date
   commit="$(git -C "$1" rev-parse HEAD 2>/dev/null || true)"

@@ -11,7 +11,7 @@ services:
       context: ..
       dockerfile: server/Dockerfile
       args:
-        # La scrive install/server-docker.sh: versione e comando per aggiornare, mostrati nella pagina.
+        # Written by install/server-docker.sh: version and command to update, shown in the page.
         PALINSESTRA_INSTALL: ${PALINSESTRA_INSTALL:-}
     image: palinsestra-server
     user: "${PUID:-1000}:${PGID:-1000}"

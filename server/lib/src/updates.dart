@@ -5,8 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-/// Da dove viene il server installato: lo scrivono gli script in
-/// `install.json`, accanto al programma.
+/// Where the installed server comes from: the scripts write it in
+/// `install.json`, next to the program.
 final class ServerInstall {
   const ServerInstall({
     required this.commit,
@@ -18,13 +18,14 @@ final class ServerInstall {
   final String commit;
   final DateTime date;
 
-  /// `linux` (systemd, anche in un container LXC) oppure `docker`.
+  /// `linux` (systemd, in an LXC container too) or `docker`.
   final String kind;
 
-  /// Il comando che aggiorna a mano.
+  /// The command that updates by hand.
   final String? command;
 
-  /// `null` se il file manca o è rovinato: il server non sa che versione è.
+  /// `null` if the file is missing or damaged: the server does not know which
+  /// version it is.
   static ServerInstall? read(File file) {
     try {
       if (jsonDecode(file.readAsStringSync())
@@ -45,20 +46,20 @@ final class ServerInstall {
         );
       }
     } on Object {
-      // Come se non ci fosse.
+      // As if it were not there.
     }
     return null;
   }
 }
 
-/// Aggiornamenti del server: che versione è, se ce n'è una nuova e, dove si
-/// può, la richiesta di installarla.
+/// Updates of the server: which version it is, whether there is a new one and,
+/// where possible, the request to install it.
 ///
-/// Il server non ha i permessi per aggiornarsi e non li prende: lascia solo
-/// un file vuoto, [request]. Lo vede systemd, che avvia come amministratore
-/// sempre e solo lo script d'installazione (`palinsestra-update.service`).
-/// Lo script racconta a che punto è in [jobDir], che il server può solo
-/// leggere.
+/// The server does not have the permissions to update itself and does not take
+/// them: it only leaves an empty file, [request]. systemd sees it, and starts
+/// as administrator always and only the install script
+/// (`palinsestra-update.service`). The script reports how far it has got in
+/// [jobDir], which the server can only read.
 final class ServerUpdates {
   ServerUpdates({
     required this.install,
@@ -69,10 +70,10 @@ final class ServerUpdates {
     Future<List<Object?>> Function(Uri uri)? fetch,
   }) : _fetch = fetch ?? _github;
 
-  /// Il progetto su GitHub, pubblico: si legge senza accesso.
+  /// The project on GitHub, public: it can be read without logging in.
   static const repository = 'KonjikiNoYami1991/Palinsestra';
 
-  /// Le parti del repository che finiscono nel server.
+  /// The parts of the repository that end up in the server.
   static const parts = [
     'server',
     'packages',
@@ -85,7 +86,7 @@ final class ServerUpdates {
   final File request;
   final Directory jobDir;
 
-  /// Ogni quante ore controllare da solo (zero = mai).
+  /// Every how many hours to check by itself (zero = never).
   final int Function() hours;
   final void Function(String message) log;
   final Future<List<Object?>> Function(Uri uri) _fetch;
@@ -102,8 +103,7 @@ final class ServerUpdates {
   Timer? _timer;
   DateTime? _asked;
 
-  /// Il pulsante «Aggiorna adesso» funziona solo dove lo script ha preparato
-  /// systemd.
+  /// The "Update now" button only works where the script has prepared systemd.
   bool get canRun => install?.kind == 'linux' && jobDir.existsSync();
 
   void start() => _schedule(const Duration(seconds: 40));
@@ -118,8 +118,8 @@ final class ServerUpdates {
 
   void close() => _timer?.cancel();
 
-  /// Chiede a GitHub che cosa è cambiato dopo la versione installata. Con
-  /// [quiet] un errore (per esempio senza rete) non si mostra.
+  /// Asks GitHub what has changed since the installed version. With [quiet] an
+  /// error (for example without a network) is not shown.
   Future<void> check({bool quiet = false}) async {
     final from = install;
     if (from == null || stage == 'checking') return;
@@ -149,7 +149,7 @@ final class ServerUpdates {
                 },
               }
               when sha != from.commit) {
-            // Le unioni non dicono niente a chi legge.
+            // Merges say nothing to the reader.
             if (item['parents'] case final List<Object?> p when p.length > 1) {
               continue;
             }
@@ -179,7 +179,7 @@ final class ServerUpdates {
     }
   }
 
-  /// A che punto è l'aggiornamento chiesto dalla pagina.
+  /// How far the update requested from the page has got.
   Map<String, Object?>? get job {
     final state = File('${jobDir.path}/state');
     String? step;
@@ -188,18 +188,18 @@ final class ServerUpdates {
       step = state.readAsStringSync().trim();
       at = state.lastModifiedSync();
     } on FileSystemException {
-      // Mai fatto da qui.
+      // Never done from here.
     }
     if (request.existsSync()) {
       final asked = _asked ?? request.lastModifiedSync();
       if (DateTime.now().difference(asked) < const Duration(seconds: 30)) {
         return {'step': 'asked'};
       }
-      // Nessuno l'ha raccolta: systemd non è stato preparato, o è fermo.
+      // Nobody picked it up: systemd was not prepared, or is stopped.
       try {
         request.deleteSync();
       } on FileSystemException {
-        // Resta lì: non cambia nulla.
+        // It stays there: nothing changes.
       }
       return {'step': 'ignored'};
     }
@@ -216,8 +216,8 @@ final class ServerUpdates {
     _ => true,
   };
 
-  /// Chiede l'aggiornamento. Chi chiama ha già controllato che sia il
-  /// momento giusto (nessuna registrazione in corso).
+  /// Requests the update. The caller has already checked that it is the right
+  /// moment (no recording under way).
   void ask() {
     request.writeAsStringSync('');
     _asked = DateTime.now();

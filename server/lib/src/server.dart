@@ -193,7 +193,7 @@ final class PalinsestraServer {
     every: _syncEvery,
   );
 
-  /// Versione installata, versioni nuove e richiesta di aggiornare.
+  /// Installed version, new versions and request to update.
   late final ServerUpdates updates = ServerUpdates(
     install: config.installFile == null
         ? null
@@ -2560,8 +2560,8 @@ final class PalinsestraServer {
 
   // ---------------------------------------------------- settings and users
 
-  /// Chiede l'aggiornamento, se è il momento: mai durante una registrazione,
-  /// perché alla fine il server si riavvia.
+  /// Requests the update, if it is the right moment: never during a recording,
+  /// because at the end the server restarts.
   void _runUpdate() {
     if (!updates.canRun) {
       throw const ApiError(

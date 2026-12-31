@@ -395,8 +395,8 @@ moved="" old=""
 say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)" \
   "2/3 · Building and starting (the first time this can take several minutes)"
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
-# --pull: anche le immagini di base (Dart, Debian) sono quelle aggiornate.
-# Che versione è e come si aggiorna: lo mostra la pagina di amministrazione (vedi server/Dockerfile).
+# --pull: the base images (Dart, Debian) are the up-to-date ones too.
+# Which version it is and how to update it: the administration page shows it (see server/Dockerfile).
 PALINSESTRA_INSTALL="$(server_origin "$ROOT" docker "$ROOT/install/server-docker.sh --update")"
 export PALINSESTRA_INSTALL
 work "Costruisco il server" "Building the server" docker compose "$@" build --pull ||

@@ -168,7 +168,7 @@ while [ ! -e fine ]; do sleep 0.05; done
     'cronologia riscritta: resta una versione nuova, non un errore',
     () async {
       final u = updater();
-      // Il progetto riparte da capo, come il 29/12/2026.
+      // The project starts over, as on 29/12/2026.
       Directory('${repo.upstream}/.git').deleteSync(recursive: true);
       repo.git(dir.path, ['init', '-q', '-b', 'main', repo.upstream]);
       repo.commit('app/lib/a.dart', 'Da capo');
@@ -176,7 +176,8 @@ while [ ! -e fine ]; do sleep 0.05; done
       expect(u.stage, UpdateStage.available);
       expect(u.changes, ['Da capo']);
       expect(u.latest, isNotNull);
-      // Con la data dell'installazione contano solo le modifiche venute dopo.
+      // With the date of the installation only the changes that came later
+      // count.
       final dated = AppUpdater(
         origin: InstallOrigin(
           source: repo.clone,

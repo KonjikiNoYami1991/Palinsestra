@@ -130,10 +130,10 @@ function showStatus(s) {
   })), 'Nessuno sta guardando.');
 }
 
-// ------------------------------------------------------------ aggiornamenti
+// ------------------------------------------------------------------ updates
 
 const modifications = (n) => n === 1 ? 'Una modifica' : n + ' modifiche';
-// I passi dello script, nell'ordine in cui li racconta.
+// The script's steps, in the order in which it reports them.
 const updateSteps = { asked: [0, 'Avvio l\'aggiornamento…'], download: [1, 'scarico le novità'], packages: [2, 'preparo il sistema'], tools: [3, 'preparo gli strumenti'], build: [4, 'compilo il server: è la parte più lunga'], install: [5, 'installo e riavvio: la pagina torna da sola tra poco'] };
 let updating = false;
 
@@ -142,7 +142,7 @@ function showUpdate(u) {
   $('update-version').textContent = u.known
     ? 'Versione installata: del ' + when(u.date) + ' (' + u.commit + ')'
     : 'Questo server non sa che versione è: è stato installato a mano, oppure prima che gli script lo scrivessero. Aggiornalo una volta come spiegato qui sotto: da lì in poi lo trovi scritto qui.';
-  // Appena finito: la pagina stessa può essere cambiata.
+  // Just finished: the page itself may have changed.
   if (updating && job.step === 'done') { location.reload(); return; }
   updating = !!step;
   const done = job.step === 'done' ? ' L\'ultimo aggiornamento fatto da qui è riuscito, ' + when(job.at) + '.' : '';
@@ -168,7 +168,7 @@ function showUpdate(u) {
   }));
   $('update-run').hidden = !u.canRun || !!step || u.stage !== 'available';
   $('update-check').hidden = !u.known || !!step;
-  // A mano: dove il pulsante non c'è, o quando non ce l'ha fatta.
+  // By hand: where the button is not there, or when it did not make it.
   const manual = !step && (!u.canRun || job.step === 'failed' || job.step === 'ignored');
   $('update-manual').hidden = !manual;
   $('update-how').textContent = u.kind === 'docker'
