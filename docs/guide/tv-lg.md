@@ -172,22 +172,40 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 | | App da sola | Con il server |
 |---|---|---|
 | Liste M3U e Xtream Codes, numeri | ✅ | ✅ |
-| Guida TV a griglia | da 4 ore fa a 36 ore avanti | da 7 giorni fa a 14 avanti, se la guida li ha |
+| Guida TV a griglia | da 4 ore fa (dai giorni di replay, per i canali che ce l'hanno) a 36 ore avanti | da 7 giorni fa a 14 avanti, se la guida li ha |
 | Flussi che chiedono intestazioni proprie | ✅ | ✅ |
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
 | Canali WorldLiveTV | ✅ dalla 0.8.6, in prova; non quelli protetti | ✅, non quelli protetti |
-| Preferiti e promemoria, uguali a quelli dell'app | no | ✅ |
+| Preferiti e promemoria | ✅, di questa TV | ✅, uguali a quelli dell'app |
 | VPN per i canali che scegli | ✅ | ✅ (quella del server) |
 | Registrare, regole per le serie, rivedere le registrazioni | no | ✅ |
-| Rivedere i programmi già andati in onda, se la lista lo permette | no | ✅ |
-| Film e serie Xtream Codes, con ripresa | no | ✅ |
-| Cercare nella guida | no | ✅ |
+| Rivedere i programmi già andati in onda, se la lista lo permette | ✅ | ✅ |
+| Film e serie Xtream Codes, con ripresa | ✅ | ✅ |
+| Cercare canali, film, serie e programmi | ✅, nelle prossime 36 ore | ✅ |
 
 Registrazioni, film e serie dipendono da che cosa permetti all'**utente** scelto, nella pagina del server. Una TV collegata
 prima di questa versione guarda tutto ma non registra: ricollegala una volta con un codice nuovo.
 
-Le registrazioni si fanno dal server o dal computer.
+Le registrazioni si fanno dal server o dal computer: LG [non lascia alle app](https://forum.webostv.developer.lge.com/t/webos-internal-storage-and-usb/27902)
+le chiavette e i dischi USB, e una registrazione si fermerebbe appena chiudi Palinsestra.
+
+### Preferiti, promemoria, replay, film e serie senza server
+
+Dalla prossima versione dopo la 0.9.5 bastano la TV e le tue liste. Le schermate sono le stesse di quando c'è il server.
+
+- **Preferiti**: **giallo** su un canale, oppure **→** sul canale e la prima voce. Dal telefono: nella pagina di gestione apri il gruppo,
+  tocca **⠿** accanto al canale e scegli **Aggiungi ai preferiti**. Il gruppo **★ Preferiti** compare sopra «Tutti i canali».
+- **Promemoria**: **→** sul canale, **OK** su un programma che deve ancora cominciare, **Ricordamelo**. L'avviso arriva due minuti prima,
+  **solo se in quel momento la TV è su Palinsestra**: LG [riserva gli avvisi](https://webostv.developer.lge.com/develop/guides/notifications)
+  alle app di sistema, quindi ad app chiusa non può comparire niente.
+- **Replay**: i programmi passati con scritto **Da rivedere**. Serve una lista che lo dichiari (`catchup` nell'M3U, archivio in Xtream Codes).
+- **Film e serie**: compaiono in cima ai gruppi se hai una lista Xtream Codes. La prima volta la TV scarica il catalogo e può volerci un po';
+  poi lo tiene da parte e lo aggiorna con la lista. **Continua a guardare** riprende da dove eri rimasto.
+
+Restano sulla TV anche spegnendola e aggiornando l'app. **Se disinstalli l'app si perdono**, come le liste. Col controllo parentale
+acceso, ciò che è bloccato resta bloccato anche tra film, replay e ricerca.
+Replay, film e serie sono provati solo con sorgenti finte, mai con un abbonamento vero.
 
 ## 🛡️ VPN sulla TV
 
@@ -229,20 +247,16 @@ sei, per esempio con il tuo abbonamento in viaggio: se uno non si apre, la TV pr
 | OK | apre l'elenco | guarda |
 | OK tenuto premuto | menù con tutte le funzioni e i loro tasti | – |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
-| → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: guida, VPN e link |
+| → | barra coi comandi: guida TV, canali, versione, preferiti, e col server registra (nei film: 30 secondi avanti) | canali; su un canale: la sua guida, con preferito, promemoria, replay, VPN e link |
 | verde | guida TV | guida TV |
-| giallo, con almeno una VPN | senza server: la VPN del canale | su un gruppo: la sua VPN; su un canale, senza server: la sua VPN |
+| giallo | aggiunge o toglie dai preferiti | lo stesso; su un gruppo, con almeno una VPN: la sua VPN |
+| blu | cerca | cerca |
+| CH+ CH− nei film | 10 minuti avanti / indietro | – |
 | Indietro | ferma e torna all'elenco | torna al video, oppure esce |
 
-Con il server ci sono anche questi:
+Con il server c'è anche il **rosso**, che registra o ferma la registrazione; si registra pure da ogni programma della guida.
 
-| Tasto | Fa |
-|---|---|
-| → su un canale dell'elenco | la guida di quel canale: da ogni programma registri, metti un promemoria o rivedi; qui c'è anche **VPN…** |
-| rosso | registra, o ferma la registrazione |
-| giallo | aggiunge o toglie dai preferiti |
-| blu | cerca |
-| CH+ CH− nei film | 10 minuti avanti / indietro |
+Fino alla 0.9.5, senza server, il giallo su un canale apriva la sua VPN: ora è nella barra (**→**), e puoi rimetterla sul giallo da **Cambia i tasti…**.
 
 **CH+ e CH−**: LG [dichiara](https://forum.webostv.developer.lge.com/t/cannot-press-channel-up-down-to-trigger-an-event/18008)
 che la TV non li passa alle app. Palinsestra li ascolta comunque, ma conta sulle frecce. Funzionano anche il puntatore e
@@ -266,7 +280,8 @@ I tasti della colonna «Mentre guardi» li puoi cambiare, e la scelta resta su q
   indietro. LG [elenca](https://webostv.developer.lge.com/develop/guides/magic-remote) quelli che arrivano alle app: Home, volume e
   microfono no. Molti telecomandi non hanno i colorati o quelli di riproduzione.
 - **Funzioni**: barra dei comandi, gruppi e canali, guida TV, canale successivo e precedente, ultimo canale visto, versione, info
-  tecniche, audio e sottotitoli, timer di spegnimento, risparmio dati, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
+  tecniche, audio e sottotitoli, timer di spegnimento, risparmio dati, VPN, link, pausa, chiudi, Gestisci,
+  preferiti, programmi del canale e cerca. Con il server anche registra e registrazioni.
 - **Tornare indietro**: in fondo alla pagina c'è **Ripristina i tasti di partenza**; se ci ripensi, **Rimetti i miei tasti**.
 - **Indietro** e i numeri non si cambiano, e uno tra OK e le frecce deve sempre aprire la barra o il menù: così non resti mai bloccato.
 - Nei film e nei replay i tasti restano quelli della tabella.
@@ -329,7 +344,7 @@ da **Gestisci**, aprendo la lista, in **Altre impostazioni**. Lì puoi anche sce
 | ↑ dal primo canale | va ai pulsanti *Adesso*, *Stasera*, *− 1 giorno*, *+ 1 giorno* |
 | ⏪ ⏩ | tre ore indietro / avanti |
 | numeri | la selezione va su quel canale |
-| OK | guarda, se è in onda; altrimenti i dettagli. Col server: registra, promemoria, replay |
+| OK | che cosa puoi farne: guarda, promemoria, replay e, col server, registra |
 | Indietro | chiude |
 
 ### Canali doppi
@@ -372,6 +387,6 @@ La7, Canale 5 e TwentySeven sono partiti su una TV vera (webOS, serie UT8000).
   quelli Smooth Streaming se sono protetti, hanno intestazioni proprie o passano da una VPN.
 - I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
   o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
-- Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.
+- Le registrazioni **senza server**: le app per TV LG non possono usare le chiavette né lavorare da chiuse.
 - Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
 - Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

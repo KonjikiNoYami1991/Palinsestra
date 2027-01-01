@@ -1023,7 +1023,7 @@ test('logos: from the service, only once, with a pause if the site refuses', asy
     for (const id of ['n', 'n', 't', 'z']) assert.strictEqual((await get(id)).status, 502);
     assert.deepStrictEqual(asked.slice(2).map((a) => a[0]), ['/no.png', '/troppi.png']);
     assert.strictEqual((await get('a')).status, 200);
-  } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : fs.rmdirSync(dir, { recursive: true }); }
+  } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true }) : (fs.rmSync || fs.rmdirSync)(dir, { recursive: true }); }
 });
 
 test('management from the remote control: the page operations, without linked devices', async () => {
@@ -1135,6 +1135,19 @@ test('what to import: chosen after adding and later, without changing anything b
     assert.ok(!(await manage('state')).json.lists[1].pending);
     assert.deepStrictEqual(await seen(two), ['Nuovo', 'Uno']);
   } finally { follow.on = false; service.close(); site.close(); }
+});
+
+test('symbols: those the TV fonts may lack are all drawn', () => {
+  const folder = path.join(__dirname, '..', '..', 'ui'), read = (f) => fs.readFileSync(f, 'utf8');
+  const source = read(path.join(folder, 'tv.js')), icons = source.slice(source.indexOf('const ICONS = {'), source.indexOf('const SVG ='));
+  const drawn = new Set([...icons.matchAll(/^  '(.)': /gmu)].map((m) => m[1]));
+  const files = [...fs.readdirSync(folder).map((f) => path.join(folder, f)), path.join(__dirname, '..', 'app', 'manage.js')].filter((f) => f.endsWith('.js'));
+  for (const f of files) {
+    const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    // Arrows, mathematics, shapes, pictures and wide signs; the minus sign is in every font.
+    const missing = [...new Set(code.match(/[\u2190-\u2bff\uff00-\uffef]|[\u{1f000}-\u{1faff}]/gu) || [])].filter((c) => c !== '\u2212' && !drawn.has(c));
+    assert.deepStrictEqual(missing, [], path.basename(f));
+  }
 });
 
 test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {
@@ -1545,7 +1558,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
   } finally {
     server.close();
     site.close();
-    fs.rmSync ? fs.rmSync(dir, { recursive: true, force: true }) : fs.rmdirSync(dir, { recursive: true });
+    fs.rmSync ? fs.rmSync(dir, { recursive: true, force: true }) : (fs.rmSync || fs.rmdirSync)(dir, { recursive: true });
   }
 });
 
@@ -1748,6 +1761,178 @@ test('server page from the address of the TV: everything passes, only towards th
     site.closeAllConnections && site.closeAllConnections();
     assert.ok(/non risponde/.test((await ask(near + '/tv', { headers: { 'Accept-Language': 'it' } })).json.message));
   } finally { t.close(); site.close(); }
+});
+
+test('catch-up: the same addresses as library_core', () => {
+  const { catchupOf, catchupUrl, canReplay } = require('../service/catchup');
+  const x = JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/catchup.json'), 'utf8'));
+  for (const c of x.cases) {
+    const info = catchupOf(c.attributes, c.header || {});
+    if (c.days) assert.strictEqual(info.days, c.days);
+    assert.strictEqual(info ? catchupUrl(c.live, info, x.start, x.end, x.now) : null, c.url, JSON.stringify(c));
+  }
+  const now = Date.now();
+  assert.deepStrictEqual([-25, -1, 1].map((h) => canReplay({ mode: 'append', days: 1 }, now + h * 3600000, now)), [false, true, false]);
+});
+
+test('film catalogue: read in pieces split anywhere, refused if it is not whole', () => {
+  const { Items } = require('../service/films'), read = (parts) => { const out = [], items = new Items((x) => out.push(x)); for (const p of parts) items.write(p); items.end(); return out; };
+  const list = Buffer.from('[{"a":"è [ } \\" \\\\","b":{"c":[1,{"d":2}]}}, {"a":2}]'), map = Buffer.from('{"1":{"a":1},"2":{"a":2}}');
+  for (const all of [list, map]) {
+    const whole = JSON.parse(all.toString()), expected = Object.keys(whole).map((k) => whole[k]);
+    for (let i = 0; i <= all.length; i++) assert.deepStrictEqual(read([all.slice(0, i), all.slice(i)]), expected);
+    assert.deepStrictEqual(read(Array.from(all, (b) => Buffer.from([b]))), expected);
+    assert.throws(() => read([all.slice(0, -1)]));
+  }
+  assert.deepStrictEqual([read([Buffer.from('[]')]), read([Buffer.from('{}')])], [[], []]);
+  for (const bad of ['', '<html>', '{"error":"x"}', '{"user_info":{"auth":0}}']) assert.throws(() => read([Buffer.from(bad)]), undefined, bad);
+});
+
+test('guide: past programmes only for the channels with catch-up', () => {
+  const now = Date.now(), at = (h) => new Date(now + h * 3600000).toISOString().replace(/\D/g, '').slice(0, 14) + ' +0000';
+  const g = new GuideReader(new Set(['uno', 'due']), now, new Map([['uno', 2]]));
+  const p = (id, h) => '<programme channel="' + id + '" start="' + at(h) + '" stop="' + at(h + 1) + '"><title>' + id + h + '</title><desc>x</desc></programme>';
+  g.write('<tv>' + [-60, -30, -1.5, 0].map((h) => p('uno', h) + p('due', h)).join('') + '</tv>');
+  g.end();
+  assert.deepStrictEqual(g.found.get('uno').map((x) => x.title), ['uno-30', 'uno-1.5', 'uno0']);
+  assert.ok(g.found.get('due').every((x) => x.stop > now - 5 * 3600000) && !g.found.get('due').some((x) => x.title === 'due-30'));
+});
+
+test('favourites, reminders, catch-up, films and series without a server', async () => {
+  const seen = [], id = '0123456789abcdef', now = Math.floor(Date.now() / 1000), b64 = (t) => Buffer.from(t).toString('base64');
+  const MANY = 3000, png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const up = http.createServer((req, res) => {
+    const u = new URL(req.url, 'http://x'), action = u.searchParams.get('action'), here = 'http://' + req.headers.host;
+    seen.push(req.url + (req.headers.range ? ' ' + req.headers.range : ''));
+    if (u.pathname === '/xmltv.php') { res.end('<tv><programme channel="rai1.it" start="' + stamp(-0.5) + '" stop="' + stamp(0.5) + '"><title>Adesso</title></programme><programme channel="rai1.it" start="' + stamp(1) + '" stop="' + stamp(2) + '"><title>La Piovra</title></programme></tv>'); return; }
+    if (u.pathname === '/player_api.php') {
+      const answers = {
+        get_live_categories: [{ category_id: '1', category_name: 'Italia' }],
+        get_live_streams: [{ name: 'Rai 1', stream_id: 7, category_id: '1', epg_channel_id: 'rai1.it', tv_archive: 1, tv_archive_duration: '3' }, { name: 'Rai 2', stream_id: 8, category_id: '1' }],
+        get_simple_data_table: { epg_listings: [{ start_timestamp: now - 90000, stop_timestamp: now - 86400, title: b64('Ieri'), description: b64('') }] },
+        get_vod_categories: [{ category_id: '5', category_name: 'Commedie' }, { category_id: '6', category_name: 'Vietati' }],
+        get_vod_streams: Array.from({ length: MANY }, (x, i) => ({ stream_id: 100 + i, name: i === 9 ? 'Perché nò (1999)' : 'Film ' + i, category_id: i % 10 === 1 ? '6' : '5', added: String(1000 + i), stream_icon: here + '/p.png', container_extension: 'mkv' })),
+        get_vod_info: { info: { plot: 'Trama', duration_secs: 5400 }, movie_data: { container_extension: 'mkv' } },
+        get_series_categories: [{ category_id: '9', category_name: 'Gialli' }],
+        get_series: { 1: { series_id: 3, name: 'Serie', category_id: '9' } },
+        get_series_info: { info: [], episodes: { 1: [{ id: '55', episode_num: 1, title: 'Primo', container_extension: 'mp4' }, { id: '56', episode_num: 2, title: 'Secondo', container_extension: 'mp4' }] } },
+      };
+      res.end(JSON.stringify(action ? answers[action] : { user_info: { auth: 1, allowed_output_formats: ['m3u8', 'ts'] }, server_info: {} }));
+    } else if (u.pathname === '/p.png') res.end(png);
+    else if (/^\/(movie|series)\//.test(u.pathname)) { res.statusCode = req.headers.range ? 206 : 200; if (req.headers.range) res.setHeader('Content-Range', 'bytes 0-3/100'); res.setHeader('Content-Type', 'video/mp4'); res.end('film'); } else if (/timeshift/.test(u.pathname)) { res.setHeader('Content-Type', 'application/vnd.apple.mpegurl'); res.end('#EXTM3U\n'); } else { res.statusCode = 404; res.end(); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'film')), list = { id, type: 'xtream', name: 'Mia', server: 'http://127.0.0.1:' + up.address().port, username: 'io', password: 'segreta' };
+  const open = async (personal) => {
+    const s = new LocalServer();
+    s.films.places = [dir];
+    s.changed = async () => { s.rev++; };
+    const { port, logos, token } = await s.listen();
+    const tv = async (method, p, data) => { const r = await ask('http://127.0.0.1:' + port + '/' + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) }); return Object.assign({ status: r.status, text: r.text }, { data: r.json }); };
+    await tv('POST', 'lists', { rev: 0, load: true, lists: [list], personal });
+    await s.loading;
+    while (!s.answer) await wait(20);
+    return { s, tv, logos, token };
+  };
+  let { s, tv, logos, token } = await open();
+  try {
+    const { channels, features } = (await tv('GET', 'tv/channels')).data, [uno, due] = channels;
+    assert.deepStrictEqual(features, { recordings: false, films: true, vpn: false });
+    assert.deepStrictEqual([uno.replayDays, due.replayDays], [3, undefined]);
+
+    // Favourites and reminders.
+    const start = (await tv('GET', 'sync')).data;
+    assert.deepStrictEqual(start, { rev: 0, state: { favorites: {}, reminders: {}, series: {} } });
+    const wanted = { favorites: { Preferiti: [uno.id] }, reminders: { a: { channel: uno.id, title: 'La Piovra', start: new Date(Date.now() + 3600000).toISOString() }, b: { start: '2020-01-01T00:00:00Z' } } };
+    let r = await tv('PUT', 'sync', { rev: 0, state: wanted });
+    assert.deepStrictEqual([r.status, r.data.rev, Object.keys(r.data.state.reminders)], [200, 1, ['a']]);
+    const kept = { sync: r.data.keep };
+    r = await tv('PUT', 'sync', { rev: 0, state: { favorites: {} } });
+    assert.deepStrictEqual([r.status, r.data.rev, r.data.state.favorites], [409, 1, { Preferiti: [uno.id] }]);
+    const group = { id, group: 'Italia' };
+    assert.deepStrictEqual((await s.channels(group)).items.map((x) => x.favorite), [true, undefined]);
+    await s.favorite(Object.assign({ key: due.id, on: true }, group));
+    assert.deepStrictEqual(s.remoteState().sync.state.favorites, { Preferiti: [uno.id, due.id] });
+    await s.favorite(Object.assign({ key: due.id, on: false }, group));
+    assert.ok(!s.personal.isFavorite(due.id));
+
+    // Guide with the past, and catch-up.
+    const guide = (await tv('GET', 'v1/channels/' + uno.id + '/guide?from=' + new Date(Date.now() - 3 * 86400000).toISOString() + '&to=' + new Date(Date.now() + 86400000).toISOString())).data;
+    assert.deepStrictEqual(guide.map((p) => p.title), ['Ieri', 'Adesso', 'La Piovra']);
+    r = (await tv('GET', 'tv/replay?channel=' + uno.id + '&start=' + (now - 90000) + '&end=' + (now - 86400))).data;
+    assert.ok(/\/timeshift\/io\/segreta\/60\/[-\d:]+\/7\.(m3u8|ts)$/.test(r.url), r.url);
+    assert.ok((await tv('GET', r.relay)).status === 200);
+    for (const bad of [[due.id, now - 7200, now - 3600], [uno.id, now - 5 * 86400, now - 5 * 86400 + 60], [uno.id, now + 60, now + 120], ['boh', now - 60, now]]) assert.strictEqual((await tv('GET', 'tv/replay?channel=' + bad[0] + '&start=' + bad[1] + '&end=' + bad[2])).status, 502);
+
+    // Search.
+    assert.deepStrictEqual((await tv('GET', 'v1/search?q=piovra%20la')).data.map((x) => [x.channelId, x.channel, x.title]), [[uno.id, 'Rai 1', 'La Piovra']]);
+
+    // Films: the catalogue once, then from the file.
+    assert.deepStrictEqual((await tv('GET', 'tv/films/movie/categories')).data, [{ id: id + '.5', name: 'Commedie', count: 2700 }, { id: id + '.6', name: 'Vietati', count: 300 }]);
+    r = (await tv('GET', 'tv/films/movie?offset=2990&limit=60')).data;
+    assert.deepStrictEqual([r.total, r.titles.length, r.titles[0].id, r.titles[0].name, r.titles[0].category], [MANY, 10, id + '.3090', 'Film 2990', 'Commedie']);
+    assert.strictEqual((await tv('GET', 'tv/films/movie?sort=added&limit=1')).data.titles[0].name, 'Film 2999');
+    r = (await tv('GET', 'tv/films/movie?q=PERCHE')).data;
+    assert.deepStrictEqual([r.total, r.titles[0].year, r.titles[0].poster], [1, 1999, list.server + '/p.png']);
+    const film = (await tv('GET', 'tv/films/movie/' + id + '.109')).data;
+    assert.deepStrictEqual([film.name, film.plot, film.duration, film.format, film.list], ['Perché nò (1999)', 'Trama', 5400, 'mkv', undefined]);
+    r = (await tv('GET', 'tv/film?kind=movie&id=' + id + '.109&format=mkv')).data;
+    assert.deepStrictEqual([r.kind, r.url], ['file', list.server + '/movie/io/segreta/109.mkv']);
+    await ask('http://127.0.0.1:' + s.http.address().port + '/' + r.relay, { headers: { Range: 'bytes=0-3' } });
+    assert.strictEqual(seen[seen.length - 1], '/movie/io/segreta/109.mkv bytes=0-3');
+    assert.strictEqual(seen.filter((x) => x.includes('get_vod_streams')).length, 1);
+    const poster = await ask('http://127.0.0.1:' + logos + '/poster?list=' + id + '&u=' + encodeURIComponent(list.server + '/p.png') + '&token=' + token);
+    assert.strictEqual(poster.headers['content-type'], 'image/png');
+    const serie = (await tv('GET', 'tv/films/series/' + id + '.3')).data, episode = serie.seasons[0].episodes[1];
+    assert.deepStrictEqual([episode.id, episode.title], [id + '.56', 'Secondo']);
+    assert.ok((await tv('GET', 'tv/film?kind=series&id=' + episode.id + '&format=mp4&series=' + serie.id)).data.url.endsWith('/series/io/segreta/56.mp4'));
+
+    // Where one got to: the most recent wins, and it survives a restart.
+    const at = (ms) => new Date(Date.now() + ms).toISOString(), entry = { kind: 'movie', id: film.id, title: film.name, category: 'Commedie', position: 900, duration: 5400, at: at(-1000) };
+    r = (await tv('POST', 'viewing', { entries: [entry, { kind: 'boh' }], list: [{ kind: 'series', id: serie.id, title: 'Serie', at: at(0) }] })).data;
+    assert.deepStrictEqual([r.entries.length, r.list.length], [1, 1]);
+    kept.viewing = (await tv('POST', 'viewing', { entries: [Object.assign({}, entry, { position: 1, at: at(-5000) })] })).data.keep;
+    s.close();
+    ({ s, tv, logos, token } = await open(JSON.parse(JSON.stringify(kept))));
+    assert.deepStrictEqual((await tv('GET', 'sync')).data.state.favorites, { Preferiti: [uno.id] });
+    assert.strictEqual((await tv('GET', 'viewing')).data.entries[0].position, 900);
+    assert.strictEqual((await tv('GET', 'tv/films/movie?limit=1')).data.total, MANY);
+    assert.strictEqual(seen.filter((x) => x.includes('get_vod_streams')).length, 1, 'il catalogo resta sulla TV');
+
+    // What parental control blocks can be reached from nowhere.
+    const relay = (await tv('GET', 'tv/film?kind=movie&id=' + id + '.101&format=mkv')).data.relay;
+    await s.parentalRules('tv', { pin: '1234', items: [{ kind: 'group', id: 'Italia', on: true }] });
+    Object.assign(s.parental.data, { lockedGroups: ['Italia', 'Vietati', 'Gialli'] });
+    s.parental.lock('tv');
+    assert.strictEqual((await tv('GET', 'tv/films/movie')).data.total, 2700);
+    assert.deepStrictEqual((await tv('GET', 'tv/films/series/categories')).data, []);
+    assert.deepStrictEqual((await tv('GET', 'viewing')).data.list.length, 1); // no category: nothing says it is blocked
+    for (const p of [relay, 'tv/films/movie/' + id + '.101', 'tv/film?kind=movie&id=' + id + '.101&format=mkv', 'tv/film?kind=series&id=' + episode.id + '&format=mp4&series=' + serie.id, 'tv/replay?channel=' + uno.id + '&start=' + (now - 90000) + '&end=' + (now - 86400), 'v1/channels/' + uno.id + '/guide?from=' + at(0) + '&to=' + at(3600000)]) assert.strictEqual((await tv('GET', p)).status, 423, p);
+    assert.deepStrictEqual((await tv('GET', 'v1/search?q=piovra')).data, []);
+    await s.unlock('tv', { pin: '1234' });
+    assert.strictEqual((await tv('GET', 'tv/films/movie')).data.total, MANY);
+    assert.strictEqual((await tv('GET', relay)).status, 200);
+  } finally { s.close(); up.close(); (fs.rmSync || fs.rmdirSync)(dir, { recursive: true }); }
+});
+
+test('a favourite is found again if the list is added once more, and waits for one that is off', async () => {
+  const up = http.createServer((req, res) => res.end('#EXTM3U\n#EXTINF:-1 tvg-id="uno.it" group-title="' + req.url + '",Uno\nhttp://s/1.ts\n#EXTINF:-1 group-title="G",Due\nhttp://s/2.ts\n'));
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), site = 'http://127.0.0.1:' + up.address().port + '/';
+  s.changed = async () => { s.rev++; };
+  await s.listen();
+  const ids = () => JSON.parse(s.answer).channels.map((c) => c.id), stars = () => s.sharedState().state.favorites.Preferiti;
+  try {
+    await s.add({ type: 'm3u', url: site + 'a' });
+    const before = ids();
+    s.personal.save(0, { favorites: { Preferiti: before } }, (id) => s.whoIs(id));
+    await s.edit({ id: s.lists[0].id, enabled: false });
+    assert.deepStrictEqual(stars(), before);
+    await s.remove({ id: s.lists[0].id });
+    await s.add({ type: 'm3u', url: site + 'b' });
+    assert.notDeepStrictEqual(ids(), before);
+    assert.deepStrictEqual(stars(), ids());
+  } finally { s.close(); up.close(); }
 });
 
 (async () => {

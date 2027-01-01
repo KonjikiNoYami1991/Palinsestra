@@ -2575,9 +2575,13 @@ $b/page
       ('/admin', 'admin.html'),
       ('/web/library.js', 'library.js'),
     ]) {
+      // library.js has the form of the automatic rules in front.
       expect(
         await text(await send('GET', path)),
-        File('web/$file').readAsStringSync(),
+        (file == 'library.js'
+                ? File('../tv/ui/rules.js').readAsStringSync()
+                : '') +
+            File('web/$file').readAsStringSync(),
         reason: 'to be regenerated with tools/embed_tv.dart',
       );
     }

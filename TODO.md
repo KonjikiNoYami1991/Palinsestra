@@ -646,8 +646,8 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
 - [x] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
 - [x] Also: include/exclude filters, reruns by choice, date range, minimum and maximum length, maximum number of recordings
 - [x] DRM, YouTube and Twitch channels: refused at once with the reason, skipped by the rules
-- [~] Interface on phone and TV too (remote control), like the playlist manager
-      On TV and phone: create, switch on and off, delete; the advanced options only from the app and the server page
+- [x] Interface on phone and TV too (remote control), like the playlist manager: every option, advanced ones included, from the
+      LG TV, the page for watching and the app (the server's rules too); tried in Chromium, never on the real TV
 - [ ] Not done: "only switch to the channel" instead of recording, defaults for new rules,
       import of the `autotimer.xml` of an enigma2 receiver (to be proposed)
 - Guide: `docs/guide/registrazioni-automatiche.md`
@@ -917,7 +917,10 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       rules, favourites, reminders, films and series with resume, catch-up, channel versions (`films.dart`, `viewing.dart`,
       `tv/ui/extra.js`, `server_recordings.dart`). Tested in the browser and in the tests, never on a TV nor with a real Xtream
 - [ ] Test on a real TV (65UT80006LA, born with webOS 24): MPEG-TS with the TV's player, numbers, CH+/CH−, start from `file://`
-- [ ] Without a server: favourites, catch-up, films and series. Choice of audio and subtitles; pausing recordings and rules by hand from the TV
+- [x] Without a server (user request, 01/01/2027: "everything"): favourites (from the phone too), reminders, catch-up, search, Xtream films and
+      series with resume. Tried in Chromium and with the tests (Node 12 and 22), only with fake sources. Recording impossible in practice:
+      LG gives apps no USB, and the service ends with the app; reminders only while the app is open (LG keeps notifications for system apps)
+- [ ] On the real LG TV alone: favourites after switching off, a reminder, catch-up and films of a real Xtream subscription, memory with a large catalogue
 - [x] DRM through the server: pieces and licences relayed only to the LG TV app, never recorded (`protected.dart`)
 
 ## Android TV and Google TV

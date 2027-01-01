@@ -23,8 +23,9 @@
 
   const canDo = () => !!extra && extra.active();
   /// How far back and forward it makes sense to go: without a server the TV only keeps the nearby
-  /// hours in memory.
-  const limit = (t) => Math.max(Date.now() - (canDo() ? 7 * 24 : 4) * HOUR, Math.min(Date.now() + (canDo() ? 14 * 24 : 36) * HOUR, t));
+  /// hours in memory and, of the channels with catch-up, the days that can be watched again.
+  const back = () => (host ? Math.max(4, 24 * shown.reduce((n, c) => Math.max(n, c.replayDays || 0), 0)) : 7 * 24);
+  const limit = (t) => Math.max(Date.now() - Math.min(7 * 24, back()) * HOUR, Math.min(Date.now() + (host ? 36 : 14 * 24) * HOUR, t));
 
   function listOf(c) {
     const found = new Map();

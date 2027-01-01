@@ -687,7 +687,7 @@
         // Near the end of those read the next ones are asked for.
         if (i - top.length > now.items.length - 30 && now.items.length < now.total && !asking) { asking = true; step({ more: true }).then(() => { asking = false; }); }
         const mark = r.on === true ? '✓' : r.on === null ? '◪ ' + number(r.picked) + T(' of ', ' su ') + number(r.count) : '–';
-        return { key: r.row, name: (r.depth ? '\u2003\u2003' : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
+        return { key: r.row, name: (r.depth ? '\u00a0'.repeat(6) : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
       },
       open(i) { const top = commands(); if (i < top.length) top[i].open(); else if (now.items[i - top.length]) tick(now.items[i - top.length]); },
       key(key) {

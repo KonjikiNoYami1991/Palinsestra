@@ -963,6 +963,7 @@ function row(r) {
   const tick = ticker();
   li.append(tick ? tick.tick({ id: r.key, name: r.name }) : handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
+  if (r.favorite) name.append(element('small', '', T('★ Favourite', '★ Preferito')));
   if (r.geo) name.append(element('small', '', T('Blocked by country', 'Bloccato per Paese')));
   if (r.drm) name.append(element('small', '', r.drm === 'yes' ? T('DRM: protected, not recorded', 'DRM: protetto, non si registra') : T('DRM? Perhaps protected', 'DRM? Forse protetto')));
   if (r.variants > 1) name.append(element('small', '', r.variants + T(' versions', ' versioni')));
@@ -1057,6 +1058,11 @@ function drag(li, handle, r) {
       if (i < rows.length - 1) choice(T('Down', 'Giù'), i + 1);
     }
     choice(T('To the bottom', 'In fondo'), -1);
+    if (place.group !== null && state.favorites && r.shown !== false) {
+      const star = element('button', '', r.favorite ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti'));
+      star.onclick = async () => { await change('favorite', where({ key: r.key, on: !r.favorite }), T('Saved.', 'Salvato.')); settle(); };
+      bar.append(star);
+    }
     if (place.group !== null && state.settings && r.shown !== false) {
       const label = element('label', '', T('Number (empty = the list\'s one)', 'Numero (vuoto = quello della lista)')), input = element('input');
       input.inputMode = 'numeric';

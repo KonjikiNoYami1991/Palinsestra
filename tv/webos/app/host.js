@@ -26,7 +26,10 @@ if (T(true, false)) {
   walk(document.documentElement);
 }
 (() => {
-  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn', SAVER = 'palinsestra-saver', PARENTAL = 'palinsestra-parental';
+  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn', SAVER = 'palinsestra-saver', PARENTAL = 'palinsestra-parental', PERSONAL = 'palinsestra-personal';
+  // Films watched and "My list" (service/personal.js): only in IndexedDB, they change every few
+  // seconds during a film.
+  let viewing = null;
   // Version history (service/history.js): only in IndexedDB, because in localStorage it would take
   // the room of the lists.
   let past = [];
@@ -49,7 +52,7 @@ if (T(true, false)) {
     } catch (e) { done(null); }
   });
   function backup() {
-    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN), [SAVER]: localStorage.getItem(SAVER), [PARENTAL]: localStorage.getItem(PARENTAL) };
+    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN), [SAVER]: localStorage.getItem(SAVER), [PARENTAL]: localStorage.getItem(PARENTAL), [PERSONAL]: localStorage.getItem(PERSONAL) };
     localStorage.setItem(AT, String(at));
     return database.then((db) => new Promise((done) => {
       if (!db) { done(); return; }
@@ -61,18 +64,29 @@ if (T(true, false)) {
   }
   const ready = database.then((db) => new Promise((done) => {
     if (!db) { done(); return; }
-    const copies = db.transaction('copy').objectStore('copy'), old = copies.get('history'), get = copies.get('last');
+    const copies = db.transaction('copy').objectStore('copy'), old = copies.get('history'), watched = copies.get('viewing'), get = copies.get('last');
     old.onsuccess = () => { if (Array.isArray(old.result)) past = old.result; };
+    watched.onsuccess = () => { viewing = watched.result || null; };
     get.onerror = () => done();
     get.onsuccess = () => {
       const copy = get.result;
       if (copy && copy.at > Number(localStorage.getItem(AT) || 0)) {
-        for (const key of [LISTS, DEVICES, VPN, SAVER, PARENTAL]) if (copy[key]) localStorage.setItem(key, copy[key]);
+        for (const key of [LISTS, DEVICES, VPN, SAVER, PARENTAL, PERSONAL]) if (copy[key]) localStorage.setItem(key, copy[key]);
         localStorage.setItem(AT, String(copy.at));
       } else if (!copy && localStorage.getItem(LISTS)) backup();
       done();
     };
   })).catch(() => {});
+  /** Films watched: on their own, so that the rest is not written again every time. */
+  const keepViewing = (value) => {
+    viewing = value;
+    return database.then((db) => new Promise((done) => {
+      if (!db) { done(); return; }
+      const t = db.transaction('copy', 'readwrite');
+      t.objectStore('copy').put(value, 'viewing');
+      t.oncomplete = t.onerror = t.onabort = () => done();
+    })).catch(() => {});
+  };
   const newId = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
   function lists() {
@@ -84,7 +98,8 @@ if (T(true, false)) {
 
   // The page was just opened: what takes the PIN is locked again (service/parental.js).
   let fresh = true;
-  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), saver: loadSaver(), parental: loadParental(), history: past, load, fresh }).then((r) => { fresh = false; return r; });
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), saver: loadSaver(), parental: loadParental(), history: past, personal: { sync: loadSync(), viewing }, load, fresh }).then((r) => { fresh = false; return r; });
+  const loadSync = () => { try { return JSON.parse(localStorage.getItem(PERSONAL)); } catch (e) { return null; } };
   const loadDevices = () => load(DEVICES);
   const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
   const loadParental = () => { try { return JSON.parse(localStorage.getItem(PARENTAL)); } catch (e) { return null; } };
@@ -122,7 +137,7 @@ if (T(true, false)) {
   async function call(method, path, data) {
     const r = await fetch(address.base + path, { method, headers: { Authorization: 'Bearer ' + address.token }, body: data ? JSON.stringify(data) : undefined });
     const answer = await r.json();
-    if (!r.ok) throw Object.assign(new Error(answer.message), { status: r.status, locked: r.status === 423 });
+    if (!r.ok) throw Object.assign(new Error(answer.message), { status: r.status, locked: r.status === 423, data: answer });
     return answer;
   }
 
@@ -143,6 +158,16 @@ if (T(true, false)) {
     try { return await trying(() => call(method, path, data)); } finally { if (saves) managing--; }
   };
 
+  /** As `ask`; what the viewer has changed (`keep`) is saved here before going on. */
+  async function asked(method, path, data) {
+    const answer = await ask(method, path, data);
+    if (answer && answer.keep) {
+      if (path === 'viewing') await keepViewing(answer.keep); else { keep(PERSONAL, answer.keep); await backup(); }
+      delete answer.keep;
+    }
+    return answer;
+  }
+
   /**
    * Follows the edits made from phones and computers: it saves them here and,
    * with the next request, confirms this to the service. Only if there is
@@ -160,16 +185,17 @@ if (T(true, false)) {
         const r = await ask('GET', 'remote?rev=' + rev);
         unconfirmed = r.rev !== rev;
         if (!unconfirmed) continue;
-        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN), saver = loadSaver(), locks = blocks();
+        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN), saver = loadSaver(), locks = blocks(), personal = (loadSync() || {}).rev;
         past = r.history || past;
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
         keep(VPN, r.vpn);
+        if (!(personal > r.sync.rev)) keep(PERSONAL, r.sync);
         keep(SAVER, r.saver);
         keep(PARENTAL, r.parental);
         await backup();
         rev = r.rev;
-        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn, saver: r.saver !== saver, parental: blocks() !== locks });
+        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn, saver: r.saver !== saver, parental: blocks() !== locks, sync: r.sync.rev !== personal });
       } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
     }
     following = false;
@@ -183,7 +209,7 @@ if (T(true, false)) {
     /** Storage ready: before that the lists might not be the latest. */
     ready,
     start: () => ready.then(() => { follow(); return trying(() => push(true)); }),
-    ask,
+    ask: asked,
     lists,
     devices: loadDevices,
     saver: loadSaver,

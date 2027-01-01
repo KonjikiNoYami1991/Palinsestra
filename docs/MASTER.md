@@ -101,7 +101,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   always by UUID, never formatted, in `/etc/fstab` with `nofail` and before the containers; with the disk missing the folder is empty and immutable.
 - ⚠️ Data saving (slow or metered lines): LG TV, app and phone's page; see ARCHITECTURE, "Network". Measured with libmpv on Linux and in
   Chrome; never on a real TV or Android device, where the Kotlin for metered networks has never been compiled either.
-- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide, WorldLiveTV with its own Python) with an internal Node
+- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes with films and series, guide, favourites, reminders, catch-up, WorldLiveTV with its own Python) with an internal Node
   service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
   service with Node 12, 16 and 20. On the real TV 0.9.0 plays protected channels with its own Widevine (La7, Canale 5,
   TwentySeven); protected channels through the server (0.9.1) only tested in Edge. See `docs/guide/tv-lg.md`.
