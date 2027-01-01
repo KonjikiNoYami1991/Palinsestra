@@ -41,6 +41,66 @@ final class Films {
     },
   );
 
+  /// Episode → its series, both as seen from outside. An episode does not say
+  /// which series it is from: parental control needs to know.
+  late final Map<int, int> _seriesOf = {
+    if (readJsonFile(_episodes, _log) case final Map<String, Object?> m)
+      for (final MapEntry(:key, :value) in m.entries)
+        if ((int.tryParse(key), value) case (final int e, final int s)) e: s,
+  };
+  File get _episodes => File('${_file.parent.path}/episodes.json');
+
+  void _remember(int series, Iterable<int> episodes) {
+    var changed = false;
+    for (final e in episodes) {
+      if (_seriesOf[e] == series) continue;
+      _seriesOf.remove(e);
+      _seriesOf[e] = series;
+      changed = true;
+    }
+    if (!changed) return;
+    while (_seriesOf.length > 50000) {
+      _seriesOf.remove(_seriesOf.keys.first);
+    }
+    writeJsonFile(_episodes, {
+      for (final MapEntry(:key, :value) in _seriesOf.entries) '$key': value,
+    });
+  }
+
+  static bool _blocks(ParentalRules rules, PlaylistSource s, String category) =>
+      rules.sources.contains(s.id) || rules.isAdult(category);
+
+  /// Does parental control block film [id], series [id] or, with [episode],
+  /// episode [id]? If it cannot be told, yes.
+  Future<bool> locks(
+    ParentalRules rules,
+    MediaKind kind,
+    int id, {
+    bool episode = false,
+  }) async {
+    final at = _inner(id);
+    if (at == null) return false;
+    final source = at.$1;
+    if (rules.sources.contains(source.id)) return true;
+    final blocked = [
+      for (final c in await _backend.run(_categories(source.id, kind)))
+        if (rules.isAdult(c.name)) c,
+    ];
+    if (blocked.isEmpty) return false;
+    final title = episode ? _inner(_seriesOf[id] ?? -1)?.$2 : at.$2;
+    final t = title == null
+        ? null
+        : await _backend.run(_title(source.id, kind, title));
+    return t == null || t.category.isEmpty || rules.isAdult(t.category);
+  }
+
+  /// Like [locks], for a title known only by its number and category.
+  bool locksEntry(ParentalRules rules, int id, String category) =>
+      switch (_inner(id)) {
+        (final s, _) => _blocks(rules, s, category),
+        null => rules.isAdult(category),
+      };
+
   /// Hidden groups stay hidden even if the server changes language.
   static bool _hides(Set<String> hidden, MediaKind kind, [String? name]) => [
     for (final language in ['it', 'en'])
@@ -219,12 +279,15 @@ final class Films {
 
   Future<List<({PlaylistSource source, MediaCategory category})>> _visible(
     ServerUser? user,
-    MediaKind kind,
-  ) async => [
+    MediaKind kind, [
+    ParentalRules? lock,
+  ]) async => [
     if (user?.films ?? true)
       for (final s in _sources)
         for (final c in await _backend.run(_categories(s.id, kind)))
-          if (!_hidden(user, kind, c.name)) (source: s, category: c),
+          if (!_hidden(user, kind, c.name) &&
+              (lock == null || !_blocks(lock, s, c.name)))
+            (source: s, category: c),
   ];
 
   /// All the categories, to choose which ones to hide.
@@ -237,11 +300,14 @@ final class Films {
       },
   ];
 
+  /// Here and in the lists, what parental control blocks ([lock]) does not
+  /// appear until it is unlocked.
   Future<List<Map<String, Object?>>> categories(
     ServerUser? user,
-    MediaKind kind,
-  ) async {
-    final all = await _visible(user, kind);
+    MediaKind kind, {
+    ParentalRules? lock,
+  }) async {
+    final all = await _visible(user, kind, lock);
     final several = {for (final c in all) c.source.id}.length > 1;
     return [
       for (final (:source, :category) in all)
@@ -261,11 +327,18 @@ final class Films {
     String? category,
     String text = '',
     MediaSort sort = MediaSort.server,
+    ParentalRules? lock,
   }) async {
     if (user != null && !user.films) return const [];
     final out = <CatalogQuery>[];
-    final open = await _visible(user, kind);
+    final open = await _visible(user, kind, lock);
     for (final s in _sources) {
+      if (lock != null && lock.sources.contains(s.id)) continue;
+      // Without blocked categories, titles without one stay in the list.
+      final whole =
+          lock == null ||
+          !(await _backend.run(_categories(s.id, kind)))
+              .any((c) => lock.isAdult(c.name));
       final mine = [
         for (final c in open)
           if (c.source.id == s.id) c.category.id,
@@ -293,7 +366,7 @@ final class Films {
           kind: kind,
           text: text,
           sort: sort,
-          onlyCategories: user == null || user.hiddenGroups.isEmpty
+          onlyCategories: whole && (user == null || user.hiddenGroups.isEmpty)
               ? null
               : mine.toSet(),
         ),
@@ -321,6 +394,7 @@ final class Films {
     MediaSort sort = MediaSort.server,
     int offset = 0,
     int limit = 60,
+    ParentalRules? lock,
   }) async {
     var total = 0;
     final titles = <Object?>[];
@@ -330,6 +404,7 @@ final class Films {
       category: category,
       text: text,
       sort: sort,
+      lock: lock,
     )) {
       final count = await _backend.run(_count(q));
       final from = offset - total;
@@ -369,6 +444,12 @@ final class Films {
     if (found == null) return null;
     final (source, title) = found;
     final d = await _backend.run(_details(source, kind, title.id));
+    if (kind == MediaKind.series) {
+      _remember(id, [
+        for (final s in d.seasons)
+          for (final e in s.episodes) _outer(source.id, e.id),
+      ]);
+    }
     return {
       ..._titleJson(title),
       'poster': title.poster ?? d.poster,
@@ -441,11 +522,15 @@ final class Films {
   /// Response of `player_api.php` for [action]: this way films and series also
   /// reach the app and every player that knows Xtream Codes. In pieces, because
   /// a catalogue can have a hundred thousand titles.
-  Stream<Object?> xtreamList(ServerUser? user, String action) async* {
+  Stream<Object?> xtreamList(
+    ServerUser? user,
+    String action, {
+    ParentalRules? lock,
+  }) async* {
     final series = action.contains('series');
     final kind = series ? MediaKind.series : MediaKind.movie;
     if (action.endsWith('_categories')) {
-      for (final c in await categories(user, kind)) {
+      for (final c in await categories(user, kind, lock: lock)) {
         yield {
           'category_id': c['id'],
           'category_name': c['name'],
@@ -455,7 +540,7 @@ final class Films {
       return;
     }
     var num = 0;
-    for (final q in await _queries(user, kind)) {
+    for (final q in await _queries(user, kind, lock: lock)) {
       for (var offset = 0; ; offset += _pageSize) {
         final part = await _backend.run(_titles(q, offset, _pageSize));
         for (final t in part) {

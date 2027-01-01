@@ -153,6 +153,12 @@ final class ParentalRules {
 final class ParentalView {
   const ParentalView._(this.rules, this._blocked, this._adult);
 
+  /// No channel is known yet.
+  const ParentalView.empty(this.rules) : _blocked = const {}, _adult = const {};
+
+  /// The M3U of the server marks with it the channels that take the PIN there.
+  static const attribute = 'x-palinsestra-pin';
+
   final ParentalRules rules;
   final Set<ChannelKey> _blocked;
   final Set<ChannelKey> _adult;

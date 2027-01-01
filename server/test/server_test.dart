@@ -3333,4 +3333,464 @@ $b/page
     expect(store.sources().single.id, 'p');
     store.close();
   });
+
+  group('parental control', () {
+    const pin = '2468';
+    late String player, control;
+
+    Future<(int, String)> ask(
+      String path, {
+      String? token,
+      String method = 'GET',
+      Object? body,
+    }) async {
+      final r = await send(method, path, token: token, body: body);
+      return (r.statusCode, await text(r));
+    }
+
+    Future<Map<String, Object?>> json(
+      String path, {
+      String? token,
+      String method = 'GET',
+      Object? body,
+      int status = 200,
+    }) async {
+      final (code, t) = await ask(
+        path,
+        token: token,
+        method: method,
+        body: body,
+      );
+      expect(code, status, reason: '$path: $t');
+      return jsonDecode(t) as Map<String, Object?>;
+    }
+
+    Future<String> idOf(String name) async =>
+        Uri.parse(await streamOf(name)).pathSegments.last;
+
+    Future<Map<String, Object?>> set(
+      Map<String, Object?> body, {
+      String? token,
+    }) => json(
+      '/v1/parental',
+      method: 'PATCH',
+      token: token ?? admin,
+      body: body,
+    );
+
+    Future<String> unlock([String? token]) async =>
+        (await json(
+              '/parental/unlock',
+              method: 'POST',
+              token: token ?? control,
+              body: {'pin': pin, 'minutes': 30},
+            ))['token']!
+            as String;
+
+    setUp(() {
+      player = server.tokens.player;
+      control = server.tokens.control;
+      up.playlist +=
+          '#EXTINF:-1 group-title="Film | Adulti",Notte\n${up.base}/live/n\n';
+    });
+
+    test('without a PIN nothing changes', () async {
+      await addList();
+      final notte = await streamOf('Notte');
+      expect((await send('HEAD', notte)).statusCode, 200);
+      final tv = await json('/tv/channels', token: player);
+      expect(tv.containsKey('parental'), isFalse);
+      expect(jsonEncode(tv), isNot(contains('"pin"')));
+      expect((await json('/parental', token: player))['state'], isNull);
+      expect(File('${tmp.path}/parental.json').existsSync(), isFalse);
+      final (_, m3u) = await ask('/playlist.m3u?token=$player');
+      expect(m3u, isNot(contains(ParentalView.attribute)));
+    });
+
+    test('a blocked channel does not open from any address', () async {
+      await addList();
+      final uno = await idOf('Uno'), due = await idOf('Due');
+      final tre = await idOf('Tre'), notte = await idOf('Notte');
+      await set({
+        'pin': pin,
+        'items': [
+          {'kind': 'channel', 'id': due, 'on': true},
+          {'kind': 'title', 'id': 'Italia | News', 'on': true},
+        ],
+      });
+      final saved = File('${tmp.path}/parental.json');
+      expect(saved.readAsStringSync(), isNot(contains(pin)));
+      expect(saved.statSync().modeString(), 'rw-------');
+
+      final start = DateTime.now().millisecondsSinceEpoch ~/ 1000 - 7200;
+      for (final token in [player, control, admin]) {
+        for (final id in [uno, due]) {
+          for (final path in [
+            '/stream/$id',
+            '/stream/$id/x',
+            '/replay/$id?start=$start&end=${start + 60}',
+            '/replay/$id-1-2/x',
+            '/tv/link?channel=$id',
+            '/tv/protected/$id',
+          ]) {
+            final (code, t) = await ask(path, token: token);
+            expect((code, t.contains('"locked"')), (423, true), reason: path);
+          }
+          final (code, _) = await ask(
+            '/web/play',
+            method: 'POST',
+            token: token,
+            body: {'kind': 'channel', 'id': id},
+          );
+          expect(code, 423);
+        }
+        // Groups for adults: as if they did not exist.
+        for (final path in [
+          '/stream/$notte',
+          '/stream/$notte/x',
+          '/tv/link?channel=$notte',
+          '/v1/channels/$notte/guide',
+        ]) {
+          expect((await ask(path, token: token)).$1, 404, reason: path);
+        }
+        expect(
+          (await send('HEAD', '/stream/$tre', token: token)).statusCode,
+          200,
+        );
+      }
+      expect(up.hits['/live/a'], isNull, reason: 'the source is not opened');
+      expect((await ask('/stream/$due?token=$player')).$1, 423);
+
+      final (_, m3u) = await ask('/playlist.m3u?token=$player');
+      expect(m3u, isNot(contains('Notte')));
+      expect(
+        ParentalView.attribute.allMatches(m3u).length,
+        m3u
+            .split('\n')
+            .where((l) => RegExp(r',(Uno|Uno HD|Due)$').hasMatch(l))
+            .length,
+      );
+      final tv = await json('/tv/channels', token: control);
+      final listed = (tv['channels']! as List).cast<Map<String, Object?>>();
+      expect({
+        for (final c in listed)
+          if (c['pin'] == true) c['id'],
+      }, containsAll([uno, due]));
+      expect(listed.map((c) => c['name']), isNot(contains('Notte')));
+      expect((tv['parental']! as Map)['locked'], isTrue);
+
+      // Recording is refused too, and so are the rules.
+      final stop = DateTime.now().toUtc().add(const Duration(minutes: 5));
+      for (final (path, body) in [
+        ('recordings', {'channel': uno, 'stop': stop.toIso8601String()}),
+        ('rules', {'channelId': uno, 'text': 'Tizio'}),
+      ]) {
+        final (code, t) = await ask(
+          '/v1/$path',
+          method: 'POST',
+          token: control,
+          body: body,
+        );
+        expect(code, 423, reason: t);
+      }
+      // The administration token alone does not change the blocks.
+      for (final token in [admin, control]) {
+        final (code, _) = await ask(
+          '/v1/parental',
+          method: 'PATCH',
+          token: token,
+          body: {
+            'items': [
+              {'kind': 'channel', 'id': due, 'on': false},
+            ],
+          },
+        );
+        expect(code, 423);
+      }
+      expect((await ask('/v1/parental', token: player)).$1, 401);
+    });
+
+    test('the PIN opens only the device that typed it, for a while', () async {
+      await addList();
+      final due = await idOf('Due'), uno = await idOf('Uno');
+      await set({
+        'pin': pin,
+        'items': [
+          {'kind': 'channel', 'id': due, 'on': true},
+          {'kind': 'channel', 'id': uno, 'on': true},
+        ],
+      });
+      final open = await unlock();
+      expect((await ask('/stream/$due', token: control)).$1, 423);
+      final (code, hls) = await ask('/stream/$due?token=$open');
+      expect(code, 200);
+      // The addresses inside carry the temporary token, not the real ones.
+      expect(hls, contains(open));
+      expect(hls, isNot(contains(player)));
+      final tv = await json('/tv/channels', token: open);
+      expect(jsonEncode(tv), contains('Notte'));
+      expect(jsonEncode(tv), isNot(contains('"pin":true')));
+      expect((tv['parental']! as Map)['until'], isNotNull);
+      expect((await json('/web/me', token: open))['control'], control);
+      // In an address it is for watching only.
+      expect((await ask('/v1/parental?token=$open')).$1, 401);
+      expect((await ask('/v1/recordings?token=$open')).$1, 401);
+      expect((await ask('/v1/status', token: open)).$1, 401);
+
+      // Locking again cuts what is under way, for that device only.
+      final other = await unlock(player);
+      final mine = await send('GET', '/stream/$uno?token=$open');
+      final theirs = await send('GET', '/stream/$uno?token=$other');
+      final ended = Completer<void>();
+      mine.listen(
+        (_) {},
+        onDone: ended.complete,
+        onError: (_) => ended.complete(),
+        cancelOnError: true,
+      );
+      var bytes = 0;
+      final sub = theirs.listen((b) => bytes += b.length, onError: (_) {});
+      await until(() => bytes > 0);
+      expect(ended.isCompleted, isFalse);
+      await json('/parental/lock', method: 'POST', token: open);
+      await ended.future.timeout(const Duration(seconds: 5));
+      final before = bytes;
+      await until(() => bytes > before);
+      await sub.cancel();
+      // The address is still of that viewer, who is now locked.
+      expect((await ask('/stream/$uno?token=$open')).$1, 423);
+
+      // Expired by itself, it cuts too.
+      final short = server.parental.unlock(
+        control,
+        const Duration(milliseconds: 400),
+      );
+      final last = await send('GET', '/stream/$uno?token=${short.token}');
+      expect(last.statusCode, 200);
+      await last
+          .drain<void>()
+          .onError<Object>((_, _) {})
+          .timeout(const Duration(seconds: 5));
+      expect((await ask('/stream/$uno?token=${short.token}')).$1, 423);
+    });
+
+    test(
+      'wrong PINs are counted, changing the PIN takes the old one',
+      () async {
+        await addList();
+        await set({'pin': pin});
+        final open = await unlock(admin);
+        for (final body in [
+          {'pin': '9999'},
+          {'pin': '9999', 'current': '1111'},
+          {'off': true},
+        ]) {
+          final (code, t) = await ask(
+            '/v1/parental',
+            method: 'PATCH',
+            token: open,
+            body: body,
+          );
+          expect(code, 403, reason: t);
+        }
+        expect(
+          (await set({'pin': '1357', 'current': pin}, token: open))['token'],
+          isNotNull,
+        );
+        // Whoever had unlocked with the old one is locked again.
+        expect((await ask('/v1/parental', token: open)).$1, 423);
+        Future<(int, String)> attempt(String p) => ask(
+          '/parental/unlock',
+          method: 'POST',
+          token: player,
+          body: {'pin': p},
+        );
+        expect((await attempt(pin)).$1, 403);
+        // Sent together, they count one by one.
+        final all = await Future.wait([
+          for (var i = 0; i < 8; i++) attempt('000$i'),
+        ]);
+        expect(all.where((r) => r.$1 == 403).length, lessThan(5));
+        final (code, t) = await attempt('1357');
+        expect(code, 429, reason: 'even the right one waits');
+        expect((jsonDecode(t) as Map)['wait'], inInclusiveRange(1, 60));
+        // It is also on disk: restarting the server does not help.
+        final again = ServerParental(
+          File('${tmp.path}/parental.json'),
+          (_) {},
+          changed: () {},
+        );
+        expect(again.wait, isNotNull);
+      },
+    );
+
+    test('users: their own limits stay, and some can be left out', () async {
+      await addList();
+      final anna = server.users.add('Anna'), papa = server.users.add('Papà');
+      server.users.save(anna.copyWith(hiddenGroups: {'Altro'}));
+      final due = await idOf('Due'), uno = await idOf('Uno');
+      final set1 = await set({
+        'pin': pin,
+        'hideAdult': false,
+        'items': [
+          {'kind': 'channel', 'id': due, 'on': true},
+          {'kind': 'channel', 'id': uno, 'on': true},
+          {'kind': 'user', 'id': papa.id, 'on': true},
+        ],
+      });
+      expect((set1['users']! as List).last, containsPair('free', true));
+      expect((await ask('/stream/$due?token=${papa.token}')).$1, 200);
+      expect((await ask('/stream/$uno?token=${anna.token}')).$1, 423);
+      expect((await ask('/stream/$due?token=${anna.token}')).$1, 404);
+      final open = await unlock(anna.token);
+      expect((await send('HEAD', '/stream/$uno?token=$open')).statusCode, 200);
+      expect((await ask('/stream/$due?token=$open')).$1, 404);
+      // Not hidden: it is listed, with the padlock.
+      final (_, m3u) = await ask('/playlist.m3u?token=$player');
+      expect(m3u, contains('Notte'));
+      expect(
+        (await ask('/stream/${await idOf('Notte')}?token=$player')).$1,
+        423,
+      );
+    });
+
+    test('recordings: made with the PIN, they ask for it', () async {
+      await addList();
+      final uno = await idOf('Uno');
+      await set({
+        'pin': pin,
+        'items': [
+          {'kind': 'channel', 'id': uno, 'on': true},
+        ],
+      });
+      final open = await unlock();
+      final now = DateTime.now().toUtc();
+      final (code, t) = await ask(
+        '/v1/recordings',
+        method: 'POST',
+        token: open,
+        body: {
+          'channel': uno,
+          'stop': now.add(const Duration(minutes: 1)).toIso8601String(),
+        },
+      );
+      expect(code, 201, reason: t);
+      await json('/parental/lock', method: 'POST', token: open);
+      final r = server.recorder.all.single;
+      // It goes on even if the device that asked for it is locked again.
+      await until(() => server.recorder.sizeOf(r) > 2000);
+      expect(
+        (await ask(
+          '/v1/recordings/${r.id}',
+          method: 'DELETE',
+          token: control,
+        )).$1,
+        423,
+      );
+      await server.recorder.stop(r);
+      expect((await ask('/recordings/${r.id}?token=$player')).$1, 423);
+      final (_, listed) = await ask('/tv/recordings', token: player);
+      final shown = (jsonDecode(listed) as List).single as Map;
+      expect((shown['pin'], shown['url']), (true, null));
+      final (_, m3u) = await ask('/playlist.m3u?token=$player');
+      expect(m3u, isNot(contains('/recordings/')));
+      expect(
+        (await ask('/recordings/${r.id}?token=${await unlock()}')).$1,
+        200,
+      );
+    });
+
+    test('films, series and what was being watched', () async {
+      final sources = await api(
+        'POST',
+        'sources',
+        status: 201,
+        body: {
+          'name': 'X',
+          'location': '${up.base}/player_api.php?username=u&password=segreta',
+        },
+      ) as Map;
+      Future<List<Object?>> titles(String kind, [String? token]) async =>
+          (await json('/tv/films/$kind', token: token ?? player))['titles']!
+              as List;
+      for (var i = 0; i < 200 && (await titles('movie')).length < 2; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      final all = (await titles('movie')).cast<Map<String, Object?>>();
+      final bad = all.firstWhere((t) => t['name'] == 'Vietato')['id'];
+      final good = all.firstWhere((t) => t['name'] != 'Vietato')['id'];
+      final series = ((await titles('series')).single! as Map)['id'];
+      await json(
+        '/viewing',
+        method: 'POST',
+        token: player,
+        body: {
+          'entries': [
+            for (final (id, category) in [(bad, 'Adulti'), (good, 'Azione')])
+              {
+                'kind': 'movie',
+                'id': id,
+                'title': 'T$id',
+                'category': category,
+                'at': DateTime.now().toUtc().toIso8601String(),
+              },
+          ],
+        },
+      );
+      final pinned = await set({'pin': pin});
+      expect((await titles('movie')).length, 1);
+      expect(
+        jsonEncode(await json('/viewing', token: player)),
+        isNot(contains('T$bad')),
+      );
+      expect((await ask('/tv/films/movie/$bad', token: player)).$1, 423);
+      expect((await ask('/movie/x/$player/$bad.mp4')).$1, 423);
+      expect((await ask('/movie/x/$player/movie-$bad/x')).$1, 423);
+      final (_, list) = await ask(
+        '/player_api.php?username=x&password=$player&action=get_vod_streams',
+      );
+      expect(list, isNot(contains('Vietato')));
+      expect((await ask('/movie/x/$player/$good.mkv')).$1, 200);
+      final open = await unlock();
+      expect((await titles('movie', open)).length, 2);
+
+      // An episode is known by the page of its series; otherwise it asks.
+      final episode = series! as int;
+      final ep = 31 * 1000 + episode % 1000;
+      expect((await ask('/series/x/$player/$ep.mp4')).$1, 200);
+      await set({
+        'extraKeywords': ['drammi'],
+      }, token: pinned['token']! as String);
+      expect((await ask('/series/x/$player/$ep.mp4')).$1, 423);
+      expect((await ask('/tv/films/series/$series', token: player)).$1, 423);
+      expect(await titles('series'), isEmpty);
+      // The whole login.
+      await set({
+        'extraKeywords': <String>[],
+        'items': [
+          {'kind': 'source', 'id': sources['id'], 'on': true},
+        ],
+      }, token: pinned['token']! as String);
+      expect(await titles('movie'), isEmpty);
+      expect((await ask('/movie/x/$player/$good.mkv')).$1, 423);
+    });
+
+    test('forgotten PIN: without its file nothing is blocked', () async {
+      await addList();
+      await set({'pin': pin});
+      File('${tmp.path}/parental.json').deleteSync();
+      final again = ServerParental(
+        File('${tmp.path}/parental.json'),
+        (_) {},
+        changed: () {},
+      );
+      expect(again.enabled, isFalse);
+      final off = await unlock(admin);
+      expect(
+        (await set({'off': true, 'current': pin}, token: off))['enabled'],
+        isFalse,
+      );
+      expect((await send('HEAD', await streamOf('Notte'))).statusCode, 200);
+    });
+  });
 }
