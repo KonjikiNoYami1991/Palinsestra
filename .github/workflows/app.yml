@@ -92,7 +92,7 @@ jobs:
         shell: bash
         run: dart tool/notices.dart ${{ matrix.target }} "$GITHUB_WORKSPACE/${{ matrix.bundle }}"
       # What install/app.sh and app.ps1 add after the build: without these the package would have
-      # neither the VPN nor WorldLiveTV. Go comes with the runner and fetches the version in go.mod.
+      # neither the VPN nor WorldLiveTV. Go comes with the runner (almost always) and fetches the version in go.mod.
       - name: VPN and WorldLiveTV components (Linux, Windows)
         if: matrix.target != 'macos'
         shell: bash
@@ -119,6 +119,7 @@ jobs:
           GOTOOLCHAIN: auto
           GOFLAGS: -mod=readonly
         run: |
+          command -v go >/dev/null || brew install --quiet go # the Intel runners do not have it
           app="$PWD/${{ matrix.bundle }}/Palinsestra.app"
           mkdir -p "$app/Contents/Resources/sidecar/wltv_resolver"
           cp -R sidecar/wltv_resolver/wltv_resolver "$app/Contents/Resources/sidecar/wltv_resolver/"
