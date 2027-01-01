@@ -9,8 +9,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 - [ ] Windows: `-Update`, update from the app, recordings
 - [ ] Updaters in plain sight (31/12, user request): **Updates** button in the app's bar with version, steps and outcome
       (tested only in the tests); on the server **Administration › Updates** with **Update now** through `palinsestra-update.path`
-      (never tested with a real systemd: it needs a run on the Proxmox at home) and, with Docker, the command to copy (image never built
-      with `PALINSESTRA_INSTALL`); LG TV and Android show only the version and how to update
+      (tested with a real systemd in a Debian container, 1/1/2027; still to do on the Proxmox at home) and, with Docker, the command to
+      copy (image built and updated on x64); LG TV and Android show only the version and how to update
 - [ ] Real channels: watching, pause, short and long recording, WorldLiveTV
 - [x] Real Mac (macOS 27.3): `install/app.sh` compiles, the app starts, real channels of a free list and a direct 4K stream
 - [ ] Mac: `--update`, update from the app, recordings, VPN, DRM channels · Android/Android TV: compiled, never started · iPhone: never compiled
@@ -32,8 +32,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
-- [ ] Rai 4K on the LG TV: HLG now declared always (`tv/webos/service/hlg.js`), to confirm on the real TV with an ipk after 0.9.4;
-      then the same correction in the Dart server, for TVs that use it
+- [x] Rai 4K on the LG TV: HLG declared always (`tv/webos/service/hlg.js`), confirmed on the real TV with 0.9.5; the same in the
+      server (`stream_core/hlg.dart`), tested with fake streams only
 - [ ] New APKs, so that a phone can hand its own copy to the TV
 - [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
 - [ ] Maybe: new-version notice in the Android app, taken from the home server
@@ -101,7 +101,9 @@ are studied, never their implementation.
 ## Guides and installation (user request: "nice guides to put on github" and optional scripts)
 - [x] Guides for those who use app, server and WorldLiveTV, with real screenshots and invented channels (`docs/guide/`)
 - [x] Optional scripts (`install/`): app on Linux tested from scratch, with update and removal (Ubuntu 24.04);
-      server with systemd likewise; server with Docker tested with the image already built
+      server with systemd likewise; server with Docker built, updated and rolled back on x64 (1/1/2027)
+- [x] Robustness round before the first release (1/1/2027): damaged databases repaired, full disk, abrupt stops during a recording,
+      network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
 - [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)
 - [x] No confirmations in the scripts, except to uninstall (user request)
 - [x] Bilingual scripts, Italian and English (user request): system language, `--lang` to force it, parameters in English
@@ -646,8 +648,8 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
 - [x] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
 - [x] Also: include/exclude filters, reruns by choice, date range, minimum and maximum length, maximum number of recordings
 - [x] DRM, YouTube and Twitch channels: refused at once with the reason, skipped by the rules
-- [~] Interface on phone and TV too (remote control), like the playlist manager
-      On TV and phone: create, switch on and off, delete; the advanced options only from the app and the server page
+- [x] Interface on phone and TV too (remote control), like the playlist manager: every option, advanced ones included, from the
+      LG TV, the page for watching and the app (the server's rules too); tried in Chromium, never on the real TV
 - [ ] Not done: "only switch to the channel" instead of recording, defaults for new rules,
       import of the `autotimer.xml` of an enigma2 receiver (to be proposed)
 - Guide: `docs/guide/registrazioni-automatiche.md`
@@ -731,12 +733,16 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
       Android PiP with the mini player's button, never tested; the rest is missing
 
 ## Multi-quality streams (HLS/DASH)
-- [ ] Modes: automatic (ABR), maximum quality, fixed quality, resolution or bitrate limit
-- [ ] Preferences by type of network (Wi-Fi/Ethernet vs mobile) and by single channel
+- [x] Data saving (user request, 01/01/2027: slow lines, Android and webOS): off, up to 720p, up to 480p, the lightest; on LG TV, in
+      the app and from the phone's page. Lighter version of the channel first, playlists and guides once a day at most, recordings
+      untouched. On Android also only on metered networks. Never tried on a real TV or Android device
+- [ ] Data saving: the server's browser page (`server/web/player.js`), the app's "Manage the devices" page
+- [ ] Modes: automatic (ABR) in the app, fixed quality or bitrate limit
+- [ ] Preferences by single channel
 - [x] Quality selector in the player, with the real variants of the manifest (resolution, fps, bitrate, codec)
       In the tracks menu (T)
 - [ ] Codec preference (e.g. H.264 vs HEVC/AV1 depending on the hardware) and preferred audio language
-- [ ] Same logic for the channel variants grouped in the tree
+- [~] Same logic for the channel variants grouped in the tree: with data saving the lighter one (`ChannelNode.lightest`)
 
 ## Recordings (separate menu, without disturbing the viewing)
 - [x] Separate "Recordings" menu: in progress, scheduled, completed, errors
@@ -797,7 +803,12 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [ ] iPhone and iPad: open the official app or page
 - [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
       Twitch only in HTTPS or on localhost
-- [ ] `@name` and `/c/<name>` YouTube links inside the page: they need the YouTube API (a key), otherwise they open YouTube
+- [x] LG TV, with and without a server: official players inside the app, keys included, and the open stream of the same channel first
+      (user's request of 01/01/2027; real YouTube in Chromium only, never on a real TV)
+- [x] `@name`, `/c/<name>` and `/<name>/live` inside the page when YouTube's public feed leads to a channel called like that (about 1 in 3
+      of Free-TV's). The others need the YouTube API (a key)
+- [ ] User's rule (01/01/2027): every source is watched inside the program. Still outside: Android TV and Fire TV (YouTube app), Mac and
+      Linux (browser), iPhone and iPad (nothing), and in the app the links with only a name and Twitch's clips
 - [x] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube opens with the official player
       (`ServerRefusal`, 01/01/2027; automatic tests only, never tried with the app on screen and a real server)
 
@@ -913,7 +924,10 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       rules, favourites, reminders, films and series with resume, catch-up, channel versions (`films.dart`, `viewing.dart`,
       `tv/ui/extra.js`, `server_recordings.dart`). Tested in the browser and in the tests, never on a TV nor with a real Xtream
 - [ ] Test on a real TV (65UT80006LA, born with webOS 24): MPEG-TS with the TV's player, numbers, CH+/CH−, start from `file://`
-- [ ] Without a server: favourites, catch-up, films and series. Choice of audio and subtitles; pausing recordings and rules by hand from the TV
+- [x] Without a server (user request, 01/01/2027: "everything"): favourites (from the phone too), reminders, catch-up, search, Xtream films and
+      series with resume. Tried in Chromium and with the tests (Node 12 and 22), only with fake sources. Recording impossible in practice:
+      LG gives apps no USB, and the service ends with the app; reminders only while the app is open (LG keeps notifications for system apps)
+- [ ] On the real LG TV alone: favourites after switching off, a reminder, catch-up and films of a real Xtream subscription, memory with a large catalogue
 - [x] DRM through the server: pieces and licences relayed only to the LG TV app, never recorded (`protected.dart`)
 
 ## Android TV and Google TV

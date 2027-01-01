@@ -37,7 +37,11 @@ counters and tables; `Mp4Merger` rewrites the headers of fragmented MP4, with a 
 share the clock of the source (RFC 8216), so they are never shifted with respect to each other. The file only grows: after a
 restart `Recording.position` says from which segment to go on, so what the source still has is not lost; at the end `finish` adds length and index. `Recorder.check`
 reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
-another one is open.
+another one is open. `DashReader` lists the segments of an unprotected DASH manifest in the same form, so DASH takes the same road;
+a manifest that declares any protection is refused.
+
+The options of a rule are described once for the web pages, in `tv/ui/rules.js` (names, choices, reading and writing): the TV's panel
+and the watch page's window are drawn from it. The app uses one window (`rule_dialog.dart`) for its own rules and a server's.
 
 A recording is taken from `ChannelIndex.forRecording`: the channel and the same one in other playlists and groups (`sameChannel`),
 first those without protection, then those for which it is only known by opening them, never the protected ones. `Recording.channelId`
@@ -148,6 +152,12 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
 
 - **Network:** every HTTP client is born from `NetworkOptions.client` (storage_core), which reads the preferences at every request;
   `Backend.setNetwork` takes them to the databases' isolate too, `MediaKitEngine.open` to mpv. Never a direct `HttpClient()`.
+- **Data saving:** a limit in lines (`null` off, 720, 480, 0 = the lightest). HLS main playlists lose the qualities above it before the
+  player sees them: `limitHls`/`pickHls` (stream_core) and `tv/webos/service/limit.js`, same cases in `test/hls_limits.json`. This
+  matters most with libmpv, which at opening downloads a piece of **every** quality listed: `lightMaster` (app) hands it only the one
+  due. DASH and protected channels: `abr.restrictions` of Shaka. The version to open first: `ChannelNode.lightest` and `tv/ui/saver.js`
+  (`declared_heights.json`); one chosen by hand (`ChannelNode.chosen`) always wins. Automatic updates: `NetworkOptions.interval`.
+  Recordings ask the source without a limit. With a server the limit belongs to the TV (`/stream/<id>?max=`).
 - **FTP:** `ftpGet` (storage_core) for playlists and guides; date and size act as `ETag`.
 - **Detached windows:** second process of the app, without databases, which asks the first for everything on 127.0.0.1 with a
   one-time key (`detached.dart`).
@@ -211,12 +221,19 @@ the ads. So the stream is never extracted and the path of the protected channels
   frame's own policy); Twitch answers with `frame-ancestors https://<parent>`, so it works only in HTTPS or on `localhost`. Leaving the
   channels stops the player, which must never be small or covered.
 - `youtube.com/user/<name>`: `server/lib/src/youtube.dart` reads the channel's identifier from the public feed when it is opened.
-  `@name` and `/c/<name>` have no official lookup without an API key: they stay links.
+  `@name`, `/c/<name>` and `/<name>/live` may belong to somebody else among the old user names: the channel found must also be called like
+  the link or like the entry of the list (`sameChannel`), otherwise they stay links. `service/youtube.js` is the same for the LG TV.
+- LG TV (`tv/ui/official.js`): the player takes the largest free 16:9 part of the screen, measured on what is open, and is paused and
+  hidden where there is none, so nothing new can ever cover it. The keys stay with the page, which takes the focus back after a click.
+  The app's pages are files, without a `Referer`: YouTube goes in `/youtube` of the internal service, which passes on the messages.
+  Twitch also checks every page around its player (`frame-ancestors`): `/twitch` of the service takes the place of the whole page and
+  comes back through the history, where the three ways (channel before, after, list) are written before leaving.
+- The same channel as an open stream (same `tvg-id` and name) comes first: `twin` in `/tv/channels` when it is in another group.
 - `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
 - The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and
   detached windows do not ask, so they do not open them.
 - The VPN does not apply inside the page: with blocking on the channel does not open, and the automatic search by country does not try.
-- The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the remote control.
+- The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the official player.
   A WorldLiveTV channel is found out only on opening: the server answers 502 with `official` in the body. The player only sees an error, so
   the app asks again for that address (`ServerRefusal.of`) and, if it finds `official`, opens the official player.
 
@@ -267,8 +284,8 @@ port of 127.0.0.1.
 - **Steady HLG on the LG TV** (`tv/webos/service/hlg.js`): Rai 4K declares BT.2020 SDR in the SPS (transfer 14) and HLG only in an
   SEI (147), which its packager drops from the first key frame of every 6 s segment: the signalling changes twice per segment. Channels
   whose name or address says 4K/UHD/HDR/HLG and whose playlist says `VIDEO-RANGE=HLG` go through `/relay`, which writes transfer 18 in
-  the SPS of the header and of the segments: same length, pictures untouched. The link with the HDR notice reappearing on the TV is
-  deduced from the stream, to be confirmed on the TV. The Dart server does not do it yet.
+  the SPS of the header and of the segments: same length, pictures untouched. Confirmed on the real TV
+  (0.9.5). The server does the same for every HLS channel (`stream_core/hlg.dart`, in `StreamHub`); recordings stay as broadcast.
 - **WorldLiveTV on the LG TV** (`tv/webos/service/wltv.js`): the sidecar as a child process, like the VPN, started only if a list has
   its channels or somebody asks for the lists. `tv/webos/python.js` puts in the ipk a Python for the TV (python-build-standalone,
   armv7 **gnueabi**: the programs are 32-bit softfp even if the kernel says aarch64), without what it does not need, and `requests`.
@@ -280,6 +297,12 @@ port of 127.0.0.1.
   newer (version, then hotfix); `POST /v1/update` is always the person's and takes it back. After a failure it tries again in 5
   minutes, then twice as long each time, up to the usual 6 hours. Interfaces: `WltvAddon` (library_core) with `addon_section.dart`,
   `/v1/worldlive/addon` on the server (administrators), `addon` of the management protocol on the LG TV.
+- **Favourites, catch-up, films on the LG TV alone:** the service answers the same requests as the server (`/sync`, `/viewing`, `/v1/search`,
+  `/v1/channels/<id>/guide`, `/tv/films/…`), so `tv/ui/extra.js` is one; only the address of a video is asked for (`/tv/replay`, `/tv/film`),
+  because it goes to the TV's player or through `/relay`. `personal.js` keeps favourites, reminders and what was watched; the page
+  saves them (`keep` in the answers, `host.js`). `films.js` splits the catalogue while it arrives and writes it to a file: in memory there are 24 bytes
+  a title plus the names, for five minutes after the last look. `catchup.js` follows `library_core/catchup.dart`, same cases in
+  `library_core/test/catchup.json`. Everything asks `locks` and `locksFilm`. Recording is left out: no USB for apps, and the service ends with the app.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.
@@ -320,6 +343,8 @@ so it withstands a rewritten history. The server has no permission to update its
 `update-request` among the data; `palinsestra-update.path` (systemd) sees it and starts, as administrator, `palinsestra-update.service`,
 which always and only runs `install/server-linux.sh --update`. Steps and outcome are in `/var/lib/palinsestra-update`, which the
 server can only read. The request is refused during a recording. In Docker the page shows the command.
+Before replacing the program both scripts keep the previous one (`/opt/palinsestra.previous`, image tag `:previous`) and a copy of the
+databases (`install/comune.sh`, `save_archives`); if the new server does not answer within three minutes they put both back.
 
 ## Known limits
 

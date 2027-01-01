@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
@@ -21,6 +24,40 @@ void main() {
     if (info == null) return null;
     return catchupUrl(e, info, start: start, end: end, now: now);
   }
+
+  // The same cases as the LG TV (tv/webos/service/catchup.js).
+  test('the shared examples', () {
+    final data = jsonDecode(
+      File('test/catchup.json').readAsStringSync(),
+    ) as Map<String, Object?>;
+    DateTime at(String key) => DateTime.fromMillisecondsSinceEpoch(
+      (data[key]! as int) * 1000,
+      isUtc: true,
+    );
+    for (final c in (data['cases']! as List).cast<Map<String, Object?>>()) {
+      Map<String, String> strings(String key) =>
+          ((c[key] ?? const <String, Object?>{}) as Map).cast<String, String>();
+      final e = entry(
+        [
+          for (final MapEntry(:key, :value) in strings('attributes').entries)
+            '$key="$value"',
+        ].join(' '),
+        c['live']! as String,
+      );
+      final info = catchupOf(e, header: strings('header'));
+      final found = info == null
+          ? null
+          : catchupUrl(
+              e,
+              info,
+              start: at('start'),
+              end: at('end'),
+              now: at('now'),
+            );
+      expect(found, c['url'], reason: '$c');
+      if (c['days'] case final int days) expect(info!.days, days);
+    }
+  });
 
   test('default with placeholders and formats', () {
     expect(

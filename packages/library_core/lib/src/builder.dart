@@ -226,8 +226,10 @@ class LibraryBuilder {
       ];
     }
     final preferred = rules.preferredVariants[key];
+    var chosen = false;
     if (preferred != null) {
       final i = vs.indexWhere((v) => v.key == preferred);
+      chosen = i >= 0;
       if (i > 0) vs.insert(0, vs.removeAt(i));
     }
     // Failover classes: only equal `tvg-id` or confirmation by the user.
@@ -243,7 +245,7 @@ class LibraryBuilder {
     for (var i = 0; i < vs.length; i++) {
       vs[i].failoverClass = uf.find(i);
     }
-    return ChannelNode(key, vs);
+    return ChannelNode(key, vs, chosen: chosen);
   }
 
   void _applyLinks(

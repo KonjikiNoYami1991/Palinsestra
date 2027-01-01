@@ -13,8 +13,10 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'data_saver.dart';
 import 'library_controller.dart';
 import 'remote_vpn.dart';
+import 'settings.dart';
 import 'vpn.dart';
 
 /// A phone or computer that can manage the playlists from outside. Only the
@@ -61,6 +63,7 @@ class RemoteLists extends ChangeNotifier {
     Lcn? lcn,
     VpnController? vpn,
     String Function()? user,
+    this.settings,
   }) : _view = RemoteView(library, lcn ?? Lcn()) {
     library.history = _view.history = ListHistory(
       _view,
@@ -80,12 +83,14 @@ class RemoteLists extends ChangeNotifier {
     required LibraryController library,
     VpnController? vpn,
     String Function()? user,
+    AppSettings? settings,
   }) async {
     final remote = RemoteLists(
       library: library,
       file: file,
       vpn: vpn,
       user: user,
+      settings: settings,
     );
     try {
       if (jsonDecode(await file.readAsString()) case {
@@ -117,6 +122,9 @@ class RemoteLists extends ChangeNotifier {
   /// Preferred port; if it is busy a free one is used.
   final int port;
 
+  /// Whose data saving can be changed from outside.
+  final AppSettings? settings;
+
   final RemoteView _view;
   RemoteVpn? _vpn;
 
@@ -129,6 +137,13 @@ class RemoteLists extends ChangeNotifier {
     device: deviceName,
     save: _save,
     vpn: () => _vpn?.about(),
+    saver: () => switch (settings) {
+      final s? => {
+        'max': s.qualityLimit,
+        if (s.metered != null) 'mobile': s.saverOnMetered,
+      },
+      _ => null,
+    },
     log: debugPrint,
     guideSources: library.guideSources,
   );
@@ -532,6 +547,7 @@ class RemoteLists extends ChangeNotifier {
     final leave = path == '/api/leave';
     final action = switch (path) {
       '/api/vpn' => _vpn?.change,
+      '/api/saver' when settings != null => _saver,
       '/api/put' => _put,
       '/api/order' => _order,
       _ => _lists.action(path),
@@ -565,7 +581,11 @@ class RemoteLists extends ChangeNotifier {
       if (_lists.read('/api/$path', data) case final answer?) {
         return (await answer)! as Map<String, Object?>;
       }
-      final action = path == 'vpn' ? _vpn?.change : _lists.action('/api/$path');
+      final action = switch (path) {
+        'vpn' => _vpn?.change,
+        'saver' when settings != null => _saver,
+        _ => _lists.action('/api/$path'),
+      };
       if (action == null) {
         throw DeviceException(
           tr('This cannot be done here', 'Qui non si può fare'),
@@ -590,6 +610,16 @@ class RemoteLists extends ChangeNotifier {
   }
 
   // ------------------------------------------------------------ playlists
+
+  Future<void> _saver(Map<String, Object?> data) async {
+    final max = data['max'];
+    if (max != null && !DataSaver.choices.contains(max)) {
+      throw RemoteRefused(tr('Invalid data', 'Dati non validi'));
+    }
+    settings!.qualityLimit = max as int?;
+    if (data['mobile'] case final bool v) settings!.saverOnMetered = v;
+    await settings!.flush();
+  }
 
   Future<void> _put(Map<String, Object?> data) async {
     final list = data['list'];

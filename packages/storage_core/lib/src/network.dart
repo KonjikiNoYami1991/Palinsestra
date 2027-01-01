@@ -14,6 +14,7 @@ final class NetworkOptions {
     this.proxy,
     this.timeout = defaultTimeout,
     this.userAgent = defaultUserAgent,
+    this.saving = false,
   });
 
   static const defaultTimeout = Duration(seconds: 30);
@@ -28,6 +29,19 @@ final class NetworkOptions {
   /// Maximum wait for connecting.
   final Duration timeout;
   final String userAgent;
+
+  /// Data saving: playlists and guides from the Internet are updated by
+  /// themselves once a day at most (see [interval]).
+  final bool saving;
+
+  /// How often [address] is updated by itself, when [every] was chosen. What is
+  /// at home costs nothing and keeps its own pace.
+  static Duration interval(String address, Duration every) {
+    const day = Duration(days: 1);
+    if (!current.saving || every >= day) return every;
+    final host = Uri.tryParse(address)?.host ?? '';
+    return host.isNotEmpty && isLocal(host) ? every : day;
+  }
 
   /// Proxy typed by hand, cleaned up: the leading `http://` and the trailing
   /// slash are not needed. [FormatException] if it is not an HTTP proxy

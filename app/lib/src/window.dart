@@ -176,6 +176,24 @@ final class NativeWindow implements WindowControl {
     _listen();
   }
 
+  /// Asks Android whether the network in use is metered (mobile data, a phone's
+  /// hotspot), and tells [listener] when that changes. Elsewhere it stays
+  /// silent: no other system says so here.
+  static Future<void> watchMetered(void Function(bool on) listener) async {
+    _metered = listener;
+    _listen();
+    try {
+      final now = await _channel.invokeMethod<bool>('getMetered');
+      if (now != null) listener(now);
+    } on MissingPluginException {
+      // It stays unknown.
+    } on PlatformException {
+      // As above.
+    }
+  }
+
+  static void Function(bool on)? _metered;
+
   // There is only one channel, and it has only one listener.
   static void Function(bool on)? _miniPlayer;
   static VoidCallback? _leftFullscreen;
@@ -186,6 +204,8 @@ final class NativeWindow implements WindowControl {
         _miniPlayer?.call(call.arguments == true);
       case 'leftFullscreen':
         _leftFullscreen?.call();
+      case 'metered':
+        _metered?.call(call.arguments == true);
       case 'systemDark':
         systemDark.value = call.arguments == true;
     }

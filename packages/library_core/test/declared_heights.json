@@ -1,0 +1,15 @@
+{
+  "heights": {
+    "Uno": null, "Uno SD": 480, "Uno HD": 720, "UNO FHD": 1080, "Uno Full HD": 1080, "Uno 1080p": 1080, "Uno ᴴᴰ": 720,
+    "Uno 4K": 2160, "Uno Ultra HD": 2160, "Uno UHD HDR": 2160, "Uno (576p)": 576, "Uno LQ": 360, "Uno 24": null, "Uno [720]": 720
+  },
+  "choices": [
+    { "names": ["Uno FHD", "Uno HD", "Uno SD"], "0": 2, "480": 2, "720": 1 },
+    { "names": ["Uno", "Uno HD"], "0": 0, "480": 0, "720": 0 },
+    { "names": ["Uno HD", "Uno"], "0": 1, "480": 1, "720": 0 },
+    { "names": ["Uno 4K", "Uno FHD"], "0": 1, "480": 1, "720": 1 },
+    { "names": ["Uno", "Uno"], "0": 0, "480": 0, "720": 0 },
+    { "names": ["Uno HD", "Uno SD"], "unsafe": [1], "0": 0, "480": 0, "720": 0 },
+    { "names": ["Uno HD", "Uno SD Ⓖ", "Uno"], "blocked": [1], "0": 2, "480": 2, "720": 0 }
+  ]
+}

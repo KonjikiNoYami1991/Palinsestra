@@ -143,6 +143,36 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: linux);
 
+  testWidgets('data saving: off at first, then limit and metered networks', (
+    tester,
+  ) async {
+    await start(tester, const Size(1400, 900));
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    await tester.enterText(search, 'dati mobili');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    final saver = find.byKey(const Key('settings-data-saver'));
+    final metered = find.byKey(const Key('settings-data-saver-metered'));
+    expect(settings.saving, isNull);
+    expect(find.byKey(const Key('settings-data-saver-limit')), findsNothing);
+    await tester.tap(saver);
+    await settle(tester);
+    expect(settings.saving, 480);
+    expect(find.byKey(const Key('settings-data-saver-limit')), findsOneWidget);
+    // Only where the system knows the network.
+    expect(metered, findsNothing);
+    settings.metered = false;
+    await settle(tester);
+    await tester.tap(metered);
+    await settle(tester);
+    expect((settings.qualityLimit, settings.saving), (480, null));
+    settings.metered = true;
+    expect(settings.saving, 480);
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+  }, variant: linux);
+
   testWidgets('Esc also works from a drop-down menu', (tester) async {
     await start(tester, const Size(1400, 900));
     await ctrl(tester, LogicalKeyboardKey.comma);

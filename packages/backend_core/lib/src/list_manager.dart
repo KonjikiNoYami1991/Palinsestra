@@ -23,6 +23,7 @@ class ListManager {
     required this.device,
     required this.save,
     this.vpn,
+    this.saver,
     this.log,
     GuideSources? guideSources,
   }) : guideSources = guideSources ?? GuideSources();
@@ -41,6 +42,10 @@ class ListManager {
 
   /// The VPNs to manage from the same page; `null` if not possible here.
   final Map<String, Object?>? Function()? vpn;
+
+  /// Data saving (`max`, and `mobile` where the system knows which networks are
+  /// metered); `null` if it is not set from here.
+  final Map<String, Object?>? Function()? saver;
   final void Function(String message)? log;
 
   /// The choices of what to import under way.
@@ -164,6 +169,7 @@ class ListManager {
     'several': true,
     'export': true,
     'vpn': vpn?.call(),
+    'saver': ?saver?.call(),
     'lists': [
       for (final s in library.sources)
         {

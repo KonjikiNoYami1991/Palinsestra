@@ -31,14 +31,22 @@ const { LogoCollection } = require('./logo_collection');
 const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
+const { Youtube, playerPage, playable } = require('./youtube');
+const twitch = require('./twitch');
 const { kindOf } = require('./m3u');
 const { Parental, LockedError, cleanParental, keyOf, KEYWORDS } = require('./parental');
 const drm = require('./drm');
+const { limited, cleanMax } = require('./limit');
 const multicast = require('./multicast');
+const { Personal } = require('./personal');
+const { Films, KINDS } = require('./films');
+const { canReplay, catchupUrl } = require('./catchup');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 // How many minutes between reads of a list, if not chosen.
 const EVERY = 720, RETRY = 60000, CHECK = 600000;
+// With data saving lists and guides update by themselves at most once a day.
+const SAVING = 1440;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 // How long before looking for a VPN for the same channel again, and how many.
 const AGAIN = 600000, MOST = 3;
@@ -172,6 +180,9 @@ const logoKey = (e) => (e.tvgId || '').toLowerCase() + '\n' + e.name;
 /** Starting order of a list. */
 const sortOf = (list) => (list.view && list.view.sort) || 'list';
 
+/** The Xtream Codes login of a list, `null` if it has none. */
+const loginOf = (list) => (list.type === 'xtream' ? xtream.login(list.server, list.username, list.password) : xtream.fromLink(list.url || ''));
+
 class LocalServer {
   constructor() {
     this.token = crypto.randomBytes(24).toString('hex');
@@ -199,9 +210,18 @@ class LocalServer {
     this.blocked = new Set(); // channels that take the PIN
     this.watching = new Map(); // responses under way → channel
     this.wltv = new Wltv(() => this.compose());
+    this.youtube = new Youtube();
     this.guideCache = new GuideCache();
     this.guideList = new GuideSources(() => this.vpn.via([]));
     this.past = new History();
+    this.personal = new Personal();
+    this.films = new Films({
+      lists: () => this.lists.filter((l) => !l.off).map((l) => ({ list: l, login: loginOf(l) })).filter((x) => x.login)
+        .map(({ list, login }) => ({ id: list.id, name: list.name, every: list.every, login, way: async () => ({ via: await this.vpn.via(['s:' + list.id]), headers: list.agent ? { 'User-Agent': list.agent } : {} }) })),
+      locks: (list, category) => this.locksFilm(list, category),
+    });
+    this.items = new Map();      // catch-up, films and episodes being watched, in the form of a channel
+    this.pastGuides = new Map(); // channel → { at, list }: what its server says of the last days
     this.author = T('LG TV', 'TV LG');   // who is making the edit
     this.logos = new Logos();
     // `PALINSESTRA_LOGOS=no`: the tests do not download it.
@@ -209,6 +229,7 @@ class LocalServer {
       const decoder = new StringDecoder('utf8');
       await read(url, { via: await this.vpn.via([]), gzip: true }, (c) => each(decoder.write(c)));
     });
+    this.saver = null;       // data saving: highest quality (0 = the lightest), `null` = off
     this.sought = new Map(); // channel → last search for a VPN
     this.answer = null;
     this.programmes = new Map();
@@ -243,6 +264,7 @@ class LocalServer {
     this.vpn.close();
     this.parental.close();
     this.wltv.close();
+    this.films.close();
     if (this.http) this.http.close();
     if (this.logoHttp) this.logoHttp.close();
     this.wake();
@@ -251,7 +273,7 @@ class LocalServer {
   // ---------------------------------------------------------------- lists
 
   isOld(l) {
-    const d = this.data.get(l.id), every = l.every === undefined ? EVERY : l.every;
+    const d = this.data.get(l.id), chosen = l.every === undefined ? EVERY : l.every, every = this.saver !== null && chosen > 0 ? Math.max(chosen, SAVING) : chosen;
     return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= RETRY : every > 0 && Date.now() - d.at >= every * 60000);
   }
 
@@ -362,14 +384,22 @@ class LocalServer {
     }
     // Several lists: the same channel in groups with the same name is a single one.
     found = active.length > 1 ? sets(found) : found.map((f) => [f]);
+    const clear = (v) => !v.official && !isWltv(v.url) && !markOf(v) && !geoBlocked(v.name), twins = new Map(), onYoutube = [];
+    // The same channel for certain (same `tvg-id`, name and so language): the open stream comes first.
+    const openFirst = (all) => {
+      const who = all[0].official && certain(all[0]), first = who ? all.filter((v) => clear(v) && certain(v) === who) : [];
+      return first.length ? first.concat(all.filter((v) => !first.includes(v))) : all;
+    };
     const known = new Set(), from = (e) => (active.length > 1 ? (active.find((l) => l.id === e.list) || {}).name : undefined);
     const view = this.blocks(), versionsOf = (all) => [].concat(...all.map((f) => f.entry.variants || [f.entry])), locked = this.parental.locked('tv');
     // Those for adults do not even appear.
     if (locked) found = found.filter((all) => !versionsOf(all).some(view.hides));
     const channels = found.map((all) => {
-      const versions = freeFirst(versionsOf(all), (v) => v.name), e = versions[0], who = certain(e);
+      const versions = openFirst(freeFirst(versionsOf(all), (v) => v.name)), e = versions[0], who = certain(e);
       byId.set(e.id, e);
       const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logosOf(e).length ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const replay = this.replayOf(versions);
+      if (replay) c.replayDays = replay.archive.days;
       const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
       if (vpn) c.vpn = vpn.name;
       // `false`: blocked, but now unlocked.
@@ -381,8 +411,11 @@ class LocalServer {
       }
       // Already seen in another group: in "All channels" it is not repeated.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
+      if (who && clear(e)) { if (!twins.has(who)) twins.set(who, c.id); } else if (who && e.official) onYoutube.push([c, who]);
       return c;
     });
+    // On YouTube or Twitch here, and as an open stream in another group or list.
+    for (const [c, who] of onYoutube) if (twins.has(who)) c.twin = twins.get(who);
     const playlists = active.map((list) => this.everything(list, channels, found));
     this.byId = byId;
     this.heads = heads;
@@ -390,7 +423,7 @@ class LocalServer {
     this.shown = shown;
     // Ready before the first channel is opened; whoever has no WorldLiveTV channels never starts it.
     if ([...byId.values()].some((e) => isWltv(e.url))) this.wltv.start().then(() => this.wltv.learn(), () => {});
-    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv') });
+    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv'), features: { recordings: false, films: active.some((l) => loginOf(l)), vpn: this.vpn.data.profiles.length > 0 } });
   }
 
   // ----------------------------------------------------- parental control
@@ -418,7 +451,12 @@ class LocalServer {
   }
 
   /** Does `e` take the PIN on the TV, now? */
-  locks(e) { return this.parental.locked('tv') && this.blocked.has(this.heads.get(e.id) || e.id); }
+  locks(e) {
+    // Catch-up as its channel, a film as its category.
+    if (e.of) return this.locks(e.of);
+    if (e.film) return this.locksFilm(e.list, e.category);
+    return this.parental.locked('tv') && this.blocked.has(this.heads.get(e.id) || e.id);
+  }
 
   /** The same for a film or a series: its list and its category. */
   locksFilm(list, category) { return this.parental.locked('tv') && this.parental.locksCategory(list, category); }
@@ -486,7 +524,9 @@ class LocalServer {
           const c = channels[at], own = c.variants || [{ id: c.id, name: c.name, from: c.from, kind: c.kind, official: c.official, drm: c.drm, geo: c.geo, safe: true }];
           return i && !sure ? own.map((v) => Object.assign({}, v, { safe: false })) : own;
         }));
-        return { at: all[0], variants: versions.filter((v) => !v.geo).concat(versions.filter((v) => v.geo)) };
+        // The official player after the open streams, when it is certainly the same channel.
+        const last = (v) => (v.geo ? 2 : sure && v.safe && v.official ? 1 : 0);
+        return { at: all[0], variants: [0, 1, 2].reduce((out, n) => out.concat(versions.filter((v) => last(v) === n)), []) };
       }),
     };
   }
@@ -499,12 +539,12 @@ class LocalServer {
   }
 
   /** What a guide has for the channels `wanted`: downloaded only if the copy kept here is older than `age`. */
-  async readGuide(servers, wanted, age, route, mine) {
-    const kept = await this.guideCache.read(servers[0], wanted);
+  async readGuide(servers, wanted, archive, age, route, mine) {
+    const kept = await this.guideCache.read(servers[0], wanted, archive);
     if (kept && Date.now() - kept.at < age) return kept;
     let partial = null;
     for (const url of servers) {
-      const reader = new GuideReader(wanted, Date.now());
+      const reader = new GuideReader(wanted, Date.now(), archive);
       let whole = true;
       try {
         await read(url, { via: await this.vpn.via([route]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); });
@@ -512,7 +552,7 @@ class LocalServer {
       if (mine !== this.generation) return null;
       const found = { programmes: reader.end(), icons: reader.icons() };
       if (whole) {
-        await this.guideCache.write(servers[0], wanted, found);
+        await this.guideCache.write(servers[0], wanted, archive, found);
         return found;
       }
       partial = partial && partial.programmes.size ? partial : found;
@@ -522,7 +562,7 @@ class LocalServer {
   }
 
   async loadGuides(mine) {
-    const lists = new Map(), urls = [], wanted = new Set(), from = [], ages = new Map(), now = this.guidesNow;
+    const lists = new Map(), urls = [], wanted = new Set(), archive = new Map(), from = [], ages = new Map(), now = this.guidesNow;
     for (const list of this.lists) {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
@@ -531,10 +571,14 @@ class LocalServer {
       for (const g of named) {
         if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
         // As often as the list; WorldLiveTV's are made once a day and count the downloads.
-        ages.set(g[0], WORLD_GUIDES.some((w) => w[0] === g[0]) ? (now ? HALF_HOUR : 20 * HALF_HOUR) : now ? 0 : Math.min(ages.has(g[0]) ? ages.get(g[0]) : Infinity, Math.min(every, EVERY) * 54000));
+        ages.set(g[0], WORLD_GUIDES.some((w) => w[0] === g[0]) ? (now ? HALF_HOUR : 20 * HALF_HOUR) : now ? 0 : Math.min(ages.has(g[0]) ? ages.get(g[0]) : Infinity, (this.saver === null ? Math.min(every, EVERY) : SAVING) * 54000));
       }
       // Those of the hidden groups too: showing them must not mean downloading everything again.
-      for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
+      for (const e of data.entries) {
+        const id = e.tvgId && e.tvgId.toLowerCase(), replay = id && this.replayOf(e.variants || [e]);
+        if (id) wanted.add(id);
+        if (replay) archive.set(id, Math.max(archive.get(id) || 0, replay.archive.days));
+      }
     }
     this.guideCount = urls.length;
     const guides = JSON.stringify([urls, from]);
@@ -543,7 +587,7 @@ class LocalServer {
     // Guides all removed: their programmes go too.
     if (!urls.length) this.programmes = all;
     for (const servers of urls) {
-      const found = await this.readGuide(servers, wanted, ages.get(servers[0]), 's:' + lists.get(servers[0]), mine);
+      const found = await this.readGuide(servers, wanted, archive, ages.get(servers[0]), 's:' + lists.get(servers[0]), mine);
       if (mine !== this.generation) return;
       // The first guide that has a channel wins, as in the app.
       for (const [id, list] of found.programmes) if (!all.has(id)) all.set(id, list);
@@ -569,6 +613,7 @@ class LocalServer {
       guide: true,
       settings: true,
       several: true,
+      favorites: true,
       import: true,
       history: true,
       export: true,
@@ -577,6 +622,7 @@ class LocalServer {
       unnumbered: this.lcn.none(),
       vpn: this.vpn.available ? this.vpn.about() : null,
       worldlive: this.wltv.available,
+      saver: { max: this.saver },
       lists: this.lists.map((l) => {
         const d = this.data.get(l.id);
         return {
@@ -723,8 +769,8 @@ class LocalServer {
     const { entries, view } = await this.read(data);
     const group = this.group(entries, view, data);
     const table = this.lcn.table(view.sort), number = numbering(view, table), hidden = hides(view), all = channelsOf(group, view, table);
-    const found = matching(all, data.q, (e) => e.name);
-    return { name: group.name || noGroup(), total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
+    const found = matching(all, data.q, (e) => e.name), favorites = this.sharedState().state.favorites, stars = new Set([].concat(...Object.keys(favorites).map((n) => favorites[n])));
+    return { name: group.name || noGroup(), total: found.length, of: all.length, items: slice(found, data.from).map((e) => ({ key: e.id, name: clean(e.name), geo: geoBlocked(e.name) || undefined, shown: !hidden(e), favorite: idsOf(e).some((id) => stars.has(id)) || stars.has(this.heads.get(e.id)) || undefined, number: number(e).number, nolcn: (table && !number(e).lcn) || undefined, variants: e.variants ? e.variants.length : undefined, ...this.ruleOf('c:' + e.id) })) };
   }
 
   /**
@@ -933,8 +979,22 @@ class LocalServer {
 
   /** Targets of a channel: the version, the channel, the group, the list. */
   wayOf(e) {
+    // Catch-up goes the way of its channel; films that of their list.
+    if (e.of) return this.wayOf(e.of);
+    if (e.film) return ['s:' + e.list];
     const head = this.byId.get(this.heads.get(e.id)) || e;
     return ['c:' + head.id].concat(e === head ? [] : 'c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list);
+  }
+
+  /** Data saving: `max` is a height, 0 for the lightest quality, `null` to turn it off. */
+  async changeSaver(data) {
+    const before = this.saver, max = cleanMax(data.max);
+    if (max === before) return;
+    this.saver = max;
+    try { await this.changed(); } catch (e) {
+      if (this.saver === max) { this.saver = before; this.rev++; this.wake(); }
+      throw e;
+    }
   }
 
   async saveVpn(data) {
@@ -1082,7 +1142,7 @@ class LocalServer {
   }
 
   remoteState() {
-    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, parental: this.parental.data, urls: this.remote.urls(), code: this.remote.code };
+    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, saver: this.saver, parental: this.parental.data, sync: this.personal.sync(), urls: this.remote.urls(), code: this.remote.code };
   }
 
   // -------------------------------------------------------------- requests
@@ -1110,21 +1170,24 @@ class LocalServer {
 
   async route(req, res, u) {
     const id = u.searchParams.get('id');
-    const entry = () => { const e = this.byId.get(id); if (!e) throw new UserError(T('Channel not found', 'Canale non trovato')); return e; };
+    const entry = () => { const e = this.byId.get(id) || this.items.get(id); if (!e) throw new UserError(T('Channel not found', 'Canale non trovato')); return e; };
     if (u.pathname.startsWith('/manage/')) { await this.manage(req, res, u.pathname.slice(8)); return; }
+    if (await this.viewer(req, res, u)) return;
     switch (req.method + ' ' + u.pathname) {
       case 'POST /lists': {
         // A page left behind does not erase what arrived from outside: it will receive it from `GET
         // /remote`.
-        const data = await body(req, 8000000);
+        const data = await body(req, 12000000);
         if (data.rev === this.rev) {
           this.lists = data.lists.map(cleanList);
           this.remote.devices = cleanDevices(data.devices);
           this.vpn.set(cleanVpn(data.vpn));
+          this.saver = cleanMax(data.saver);
           this.past.set(data.history);
           this.parental.set(cleanParental(data.parental));
           this.remote.update().catch(() => {});
         }
+        this.personal.set(data.personal);
         // The app was just opened: locked again.
         if (data.fresh === true) this.parental.lock('tv');
         if (data.load) this.refresh();
@@ -1201,7 +1264,23 @@ class LocalServer {
         }
         const via = await this.vpn.via(this.wayOf(e));
         await this.lookForHlg(e, e, via);
-        reply(res, 200, this.whereIs(e, e, via, note));
+        reply(res, 200, await this.lighter(this.whereIs(e, e, via, note), e, via));
+        return;
+      }
+      case 'GET /tv/youtube': {
+        // The identifier of a channel whose link only has a name: asked when it is opened.
+        const official = { user: u.searchParams.get('user'), name: u.searchParams.get('name') }, found = await this.youtube.channelOf(official, u.searchParams.get('title') || '');
+        if (found) reply(res, 200, { id: found }); else reply(res, 404, { message: T('Not found', 'Non trovato') });
+        return;
+      }
+      case 'GET /youtube': case 'GET /twitch': {
+        const kind = u.searchParams.get('kind'), nonce = crypto.randomBytes(16).toString('base64'), tube = u.pathname === '/youtube';
+        if (!(tube ? playable : twitch.playable)(kind, id)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.setHeader('Content-Security-Policy', 'default-src \'none\'; frame-src ' + (tube ? 'https://www.youtube.com' : 'https://player.twitch.tv https://clips.twitch.tv') + '; base-uri \'none\'; script-src \'nonce-' + nonce + '\'; style-src \'nonce-' + nonce + '\'');
+        res.end(tube ? playerPage(kind, id, nonce) : twitch.twitchPage(kind, id, u.searchParams.get('name') || '', Math.min(2e9, Math.max(0, Math.floor(Number(u.searchParams.get('end'))) || 0)), nonce));
         return;
       }
       case 'GET /tv/link': {
@@ -1233,9 +1312,175 @@ class LocalServer {
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
       case 'HEAD /fetch': case 'GET /fetch': await this.fetch(req, res, this.watched(res, entry()), u); return;
       case 'POST /license': await this.license(req, res, this.need(entry())); return;
-      case 'GET /relay': await this.relay(req, res, this.watched(res, entry()), id, u.searchParams.get('u')); return;
+      case 'GET /relay': await this.relay(req, res, this.watched(res, entry()), id, u.searchParams.get('u'), { max: u.searchParams.has('max') ? cleanMax(Number(u.searchParams.get('max'))) : null, direct: u.searchParams.has('direct') }); return;
       default: reply(res, 404, { message: T('Not found', 'Non trovato') });
     }
+  }
+
+  // ------------------------------------------ favourites, catch-up, films
+
+  /** The version that can be replayed; `null` if there is none. */
+  replayOf(versions) { return versions.find((v) => v.archive && !v.protection && !v.official && catchupUrl(v.url, v.archive, 1, 2, 3)) || null; }
+
+  /** The channel `id` and its versions, as the page knows them. */
+  versionsOf(id) {
+    const head = this.byId.get(this.heads.get(id) || id);
+    if (!head) throw new UserError(T('Channel not found', 'Canale non trovato'));
+    const all = [...this.heads].filter(([, of]) => of === head.id).map(([v]) => this.byId.get(v));
+    return [head].concat(all.filter((v) => v && v !== head));
+  }
+
+  /** The same requests as the server's. True if it was one of them. */
+  async viewer(req, res, u) {
+    const q = (k) => u.searchParams.get(k) || '', part = u.pathname.slice(1).split('/').map(decodeURIComponent);
+    const films = part[0] === 'tv' && part[1] === 'films' && KINDS.includes(part[2]);
+    if (req.method === 'GET' && films) {
+      if (part.length === 3) reply(res, 200, await this.films.page(part[2], { category: q('category'), q: q('q'), sort: q('sort'), offset: q('offset'), limit: q('limit') }));
+      else if (part[3] === 'categories') reply(res, 200, await this.films.categories(part[2]));
+      else {
+        await this.openFilm(part[2], part[3]);
+        reply(res, 200, await this.films.details(part[2], part[3]));
+      }
+      return true;
+    }
+    if (req.method === 'GET' && part[0] === 'v1' && part[1] === 'channels' && part[3] === 'guide') {
+      const all = this.versionsOf(part[2]);
+      this.need(all[0]);
+      reply(res, 200, await this.guideOf(all, Date.parse(q('from')), Date.parse(q('to'))));
+      return true;
+    }
+    switch (req.method + ' ' + u.pathname) {
+      case 'GET /sync': reply(res, 200, this.sharedState()); return true;
+      case 'PUT /sync': {
+        const data = await body(req, 1000000), saved = this.personal.save(data.rev, data.state, (id) => this.whoIs(id));
+        reply(res, saved ? 200 : 409, Object.assign(this.sharedState(), { keep: this.personal.sync() }));
+        return true;
+      }
+      case 'GET /viewing': reply(res, 200, this.viewed()); return true;
+      case 'POST /viewing': {
+        this.personal.merge(await body(req, 4000000));
+        reply(res, 200, Object.assign(this.viewed(), { keep: this.personal.viewing() }));
+        return true;
+      }
+      case 'GET /v1/search': reply(res, 200, this.search(q('q'))); return true;
+      case 'GET /tv/replay': reply(res, 200, await this.replay(q('channel'), Number(q('start')), Number(q('end')), q('failed'))); return true;
+      case 'GET /tv/film': reply(res, 200, await this.film(q('kind'), q('id'), q('format'), q('series'), q('failed'))); return true;
+      default: return false;
+    }
+  }
+
+  /** Who a favourite is, to find it again. */
+  whoIs(id) { const e = this.byId.get(id); return e ? [certain(e), e.plain || ''] : null; }
+
+  /**
+   * Favourites and reminders. A list may move a channel to another group, or be removed and added
+   * again: then the identifier is another, and the channel is looked for by what it is. One that is
+   * only hidden, or in a list that is off or does not load, stays as it is.
+   */
+  sharedState() {
+    const { rev, state, who } = this.personal.sync(), favorites = {};
+    const lost = new Set();
+    for (const name of Object.keys(state.favorites)) for (const id of state.favorites[name]) if (who[id] && !this.byId.has(id)) lost.add(id);
+    const found = new Map();
+    if (lost.size && this.answer && this.lists.every((l) => !l.off && this.data.has(l.id) && !this.data.get(l.id).error)) {
+      for (const l of this.lists) for (const e of this.data.get(l.id).entries) for (const v of e.variants || [e]) lost.delete(v.id);
+      const bySure = new Map(), byName = new Map();
+      if (lost.size) for (const e of this.byId.values()) {
+        const head = this.heads.get(e.id) || e.id, sure = certain(e);
+        if (sure && !bySure.has(sure)) bySure.set(sure, head);
+        if (e.plain) byName.set(e.plain, byName.has(e.plain) && byName.get(e.plain) !== head ? null : head);
+      }
+      for (const id of lost) { const to = (who[id][0] && bySure.get(who[id][0])) || (!who[id][0] && byName.get(who[id][1])); if (to) found.set(id, to); }
+    }
+    const now = (id) => found.get(id) || this.heads.get(id) || id;
+    for (const name of Object.keys(state.favorites)) favorites[name] = [...new Set(state.favorites[name].map(now))];
+    return { rev, state: Object.assign({}, state, { favorites }) };
+  }
+
+  /** From the phone: a channel among the favourites, or no longer. */
+  async favorite(data) {
+    const { entries, view } = await this.read(data), e = this.channel(entries, view, data), ids = idsOf(e), head = this.heads.get(e.id) || e.id;
+    const { rev, state } = this.sharedState(), names = Object.keys(state.favorites);
+    for (const n of names) state.favorites[n] = state.favorites[n].filter((id) => id !== head && !ids.includes(id));
+    if (data.on) { const n = names[0] || T('Favourites', 'Preferiti'); state.favorites[n] = (state.favorites[n] || []).concat(head); }
+    this.personal.save(rev, state, (id) => this.whoIs(id));
+    await this.changed();
+  }
+
+  /** What has been watched, without what parental control blocks. */
+  viewed() {
+    const all = this.personal.viewing(), list = (v) => String(v.seriesId || v.id).split('.')[0];
+    for (const k of Object.keys(all)) all[k] = all[k].filter((v) => !this.locksFilm(list(v), v.category || ''));
+    return all;
+  }
+
+  /** Programmes of a channel, past ones included: what the guide does not have is asked of an Xtream Codes server. */
+  async guideOf(all, from, to) {
+    const e = all[0], own = between(this.programmes.get(e.tvgId.toLowerCase()), e.shift, from, to), replay = this.replayOf(all);
+    if (!replay || replay.archive.mode !== 'xtream') return own;
+    let kept = this.pastGuides.get(replay.id);
+    if (!kept || Date.now() - kept.at > 10 * 60000) {
+      const list = this.lists.find((l) => l.id === replay.list), login = list && loginOf(list);
+      kept = { at: Date.now(), list: [] };
+      if (login) try { kept.list = await xtream.past(login, replay.url, { via: await this.vpn.via(this.wayOf(replay)), headers: replay.headers || {} }); } catch (error) { /* the guide alone */ }
+      if (this.pastGuides.size >= 20) this.pastGuides.delete(this.pastGuides.keys().next().value);
+      this.pastGuides.set(replay.id, kept);
+    }
+    // Where the guide begins it is the guide that counts.
+    const start = own.length ? Date.parse(own[0].start) : Infinity;
+    return between(kept.list.filter((p) => p.stop <= start), 0, from, to).concat(own);
+  }
+
+  /** Programmes still to come, or on now, whose title has every word of `text`. */
+  search(text) {
+    const wanted = text.toLowerCase().split(/\s+/).filter(Boolean), now = Date.now(), out = [], fits = new Map();
+    if (text.trim().length < 2) throw new UserError(T('Type at least two letters', 'Scrivi almeno due lettere'));
+    for (const e of this.byId.values()) {
+      if ((this.heads.get(e.id) || e.id) !== e.id || !e.tvgId || this.locks(e)) continue;
+      const id = e.tvgId.toLowerCase();
+      if (!fits.has(id)) fits.set(id, (this.programmes.get(id) || []).filter((p) => { const title = p.title.toLowerCase(); return wanted.every((w) => title.includes(w)); }));
+      if (fits.get(id).length) for (const p of between(fits.get(id), e.shift, now, Infinity)) out.push(Object.assign(p, { channelId: e.id, channel: clean(e.name) }));
+    }
+    const seen = new Set();
+    return out.sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
+      // A channel that is in several groups only once.
+      .filter((p) => { const key = p.channel + '\n' + p.start; return !seen.has(key) && !!seen.add(key); }).slice(0, 100);
+  }
+
+  /** Makes of an address with an end something `relay` can open, and says where it is. */
+  async item(e, failed) {
+    e.id = 'i' + crypto.createHash('sha1').update(e.url).digest('hex').slice(0, 20);
+    this.items.delete(e.id);
+    if (this.items.size >= 20) this.items.delete(this.items.keys().next().value);
+    this.items.set(e.id, e);
+    const note = failed ? (e.of && await this.rescue(e.of)) || this.vpn.trouble(this.wayOf(e)) : null, via = await this.vpn.via(this.wayOf(e));
+    if (!e.kind) e.kind = await probe(e, via);
+    return this.whereIs(e, e, via, note);
+  }
+
+  /** A programme already on air, from the source's archive: `start` and `end` in Unix seconds. */
+  async replay(id, start, end, failed) {
+    const all = this.versionsOf(id), e = this.replayOf(all), now = Date.now();
+    this.need(all[0]);
+    if (!(start >= 0 && end > start && end - start <= 86400)) throw new UserError(T('Invalid data', 'Dati non validi'));
+    if (!e || !canReplay(e.archive, start * 1000, now)) throw new UserError(T('No longer (or not yet) in the archive', 'Non è più (o non ancora) in archivio'));
+    const url = catchupUrl(e.url, e.archive, start, end, Math.floor(now / 1000));
+    return this.item({ of: e, name: e.name, url, headers: e.headers, kind: kindOf(url, -1), list: e.list, group: e.group }, failed);
+  }
+
+  /** The title; throws if it is not there or may not be seen. */
+  async openFilm(kind, id) {
+    const t = await this.films.title(kind, id);
+    if (this.locksFilm(t.list, t.category)) throw new LockedError();
+    return t;
+  }
+
+  /** A film, or an episode of `series`. */
+  async film(kind, id, format, series, failed) {
+    if (!KINDS.includes(kind)) throw new UserError(T('Invalid data', 'Dati non validi'));
+    const { category } = await this.openFilm(kind, kind === 'series' ? series : id);
+    const url = this.films.url(kind, id, format), [inner] = this.films.inner(id), { headers } = await inner.way();
+    return this.item({ film: true, category, name: '', url, headers: Object.keys(headers).length ? headers : null, kind: format === 'm3u8' ? 'hls' : format === 'ts' ? 'ts' : 'file', list: inner.id }, failed);
   }
 
   /** The channel of a response that stops if it is blocked meanwhile. */
@@ -1261,7 +1506,24 @@ class LocalServer {
     if (at.official) { reply(res, 200, { official: at.official }); return; }
     if (impossible(at)) { reply(res, 200, { refused: impossible(at) + '.' }); return; }
     await this.lookForHlg(e, at, via);
-    reply(res, 200, this.whereIs(e, at, via, note));
+    reply(res, 200, await this.lighter(this.whereIs(e, at, via, note), at, via));
+  }
+
+  /**
+   * With data saving, an HLS channel with several qualities: the TV's player cannot be told which
+   * one to take, so it gets a main playlist with only those allowed. The pieces still come straight
+   * from the source, if they could before.
+   */
+  async lighter(where, at, via) {
+    if (this.saver === null || at.kind !== 'hls' || where.fetch || where.refused) return where;
+    let choices = 0;
+    try {
+      const up = await open(at.url, { headers: at.headers || {}, via }), late = setTimeout(() => up.destroy(new Error('late')), 8000);
+      try { choices = limited(unpacked(await whole(up)).toString('utf8'), this.saver).choices; } finally { clearTimeout(late); }
+    } catch (e) { return where; } // the player will say why
+    if (choices < 2) return where;
+    const limit = where.relay + '&max=' + this.saver, here = 'http://127.0.0.1:' + this.http.address().port + '/';
+    return Object.assign(where, { all: where.relay, relay: limit, url: here + limit + (where.url === at.url ? '&direct=1' : '') });
   }
 
   /** An HLG channel goes through here, so that the TV does not keep leaving HDR: see hlg.js. */
@@ -1366,12 +1628,12 @@ class LocalServer {
     res.on('close', () => { gone = true; });
     try {
       if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
-      const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id'));
-      const places = e ? this.logosOf(e) : [];
+      const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id')), poster = u.pathname === '/poster' && u.searchParams.get('u');
+      const places = e ? this.logosOf(e) : poster ? [poster] : [], way = e ? this.wayOf(e) : ['s:' + u.searchParams.get('list')];
       if (!places.length) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
       let found = null;
       for (let i = 0; !found; i++) {
-        try { found = await this.logos.get(places[i], () => this.vpn.via(this.wayOf(e)), () => !gone); } catch (e) { if (gone || i + 1 >= places.length) throw e; }
+        try { found = await this.logos.get(places[i], () => this.vpn.via(way), () => !gone); } catch (e) { if (gone || i + 1 >= places.length) throw e; }
       }
       const { type, bytes } = found;
       res.setHeader('Content-Type', type);
@@ -1386,7 +1648,7 @@ class LocalServer {
   }
 
   /** Relays a stream with its headers; HLS playlists are rewritten. */
-  async relay(req, res, e, id, part) {
+  async relay(req, res, e, id, part, { max, direct }) {
     const via = await this.vpn.via(this.wayOf(e)), entry = await this.located(e, via, true);
     if (!part && multicast.isMulticast(entry.url)) { await multicast.relay(entry.url, res); return; }
     const headers = Object.assign({}, entry.headers);
@@ -1400,9 +1662,11 @@ class LocalServer {
       const link = (uri) => {
         let full;
         try { full = new URL(uri, up.finalUrl); } catch (e) { return uri; }
+        if (direct) return full.href;
         return /^https?:$/.test(full.protocol) ? 'relay?id=' + id + '&token=' + this.token + '&u=' + encodeURIComponent(full.href) : uri;
       };
-      const text = unpacked(await whole(up)).toString('utf8').split(/\r?\n/).map((l) => {
+      const all = unpacked(await whole(up)).toString('utf8');
+      const text = (max === null ? all : limited(all, max).text).split(/\r?\n/).map((l) => {
         const t = l.trim();
         if (!t) return l;
         return t[0] === '#' ? l.replace(/URI="([^"]+)"/g, (all, uri) => 'URI="' + link(uri) + '"') : link(t);

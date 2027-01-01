@@ -29,10 +29,10 @@ void main() {
     final e = FakeEngine();
     await s.applyTo(e);
     expect(e.audioOutput, (AudioOutput.surround51, true));
-    expect((e.lowQuality, e.timeshift), (false, 1024));
+    expect((e.qualityLimit, e.timeshift), (null, 1024));
     await s.applyTo(e, small: true);
     expect(e.audioOutput, (AudioOutput.surround51, false));
-    expect((e.lowQuality, e.timeshift), (true, AppSettings.smallTimeshiftMb));
+    expect((e.qualityLimit, e.timeshift), (0, AppSettings.smallTimeshiftMb));
     expect(AppSettings.fromJson(s.toJson()).audioOutput, s.audioOutput);
   });
 

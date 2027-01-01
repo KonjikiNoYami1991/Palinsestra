@@ -235,13 +235,16 @@ class ChannelVariant {
 
 /// A channel in the tree, with one or more variants.
 class ChannelNode {
-  ChannelNode(this.key, this.variants);
+  ChannelNode(this.key, this.variants, {this.chosen = false});
 
   final ChannelKey key;
 
   /// Variants in playlist order, with those blocked by country at the end; the
   /// preferred one, if chosen, comes first.
   final List<ChannelVariant> variants;
+
+  /// The first variant was chosen by the user: nothing else replaces it.
+  final bool chosen;
 
   /// Variant to play first.
   ChannelVariant get primary => variants.first;
@@ -275,6 +278,32 @@ class ChannelNode {
           v.failoverClass == current.failoverClass)
         v,
   ];
+
+  /// With data saving, the variant to play first: the best one within [max]
+  /// lines or else the lightest, judging by the names. Never a heavier one than
+  /// [primary], nor one that could be another channel, or cannot be watched as
+  /// easily. Without a mark in the name it is usually the SD one. [max] 0 = the
+  /// lightest.
+  ChannelVariant lightest(int max) {
+    if (chosen) return primary;
+    int level(ChannelVariant v) => declaredHeight(v.name) ?? 600;
+    final first = primary, top = level(first);
+    final able = [
+      first,
+      for (final v in failoverCandidates(first))
+        if (level(v) < top &&
+            (!v.geoBlocked || first.geoBlocked) &&
+            v.protection.index <= first.protection.index)
+          v,
+    ];
+    final within = [
+      for (final v in able)
+        if (max > 0 && level(v) <= max) v,
+    ];
+    return within.isEmpty
+        ? able.reduce((a, b) => level(b) < level(a) ? b : a)
+        : within.reduce((a, b) => level(b) > level(a) ? b : a);
+  }
 
   @override
   String toString() => 'ChannelNode($name, ${variants.length} variants)';

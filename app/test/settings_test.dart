@@ -135,9 +135,18 @@ void main() {
     expect(engine.volumeNormalization, isFalse);
     s
       ..bufferSeconds = 15
-      ..lowQuality = true;
+      ..qualityLimit = 480;
     expect(engine.buffer, const Duration(seconds: 15));
-    expect(engine.lowQuality, isTrue);
+    expect(engine.qualityLimit, 480);
+    s.saverOnMetered = true;
+    expect(engine.qualityLimit, isNull);
+    s.metered = true;
+    expect(engine.qualityLimit, 480);
+    expect(s.network.saving, isTrue);
+    s.metered = false;
+    expect((engine.qualityLimit, s.network.saving), (null, false));
+    // The old yes or no meant the lowest quality.
+    expect(AppSettings.fromJson({'lowQuality': true}).saving, 0);
     expect(playback.infoBarTimeout, const Duration(seconds: 5));
     s.infoBarSeconds = 0;
     expect(playback.idleCheck.after, isNull);

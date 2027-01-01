@@ -251,6 +251,7 @@
         ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: T('History of the order of the playlists', 'Cronologia dell\'ordine delle playlist'), open: () => pastPage() }] : []),
         { key: 'parentale', name: '⚿ ' + T('Parental control', 'Controllo parentale'), text: T('Channels, groups and playlists that take a PIN', 'Canali, gruppi e playlist che chiedono un PIN'), right: state.parental.off ? '' : T('On', 'Acceso'), open: () => parental.open() },
         { key: 'dispositivi', name: T('Manage from your phone or computer', 'Gestisci dal telefono o dal computer'), right: state.devices.length ? count(state.devices.length, T('linked', 'collegato'), T('linked', 'collegati')) : '', open: () => (state.devices.length ? devicesPage() : pair()) },
+        { key: 'risparmio', name: T('Data saving', 'Risparmio dati'), text: T('For slow or metered lines: a lighter picture, fewer stops', 'Per le linee lente o a consumo: immagine più leggera, meno blocchi'), right: saver.name(), open: () => saver.choice(() => drawPanel()) },
         { key: 'tasti', name: T('Keys of the remote control', 'Tasti del telecomando'), text: T('What OK, the arrows and the others do while you watch a channel', 'Che cosa fanno OK, le frecce e gli altri mentre guardi un canale'), open: () => remote.page() },
         { key: 'server', name: T('Use a Palinsestra server', 'Usa un server Palinsestra'), open: () => { stop(); host.settings(); } },
         {
@@ -686,7 +687,7 @@
         // Near the end of those read the next ones are asked for.
         if (i - top.length > now.items.length - 30 && now.items.length < now.total && !asking) { asking = true; step({ more: true }).then(() => { asking = false; }); }
         const mark = r.on === true ? '✓' : r.on === null ? '◪ ' + number(r.picked) + T(' of ', ' su ') + number(r.count) : '–';
-        return { key: r.row, name: (r.depth ? '\u2003\u2003' : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
+        return { key: r.row, name: (r.depth ? '\u00a0'.repeat(6) : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
       },
       open(i) { const top = commands(); if (i < top.length) top[i].open(); else if (now.items[i - top.length]) tick(now.items[i - top.length]); },
       key(key) {

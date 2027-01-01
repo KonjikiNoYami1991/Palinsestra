@@ -14,6 +14,7 @@ import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'dash.dart';
+import 'hlg.dart';
 import 'hls.dart';
 import 'outputs.dart';
 
@@ -214,11 +215,13 @@ final class StreamHub {
 
   /// Answers [req] with the stream of [channel]. [query] is added to the
   /// rewritten addresses (it contains the token). Throws [StreamUnavailable] if
-  /// no variant starts.
+  /// no variant starts. With [maxHeight] the main HLS playlist only offers the
+  /// qualities within it (see [limitHls]): each viewer has their own limit.
   Future<void> serve(
     HttpRequest req,
     ServedChannel channel, {
     required String query,
+    int? maxHeight,
   }) async {
     if (_closed) {
       throw StreamUnavailable(tr('Server closing', 'Server in chiusura'));
@@ -233,11 +236,11 @@ final class StreamHub {
         return;
       }
       if (_freshPlaylist(channel) case final playlist?) {
-        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
         return;
       }
       if (await _refreshDash(channel) case final playlist?) {
-        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
         return;
       }
       final opened = await _openAny(channel, range: _rangeOf(req, channel));
@@ -259,7 +262,7 @@ final class StreamHub {
           ..master = opened.manifest ?? await _readPlaylist(opened, now);
         _sessions[channel.id] = session;
         _pruneSessions(now);
-        _sendPlaylist(req, session, session.master!, query);
+        _sendPlaylist(req, session, session.master!, query, maxHeight);
       } else {
         up = opened;
       }
@@ -291,7 +294,9 @@ final class StreamHub {
       return;
     }
     session.touch(name, req.connectionInfo?.remoteAddress.address);
-    final range = req.headers.value(HttpHeaders.rangeHeader);
+    var range = req.headers.value(HttpHeaders.rangeHeader);
+    // HLG pieces are corrected whole (see SteadyHlg).
+    if (range?.trim() == 'bytes=0-' && session.isHlg) range = null;
     if (range != null && !target.isPlaylist) {
       final up = await _openTarget(target, range: range);
       if (up.kind != _Kind.playlist && up.kind != _Kind.dash) {
@@ -325,10 +330,16 @@ final class StreamHub {
         } else if (up.status == HttpStatus.ok &&
             up.length >= 0 &&
             up.length <= _maxPart) {
+          final bytes = await up.readAll(stallTimeout);
+          final learnt = session.dash
+              ? null
+              : SteadyHlg.learn(bytes, sure: session.isHlg);
+          (learnt ?? session.hlg)?.apply(bytes);
           part = _Part(
-            await up.readAll(stallTimeout),
+            bytes,
             up.contentType,
             DateTime.now().add(_partTtl),
+            hlg: learnt,
           );
         } else {
           own = up; // too large or without a length: it just passes through
@@ -350,6 +361,8 @@ final class StreamHub {
       target.isPlaylist = true;
       _writePlaylist(req, session, playlist, query, '');
     } else {
+      // From the copy in memory too: this session may be newer than it.
+      if (part.hlg case final found?) session.hlg = found;
       session.bytes += part.bytes.length;
       req.response
         ..headers.set(HttpHeaders.contentTypeHeader, part.type)
@@ -611,7 +624,7 @@ final class StreamHub {
     unawaited(res.done.then((_) {}, onError: (_) {}).whenComplete(up.cancel));
     try {
       await res.addStream(
-        up.chunks().map((c) {
+        (session?.hlg?.through(up.chunks()) ?? up.chunks()).map((c) {
           session?.bytes += c.length;
           return c;
         }),
@@ -702,9 +715,17 @@ final class StreamHub {
     _HlsSession session,
     _Playlist playlist,
     String query,
+    int? maxHeight,
   ) {
     session.touch(null, req.connectionInfo?.remoteAddress.address);
-    _writePlaylist(req, session, playlist, query, '${session.channel.id}/');
+    _writePlaylist(
+      req,
+      session,
+      playlist,
+      query,
+      '${session.channel.id}/',
+      maxHeight: maxHeight,
+    );
   }
 
   /// Relative addresses: they also work behind a proxy with a prefix.
@@ -713,8 +734,9 @@ final class StreamHub {
     _HlsSession session,
     _Playlist playlist,
     String query,
-    String prefix,
-  ) {
+    String prefix, {
+    int? maxHeight,
+  }) {
     String link(Uri uri, {DashTemplate? template, String start = ''}) {
       final name = Hmac(
         sha256,
@@ -736,7 +758,7 @@ final class StreamHub {
         now: DateTime.now().add(playlist.skew),
       ),
       null => rewriteHls(
-        playlist.text,
+        maxHeight == null ? playlist.text : limitHls(playlist.text, maxHeight),
         playlist.uri,
         (uri) => link(uri, start: prefix),
       ),
@@ -1105,12 +1127,15 @@ final class _Playlist {
 
 /// Content kept in memory briefly. [playlist] is there only for playlists.
 final class _Part {
-  const _Part(this.bytes, this.type, this.expires, {this.playlist});
+  const _Part(this.bytes, this.type, this.expires, {this.playlist, this.hlg});
 
   final Uint8List bytes;
   final String type;
   final DateTime expires;
   final _Playlist? playlist;
+
+  /// Found in this MP4 header: what to correct in the pieces that follow.
+  final SteadyHlg? hlg;
 }
 
 final class _HlsSession {
@@ -1126,6 +1151,11 @@ final class _HlsSession {
   /// The last main playlist.
   _Playlist? master;
   bool dash = false;
+
+  /// What to correct in the pieces; `null` = they pass just as they are.
+  SteadyHlg? hlg;
+  bool get isHlg =>
+      hlg != null || (!dash && SteadyHlg.inPlaylist(master?.text ?? ''));
 
   /// Rewritten names, least used first: beyond [_maxTargets] they are
   /// forgotten.

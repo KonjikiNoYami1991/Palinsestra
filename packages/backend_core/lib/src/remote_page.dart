@@ -83,6 +83,17 @@ const remoteHtml = r'''
     <a id="addon-link" class="button" href="#addon" hidden>Addon WorldLiveTV</a>
     <a id="order-past" class="button" href="#past">Cronologia dell'ordine</a>
   </div>
+  <div id="saver-field" hidden>
+    <label for="saver">Risparmio dati</label>
+    <select id="saver">
+      <option value="">Spento: la qualità migliore</option>
+      <option value="720">Fino a 720p</option>
+      <option value="480">Fino a 480p</option>
+      <option value="0">La qualità più leggera</option>
+    </select>
+    <label class="check" id="saver-mobile-row"><input id="saver-mobile" type="checkbox" class="switch" role="switch"> Solo sulle reti a consumo (dati mobili, hotspot)</label>
+    <p class="info">Per le linee lente o a consumo: i canali con più qualità si fermano a quella che scegli, fra le versioni di un canale si apre la più leggera, liste e guide si aggiornano da sole una volta al giorno al massimo. Un canale con una sola qualità non si può alleggerire. Le registrazioni restano alla qualità migliore.</p>
+  </div>
   <button id="leave" class="quiet">Scollega questo dispositivo</button>
 </main>
 
@@ -541,6 +552,9 @@ if (T(true, false)) {
     'Altre impostazioni': 'Other settings', 'Esporta su file': 'Export to file', 'Togli': 'Remove', 'Cronologia': 'History',
     'Scarica senza accesso': 'Download without login', 'Scarica completo': 'Download complete', 'Annulla': 'Cancel',
     'Ordine e numeri dei canali': 'Order and numbers of the channels', 'Nazionale o regione': 'National or region',
+    'Risparmio dati': 'Data saving', 'Spento: la qualità migliore': 'Off: the best quality', 'Fino a 720p': 'Up to 720p', 'Fino a 480p': 'Up to 480p', 'La qualità più leggera': 'The lightest quality',
+    'Solo sulle reti a consumo (dati mobili, hotspot)': 'Only on metered networks (mobile data, hotspot)',
+    'Per le linee lente o a consumo: i canali con più qualità si fermano a quella che scegli, fra le versioni di un canale si apre la più leggera, liste e guide si aggiornano da sole una volta al giorno al massimo. Un canale con una sola qualità non si può alleggerire. Le registrazioni restano alla qualità migliore.': 'For slow or metered lines: channels with several qualities stop at the one you choose, among the versions of a channel the lighter one opens, playlists and guides update by themselves once a day at most. A channel with only one quality cannot be made lighter. Recordings keep the best quality.',
     'Passa da': 'Goes through', 'Cerca': 'Search', 'Cerca…': 'Search…', 'Mostra tutti': 'Show all', 'Nascondi tutti': 'Hide all',
     'Ordine originale': 'Original order', 'Mostra altri': 'Show more', 'Aggiungi playlist': 'Add playlist',
     'Addon WorldLiveTV': 'WorldLiveTV add-on', 'Aggiorna adesso': 'Update now', 'Torna alla versione precedente': 'Go back to the previous version',
@@ -798,6 +812,12 @@ function frame() {
   if (inside && hasVpn()) routes($('route'), T('Like everything else (', 'Come tutto il resto (') + vpnName(state.vpn.everything) + ')', list.vpn);
   $('info').textContent = inside ? [list.where, about(list)].filter(Boolean).join(' · ') : '';
   $('home-buttons').hidden = $('leave').hidden = !!list;
+  $('saver-field').hidden = !!list || !state.saver;
+  if (!list && state.saver && !pending) {
+    $('saver').value = state.saver.max === null ? '' : String(state.saver.max);
+    $('saver-mobile-row').hidden = state.saver.mobile === undefined || state.saver.max === null;
+    $('saver-mobile').checked = !!state.saver.mobile;
+  }
   $('refresh').hidden = !state.lists.length;
   $('refresh').disabled = state.loading;
   $('refresh').textContent = state.loading ? T('Updating…', 'Aggiornamento in corso…') : T('Update all', 'Aggiorna tutte');
@@ -943,6 +963,7 @@ function row(r) {
   const tick = ticker();
   li.append(tick ? tick.tick({ id: r.key, name: r.name }) : handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
+  if (r.favorite) name.append(element('small', '', T('★ Favourite', '★ Preferito')));
   if (r.geo) name.append(element('small', '', T('Blocked by country', 'Bloccato per Paese')));
   if (r.drm) name.append(element('small', '', r.drm === 'yes' ? T('DRM: protected, not recorded', 'DRM: protetto, non si registra') : T('DRM? Perhaps protected', 'DRM? Forse protetto')));
   if (r.variants > 1) name.append(element('small', '', r.variants + T(' versions', ' versioni')));
@@ -1037,6 +1058,11 @@ function drag(li, handle, r) {
       if (i < rows.length - 1) choice(T('Down', 'Giù'), i + 1);
     }
     choice(T('To the bottom', 'In fondo'), -1);
+    if (place.group !== null && state.favorites && r.shown !== false) {
+      const star = element('button', '', r.favorite ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti'));
+      star.onclick = async () => { await change('favorite', where({ key: r.key, on: !r.favorite }), T('Saved.', 'Salvato.')); settle(); };
+      bar.append(star);
+    }
     if (place.group !== null && state.settings && r.shown !== false) {
       const label = element('label', '', T('Number (empty = the list\'s one)', 'Numero (vuoto = quello della lista)')), input = element('input');
       input.inputMode = 'numeric';
@@ -1362,6 +1388,12 @@ $('sort').onchange = () => {
   sortBy(v === 'list' ? v : state.orders[Number(v.slice(1))].items[0].sort);
 };
 $('sort-region').onchange = () => sortBy($('sort-region').value);
+$('saver').onchange = $('saver-mobile').onchange = async () => {
+  const value = $('saver').value, data = { max: value === '' ? null : Number(value) };
+  if (state.saver.mobile !== undefined) data.mobile = $('saver-mobile').checked;
+  await change('saver', data, T('Saved.', 'Salvato.'));
+  settle();
+};
 $('refresh').onclick = async () => { await change('refresh', {}); settle(); watch(); };
 $('change').onclick = () => { location.hash = link({ edit: place.list }); };
 $('remove').onclick = async () => {

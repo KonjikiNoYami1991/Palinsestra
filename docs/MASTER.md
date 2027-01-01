@@ -99,7 +99,9 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   8750 (108750 seen from the host), so the permissions on NAS and folders can be written in the guides. Never Docker volumes (user
   request): the data are in `server/data` and `server/secrets`. Folders and disks (`install/drives.sh`) are attached with `--mount FROM:WHERE`: disks
   always by UUID, never formatted, in `/etc/fstab` with `nofail` and before the containers; with the disk missing the folder is empty and immutable.
-- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide, WorldLiveTV with its own Python) with an internal Node
+- ⚠️ Data saving (slow or metered lines): LG TV, app and phone's page; see ARCHITECTURE, "Network". Measured with libmpv on Linux and in
+  Chrome; never on a real TV or Android device, where the Kotlin for metered networks compiles but was never run.
+- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes with films and series, guide, favourites, reminders, catch-up, WorldLiveTV with its own Python) with an internal Node
   service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
   service with Node 12, 16 and 20. On the real TV 0.9.0 plays protected channels with its own Widevine (La7, Canale 5,
   TwentySeven); protected channels through the server (0.9.1) only tested in Edge. See `docs/guide/tv-lg.md`.
@@ -134,6 +136,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 | LG TV | Web app with an internal Node service, not Flutter; the server is optional (user request) | LG's Flutter starts from webOS 26. A page on the TV cannot read other sites (CORS) nor choose the headers: the service can |
 | DRM | Second engine (Shaka Player) with only the **official** modules of the system or the browser; **never circumvent** the protections, never record | Legality; no Google licence to ask for, because we do not distribute the module |
 | YouTube and Twitch | Only the official embedded player, with nothing in front, or the official app and page; **never** extract the stream (yt-dlp, streamlink) nor go through the app's VPN | The rules of the two services require it: the repository must not give anyone grounds for complaint |
+| Every source inside the program | YouTube and Twitch too, with their official players; outside only as the last resort, saying why (user's rule of 01/01/2027) | Leaving Palinsestra is awkward, above all on a TV |
 | VPN | OpenVPN and WireGuard **in user space** behind a local proxy, only for what is chosen; it connects on request; blocking when it drops is optional and off by default (user request) | No administrator nor driver; the configuration belongs to the user, we do not provide VPN services |
 | Data | Everything under `PALINSESTRA_DATA_DIR` (bind mount), DB on local disk, WAL only where safe | Backup = copy the project folder |
 | Inspiration | Other players and OpenATV: **ideas only** | The program must be original |

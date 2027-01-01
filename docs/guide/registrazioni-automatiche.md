@@ -7,9 +7,8 @@ registrazioni dei prossimi 7 giorni. Chi viene dai decoder con enigma2 la conosc
 Serve una [guida TV](parole.md) per i canali che ti interessano: senza guida Palinsestra non sa che cosa va in onda.
 
 - **Nell'app** (PC e Mac): le regole lavorano finché l'app è aperta.
-- **Sul server**: lavorano sempre, anche a TV e computer spenti. Da TV e telefono le regole si creano col pulsante
-  **Registra sempre**, e si accendono, spengono o eliminano dall'elenco delle registrazioni; per tutte le altre opzioni si
-  usa la pagina del server.
+- **Sul server**: lavorano sempre, anche a TV e computer spenti. Le regole del server, con
+  tutte le opzioni, si creano e si cambiano da dove vuoi: TV, telefono, app e pagina del server.
 
 ## Creare una regola
 
@@ -17,6 +16,15 @@ Serve una [guida TV](parole.md) per i canali che ti interessano: senza guida Pal
   **Registrazioni** e poi il **+** in alto.
 - **Sul server**: apri la pagina di amministrazione (`http://indirizzo-del-server:8750/admin`), sezione
   **Registrazioni automatiche**, e apri **Nuova regola**.
+- **Dalla TV LG collegata al server**: apri **Registrazioni**; in fondo all'elenco c'è **Nuova regola automatica…**. Ogni
+  opzione è una riga: OK la cambia, **Salva** è in cima. Per cambiare una regola scegli la regola e poi **Modifica…**.
+- **Dal telefono o da un browser**: nella pagina per guardare (`http://indirizzo-del-server:8750`), **Registrazioni** e poi
+  **Nuova regola automatica…**, oppure **Modifica** accanto alla regola.
+- **Dall'app collegata al server**: in **Registrazioni**, nella parte del server, **Nuova regola automatica…** o la matita
+  accanto alla regola.
+
+Le regole sul server richiedono il permesso di registrare. Chi non amministra il server deve scegliere almeno un canale: gruppi
+interi e «tutti i canali» sono per chi lo amministra.
 
 Le cose che servono a tutti sono in vista:
 

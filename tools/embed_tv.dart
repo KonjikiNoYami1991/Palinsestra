@@ -30,9 +30,11 @@ library;
     ('tvProbeJs', 'probe.js'),
     ('tvQrJs', 'qr.js'),
     ('tvInfoJs', 'info.js'),
+    ('tvSaverJs', 'saver.js'),
     ('tvKeysJs', 'keys.js'),
     ('tvParentalJs', 'parental.js'),
     ('tvPlaybackJs', 'playback.js'),
+    ('tvOfficialJs', 'official.js'),
   ]) {
     final text = File('tv/ui/$file').readAsStringSync();
     if (text.contains("'''")) throw StateError("$file contains '''");

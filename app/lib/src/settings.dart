@@ -13,6 +13,7 @@ import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'audio_output.dart';
+import 'data_saver.dart';
 import 'device_class.dart';
 import 'key_bindings.dart';
 import 'library_controller.dart';
@@ -81,7 +82,8 @@ class AppSettings extends ChangeNotifier {
     this._proxy,
     this._networkTimeout = 30,
     this._userAgent,
-    this._lowQuality = false,
+    this._qualityLimit,
+    this._saverOnMetered = false,
     this._checkUpdates = true,
     this._multiviewLayout,
     this._recordingsDir,
@@ -165,7 +167,12 @@ class AppSettings extends ChangeNotifier {
         final int v when bufferChoices.contains(v) => v,
         _ => 1,
       },
-      lowQuality: data['lowQuality'] == true,
+      qualityLimit: switch (data['qualityLimit']) {
+        final int v when DataSaver.choices.contains(v) => v,
+        // Until 1/1/2027 it was a yes or no: the lowest quality.
+        _ => data['lowQuality'] == true ? 0 : null,
+      },
+      saverOnMetered: data['saverOnMetered'] == true,
       checkUpdates: data['checkUpdates'] != false,
       proxy: switch (data['proxy']) {
         final String v => _proxyOrNull(v),
@@ -275,7 +282,8 @@ class AppSettings extends ChangeNotifier {
   static const generalKeys = {
     'hardwareDecoding',
     'bufferSeconds',
-    'lowQuality',
+    'qualityLimit',
+    'saverOnMetered',
     'checkUpdates',
     'proxy',
     'networkTimeout',
@@ -441,7 +449,8 @@ class AppSettings extends ChangeNotifier {
   String? _proxy;
   int _networkTimeout;
   String? _userAgent;
-  bool _lowQuality;
+  int? _qualityLimit;
+  bool _saverOnMetered;
   bool _checkUpdates;
   String? _recordingsDir;
   int _minFreeGb;
@@ -568,6 +577,7 @@ class AppSettings extends ChangeNotifier {
     proxy: _proxy,
     timeout: Duration(seconds: _networkTimeout),
     userAgent: _userAgent ?? NetworkOptions.defaultUserAgent,
+    saving: saving != null,
   );
 
   static const bufferChoices = [1, 5, 15, 30];
@@ -599,9 +609,27 @@ class AppSettings extends ChangeNotifier {
   bool get checkUpdates => _checkUpdates;
   set checkUpdates(bool v) => _set(() => _checkUpdates = v, _checkUpdates != v);
 
-  /// Lowest quality in multi-variant streams (saves data).
-  bool get lowQuality => _lowQuality;
-  set lowQuality(bool v) => _set(() => _lowQuality = v, _lowQuality != v);
+  /// Data saving as chosen (see [DataSaver]): highest quality in lines, 0 = the
+  /// lightest, `null` = off.
+  int? get qualityLimit => _qualityLimit;
+  set qualityLimit(int? v) => _set(() => _qualityLimit = v, _qualityLimit != v);
+
+  /// Data saving only on metered networks: mobile data, a phone's hotspot.
+  bool get saverOnMetered => _saverOnMetered;
+  set saverOnMetered(bool v) =>
+      _set(() => _saverOnMetered = v, _saverOnMetered != v);
+
+  /// The network in use is metered (`null` = this system does not say so).
+  bool? get metered => _metered;
+  bool? _metered;
+  set metered(bool? v) {
+    if (v == _metered) return;
+    _metered = v;
+    notifyListeners();
+  }
+
+  /// Data saving in force right now.
+  int? get saving => _saverOnMetered && _metered != true ? null : _qualityLimit;
 
   /// The user knows that the channels of [service] are watched with the
   /// official player, under its terms: this is asked only once.
@@ -846,7 +874,8 @@ class AppSettings extends ChangeNotifier {
     'proxy': ?_proxy,
     'networkTimeout': _networkTimeout,
     'userAgent': ?_userAgent,
-    'lowQuality': _lowQuality,
+    'qualityLimit': ?_qualityLimit,
+    'saverOnMetered': _saverOnMetered,
     'checkUpdates': _checkUpdates,
     'recordingsDir': ?_recordingsDir,
     'minFreeGb': _minFreeGb,
@@ -903,7 +932,6 @@ class AppSettings extends ChangeNotifier {
       'subtitleLanguage',
       'deinterlace',
       'bufferSeconds',
-      'lowQuality',
       'proxy',
       'networkTimeout',
       'userAgent',
@@ -920,7 +948,10 @@ class AppSettings extends ChangeNotifier {
       'wheelZaps',
       'keyBindings',
     };
-    return _preferences()..removeWhere((k, _) => !keys.contains(k));
+    return _preferences()
+      ..removeWhere((k, _) => !keys.contains(k))
+      // The one in force: the detached window does not know the network.
+      ..addAll({'qualityLimit': ?saving});
   }
 
   /// Preferences received from [shared]: in memory only.
@@ -929,7 +960,7 @@ class AppSettings extends ChangeNotifier {
 
   /// Applies everything to an engine just created.
   ///
-  /// [small]: for a tile. Lower quality if the channel offers it, little memory
+  /// [small]: for a tile. The lightest quality if the channel offers it, little memory
   /// (it is never paused), and no compressed audio, which cannot be turned
   /// down. This runs again at every swap, so everything is written.
   Future<void> applyTo(PlaybackEngine engine, {bool small = false}) async {
@@ -937,7 +968,7 @@ class AppSettings extends ChangeNotifier {
     await engine.setHardwareDecoding(_hardwareDecoding);
     await engine.setTimeshift(small ? smallTimeshiftMb : _timeshiftMb);
     await engine.setBuffer(Duration(seconds: _bufferSeconds));
-    await engine.setLowQuality(small || _lowQuality);
+    await engine.setQualityLimit(small ? 0 : saving);
     await engine.setDeinterlace(_deinterlace);
     await engine.setVolumeNormalization(_volumeNormalization);
     await engine.setAudioOutput(
@@ -977,11 +1008,12 @@ class AppSettings extends ChangeNotifier {
     playback.idleCheck.after = _stillWatching;
     var timeshift = _timeshiftMb;
     unawaited(playback.engine.setTimeshift(timeshift));
-    var stream = (_bufferSeconds, _lowQuality);
+    var stream = (_bufferSeconds, saving);
+    playback.saving = () => saving;
     if (_bufferSeconds != 1) {
       unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
     }
-    if (_lowQuality) unawaited(playback.engine.setLowQuality(true));
+    if (saving != null) unawaited(playback.engine.setQualityLimit(saving));
     var filters = (_deinterlace, _volumeNormalization);
     if (_deinterlace) unawaited(playback.engine.setDeinterlace(true));
     if (_volumeNormalization) {
@@ -1074,10 +1106,12 @@ class AppSettings extends ChangeNotifier {
       if (stream.$1 != _bufferSeconds) {
         unawaited(playback.engine.setBuffer(Duration(seconds: _bufferSeconds)));
       }
-      if (stream.$2 != _lowQuality) {
-        unawaited(playback.engine.setLowQuality(_lowQuality));
+      final limited = stream.$2 != saving;
+      stream = (_bufferSeconds, saving);
+      if (limited) {
+        unawaited(playback.engine.setQualityLimit(saving));
+        playback.savingChanged();
       }
-      stream = (_bufferSeconds, _lowQuality);
       if (filters.$1 != _deinterlace) {
         unawaited(playback.engine.setDeinterlace(_deinterlace));
       }

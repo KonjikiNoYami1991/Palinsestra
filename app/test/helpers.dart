@@ -137,13 +137,13 @@ class FakeEngine implements PlaybackEngine {
   List<MediaTrack> trackList = const [];
   bool deinterlace = false;
   Duration? buffer;
-  bool lowQuality = false;
+  int? qualityLimit;
 
   @override
   Future<void> setBuffer(Duration ahead) async => buffer = ahead;
 
   @override
-  Future<void> setLowQuality(bool low) async => lowQuality = low;
+  Future<void> setQualityLimit(int? max) async => qualityLimit = max;
   Uint8List? frame = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
 
   @override

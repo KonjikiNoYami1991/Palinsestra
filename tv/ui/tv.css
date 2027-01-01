@@ -6,6 +6,12 @@ html { font-size: calc(100vw / 120); }
 [hidden] { display: none !important; }
 body { height: 100vh; overflow: hidden; background: #000; color: var(--text); font: 1.75rem/1.3 system-ui, sans-serif; }
 #stage, #stage video { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; }
+/* Official players of YouTube and Twitch: nothing in front, not even for a moment. Their place is
+   worked out by official.js; what opens stays at the side, without darkening the rest. */
+#stage iframe { position: absolute; border: 0; background: #000; }
+.official #bar, .official #bar[hidden] { padding-top: 2rem; background: var(--bg); transition: none; }
+.official #ask, .official #pin { left: auto; right: 2.7rem; transform: translateY(-50%); box-shadow: none; }
+.official #type { box-shadow: none; }
 .page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; padding: 6rem 10rem; background: var(--bg); display: flex; flex-direction: column; justify-content: center; gap: 2.5rem; }
 h1 { font-size: 3rem; }
 #pair p { max-width: 80rem; }

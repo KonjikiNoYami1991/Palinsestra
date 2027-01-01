@@ -71,17 +71,19 @@ const store = {
 };
 
 let token = host ? null : store.get(TOKEN);
-let channels = [], groups = [], shown = [], numbered = false;
+let channels = [], playlists = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let home = null;         // group the channel being watched was chosen from: the list goes back there
 let playing = null;      // chosen channel, even if it still has to start
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
-let extra = null;        // the extra functions of a server: tv/ui/extra.js
+let extra = null;        // favourites, catch-up, films and the rest: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
 let parental = null;     // PIN and blocks: tv/ui/parental.js
+let onService = null;    // the official players of YouTube and Twitch: tv/ui/official.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
+let saver = null;        // data saving: tv/ui/saver.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
 const programmes = new Map();
@@ -147,6 +149,13 @@ const ICONS = {
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
   '↓': ['M12 3v17M5 14l7 7 7-7'],
+  '▸': ['M8 5l9 7-9 7z', true],
+  '▾': ['M5 8h14l-7 9z', true],
+  '◪': ['M4 4h16v16H4zM8 12h8'],
+  '⚠': ['M12 4l9.5 16h-19zM12 10v4.5M12 17v.5'],
+  '＋': ['M12 4v16M4 12h16'],
+  '－': ['M4 12h16'],
+  '✎': ['M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5'],
 };
 const SVG = 'http://www.w3.org/2000/svg', SYMBOLS = new RegExp('([' + Object.keys(ICONS).join('') + '])');
 function icon(symbol) {
@@ -280,11 +289,12 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
-    parental.update(data.parental, data.features ? data.features.parental && store.get(CONTROL) : host);
-    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
+    parental.update(data.parental, host || (data.features && data.features.parental && store.get(CONTROL)));
+    if (extra) extra.ready(data.features);
     setChannels(data.channels, data.playlists);
     awaitGuide();
     if (view === 'pair') show('browse');
+    onService.resume();
     // Only from the app: the lists that did not load.
     const problem = (data.errors || []).join(' ');
     // In "Manage" the rows of the lists already say so.
@@ -307,7 +317,19 @@ async function start() {
 /// for a channel that is in more than one.
 const listOfAll = (p, all) => p.channels.map((x) => (typeof x === 'number' ? all[x] : Object.assign({}, all[x.at], { variants: x.variants })));
 
-function setChannels(all, playlists) {
+/// A channel on YouTube or Twitch that is also in another group or list as an open stream: that one
+/// becomes its first version. Not if it takes the PIN there: it must not open from here.
+function withTwins(all) {
+  const byId = new Map(all.map((c) => [c.id, c]));
+  const own = (c) => c.variants || [{ id: c.id, name: c.name, from: c.from, kind: c.kind, official: c.official, drm: c.drm, geo: c.geo, safe: true }];
+  const found = all.filter((c) => c.twin).map((c) => [c, byId.get(c.twin)]).filter(([, t]) => t && t.pin === undefined);
+  // Once only: the same channels may be set again.
+  for (const [c, t] of found) { c.variants = own(t).filter((v) => v.safe && !v.official).concat(own(c)); delete c.twin; }
+}
+
+function setChannels(all, each) {
+  withTwins(all);
+  playlists = each || [];
   const oldGroup = groups[group] ? entryKey(groups[group]) : null;
   const oldId = shown[selected] ? shown[selected].id : store.get(LAST);
   channels = all;
@@ -321,7 +343,7 @@ function setChannels(all, playlists) {
   }
   // The playlist's groups have a key of their own: one may be called "All".
   groups = [...byName].map(([name, list]) => ({ key: 'g:' + name, name, list }));
-  const lists = (playlists || []).filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
+  const lists = playlists.filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
   if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: T('All · ', 'Tutti · ') + p.name, list: listOfAll(p, all), order: p.order })));
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
@@ -445,7 +467,7 @@ function render() {
     : T('OK watch · ← groups · → options · digits go to the channel · Back to the video', 'OK guarda · ← gruppi · → opzioni · numeri vai al canale · Indietro al video')) : column === 'groups'
     ? (groups[group].order && groups[group].order !== 'lcn' ? T('TV order (LCN): ', 'Ordine della TV (LCN): ') + (host ? T('“Manage”, the playlist, then the country', '«Gestisci», la playlist, poi il Paese') : T('choose the country from the server\'s page', 'scegli il Paese dalla pagina del server')) + ' · ' : '')
       + T('↑ ↓ group · OK or → channels · ', '↑ ↓ gruppo · OK o → canali · ') + (extra && extra.vpnHere() && isGroup(groups[group]) ? T('yellow its VPN · ', 'giallo la sua VPN · ') : '') + T('Back ', 'Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
-    : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (extra && extra.active() ? T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV') : T('TV guide, link', 'guida TV, link')) + (extra && extra.vpn ? T(' · yellow VPN', ' · giallo VPN') : '') + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
+    : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (host ? T('what is on, favourites, link · yellow favourite · green TV guide', 'che cosa c\'è, preferiti, link · giallo preferito · verde guida TV') : T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV')) + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -520,6 +542,7 @@ let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = fals
 function close() {
   official = null;
   attempt++;
+  onService.close();
   source = null;
   endProbes();
   clearTimeout(startTimer);
@@ -553,7 +576,9 @@ function chosen() { try { return JSON.parse(store.get(VARIANTS)) || {}; } catch 
 function versionOf(channel) {
   const all = channel.variants;
   if (!all) return 0;
-  return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
+  const at = all.findIndex((v) => v.id === (detour || chosen()[channel.id]));
+  // Never in place of a version chosen by hand.
+  return at >= 0 ? at : saver.limit() === null || channel.chosen ? 0 : saver.lightest(all, saver.limit());
 }
 
 function setVersion(channel, id) {
@@ -617,6 +642,15 @@ async function locate(channel, alive) {
   if (channel.item) {
     const found = channel.where(Math.floor(channel.at));
     channel.skip = found.skip || 0;
+    if (found.ask) {
+      let got;
+      try { got = await host.ask('GET', found.ask + (failures ? '&failed=1' : '')); } catch (e) { if (e.status) note = e.message + '.'; if (e.status === 423) throw refusal(note); throw e; }
+      if (got.note) note = got.note;
+      if (got.refused) throw refusal(got.refused);
+      channel.via = got.vpn;
+      channel.kind = got.kind;
+      return { url: got.url, relay: at(got.relay), fetch: got.fetch && at(got.fetch), license: got.license && at(got.license), drm: got.drm };
+    }
     if (!channel.kind) await sniff(channel, alive, found.url);
     return { url: found.url, relay: found.url };
   }
@@ -628,14 +662,16 @@ async function locate(channel, alive) {
     if (found.refused) { note = found.refused; throw Object.assign(new Error('refused'), { refused: true }); }
     channel.via = found.vpn;
     channel.kind = found.kind;
-    return { url: found.url, relay: at(found.relay), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
+    return { url: found.url, relay: at(found.relay), all: found.all && at(found.all), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
   }
   // Without a go-between the DRM module would have nobody to ask for the licence.
   if (channel.locked || (channel.drm === 'yes' && canUnlock)) return locked(channel);
   if (!channel.kind) await sniff(channel, alive);
   if (channel.locked) return locked(channel);
   const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
-  return { url: !host && NEAR.test(location.origin) ? server + '/' + url : url, relay: url };
+  // The server leaves in the playlist only the qualities allowed.
+  const max = channel.kind === 'hls' ? saver.limit() : null, light = max === null ? url : url + '&max=' + max;
+  return { url: !host && NEAR.test(location.origin) ? server + '/' + light : light, relay: light, all: url };
 }
 
 /// A protected channel through the server: it passes the pieces and the licence, as the app's service does.
@@ -718,6 +754,8 @@ async function withShaka(video, where, kind, alive) {
     setTimeout(() => { if (alive()) video.dispatchEvent(Object.assign(new Event('error'), { final: read(e.detail) })); });
   });
   mine.configure({ preferredAudio: [{ language: T('en', 'it') }] });
+  // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
+  if (saver.limit() !== null) mine.configure({ abr: { restrictions: { maxHeight: saver.limit() || 1 } } });
   if (where.drm) {
     const d = where.drm, each = (names, value) => Object.fromEntries(names.map((n) => [n, value(n)]));
     mine.configure({ drm: {
@@ -800,7 +838,7 @@ function open(channel, index) {
   video.autoplay = true;
   let started = false, list = [null];
   const stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
-  if (stream.official) { offer(channel, stream.official); return; }
+  if (stream.official) { offer(channel, stream.official, stream); return; }
   const failed = (final) => {
     if (!alive()) return;
     close();
@@ -811,7 +849,7 @@ function open(channel, index) {
     // the choice is left to the viewer.
     tried.add(stream.id);
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
-    if (spare) { detour = spare.id; open(channel); showBar(); return; }
+    if (spare) { useVersion(channel, spare.id); return; }
     failures = final ? 4 : started ? 1 : failures + 1;
     if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('“Version” in the bar (', '«Versione» nella barra (') + (remote.keyOf('bar') || remote.keyOf('menu')) + T(') for another one, ', ') per un\'altra, ') : '') + T('or change channel.', 'oppure cambia canale.'), true, true); return; }
     say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
@@ -852,37 +890,18 @@ function open(channel, index) {
     .then(() => { if (alive()) return video.play(); })
     .catch((e) => {
       if (!alive() || (e && e.name === 'AbortError')) return;
-      if (e && e.official) { close(); offer(channel, e.official); return; }
+      if (e && e.official) { close(); offer(channel, e.official, stream); return; }
       if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say(T('Press OK to start the video.', 'Premi OK per far partire il video.'), false, true); paused = true; return; }
       failed(!!(e && e.refused));
     });
 }
 
-/// Channel on YouTube or Twitch: it can only be watched with their player, hence in the official
-/// app or in the browser. It opens with OK, not by itself: whoever scrolls through the channels
-/// must not end up outside Palinsestra.
+/// Channel on YouTube or Twitch: only with their player, inside the page (official.js). What OK does
+/// when it does not start by itself.
 let official = null;
-function offer(channel, o) {
-  official = o;
-  say(T('“', '«') + channel.name + T('” plays on ', '» si guarda su ') + o.service + T('. Press OK to open it: to come back here, reopen Palinsestra. (Palinsestra\'s VPN does not apply there.)', '. Premi OK per aprirlo: per tornare qui, riapri Palinsestra. (La VPN di Palinsestra lì non vale.)'), false, true);
-}
-function openOfficial() {
-  const o = official;
-  if (!window.PalmServiceBridge) { window.open(o.url, '_blank', 'noopener'); return; }
-  const launch = (id, params, otherwise) => {
-    const bridge = new PalmServiceBridge();
-    bridge.onservicecallback = (text) => {
-      let done = false;
-      try { done = JSON.parse(text).returnValue; } catch (e) { /* not open */ }
-      if (!done) otherwise();
-    };
-    bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id, params }));
-  };
-  const browser = () => launch('com.webos.app.browser', { target: o.url }, () => say(T('Cannot open ', 'Non riesco ad aprire ') + o.service + T(' on this TV.', ' su questa TV.'), true, true));
-  // The YouTube app is on almost every TV; without it, or for the rest, the browser.
-  if (o.video) launch('youtube.leanback.v4', { contentTarget: 'https://www.youtube.com/tv?v=' + o.video }, browser);
-  else browser();
-}
+const offer = (channel, o, stream) => onService.offer(channel, o, stream);
+/// Another version of the channel, taken because the one chosen does not work.
+function useVersion(channel, id) { detour = id; open(channel); showBar(); }
 
 /// A video can stop without giving an error: if it does not move forward for 15 seconds, it is
 /// reopened.
@@ -896,6 +915,7 @@ function watch(video, failed, alive, started) {
 }
 
 function togglePause(want) {
+  if (onService.active()) { onService.pause(want); return; }
   const video = $('stage').querySelector('video');
   if (!video) return;
   paused = want === undefined ? !paused : want;
@@ -939,14 +959,17 @@ function actions() {
     ['◷ Timer', () => playback.timer()],
   ];
   if (c.item) return [technical, ...common];
-  const all = c.variants;
+  const all = c.variants, played = onService.active(), v = all ? all[versionOf(c)] : c;
   return [
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     [T('☰ Channels', '☰ Canali'), openList],
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
-    ...common,
+    // The tracks of an official player are chosen in it.
+    ...(v.official ? common.slice(1) : common),
+    ...(played ? [['⇄ ' + played.service, () => onService.launch(Object.assign({}, played.o, played.video ? { video: played.video } : {}))]] : []),
     ...(extra ? extra.actions(c) : []),
     technical,
+    ...(saver.limit() === null ? [] : [[T('↓ Data saving', '↓ Risparmio dati'), () => saver.choice(showBar)]]),
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
   ];
 }
@@ -1188,7 +1211,7 @@ function watchKey(key) {
     case 'up': case 'pageUp': zap(1); break;
     case 'down': case 'pageDown': zap(-1); break;
     case 'ok':
-      if (official) openOfficial();
+      if (official) official();
       else if (paused) togglePause(false);
       else if (failures > 3) { failures = 0; say(''); open(playing); }
       else openList();
@@ -1265,10 +1288,11 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 // Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
-  if (change.lists || change.vpn || change.parental) await start();
+  if (change.lists || change.vpn || change.parental) await start(); else if (change.sync) await extra.refresh();
   // Just blocked, while it was being watched.
   const on = playing && channels.find((c) => c.id === playing.id);
   if (change.parental && on && on.pin === true) { stop(); show('browse'); say(T('Blocked: the PIN is needed.', 'Bloccato: serve il PIN.')); return; }
+  if (change.saver) { saver.restart(); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;

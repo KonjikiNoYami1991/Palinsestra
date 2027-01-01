@@ -206,6 +206,7 @@ class PipSession extends ChangeNotifier {
     final tile = PipTile._(p, slot);
     p
       ..relay = ((c) => main.relay?.call(c))
+      ..saving = (() => main.saving?.call())
       ..refusal = ((v) => _refusal(tile, v))
       ..addListener(notifyListeners);
     unawaited(p.setVolume(0));

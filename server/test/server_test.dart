@@ -173,9 +173,13 @@ class Upstream {
         res.write(path[6]);
       case '/hls/master.m3u8':
         res.write(
-          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmedia.m3u8?k=segreto\n',
+          '#EXTM3U\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360\n'
+          'media.m3u8?k=segreto\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080\n'
+          'big.m3u8\n',
         );
-      case '/hls/media.m3u8':
+      case '/hls/media.m3u8' || '/hls/big.m3u8':
         res.write('#EXTM3U\n$hlsExtra#EXTINF:4,\nseg.ts?k=segreto\n');
       case '/hls/seg.ts':
         res.contentLength = 4;
@@ -240,9 +244,14 @@ class FakeResolver implements PluginResolver, WltvCatalog, WltvAddon {
   Future<String?> check() async => null;
 
   @override
-  Future<List<WltvList>> lists() async => const [
-    WltvList('tv', 'Canali di prova', [(id: 'g1', name: 'Piazza')]),
-  ];
+  Future<List<WltvList>> lists() async => away
+      ? throw const WltvException('unreachable', 'component away')
+      : const [
+          WltvList('tv', 'Canali di prova', [(id: 'g1', name: 'Piazza')]),
+        ];
+
+  /// The component does not answer.
+  bool away = false;
 
   @override
   Future<String> listUrl(Map<String, Set<String>> picks) async {
@@ -590,6 +599,7 @@ $b/page
       '/tv/keys.js',
       '/tv/parental.js',
       '/tv/playback.js',
+      '/tv/official.js',
       '/lists/remote.js',
     ]) {
       final js = File('${tmp.path}/pagina.js')
@@ -1780,6 +1790,11 @@ $b/page
         ],
       },
     ]);
+    // The component is starting or has no network: a readable reason, not a 500.
+    resolver.away = true;
+    final away = await api('GET', 'worldlive', status: 502) as Map;
+    expect((away['error'], away['message']), ('worldlive', 'component away'));
+    resolver.away = false;
     await api('POST', 'worldlive', status: 400, body: {'picks': {}});
     final added = await api(
       'POST',
@@ -2294,6 +2309,37 @@ $b/page
     expect((jsonDecode(await text(opened)) as Map)['official'], tube);
   });
 
+  test('YouTube: the open stream of the same channel comes first', () async {
+    up.playlist =
+        '#EXTM3U\n'
+        '#EXTINF:-1 tvg-id="f.fr" group-title="A",France 24\n'
+        'https://www.youtube.com/c/FRANCE24/live\n'
+        '#EXTINF:-1 tvg-id="f.en" group-title="A",France 24\n'
+        'https://www.youtube.com/c/france24english/live\n'
+        '#EXTINF:-1 tvg-id="f.fr" group-title="B",France 24\n'
+        '${up.base}/live.ts\n';
+    await addList();
+    final token = server.tokens.player;
+    final r = await send('GET', '/tv/channels', token: token);
+    final all = jsonDecode(await text(r)) as Map<String, Object?>;
+    final list = (all['channels']! as List).cast<Map<String, Object?>>();
+    // The English one is another channel.
+    expect([for (final c in list) c['twin']], [list.last['id'], null, null]);
+    expect((list.first['official']! as Map)['name'], 'FRANCE24');
+    final whole = ((all['playlists']! as List).single as Map)['channels'];
+    final joined = (whole as List).whereType<Map<String, Object?>>().single;
+    expect(
+      [for (final v in joined['variants']! as List) (v as Map)['official']],
+      [isNull, isNotNull],
+    );
+    final page = await send('GET', '/tv');
+    expect(
+      page.headers.value('content-security-policy'),
+      contains('frame-src https://www.youtube.com https://player.twitch.tv'),
+    );
+    await text(page);
+  });
+
   test('sources: an Xtream Codes login instead of an address', () async {
     final login = {'server': up.base, 'username': 'u'};
     await api('POST', 'sources', status: 400, body: login);
@@ -2515,6 +2561,12 @@ $b/page
     final due = Uri.parse(await streamOf('Due')).pathSegments.last;
     final uno = Uri.parse(await streamOf('Uno')).pathSegments.last;
     final hls = await text(await send('GET', '/stream/$due?token=$token'));
+    // Data saving: only the qualities within the limit are left.
+    final light = await text(
+      await send('GET', '/stream/$due?token=$token&max=480'),
+    );
+    expect(hls, contains('1920x1080'));
+    expect(light, allOf(contains('640x360'), isNot(contains('1920x1080'))));
     expect(hls, contains('token=$token'));
     expect(hls, isNot(contains(server.tokens.player)));
 
@@ -2564,9 +2616,13 @@ $b/page
       ('/', 'index.html'),
       ('/admin', 'admin.html'),
     ]) {
+      // library.js has the form of the automatic rules in front.
       expect(
         await text(await send('GET', path)),
-        File('web/$file').readAsStringSync(),
+        (file == 'library.js'
+                ? File('../tv/ui/rules.js').readAsStringSync()
+                : '') +
+            File('web/$file').readAsStringSync(),
         reason: 'to be regenerated with tools/embed_tv.dart',
       );
     }
@@ -3156,7 +3212,7 @@ $b/page
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     up
       ..hlsExtra = ''
-      ..down.add('/hls/media.m3u8');
+      ..down.addAll(const ['/hls/media.m3u8', '/hls/big.m3u8']);
     await record(201);
     final shown = (await api('GET', 'recordings') as List).single as Map;
     expect(shown['state'], 'scheduled');
