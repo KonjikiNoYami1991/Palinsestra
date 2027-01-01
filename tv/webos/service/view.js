@@ -25,6 +25,8 @@ function cleanView(raw) {
   if (Object.keys(channels).length) out.channels = channels;
   // Channels hidden one by one.
   if (strings(raw.off).length) out.off = strings(raw.off);
+  // Just added: nothing is seen until someone chooses what to import (see imports.js).
+  if (raw.pending === true) out.pending = true;
   // Groups that were there when it was chosen not to show new ones automatically.
   if (Array.isArray(raw.known)) out.known = strings(raw.known);
   const numbers = {};
@@ -71,7 +73,7 @@ function groupsOf(entries, view) {
   for (const [own, name] of went) if (name !== null && own !== name) before.set(name, (before.get(name) || []).concat(own));
   return ordered([...all.keys()], v.groups).map((name) => {
     const own = before.get(name) || [], was = own.length && !went.has(name) ? own : [];
-    return { name, own, entries: all.get(name), shown: !hidden.has(name) && !(was.length && was.every((n) => hidden.has(n))) && (!known || known.has(name) || own.some((n) => known.has(n))) };
+    return { name, own, entries: all.get(name), shown: !v.pending && !hidden.has(name) && !(was.length && was.every((n) => hidden.has(n))) && (!known || known.has(name) || own.some((n) => known.has(n))) };
   });
 }
 
