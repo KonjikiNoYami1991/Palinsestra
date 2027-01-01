@@ -345,14 +345,22 @@ function element(tag, className, text) {
 
 /// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 function drmMark(c) { const drm = drmOf(c); return drm ? element('span', 'drm ' + drm, drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
-/// Channels marked “perhaps protected” that turned out to play: no protected channel does here.
+/// Channels marked “perhaps protected” that turned out to play: no protected one gets here (see `playing`).
 /// Kept, because the list with the marks may be older or come from elsewhere.
 const FREE = 'palinsestra-unprotected';
 const free = new Set((() => { try { return JSON.parse(store.get(FREE)) || []; } catch (e) { return []; } })());
 function drmOf(c) { return c.drm === 'maybe' && free.has(c.id) ? undefined : c.drm; }
+/// The mark of the channel is that of its first version.
+const marked = (channel, stream) => [stream, channel.variants && channel.variants[0].id === stream.id ? channel : null].filter((c) => c && c.drm === 'maybe');
+function turnsOutProtected(channel, stream) {
+  const known = marked(channel, stream);
+  if (!known.length) return;
+  for (const c of known) c.drm = 'yes';
+  drawBar();
+  render();
+}
 function playsFreely(channel, stream) {
-  // The mark of the channel is that of its first version.
-  const known = [stream, channel.variants && channel.variants[0].id === stream.id ? channel : null].filter((c) => c && c.drm === 'maybe' && !free.has(c.id));
+  const known = marked(channel, stream).filter((c) => !free.has(c.id));
   if (!known.length) return;
   for (const c of known) free.add(c.id);
   store.set(FREE, JSON.stringify([...free].slice(-2000)));
@@ -827,9 +835,12 @@ function ways(channel, where) {
   const both = (type) => (where.url === where.relay ? [native(type, where.url)] : [native(type, where.url), native(type, where.relay)]);
   const continuous = (video, alive) => withMpegts(video, where.relay, alive);
   if (channel.kind === 'file') return channel.item ? both('').concat(both(TS)) : both('');
+  // Protected channels too: the TV's own player has no way to ask for a licence.
+  if (channel.kind === 'dash' || where.drm) return [(video, alive) => withShaka(video, where, channel.kind, alive)];
   if (channel.kind === 'hls') return both(HLS);
-  if (channel.kind === 'dash') return [(video, alive) => withShaka(video, where.relay, alive)];
   if (channel.kind === 'ts') return [native(TS, where.url), continuous];
+  if (channel.kind === 'flv') return [continuous];
+  if (channel.kind === 'smooth') return [native('application/vnd.ms-sstr+xml', where.url)];
   return [native('', where.url), native(HLS, where.url), continuous];
 }
 
@@ -849,7 +860,7 @@ async function locate(channel, alive) {
     if (found.refused) { note = found.refused; throw Object.assign(new Error('refused'), { refused: true }); }
     channel.via = found.vpn;
     channel.kind = found.kind;
-    return { url: found.url, relay: at(found.relay) };
+    return { url: found.url, relay: at(found.relay), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
   }
   if (!channel.kind) await sniff(channel, alive);
   const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
@@ -897,25 +908,93 @@ function library(name) {
   });
 }
 
-/// DASH: only with a server, which passes both the library and the stream.
-async function withShaka(video, url, alive) {
+/// DASH and protected channels, read by the page. Decryption belongs only to the TV's official DRM
+/// module (EME). With `where.fetch` every piece is asked for there, with the source's headers, and
+/// the licence at `where.license`; otherwise the stream is already rewritten by the server.
+let closing = Promise.resolve();   // the DRM module allows one channel at a time on some TVs
+async function withShaka(video, where, kind, alive) {
   await library('shaka.js');
+  await closing;
   if (!alive()) return;
   shaka.polyfill.installAll();
   if (!shaka.Player.isBrowserSupported()) throw new Error('mse');
-  const mine = engine = new shaka.Player();
-  const broken = () => { if (alive()) video.dispatchEvent(new Event('error')); };
-  mine.addEventListener('error', (e) => { if (e.detail.severity === shaka.util.Error.Severity.CRITICAL) setTimeout(broken); });
+  if (where.drm && !(navigator.requestMediaKeySystemAccess && window.isSecureContext)) throw refusal(T('It is protected (DRM), and here the DRM module of the TV is not available.', 'È protetto (DRM), e qui il modulo DRM della TV non è disponibile.'));
+  const mine = new shaka.Player();
+  // The DRM module must be let go before the next channel, but a close that never ends must not block it.
+  engine = { getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(), destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); } };
+  // What it says stays as the reason if it does not start; a refusal is not worth trying again.
+  const read = (e) => { const found = shakaReason(e, !!where.drm); if (found.text) note = found.text; return found.final; };
+  mine.addEventListener('error', (e) => {
+    if (e.detail.severity !== shaka.util.Error.Severity.CRITICAL) return;
+    setTimeout(() => { if (alive()) video.dispatchEvent(Object.assign(new Event('error'), { final: read(e.detail) })); });
+  });
   mine.configure({ preferredAudio: [{ language: T('en', 'it') }] });
+  if (where.drm) {
+    const d = where.drm, each = (names, value) => Object.fromEntries(names.map((n) => [n, value(n)]));
+    mine.configure({ drm: {
+      // The real addresses stay with the service: the page only says which system is asking.
+      servers: each(d.servers, () => 'https://licenza.invalid/'), clearKeys: d.keys, preferredKeySystems: d.systems,
+      advanced: each(Object.keys(d.certificates), (n) => ({ serverCertificate: Uint8Array.from(atob(d.certificates[n]), (c) => c.charCodeAt(0)) })),
+    } });
+  }
+  if (where.fetch) throughHere(mine.getNetworkingEngine(), where);
   await mine.attach(video);
-  if (alive()) await mine.load(new URL(url, location.href).href, null, 'application/dash+xml');
+  if (!alive()) return;
+  const type = kind === 'hls' ? 'application/x-mpegurl' : 'application/dash+xml';
+  try { await mine.load(where.fetch ? where.url : new URL(where.relay, location.href).href, null, type); } catch (e) {
+    if (e && e.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+    if (read(e)) throw refusal(note);
+    throw e;
+  }
+}
+const refusal = (text) => { note = text; return Object.assign(new Error('refused'), { refused: true }); };
+
+/// Every request of the page's player goes through the service, and the addresses stay the real ones.
+function throughHere(net, where) {
+  const { LICENSE, MANIFEST } = shaka.net.NetworkingEngine.RequestType, here = (path) => new URL(path, location.href).href;
+  // What is already ours is a second attempt at the same request; `data:` are the published keys.
+  const ours = [where.fetch, where.license].filter(Boolean).map(here), real = (u) => /^https?:/i.test(u) && !ours.some((o) => u.startsWith(o));
+  const base64 = (data) => { let s = ''; for (const b of data ? shaka.util.BufferUtils.toUint8(data) : []) s += String.fromCharCode(b); return btoa(s); };
+  net.registerRequestFilter((type, request) => {
+    if (type === LICENSE) {
+      if (!real(request.uris[0])) return;
+      const about = request.drmInfo || {};
+      const body = JSON.stringify({ system: about.keySystem || '', url: request.uris[0], challenge: base64(request.body), init: base64(request.initData), session: request.sessionId || '', kid: about.keyIds ? [...about.keyIds][0] || '' : '', headers: request.headers });
+      request.uris = [here(where.license)];
+      request.method = 'POST';
+      request.headers = { 'Content-Type': 'application/json' };
+      request.body = new TextEncoder().encode(body);
+      return;
+    }
+    request.uris = request.uris.map((u) => (real(u) ? here(where.fetch + '&t=' + (type === MANIFEST ? 'manifest' : 'media') + '&u=' + encodeURIComponent(u)) : u));
+  });
+  net.registerResponseFilter((type, response) => { const from = response.headers['x-final-url']; if (from) response.uri = decodeURIComponent(from); });
+}
+
+/// Why the page's player stopped: `{ text, final }`. Never addresses: they may contain credentials.
+function shakaReason(e, locked) {
+  const code = (e && e.code) || 0, inner = code === 6007 ? e.data && e.data[0] : e, status = inner && inner.code === 1001 ? inner.data[1] : 0;
+  let said = {};
+  try { said = JSON.parse(inner.data[2]) || {}; } catch (x) { /* not from the service */ }
+  if (said.refused) return { text: said.refused, final: true };
+  const denied = status === 401 || status === 403, http = status ? ' (HTTP ' + status + ')' : '', number = T(' (code ', ' (codice ') + code + ').';
+  if (code === 6007) return denied ? { text: T('Licence denied: the service says you do not have access to this channel', 'Licenza negata: il servizio dice che non hai accesso a questo canale') + http + '.', final: true } : { text: T('The licence server does not answer', 'Il server delle licenze non risponde') + http + '.' };
+  if (code === 6000 || code === 6001) return { text: T('This TV does not have the DRM module the channel asks for, or not at the level it wants.', 'Questa TV non ha il modulo DRM che il canale chiede, o non al livello che vuole.'), final: true };
+  if (code === 6012) return { text: T('The licence address for the DRM used by this channel is missing.', 'Manca l\'indirizzo della licenza per il DRM usato da questo canale.'), final: true };
+  if (code === 6014) return { text: T('The licence of this channel has expired.', 'La licenza di questo canale è scaduta.') };
+  if (code === 4012) return { text: T('The TV does not allow this quality with the protection of the channel.', 'La TV non permette questa qualità con la protezione del canale.'), final: true };
+  if (code === 4032) return { text: T('The video or audio format of this channel is not among those the TV reads.', 'Il formato video o audio di questo canale non è fra quelli che la TV legge.'), final: true };
+  if (code >= 6000 && code < 7000) return { text: T('The TV\'s DRM module did not open the channel', 'Il modulo DRM della TV non ha aperto il canale') + number };
+  if (code >= 1000 && code < 2000) return { text: denied ? T('The source does not give access to this channel.', 'La sorgente non dà accesso a questo canale.') : T('The source of the channel does not answer', 'La sorgente del canale non risponde') + http + '.' };
+  if (code >= 3000 && code < 5000) return { text: (locked ? T('The protected video cannot be read', 'Il video protetto non si riesce a leggere') : T('The video cannot be read', 'Il video non si riesce a leggere')) + number };
+  return {};
 }
 
 async function withMpegts(video, url, alive) {
   await library('mpegts.js');
   if (!alive()) return;
   if (!window.mpegts || !mpegts.isSupported()) throw new Error('mse');
-  engine = mpegts.createPlayer({ type: 'mpegts', isLive: !(playing && playing.item), url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
+  engine = mpegts.createPlayer({ type: source && source.kind === 'flv' ? 'flv' : 'mpegts', isLive: !(playing && playing.item), url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
   engine.on(mpegts.Events.ERROR, () => video.dispatchEvent(new Event('error')));
   engine.attachMediaElement(video);
   engine.load();
@@ -933,14 +1012,15 @@ function open(channel, index) {
   const failed = (final) => {
     if (!alive()) return;
     close();
-    if (final === true) index = list.length;
+    final = final === true || !!(final && final.final);
+    if (final) index = list.length;
     if (!started && index + 1 < list.length) { open(channel, index + 1); return; }
     // Dropped while playing, or never started: a few more attempts, further and further apart, then
     // the choice is left to the viewer.
     tried.add(stream.id);
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
-    failures = final === true ? 4 : started ? 1 : failures + 1;
+    failures = final ? 4 : started ? 1 : failures + 1;
     if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('→ and “Version” for another one, ', '→ e «Versione» per un\'altra, ') : '') + T('↑ ↓ to change channel.', '↑ ↓ per cambiare canale.'), true, true); return; }
     say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
@@ -953,7 +1033,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
-    if (!channel.item) playsFreely(channel, stream);
+    if (source && source.drm) turnsOutProtected(channel, stream); else if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
     say('');

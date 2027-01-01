@@ -53,8 +53,9 @@ test('M3U: split at any point gives the same result', () => {
   whole.write(bytes);
   const expected = whole.end();
   assert.deepStrictEqual(expected.guides, ['http://g/a.xml', 'http://g/b.xml']);
-  assert.strictEqual(expected.skipped, 2);
-  assert.deepStrictEqual(expected.entries.map((e) => [e.name, e.group, e.number, e.kind]), [['Perché no, dai', 'Italia, news', 5, 'hls'], ['Senza gruppo', 'Altro', null, null], ['Film', '', null, 'file']]);
+  assert.strictEqual(expected.skipped, 0);
+  assert.deepStrictEqual(expected.entries.map((e) => [e.name, e.group, e.number, e.kind]), [['Perché no, dai', 'Italia, news', 5, 'hls'], ['Senza gruppo', 'Altro', null, null], ['Protetto', '', null, 'hls'], ['Udp', '', null, 'ts'], ['Film', '', null, 'file']]);
+  assert.strictEqual(expected.entries[2].drm, 'yes');
   assert.deepStrictEqual(expected.entries[0].headers, { 'User-Agent': 'Speciale', Referer: 'http://r/' });
   assert.strictEqual(expected.entries[1].headers, null);
   for (let i = 1; i < bytes.length; i++) {
@@ -1120,7 +1121,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
       if (u.pathname === '/v1/lists/url') { log('pick ' + u.searchParams.getAll('pick').join(';')); return send(200, { url: '${at}/list.m3u' }); }
       const name = u.searchParams.get('url').split('/').pop(); log(name + ' ' + u.searchParams.get('proxy'));
       if (name === 'Uno') return send(200, { url: '${at}/uno', headers: { Referer: 'http://r/', 'Accept-Encoding': 'gzip, deflate' }, manifest: 'hls', drm: null });
-      if (name === 'Chiuso') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: { system: 'widevine' } });
+      if (name === 'Chiuso') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: { system: 'widevine', license_key: 'https://lic.example/secret|A=1|R{SSM}|' } });
       if (name === 'Dash') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: null });
       if (name === 'Tubo') return send(200, { url: 'plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE', headers: {}, manifest: null, drm: null });
       if (name === 'Estero') return send(451, { error: 'wrong_country' });
@@ -1158,8 +1159,12 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     assert.ok(uno.url.startsWith(base + 'relay?'));
     assert.ok((await ask(uno.url)).text.includes('&u=' + encodeURIComponent(at + '/part.ts')));
     assert.deepStrictEqual(seen, [['/uno', 'http://r/']]);
-    assert.ok(/DRM/.test((await source('Chiuso')).json.refused));
-    assert.ok(/DASH/.test((await source('Dash')).json.refused));
+    const closed = (await source('Chiuso')).json;
+    assert.deepStrictEqual([closed.kind, closed.url, closed.drm.systems, closed.drm.servers], ['dash', at + '/x.mpd', ['com.widevine.alpha'], ['com.widevine.alpha']]);
+    assert.ok(!JSON.stringify(closed).includes('secret'), 'the licence server stays in the service');
+    const dash = (await source('Dash')).json;
+    assert.deepStrictEqual([dash.kind, dash.drm, dash.license], ['dash', undefined, undefined]);
+    assert.ok(dash.fetch.startsWith('fetch?'));
     assert.strictEqual((await source('Tubo')).json.official.video, 'M7lc1UVf-VE');
     assert.ok(/suo Paese/.test((await source('Estero')).json.message));
     assert.ok(/non è disponibile/.test((await source('Spento')).json.message));
@@ -1195,6 +1200,119 @@ test('the service answers in the language of the request, together too', async (
     assert.deepStrictEqual(await Promise.all(['it-IT,it;q=0.9', 'en-GB', 'fr'].map(say)), ['Token non valido', 'Invalid token', 'Invalid token']);
     await say('it');
   } finally { s.close(); }
+});
+
+test('protected channels: the instructions of the source, like library_core', () => {
+  const { propertiesOf, fromResolver, forPage, impossible } = require('../service/drm');
+  const P = 'inputstream.adaptive.', of = (...lines) => propertiesOf(lines.map((l) => [P + l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]));
+  for (const clear of [[], ['manifest_type=mpd'], ['license_type=none'], ['drm={"none":{}}'], ['drm_legacy=none']]) assert.strictEqual(of(...clear).drm, null);
+  const one = of('license_type=com.widevine.alpha', 'license_key=https://lic.example/w?a=1|User-Agent=Uno%2F1.0&X-Token=a%3Db|{"c":"b{SSM}","s":"B{SID}","k":"R{KID}"}|JBlicense;hdcp', 'server_certificate=Q0VSVA==').drm.configs[0];
+  assert.deepStrictEqual([one.system, one.url, one.headers, one.body, one.unwrap, one.path, one.certificate],
+    ['com.widevine.alpha', 'https://lic.example/w?a=1', { 'User-Agent': 'Uno/1.0', 'X-Token': 'a=b' }, '{"c":"{CHA-B64}","s":"{SID-B64U}","k":"{KID-UUID}"}', ['json', 'base64'], 'license', 'Q0VSVA==']);
+  for (const tail of ['', '||R{SSM}|', '||R{SSM}|R']) { const c = of('license_type=com.widevine.alpha', 'license_key=https://lic.example/w' + tail).drm.configs[0]; assert.deepStrictEqual([c.url, c.body, c.unwrap], ['https://lic.example/w', undefined, []]); }
+  const two = of('drm=' + JSON.stringify({
+    'com.widevine.alpha': { priority: 2, license: { server_url: 'https://lic.example/w', req_params: '?x=1', req_data: Buffer.from('{"c":"{CHA-B64}"}').toString('base64'), wrapper: 'base64', unwrapper: 'base64,json,base64', unwrapper_params: { path_data: 'a/b' } } },
+    'com.microsoft.playready': { priority: 1 },
+  }), 'manifest_type=mpd', 'common_headers=Referer=https%3A%2F%2Fa.example', 'stream_headers=X-S=1');
+  assert.deepStrictEqual([two.manifest, two.manifestHeaders, two.streamHeaders], ['dash', { Referer: 'https://a.example' }, { Referer: 'https://a.example', 'X-S': '1' }]);
+  assert.deepStrictEqual(forPage(two.drm), { systems: ['com.microsoft.playready', 'com.widevine.alpha'], servers: ['com.widevine.alpha'], keys: {}, certificates: {} });
+  const w = two.drm.configs[1];
+  assert.deepStrictEqual([w.url, w.body, w.wrap, w.unwrap, w.path], ['https://lic.example/w?x=1', '{"c":"{CHA-B64}"}', ['base64'], ['base64', 'json', 'base64'], 'a/b']);
+  const kid = '000102030405060708090a0b0c0d0e0f', key = '00112233445566778899aabbccddeeff', b64 = (h) => Buffer.from(h, 'hex').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, '');
+  const jwk = JSON.stringify({ keys: [{ kty: 'oct', kid: b64(kid), k: b64(key) }] });
+  for (const keys of [kid + ':' + key, JSON.stringify({ [kid]: key }), jwk, 'data:application/json;base64,' + Buffer.from(jwk).toString('base64')]) assert.deepStrictEqual(of('license_type=clearkey', 'license_key=' + keys).drm.configs[0].keys, { [kid]: key }, keys);
+  assert.strictEqual(impossible(one && of('license_type=com.widevine.alpha').drm), null);
+  assert.ok(/wiseplay/.test(impossible(of('license_type=com.huawei.wiseplay', 'license_key=x').drm)));
+  assert.ok(/Apple/.test(impossible(fromResolver({ system: 'fairplay', license_key: 'x' }))));
+});
+
+test('protected channels: licence request and answer, like stream_core', () => {
+  const { licenseRequest, licenseFrom, keysNotPublished } = require('../service/drm');
+  const c = { bytes: Buffer.from([1, 2, 255]), session: 's', kid: '000102030405060708090a0b0c0d0e0f', init: Buffer.from('I'), headers: { SOAPAction: 'x' } };
+  const config = (more) => Object.assign({ system: 'com.widevine.alpha', url: 'https://l/', headers: {}, keys: {}, wrap: [], unwrap: [] }, more);
+  const plain = licenseRequest(config(), c, '', { Referer: 'r' });
+  assert.deepStrictEqual([plain.method, plain.url, plain.body, plain.headers], ['POST', 'https://l/', c.bytes, { Referer: 'r', 'Content-Type': 'application/octet-stream', SOAPAction: 'x' }]);
+  assert.strictEqual(licenseRequest(config({ url: undefined }), c, 'https://in.the/manifest', null).url, 'https://in.the/manifest');
+  const get = licenseRequest(config({ url: 'https://l/?c={CHA-B64U}&k={KID-UUID}' }), c);
+  assert.deepStrictEqual([get.method, get.url, get.body], ['GET', 'https://l/?c=AQL%2F&k=00010203-0405-0607-0809-0a0b0c0d0e0f', null]);
+  assert.deepStrictEqual(licenseRequest(config({ body: 'a={CHA-RAW}&d={CHA-DEC}&p={PSSH-B64}' }), c).body, Buffer.concat([Buffer.from('a='), c.bytes, Buffer.from('&d=1,2,255&p=SQ==')]));
+  assert.strictEqual(licenseRequest(config({ body: '{"c":"{CHA-B64}"}', wrap: ['base64', 'urlenc'] }), c).body.toString(), encodeURIComponent(Buffer.from('{"c":"AQL/"}').toString('base64')));
+  const answer = (unwrap, text, path) => licenseFrom(config({ unwrap, path }), Buffer.from(text)).toString();
+  assert.strictEqual(answer(['json', 'base64'], '{"x":{"license":"T0s="}}', 'license'), 'OK');
+  assert.strictEqual(answer(['json'], '{"a":[{"b":"OK"}]}', 'a/0/b'), 'OK');
+  assert.strictEqual(answer(['xml', 'base64'], '<r><n:lic a="1">T0s=</n:lic></r>', 'lic'), 'OK');
+  assert.strictEqual(answer(['http'], 'HTTP/1.1 200\r\nA: 1\r\n\r\nOK'), 'OK');
+  assert.strictEqual(answer(['auto'], 'T0s='), 'OK');
+  assert.throws(() => answer(['json'], '{}'), /Licenza non trovata/);
+  const keys = { configs: [config({ system: 'org.w3.clearkey', keys: { a: 'b' } })] };
+  assert.strictEqual(keysNotPublished(keys, 'urn:uuid:EDEF8BA9-79D6-4ACE-A3C8-27DCD51D21ED'), true);
+  assert.strictEqual(keysNotPublished(keys, 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e'), false);
+  assert.strictEqual(keysNotPublished({ configs: [config()] }, 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed'), false);
+});
+
+test('DASH and protected channels: pieces, licence, headers and cookies go through the service', async () => {
+  const seen = [], site = http.createServer((req, res) => {
+    const parts = [];
+    req.on('data', (c) => parts.push(c));
+    req.on('end', () => {
+      seen.push([req.method, req.url, req.headers.referer, req.headers['x-t'], req.headers.cookie, req.headers.range, Buffer.concat(parts).toString()]);
+      if (req.url === '/go.mpd') { res.writeHead(302, { Location: '/real/a.mpd', 'Set-Cookie': 'pass=1; Path=/' }); res.end(); return; }
+      if (req.url === '/real/a.mpd') { res.setHeader('Content-Type', 'application/dash+xml'); res.end('<MPD>urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed</MPD>'); return; }
+      if (req.url === '/lic') { res.end('{"license":"T0s="}'); return; }
+      if (req.url === '/real/1.m4s') { res.statusCode = 206; res.setHeader('Content-Range', 'bytes 0-1/9'); res.end('AB'); return; }
+      if (req.url === '/hidden') { res.setHeader('Content-Type', 'text/plain'); res.end('<?xml version="1.0"?><MPD></MPD>'); return; }
+      res.statusCode = req.url === '/no' ? 403 : 404;
+      res.end();
+    });
+  });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const at = 'http://127.0.0.1:' + site.address().port, K = '#KODIPROP:inputstream.adaptive.', s = new LocalServer();
+  const { port, token } = await s.listen(), base = 'http://127.0.0.1:' + port + '/', headers = { Authorization: 'Bearer ' + token };
+  try {
+    const r = new M3uReader();
+    r.write(Buffer.from('#EXTM3U\n#EXTINF:-1,Uno\n' + K + 'license_type=widevine\n' + K + 'license_key=' + at + '/lic|X-T=7|{"c":"b{SSM}"}|JBlicense\n' + K + 'stream_headers=X-T=s\n' + at + '/go.mpd|Referer=http://r/\n'
+      + '#EXTINF:-1,Chiavi\n' + K + 'license_type=clearkey\n' + K + 'license_key=' + '00'.repeat(16) + ':' + '11'.repeat(16) + '\n' + at + '/real/a.mpd\n'
+      + '#EXTINF:-1,Nascosto\n' + at + '/hidden\n#EXTINF:-1,Rtsp\nrtsp://h/x\n#EXTINF:-1,Liscio\n' + K + 'license_type=playready\nhttp://h/x.ism/Manifest\n'));
+    const found = r.end();
+    found.entries.forEach((e, i) => { Object.assign(e, { id: 'c' + i, list: 'l' }); s.byId.set(e.id, e); });
+    const get = (p, more) => ask(base + p, Object.assign({ headers }, more)), source = async (i) => (await get('tv/source?id=c' + i)).json;
+    const uno = await source(0);
+    assert.deepStrictEqual([uno.kind, uno.url, uno.drm], ['dash', at + '/go.mpd', { systems: ['com.widevine.alpha'], servers: ['com.widevine.alpha'], keys: {}, certificates: {} }]);
+    const mpd = await ask(base + uno.fetch + '&t=manifest&u=' + encodeURIComponent(uno.url));
+    assert.deepStrictEqual([mpd.status, decodeURIComponent(mpd.headers['x-final-url'])], [200, at + '/real/a.mpd']);
+    const piece = await ask(base + uno.fetch + '&t=media&u=' + encodeURIComponent(at + '/real/1.m4s'), { headers: { Range: 'bytes=0-1' } });
+    assert.deepStrictEqual([piece.status, piece.text, piece.headers['content-range']], [206, 'AB', 'bytes 0-1/9']);
+    assert.deepStrictEqual(seen[seen.length - 1], ['GET', '/real/1.m4s', 'http://r/', 's', 'pass=1', 'bytes=0-1', '']);
+    const ask1 = JSON.stringify({ system: 'com.widevine.alpha', url: 'https://licenza.invalid/', challenge: Buffer.from([1, 2, 255]).toString('base64'), headers: {} });
+    assert.strictEqual((await ask(base + uno.license, { method: 'POST', body: ask1 })).text, 'OK');
+    assert.deepStrictEqual(seen[seen.length - 1], ['POST', '/lic', 'http://r/', '7', 'pass=1', undefined, '{"c":"AQL/"}']);
+    s.byId.get('c0').protection.configs[0].url = at + '/no';
+    assert.strictEqual((await ask(base + uno.license, { method: 'POST', body: ask1 })).status, 403);
+    assert.strictEqual((await ask(base + uno.fetch.replace(token, 'x') + '&u=' + at)).status, 401);
+    // Keys the broadcaster did not publish are not used.
+    const keys = await source(1);
+    const no = await ask(base + keys.fetch + '&t=manifest&u=' + encodeURIComponent(keys.url));
+    assert.deepStrictEqual([no.status, /non ha pubblicato/.test(no.json.refused)], [403, true]);
+    assert.strictEqual((await source(2)).kind, 'dash');
+    assert.ok(/RTSP/.test((await source(3)).refused));
+    assert.ok(/Smooth/.test((await source(4)).refused));
+  } finally { s.close(); site.close(); }
+});
+
+test('channels of the local network: RTP and plain UDP become a continuous stream', async () => {
+  const dgram = require('dgram'), { addressOf, payload, relay } = require('../service/multicast');
+  assert.deepStrictEqual(addressOf('udp://@239.0.0.1:1234'), { host: '239.0.0.1', port: 1234, rtp: false });
+  assert.deepStrictEqual(addressOf('rtp://10.0.0.1@239.0.0.1:5?x'), { host: '239.0.0.1', port: 5, rtp: true });
+  assert.strictEqual(addressOf('udp://nome:1'), null);
+  const ts = Buffer.alloc(188, 0x47), rtp = Buffer.concat([Buffer.from([0x80, 33]), Buffer.alloc(10), ts]);
+  assert.deepStrictEqual([payload(ts), payload(rtp)], [ts, ts]);
+  const server = http.createServer((req, res) => relay('udp://@127.0.0.1:45671', res).catch(() => res.end()));
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  const from = dgram.createSocket('udp4'), timer = setInterval(() => from.send(rtp, 45671, '127.0.0.1'), 20);
+  try {
+    const first = await new Promise((done) => http.get({ port: server.address().port, host: '127.0.0.1' }, (res) => res.once('data', (d) => { done([res.headers['content-type'], d[0]]); res.destroy(); })));
+    assert.deepStrictEqual(first, ['video/mp2t', 0x47]);
+  } finally { clearInterval(timer); from.close(); server.close(); }
 });
 
 (async () => {

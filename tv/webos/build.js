@@ -24,6 +24,9 @@ for (const f of ['index.html', 'remote.css', 'several.js', 'remote.js']) copy(pa
 for (const f of fs.readdirSync(path.join(root, 'data', 'lcn'))) if (f.endsWith('.json')) copy(path.join(root, 'data', 'lcn', f), path.join(service, 'page', 'lcn', f));
 copy(path.join(root, 'third_party', 'mpegts', 'mpegts.js'), path.join(app, 'tv', 'mpegts.js'));
 copy(path.join(root, 'third_party', 'mpegts', 'LICENSE'), path.join(app, 'tv', 'mpegts.LICENSE'));
+// Reads DASH and the protected channels, which the TV decrypts with its own module.
+copy(path.join(root, 'app', 'assets', 'drm', 'shaka-player.js'), path.join(app, 'tv', 'shaka.js'));
+copy(path.join(root, 'app', 'assets', 'licenses', 'shaka-player.LICENSE.txt'), path.join(app, 'tv', 'shaka.LICENSE'));
 copy(path.join(root, 'LICENSE'), path.join(app, 'LICENSE'));
 // The same interface as the server, with the internal service in its place.
 const page = fs.readFileSync(path.join(root, 'tv', 'ui', 'index.html'), 'utf8');

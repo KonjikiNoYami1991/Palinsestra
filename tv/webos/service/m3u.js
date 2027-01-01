@@ -4,13 +4,16 @@
 const { T } = require('./lang');
 const { officialOf } = require('./official');
 const { isWltv, available } = require('./wltv');
+const { propertiesOf, mergeHeaders } = require('./drm');
+const { isMulticast } = require('./multicast');
 const { StringDecoder } = require('string_decoder');
 
 // A TV has little memory: beyond this it is ignored, and it says so.
 const MAX_CHANNELS = 100000;
 
 const ATTRIBUTE = /([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s",]+))/g;
-const DRM = /license|drm/i;
+// Streams the TV cannot open: they stay in the list, and opening them says why.
+const CLOSED = /^(rtsps?|rtmp[a-z]*|mms[a-z]*|srt):\/\/./i;
 
 function attributes(text) {
   const out = {};
@@ -39,6 +42,11 @@ function decode(s) { try { return decodeURIComponent(s); } catch (e) { return s;
 function kindOf(url, duration) {
   const path = url.split(/[?#]/)[0].toLowerCase();
   if (duration > 0 || /\.(mp4|m4v|mkv|avi|mov|webm|mp3|m4a|flac)$/.test(path)) return 'file';
+  // Microsoft's servers give the same channel in several formats.
+  const packed = /\.isml?\/manifest(?:\(format=(mpd|m3u8))?/.exec(path);
+  if (/\.mpd$/.test(path) || (packed && packed[1] === 'mpd')) return 'dash';
+  if (packed) return packed[1] ? 'hls' : 'smooth';
+  if (/\.flv$/.test(path)) return 'flv';
   if (/\.m3u8?$/.test(path)) return 'hls';
   if (/\.ts$/.test(path)) return 'ts';
   return null;
@@ -57,7 +65,7 @@ class M3uReader {
     this.clear();
   }
 
-  clear() { this.info = null; this.headers = null; this.group = null; this.drm = false; }
+  clear() { this.info = null; this.headers = null; this.group = null; this.properties = []; }
 
   write(chunk) { this.text(this.decoder.write(chunk)); }
 
@@ -96,13 +104,26 @@ class M3uReader {
     else if (upper.startsWith('#EXTVLCOPT:')) {
       const m = /^#EXTVLCOPT:\s*http-(user-agent|referrer|referer)\s*=\s*(.+)$/i.exec(l);
       if (m) this.header_(m[1].toLowerCase() === 'user-agent' ? 'User-Agent' : 'Referer', m[2]);
-    } else if (upper.startsWith('#KODIPROP:') && DRM.test(l.split('=')[0])) this.drm = true;
+    } else if (upper.startsWith('#KODIPROP:')) {
+      const eq = l.indexOf('=');
+      if (eq > 0) this.properties.push([l.slice(10, eq).trim(), l.slice(eq + 1).trim()]);
+    }
   }
 
   header_(name, value) {
     this.headers = this.headers || {};
     for (const k of Object.keys(this.headers)) if (k.toLowerCase() === name.toLowerCase()) delete this.headers[k];
     this.headers[name] = value.trim();
+  }
+
+  /** What the `#KODIPROP` lines say: format, protection and headers of their own. */
+  declared(entry) {
+    const p = propertiesOf(this.properties);
+    if (p.manifest) entry.kind = p.manifest;
+    if (p.drm) Object.assign(entry, { protection: p.drm, drm: 'yes' });
+    for (const k of ['manifestHeaders', 'streamHeaders']) if (Object.keys(p[k]).length) entry[k] = p[k];
+    // For the formats the TV's player opens there is only one set.
+    if (p.manifest !== 'dash' && !p.drm && entry.streamHeaders) entry.headers = mergeHeaders(entry.headers, entry.streamHeaders);
   }
 
   url(l) {
@@ -117,14 +138,17 @@ class M3uReader {
     const i = this.info || { name: '', tvgId: '', tvgName: '', logo: '', chno: '', shift: 0, duration: -1 };
     const official = officialOf(url);
     const world = isWltv(url) && available();
-    if (this.drm || (!official && !world && !/^https?:\/\//i.test(url)) || /\.mpd$/i.test(url.split(/[?#]/)[0]) || this.entries.length >= MAX_CHANNELS) this.skipped++;
+    const local = isMulticast(url), closed = CLOSED.exec(url);
+    if ((!official && !world && !local && !closed && !/^https?:\/\//i.test(url)) || this.entries.length >= MAX_CHANNELS) this.skipped++;
     else {
       const chno = i.chno ? Number(i.chno.replace(',', '.')) : NaN;
       this.entries.push({
         name: i.name || i.tvgName || decode(url.split(/[?#]/)[0].split('/').pop()) || T('No name', 'Senza nome'), group: i.group || this.group || '',
         logo: /^https?:\/\//i.test(i.logo) ? i.logo : null, number: Number.isFinite(chno) ? chno : null,
-        tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: kindOf(url, i.duration),
+        tvgId: i.tvgId, shift: i.shift, url, headers: this.headers, kind: local ? 'ts' : closed ? closed[1].toLowerCase() : kindOf(url, i.duration),
       });
+      const entry = this.entries[this.entries.length - 1];
+      if (this.properties.length && !official && !world) this.declared(entry);
       if (official) Object.assign(this.entries[this.entries.length - 1], { official, kind: null });
       // From the Palinsestra server's playlist.
       if (i.drm === 'yes' || i.drm === 'maybe') this.entries[this.entries.length - 1].drm = i.drm;

@@ -27,6 +27,8 @@ const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Wltv, isWltv, cleanPicks } = require('./wltv');
 const { officialOf } = require('./official');
 const { kindOf } = require('./m3u');
+const drm = require('./drm');
+const multicast = require('./multicast');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 // How many minutes between reads of a list, if not chosen.
@@ -293,7 +295,7 @@ class LocalServer {
     }
     const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.wltv.version, this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
     if (this.answer && shown === this.shown) return;
-    const byId = new Map(), heads = new Map(), errors = [], drm = (e) => (isWltv(e.url) ? this.wltv.mark(e.url) : e.drm);
+    const byId = new Map(), heads = new Map(), errors = [], markOf = (e) => (isWltv(e.url) ? this.wltv.mark(e.url) : e.drm);
     let found = [];
     let skipped = 0;
     for (const list of active) {
@@ -314,13 +316,13 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logoOf(e) ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: drm(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logoOf(e) ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
       if (vpn) c.vpn = vpn.name;
       if (versions.length > 1) {
         // If one drops it switches to another by itself only if it is certainly the same channel;
         // the others are chosen by hand.
-        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), from: from(v), kind: v.kind, official: v.official, drm: drm(v), geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
+        c.variants = versions.map((v) => { byId.set(v.id, v); heads.set(v.id, e.id); return { id: v.id, name: clean(v.name), from: from(v), kind: v.kind, official: v.official, drm: markOf(v), geo: geoBlocked(v.name) || undefined, safe: v === e || (!!who && certain(v) === who) }; });
       }
       // Already seen in another group: in "All channels" it is not repeated.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
@@ -879,11 +881,11 @@ class LocalServer {
     if (known && e.at) return e.at;
     const found = await this.wltv.resolve(e.url, via), official = officialOf(found.url);
     this.compose();
-    const refuse = (text) => { throw Object.assign(new UserError(text), { refused: true }); };
-    if (found.drm) refuse(T('It is protected (DRM), and the TV app cannot open protected channels', 'È protetto (DRM), e l\'app della TV non può aprire i canali protetti'));
-    if (found.manifest === 'dash') refuse(T('It is a DASH channel: on the TV it needs a Palinsestra server', 'È un canale DASH: sulla TV serve un server Palinsestra'));
-    const headers = Object.assign({}, found.headers, e.headers);
-    e.at = { url: found.url, headers: Object.keys(headers).length ? headers : null, kind: found.manifest || kindOf(found.url, -1), official };
+    const headers = Object.assign({}, found.headers, e.headers), protection = drm.fromResolver(found.drm);
+    const at = { url: found.url, headers: Object.keys(headers).length ? headers : null, kind: found.manifest || kindOf(found.url, -1), official, protection };
+    const why = !official && impossible(at);
+    if (why) throw Object.assign(new UserError(why), { refused: true });
+    e.at = at;
     return e.at;
   }
 
@@ -922,7 +924,8 @@ class LocalServer {
     // not the origin.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, range');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, DELETE');
+    res.setHeader('Access-Control-Expose-Headers', 'x-final-url, date, content-range, content-length');
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return; }
     try {
       const u = new URL(req.url, 'http://tv');
@@ -1004,6 +1007,8 @@ class LocalServer {
         const e = entry();
         if (e.official) { reply(res, 200, { official: e.official }); return; }
         if (isWltv(e.url)) { await this.worldSource(res, e, u.searchParams.get('failed')); return; }
+        const closed = impossible(e);
+        if (closed) { reply(res, 200, { refused: closed + '.' }); return; }
         // The page says how many times it did not start: it may be blocked here.
         let note = u.searchParams.get('failed') ? await this.rescue(e) || this.vpn.trouble(this.wayOf(e)) : null;
         if (!e.kind) {
@@ -1014,11 +1019,9 @@ class LocalServer {
             if (this.vpn.data === before) throw note ? new UserError(note) : error;
             await look();
           }
+          if (impossible(e)) { reply(res, 200, { refused: impossible(e) + '.' }); return; }
         }
-        const via = await this.vpn.via(this.wayOf(e));
-        const relay = 'relay?id=' + id + '&token=' + this.token;
-        // The TV's player cannot send headers of its own: then it goes through here.
-        reply(res, 200, { note, vpn: via ? via.id : null, kind: e.kind, url: e.headers || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : e.url, relay });
+        reply(res, 200, this.whereIs(e, e, await this.vpn.via(this.wayOf(e)), note));
         return;
       }
       case 'GET /tv/link': {
@@ -1046,6 +1049,8 @@ class LocalServer {
       }
       case 'GET /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel')); return;
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
+      case 'HEAD /fetch': case 'GET /fetch': await this.fetch(req, res, entry(), u); return;
+      case 'POST /license': await this.license(req, res, entry()); return;
       case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
       default: reply(res, 404, { message: T('Not found', 'Non trovato') });
     }
@@ -1064,8 +1069,71 @@ class LocalServer {
       await look();
     }
     if (at.official) { reply(res, 200, { official: at.official }); return; }
-    const relay = 'relay?id=' + e.id + '&token=' + this.token;
-    reply(res, 200, { note, vpn: via ? via.id : null, kind: at.kind, url: at.headers || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : at.url, relay });
+    if (impossible(at)) { reply(res, 200, { refused: impossible(at) + '.' }); return; }
+    reply(res, 200, this.whereIs(e, at, via, note));
+  }
+
+  /**
+   * How the page opens a channel. DASH and the protected ones are read by the page's own player,
+   * which asks for every piece here (`fetch`) and for the licence (`license`).
+   */
+  whereIs(e, at, via, note) {
+    const query = 'id=' + e.id + '&token=' + this.token, relay = 'relay?' + query, out = { note, vpn: via ? via.id : null, kind: at.kind, relay };
+    if (at.kind === 'dash' || (at.protection && at.kind === 'hls')) {
+      e.jar = new Map();
+      return Object.assign(out, { url: at.url, fetch: 'fetch?' + query, license: at.protection ? 'license?' + query : undefined, drm: at.protection ? drm.forPage(at.protection) : undefined });
+    }
+    if (at.kind === 'smooth') {
+      if (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) return { refused: T('It is a Smooth Streaming channel, and on the TV it cannot go through the VPN', 'È un canale Smooth Streaming, e sulla TV non può passare dalla VPN') + '.' };
+      out.note = note || T('It is a Smooth Streaming channel: not every TV reads it', 'È un canale Smooth Streaming: non tutte le TV lo leggono') + '.';
+    }
+    // The TV's player cannot send headers of its own: then it goes through here.
+    const through = at.headers || multicast.isMulticast(at.url) || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e)));
+    return Object.assign(out, { url: through ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : at.url });
+  }
+
+  /** `/fetch?u=…&t=manifest|media`: a piece for the page's player, just as it arrives (still encrypted). */
+  async fetch(req, res, e, u) {
+    const via = await this.vpn.via(this.wayOf(e)), at = await this.located(e, via, true), manifest = u.searchParams.get('t') === 'manifest';
+    const headers = drm.mergeHeaders(at.headers, manifest ? at.manifestHeaders : at.streamHeaders, req.headers.range ? { Range: req.headers.range } : null);
+    let up;
+    try { up = await open(u.searchParams.get('u') || '', { method: req.method, headers, via, jar: e.jar }); } catch (error) { reply(res, error.status || 502, { message: error.message }); return; }
+    res.on('close', () => up.destroy());
+    if (manifest && !e.finalUrl) e.finalUrl = up.finalUrl;
+    res.statusCode = up.statusCode;
+    res.setHeader('X-Final-Url', encodeURIComponent(up.finalUrl));
+    res.setHeader('Cache-Control', 'no-store');
+    for (const h of ['content-type', 'content-range', 'accept-ranges', 'date', 'last-modified']) if (up.headers[h]) res.setHeader(h, up.headers[h]);
+    if (!manifest || req.method === 'HEAD') {
+      if (up.headers['content-length']) res.setHeader('Content-Length', up.headers['content-length']);
+      // Some sites compress even if nobody asks: the browser opens it.
+      if (up.headers['content-encoding']) res.setHeader('Content-Encoding', up.headers['content-encoding']);
+      up.on('error', () => res.destroy());
+      up.on('aborted', () => res.destroy());
+      up.pipe(res);
+      return;
+    }
+    const text = unpacked(await whole(up));
+    if (at.protection && drm.keysNotPublished(at.protection, text.toString('latin1'))) {
+      reply(res, 403, { refused: T('The playlist has decryption keys that the broadcaster did not publish: Palinsestra does not use them', 'La playlist contiene chiavi che chi trasmette non ha pubblicato: Palinsestra non le usa') + '.' });
+      return;
+    }
+    res.end(text);
+  }
+
+  /** `POST /license`: delivers the TV's DRM module's request to the licence server, and brings back the answer. */
+  async license(req, res, e) {
+    const data = await body(req, 2000000), via = await this.vpn.via(this.wayOf(e)), at = await this.located(e, via, true);
+    const config = at.protection && at.protection.configs.find((c) => c.system === drm.systemOf(data.system || ''));
+    if (!config) throw new UserError(T('The licence address for the DRM used by this channel is missing', 'Manca l\'indirizzo della licenza per il DRM usato da questo canale'));
+    const bytes = (k) => Buffer.from(String(data[k] || ''), 'base64');
+    const ask = drm.licenseRequest(config, { bytes: bytes('challenge'), init: bytes('init'), session: String(data.session || ''), kid: String(data.kid || ''), headers: data.headers }, String(data.url || ''), at.headers);
+    let answer;
+    try { answer = unpacked(await whole(await open(ask.url, { method: ask.method, headers: ask.headers, body: ask.body, via, jar: e.jar }))); } catch (error) { reply(res, error.status || 502, { message: error.message }); return; }
+    const licence = drm.licenseFrom(config, answer);
+    res.setHeader('Content-Type', 'application/octet-stream');
+    res.setHeader('Cache-Control', 'no-store');
+    res.end(licence);
   }
 
   /**
@@ -1116,6 +1184,7 @@ class LocalServer {
   /** Relays a stream with its headers; HLS playlists are rewritten. */
   async relay(req, res, e, id, part) {
     const via = await this.vpn.via(this.wayOf(e)), entry = await this.located(e, via, true);
+    if (!part && multicast.isMulticast(entry.url)) { await multicast.relay(entry.url, res); return; }
     const headers = Object.assign({}, entry.headers);
     if (req.headers.range && (part || entry.kind === 'file')) headers.Range = req.headers.range;
     const up = await open(part || entry.url, { headers, via });
@@ -1124,24 +1193,12 @@ class LocalServer {
     const type = up.headers['content-type'] || (entry.kind === 'ts' ? 'video/mp2t' : 'application/octet-stream');
     const first = await firstChunk(up);
     if (/mpegurl/i.test(type) || first.toString('latin1', 0, 12).replace(/^\xef\xbb\xbf/, '').startsWith('#EXTM3U')) {
-      const parts = [];
-      let size = 0;
-      await new Promise((done, failed) => {
-        up.on('data', (c) => { size += c.length; if (size > 8 * 1024 * 1024) { up.destroy(); failed(new UserError(T('Playlist too large', 'Playlist troppo grande'))); } else parts.push(c); });
-        up.on('end', done);
-        up.on('error', failed);
-        up.on('aborted', () => failed(new UserError(T('Stream interrupted', 'Flusso interrotto'))));
-        up.resume();
-      });
       const link = (uri) => {
         let full;
         try { full = new URL(uri, up.finalUrl); } catch (e) { return uri; }
         return /^https?:$/.test(full.protocol) ? 'relay?id=' + id + '&token=' + this.token + '&u=' + encodeURIComponent(full.href) : uri;
       };
-      let whole = Buffer.concat(parts);
-      // Some sites compress even if nobody asks.
-      if (whole[0] === 0x1f && whole[1] === 0x8b) try { whole = zlib.gunzipSync(whole, { maxOutputLength: 8 * 1024 * 1024 }); } catch (error) { throw new UserError(T('The site sends an unreadable playlist', 'Il sito manda una playlist illeggibile')); }
-      const text = whole.toString('utf8').split(/\r?\n/).map((l) => {
+      const text = unpacked(await whole(up)).toString('utf8').split(/\r?\n/).map((l) => {
         const t = l.trim();
         if (!t) return l;
         return t[0] === '#' ? l.replace(/URI="([^"]+)"/g, (all, uri) => 'URI="' + link(uri) + '"') : link(t);
@@ -1158,6 +1215,36 @@ class LocalServer {
     up.on('aborted', () => res.destroy());
     up.pipe(res);
   }
+}
+
+/** Why a channel can never be seen on this TV; `null` if it is worth trying. */
+function impossible(at) {
+  const kind = at.kind || '';
+  // Only the TV's player might read it, and it does neither licences nor headers.
+  if (kind === 'smooth' && (at.protection || at.headers)) return T('It is a Smooth Streaming channel, and the TV cannot open it with a protection or headers of its own', 'È un canale Smooth Streaming, e la TV non può aprirlo con una protezione o intestazioni proprie');
+  if (/^(rts|rtmp|mms|srt)/.test(kind)) return T('It is broadcast with ', 'È trasmesso con ') + kind.toUpperCase() + T(', which the TV does not read', ', che la TV non legge');
+  return at.protection ? drm.impossible(at.protection) : null;
+}
+
+const LARGEST = 30 * 1024 * 1024;
+
+/** A whole text, never a stream. */
+function whole(up) {
+  return new Promise((done, failed) => {
+    const parts = [];
+    let size = 0;
+    up.on('data', (c) => { size += c.length; if (size > LARGEST) { up.destroy(); failed(new UserError(T('Playlist too large', 'Playlist troppo grande'))); } else parts.push(c); });
+    up.on('end', () => done(Buffer.concat(parts)));
+    up.on('error', failed);
+    up.on('aborted', () => failed(new UserError(T('Stream interrupted', 'Flusso interrotto'))));
+    up.resume();
+  });
+}
+
+/** Some sites compress even if nobody asks. */
+function unpacked(data) {
+  if (data[0] !== 0x1f || data[1] !== 0x8b) return data;
+  try { return zlib.gunzipSync(data, { maxOutputLength: LARGEST }); } catch (error) { throw new UserError(T('The site sends an unreadable playlist', 'Il sito manda una playlist illeggibile')); }
 }
 
 /** First piece of a response, put back in its place: whoever reads later finds it again. */
@@ -1189,7 +1276,11 @@ async function probe(entry, via) {
   const first = await firstChunk(up);
   up.destroy();
   if (type.includes('mpegurl') || first.toString('latin1', 0, 12).includes('#EXTM3U')) return 'hls';
-  if (type.includes('html') || type.includes('dash+xml')) throw new UserError(T('The site does not send a channel the TV can open', 'Il sito non manda un canale che la TV possa aprire'));
+  const start = first.toString('utf8', 0, 4000);
+  if (type.includes('dash+xml') || /<MPD[\s>]/.test(start)) return 'dash';
+  if (/<SmoothStreamingMedia[\s>]/.test(start) || start.replace(/\0/g, '').includes('<SmoothStreamingMedia')) return 'smooth';
+  if (first.toString('latin1', 0, 3) === 'FLV') return 'flv';
+  if (type.includes('html')) throw new UserError(T('The site does not send a channel the TV can open', 'Il sito non manda un canale che la TV possa aprire'));
   if (up.headers['content-length']) return 'file';
   return first[0] === 0x47 || type.includes('mp2t') ? 'ts' : 'other';
 }

@@ -45,20 +45,35 @@ function connect(target, via, timeout) {
   });
 }
 
+// Many small pieces from the same site (DASH): the connection is kept.
+const kept = { 'http:': new http.Agent({ keepAlive: true }), 'https:': new https.Agent({ keepAlive: true }) };
+
 /** Starts the request: direct, through proxy `via` or inside `socket`. */
-function start(target, headers, via, socket) {
+function start(target, headers, via, socket, method, body) {
+  const go = (module, ...to) => { const req = module.request(...to); req.end(body || undefined); return req; };
   if (socket) {
     const name = target.hostname.replace(/^\[|\]$/g, '');
     // Without `agent`: with `agent: false` Node ignores createConnection.
-    return https.get(target, { headers, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
+    return go(https, target, { method, headers, createConnection: () => tls.connect({ socket, servername: net.isIP(name) ? '' : name, host: name }) });
   }
-  if (!via) return (target.protocol === 'https:' ? https : http).get(target, { headers });
-  return http.get({ path: target.origin + target.pathname + target.search, headers: Object.assign({ Host: target.host }, target.username ? { Authorization: 'Basic ' + Buffer.from(decodeURIComponent(target.username) + ':' + decodeURIComponent(target.password)).toString('base64') } : {}, headers), host: '127.0.0.1', port: via.port, agent: false });
+  if (!via) return go(target.protocol === 'https:' ? https : http, target, { method, headers, agent: kept[target.protocol] });
+  return go(http, { method, path: target.origin + target.pathname + target.search, headers: Object.assign({ Host: target.host }, target.username ? { Authorization: 'Basic ' + Buffer.from(decodeURIComponent(target.username) + ':' + decodeURIComponent(target.password)).toString('base64') } : {}, headers), host: '127.0.0.1', port: via.port, agent: false });
 }
 
-/** GET that follows redirects. It gives the open response, with `finalUrl`. */
+/** Cookies the sites give along the way, only for whoever gave them: `jar` is a Map. */
+function remember(jar, host, res) {
+  for (const line of [].concat(res.headers['set-cookie'] || [])) {
+    const m = /^\s*([^=;\s]+)=([^;]*)/.exec(line);
+    if (m) jar.set(host, Object.assign({}, jar.get(host), { [m[1]]: m[2] }));
+  }
+}
+
+/**
+ * Request that follows redirects, a GET if `method` does not say otherwise. It gives the open
+ * response, with `finalUrl`.
+ */
 function open(url, options, hops) {
-  const { headers = {}, timeout = 15000, via = null } = options || {};
+  const { headers = {}, timeout = 15000, via = null, method = 'GET', body = null, jar = null } = options || {};
   const left = hops === undefined ? 5 : hops;
   return new Promise(async (done, failed) => {
     let target;
@@ -69,15 +84,21 @@ function open(url, options, hops) {
     for (const k of Object.keys(sent)) if (k.toLowerCase() === 'accept-encoding') delete sent[k];
     sent['Accept-Encoding'] = 'identity';
     if (!has(sent, 'user-agent')) sent['User-Agent'] = USER_AGENT;
+    if (jar && jar.has(target.host)) {
+      const given = Object.keys(sent).find((k) => k.toLowerCase() === 'cookie'), own = jar.get(target.host);
+      sent[given || 'Cookie'] = [given && sent[given]].concat(Object.keys(own).map((k) => k + '=' + own[k])).filter(Boolean).join('; ');
+    }
+    if (body) sent['Content-Length'] = body.length;
     let req;
     const tunnel = via && (!isLocal(target.hostname) || via.private.some((n) => within(target.hostname, n))) ? via : null;
     let socket = null;
     if (tunnel && target.protocol === 'https:') try { socket = await connect(target, tunnel, timeout); } catch (e) { failed(new UserError(T('The VPN does not reach the site', 'La VPN non raggiunge il sito'))); return; }
-    try { req = start(target, sent, tunnel, socket); } catch (e) { if (socket) socket.destroy(); failed(new UserError(T('Invalid headers in the list', 'Intestazioni della lista non valide'))); return; }
+    try { req = start(target, sent, tunnel, socket, method, body); } catch (e) { if (socket) socket.destroy(); failed(new UserError(T('Invalid headers in the list', 'Intestazioni della lista non valide'))); return; }
     const timer = setTimeout(() => { req.destroy(); failed(new UserError(T('The site does not answer in time', 'Il sito non risponde in tempo'))); }, timeout);
     req.on('error', (e) => { clearTimeout(timer); failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? T('Invalid HTTPS certificate of the site', 'Certificato HTTPS del sito non valido') : T('Site unreachable', 'Sito non raggiungibile'))); });
     req.on('response', (res) => {
       clearTimeout(timer);
+      if (jar) remember(jar, target.host, res);
       const to = res.headers.location;
       if (res.statusCode >= 300 && res.statusCode < 400 && to) {
         res.resume();
@@ -87,7 +108,9 @@ function open(url, options, hops) {
         // Credentials given for one site do not go to another.
         const keep = {};
         for (const k of Object.keys(headers)) if (next.host === target.host || !/^(authorization|cookie)$/i.test(k)) keep[k] = headers[k];
-        open(next.href, { headers: keep, timeout, via }, left - 1).then(done, failed);
+        // As browsers do: after these a POST becomes a GET.
+        const again = res.statusCode >= 307 || method === 'HEAD' ? { method, body } : {};
+        open(next.href, Object.assign({ headers: keep, timeout, via, jar }, again), left - 1).then(done, failed);
         return;
       }
       if (res.statusCode < 200 || res.statusCode >= 300) {
