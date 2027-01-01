@@ -1692,6 +1692,13 @@ final class PalinsestraServer {
         }
         res.statusCode = HttpStatus.created;
         return _json(res, await _guides());
+      case ('POST', ['guides', 'remove']):
+        // Several together; those of the playlists stay.
+        await lists.manager.action('/api/guides')!({
+          'remove':
+              _typed<List<Object?>>(await _body(req), 'names') ?? const [],
+        });
+        return _json(res, await _guides());
       case ('DELETE', ['guides', final name]):
         if (!await backend.removeGuide(name)) throw _notFound;
         return _json(res, await _guides());

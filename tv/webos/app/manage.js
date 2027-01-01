@@ -419,6 +419,7 @@
         { name: T('Automatic update', 'Aggiornamento automatico'), text: s.updated ? T('Read on ', 'Letta il ') + new Date(s.updated).toLocaleString(T('en-GB', 'it-IT'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : '', right: everyText(s.every), open: () => choose(T('Automatic update', 'Aggiornamento automatico'), T('The list is read again anyway when you reopen the app.', 'La lista si rilegge comunque quando riapri l\'app.'), EVERY.map(([m, name]) => [name, () => send('edit', { every: m })]), Math.max(0, EVERY.findIndex((x) => x[0] === s.every))) },
         { name: T('Show the new groups by themselves', 'Mostra da soli i gruppi nuovi'), text: T('Those the list will add later on', 'Quelli che la lista aggiungerà più avanti'), right: yes(s.fresh), open: () => send('edit', { fresh: !s.fresh }) },
         ...s.guides.map((g) => ({ key: 'guida ' + g.name, name: T('TV guide', 'Guida TV'), text: g.name, open: g.mine ? () => sure(T('Remove this guide?', 'Togliere questa guida?'), g.name + T('\nWithout chosen guides, the ones given by the list are used again.', '\nSenza guide scelte si torna a quelle indicate dalla lista.'), T('Remove', 'Togli'), () => send('guides', { remove: g.name }, T('Guide removed.', 'Guida tolta.'))) : null })),
+        ...(s.guides.filter((g) => g.mine).length > 1 ? [{ name: T('Remove several guides', 'Togli più guide'), text: T('Tick them and remove them together', 'Le spunti e le togli insieme'), open: removePage }] : []),
         { name: T('Choose a guide by country', 'Scegli una guida per Paese'), text: T('From the lists of EPGImport: they are used in place of those of the list', 'Dagli elenchi di EPGImport: valgono al posto di quelle della lista'), open: guidesPage },
         { name: T('Add a guide from a link', 'Aggiungi una guida da un link'), text: T('XMLTV, in place of those of the list', 'XMLTV, al posto di quelle della lista'), open: () => type({ name: T('Link of the XMLTV guide', 'Link della guida XMLTV'), help: T('“https://” can be left out.', '«https://» si può omettere.') }, (text) => { if (text) send('guides', { url: /^[a-z]+:\/\//i.test(text) ? text : 'https://' + text }); }) },
         { name: 'User-Agent', text: T('Only if the provider asks for one', 'Solo se il fornitore ne chiede uno'), right: s.agent || T('Palinsestra\'s one', 'Quello di Palinsestra'), open: () => type({ name: 'User-Agent', value: s.agent, max: 300, help: T('Empty = Palinsestra\'s one.', 'Vuoto = quello di Palinsestra.') }, (text) => { if (text !== s.agent) send('edit', { agent: text }, '', T('Checking the list…', 'Controllo la lista…')); }) },
@@ -428,6 +429,22 @@
       update() { if (!listOf(id)) closePanel(); },
     });
     read();
+
+    function removePage() {
+      const names = s.guides.filter((g) => g.mine).map((g) => g.name), ticked = new Set();
+      const removed = (n) => (n === 1 ? T('1 guide', '1 guida') : n + T(' guides', ' guide'));
+      const all = page({
+        title: T('Remove several guides', 'Togli più guide'), note: T('OK ticks a guide', 'OK spunta una guida'),
+        rows: () => [
+          { key: '*', name: T('Select all', 'Seleziona tutte'), right: ticked.size === names.length ? '✓' : '', open: () => { if (ticked.size === names.length) ticked.clear(); else names.forEach((n) => ticked.add(n)); drawPanel(); } },
+          ...names.map((n) => ({ key: 'g ' + n, name: n, right: ticked.has(n) ? '✓' : '', open: () => { if (!ticked.delete(n)) ticked.add(n); drawPanel(); } })),
+          {
+            key: '-', name: ticked.size ? T('Remove ', 'Togli ') + removed(ticked.size) : T('Remove the selected ones', 'Togli le selezionate'), off: !ticked.size,
+            open: () => { if (ticked.size) sure(T('Remove ', 'Togliere ') + removed(ticked.size) + '?', T('Their programmes go too. Without chosen guides, the ones given by the list are used again.', 'Spariscono anche i loro programmi. Senza guide scelte si torna a quelle indicate dalla lista.'), T('Remove', 'Togli'), async () => { if (await send('guides', { remove: [...ticked] }, T('Guides removed.', 'Guide tolte.'))) { backTo(all); closePanel(); } }); },
+          },
+        ],
+      });
+    }
 
     function guidesPage() {
       let countries = null;

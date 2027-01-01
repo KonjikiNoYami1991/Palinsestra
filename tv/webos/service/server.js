@@ -379,6 +379,8 @@ class LocalServer {
     const guides = JSON.stringify([urls, from]);
     if (!wanted.size || guides === this.guidesRead) return;
     const all = new Map(), icons = new Map();
+    // Guides all removed: their programmes go too.
+    if (!urls.length) this.programmes = all;
     for (const servers of urls) {
       let reader = null;
       for (const url of servers) {
@@ -644,7 +646,7 @@ class LocalServer {
     const l = this.lists[this.find(data)], d = this.data.get(l.id), at = d && !d.error ? d.at : null;
     const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     return Promise.resolve({
-      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream' && !l.picks, guideSources: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
+      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream' && !l.picks, guideSources: true, removeGuides: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
       guides: l.guide ? guidesOf(l.guide).map((g) => ({ name: guideName(g, host), mine: true })) : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
     });
   }
@@ -664,7 +666,7 @@ class LocalServer {
   async guides(data) {
     const list = Object.assign({}, this.lists[this.find(data)]), host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     let all = guidesOf(list.guide);
-    if (data.remove) all = all.filter((g) => guideName(g, host) !== data.remove);
+    if (data.remove) all = all.filter((g) => ![].concat(data.remove).includes(guideName(g, host)));
     else {
       const url = String(data.url || '').trim();
       if (!data.pick && !guidesOf(url).length) list.guide = '-'; // refused by cleanList

@@ -2423,6 +2423,31 @@ $b/page
       body: {'name': 'mia', 'location': 'http://h/'},
     );
     expect(await api('DELETE', 'guides/mia'), isEmpty);
+    // Several together; names that are not there do not matter.
+    for (final name in ['uno', 'due', 'tre']) {
+      await api(
+        'POST',
+        'guides',
+        status: 201,
+        body: {'name': name, 'location': '${up.base}/epg.xml?$name'},
+      );
+    }
+    final left = await api(
+      'POST',
+      'guides/remove',
+      body: {
+        'names': ['uno', 'tre', 'mai vista'],
+      },
+    );
+    expect([for (final g in left as List) (g as Map)['name']], ['due']);
+    await api(
+      'POST',
+      'guides/remove',
+      status: 400,
+      body: {
+        'names': ['uno'],
+      },
+    );
   });
 
   test(

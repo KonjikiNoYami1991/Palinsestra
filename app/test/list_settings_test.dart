@@ -20,6 +20,7 @@ class _Device {
     'agent': '',
     'login': true,
     'guideSources': true,
+    'removeGuides': true,
     'updated': 1700000000000,
     'checked': 1700000000000,
     'fresh': true,
@@ -27,6 +28,7 @@ class _Device {
     'guides': [
       {'name': 'Dalla playlist Casa', 'mine': false},
       {'name': 'Mia', 'mine': true},
+      {'name': 'Altra', 'mine': true},
     ],
   };
 
@@ -159,6 +161,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(device.sent.last.$1, 'guides');
     expect(device.sent.last.$2['pick'], ['http://a/1']);
+  });
+
+  testWidgets('removes several guides together', (tester) async {
+    final device = _Device();
+    await open(tester, device);
+    await tester.tap(find.byTooltip('Altre impostazioni'));
+    await tester.pumpAndSettle();
+    await reachRow(tester, find.text('Togli più guide'));
+    await tester.pumpAndSettle();
+    expect(find.text('Dalla playlist Casa'), findsNothing);
+    await tester.tap(find.text('Seleziona tutte'));
+    await tester.pumpAndSettle();
+    expect(find.text('Togli 2 guide'), findsOneWidget);
+    await tester.tap(find.text('Mia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Togli 1 guida'));
+    await tester.pumpAndSettle();
+    expect(device.sent.last.$2['remove'], ['Altra']);
   });
 
   testWidgets('exports to file a playlist of another device', (tester) async {

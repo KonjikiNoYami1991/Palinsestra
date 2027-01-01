@@ -12,6 +12,7 @@ import 'device_lists_page.dart' show ListsCall;
 import 'export_dialog.dart';
 import 'guide_sources_dialog.dart';
 import 'playlist_manager.dart' show formatEvery, formatWhen;
+import 'remove_guides_dialog.dart';
 import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
 
 typedef _Json = Map<String, Object?>;
@@ -188,6 +189,14 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     }
   }
 
+  Future<void> _removeGuides(List<String> names) async {
+    final ticked = await chooseGuidesToRemove(context, names);
+    if (ticked == null) return;
+    await _send('guides', {
+      'remove': ticked,
+    }, tr('Guides removed', 'Guide tolte'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final data = _data;
@@ -228,6 +237,10 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     final every = data['every'] as int? ?? 0;
     final agent = data['agent'] as String?;
     final guides = _all('guides');
+    final own = [
+      for (final g in guides)
+        if (g['mine'] == true) '${g['name']}',
+    ];
     final rules = _all('rules').map(SourceRule.fromJson).nonNulls.toList();
     final on = rules.where((r) => r.enabled).length;
     DateTime? when(Object? ms) =>
@@ -295,6 +308,12 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
           },
           trailing: g['mine'] == true ? Text(tr('Remove', 'Togli')) : null,
           onTap: g['mine'] == true ? () => _removeGuide('${g['name']}') : null,
+        ),
+      if (data['removeGuides'] == true && own.length > 1)
+        ListTile(
+          leading: const Icon(Icons.checklist),
+          title: Text(tr('Remove several guides', 'Togli più guide')),
+          onTap: () => _removeGuides(own),
         ),
       ListTile(
         leading: const Icon(Icons.add),

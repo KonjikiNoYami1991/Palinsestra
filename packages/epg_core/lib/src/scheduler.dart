@@ -175,6 +175,8 @@ final class EpgScheduler {
 
     for (final feed in feeds) {
       if (only != null && feed.name != only) continue;
+      // Removed while the previous ones were being downloaded.
+      if (_isGone(feed)) continue;
       final before = _seen[feed.name];
       _seen[feed.name] = feed;
       // Address or type changed during the session: at once, without waiting.
@@ -202,8 +204,14 @@ final class EpgScheduler {
         }
         _failures.remove(feed.name);
         _retryAt.remove(feed.name);
+        // Removed during its own download: its programmes must not come back.
+        if (_isGone(feed)) {
+          store.removeSource(feed.name);
+          continue;
+        }
         if (result.status == EpgUpdateStatus.updated) updated.add(feed.name);
       } catch (e) {
+        if (_isGone(feed)) continue;
         final message = _describe(e, feed, request);
         store.markFailed(feed.name, message);
         errors[feed.name] = message;
@@ -232,6 +240,8 @@ final class EpgScheduler {
     if (!_events.isClosed) _events.add(event);
     return event;
   }
+
+  bool _isGone(EpgFeed feed) => store.sourceInfo(feed.name)?.feed == null;
 
   /// From the first address that works. The credentials are only for the main
   /// one; if none works the error is the main one's.

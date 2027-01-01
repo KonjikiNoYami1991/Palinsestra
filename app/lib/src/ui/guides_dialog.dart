@@ -11,6 +11,7 @@ import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'guide_sources_dialog.dart';
+import 'remove_guides_dialog.dart';
 import 'playlist_manager.dart' show formatWhen;
 import 'pick_file.dart';
 
@@ -118,6 +119,17 @@ class _GuidesDialogState extends State<_GuidesDialog> {
     return null;
   });
 
+  Future<void> _removeSeveral(List<String> names) async {
+    final ticked = await chooseGuidesToRemove(context, names);
+    if (ticked == null) return;
+    await _run(() async {
+      for (final name in ticked) {
+        await lib.removeGuide(name);
+      }
+      return null;
+    });
+  }
+
   /// Name to show: for the playlists' guides, the playlist's own.
   String _titleOf(EpgSource g) {
     if (!AppServices.isPlaylistGuide(g.name)) return g.name;
@@ -170,6 +182,10 @@ class _GuidesDialogState extends State<_GuidesDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final guides = _guides;
+    final own = [
+      for (final g in guides ?? const <EpgSource>[])
+        if (!AppServices.isPlaylistGuide(g.name)) g.name,
+    ];
     return AlertDialog(
       title: Text(tr('TV guides', 'Guide TV')),
       scrollable: true,
@@ -186,6 +202,12 @@ class _GuidesDialogState extends State<_GuidesDialog> {
               Text(tr('No guides, for now.', 'Nessuna guida, per ora.'))
             else
               for (final g in guides) _row(context, g),
+            if (own.length > 1)
+              OutlinedButton.icon(
+                onPressed: _busy ? null : () => _removeSeveral(own),
+                icon: const Icon(Icons.checklist),
+                label: Text(tr('Remove several…', 'Togli più guide…')),
+              ),
             const Divider(height: 8),
             OutlinedButton.icon(
               onPressed: _busy ? null : _choose,
