@@ -616,7 +616,7 @@
       });
       return busy;
     }
-    const search = (text) => { q = p.text = text; return step(null, text ? '+solo' : '+importa'); };
+    const search = (text) => { q = p.text = text; return step(null, text ? '+molti' : '+importa'); };
     const clear = () => { $('panel-input').value = ''; return search(''); };
 
     async function save() {
@@ -633,14 +633,19 @@
 
     function commands() {
       if (!now) return [];
-      const n = number(now.total), pick = (key, name, data) => ({ key, name, off: !now.total, open: () => { if (now.total) { last = null; step(data); } } });
+      const n = number(now.total), pick = (name, data) => [name, () => { last = null; step(data); }];
+      const many = () => choose(q ? T('The ', 'I ') + n + T(' found', ' trovati') : T('All the channels', 'Tutti i canali'), '', [
+        ...(q ? [pick(T('Only these ', 'Solo questi ') + n, { do: 'only' }), pick(T('Add these ', 'Aggiungi questi ') + n, { do: 'pick', on: true }), pick(T('Remove these ', 'Togli questi ') + n, { do: 'pick', on: false })]
+          : [pick(T('Tick all', 'Spunta tutti'), { do: 'pick', on: true }), pick(T('Untick all', 'Togli la spunta a tutti'), { do: 'pick', on: false })]),
+        pick(T('Invert', 'Inverti'), { do: 'invert' }),
+        ...(q ? [[T('Clear the search', 'Togli la ricerca'), clear]] : []),
+      ]);
+      // Few rows: the groups must be seen at once.
       return [
         { key: '+importa', name: T('Import ', 'Importa ') + number(now.selected) + T(' of ', ' su ') + number(now.all), text: T('When you have finished ticking', 'Quando hai finito di spuntare'), open: save },
-        ...(q ? [pick('+solo', T('Only these ', 'Solo questi ') + n, { do: 'only' }), pick('+tutti', T('Add these ', 'Aggiungi questi ') + n, { do: 'pick', on: true }), pick('+nessuno', T('Remove these ', 'Togli questi ') + n, { do: 'pick', on: false })]
-          : [pick('+tutti', T('Tick all', 'Spunta tutti'), { do: 'pick', on: true }), pick('+nessuno', T('Untick all', 'Togli la spunta a tutti'), { do: 'pick', on: false })]),
-        pick('+inverti', T('Invert', 'Inverti'), { do: 'invert' }),
+        q ? { key: '+molti', name: T('Found: ', 'Trovati: ') + n, text: T('Only these, add them, remove them or invert', 'Solo questi, aggiungili, toglili o inverti'), off: !now.total, open: () => { if (now.total) many(); else clear(); } }
+          : { key: '+molti', name: T('All, none or invert', 'Tutti, nessuno o inverti'), open: many },
         { key: '+dove', name: T('Search among', 'Cerca tra'), right: channels ? T('Channels', 'Canali') : T('Groups', 'Gruppi'), open: () => { channels = !channels; step(); } },
-        ...(q ? [{ key: '+cerca', name: T('Clear the search', 'Togli la ricerca'), open: clear }] : []),
         ...(now.present ? [{ key: '+salta', name: T('Skip the channels already present', 'Salta i canali già presenti'), text: number(now.present) + T(' with the same address or tvg-id as one you have', ' con lo stesso indirizzo o tvg-id di uno che hai'), right: yes(now.skip), open: () => step({ do: 'skip', on: !now.skip }) }] : []),
         { key: '+nuovi', name: T('Import the groups the list will add', 'Importa i gruppi che la lista aggiungerà'), right: yes(now.new), open: () => step({ do: 'new', on: !now.new }) },
       ];
@@ -669,7 +674,7 @@
         // Near the end of those read the next ones are asked for.
         if (i - top.length > now.items.length - 30 && now.items.length < now.total && !asking) { asking = true; step({ more: true }).then(() => { asking = false; }); }
         const mark = r.on === true ? '✓' : r.on === null ? '◪ ' + number(r.picked) + T(' of ', ' su ') + number(r.count) : '–';
-        return { key: r.row, name: (r.depth ? '      ' : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
+        return { key: r.row, name: (r.depth ? '\u2003\u2003' : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
       },
       open(i) { const top = commands(); if (i < top.length) top[i].open(); else if (now.items[i - top.length]) tick(now.items[i - top.length]); },
       key(key) {
