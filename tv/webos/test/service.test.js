@@ -956,6 +956,80 @@ test('management from the remote control: the page operations, without linked de
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
+test('what to import: chosen after adding and later, without changing anything before', async () => {
+  const list = (names) => '#EXTM3U\n' + names.map(([name, group]) => '#EXTINF:-1 group-title="' + group + '",' + name + '\nhttp://s/' + encodeURIComponent(name) + '\n').join('');
+  const site = http.createServer((req, res) => {
+    res.end(req.url === '/due' ? list([['Uno', 'Altro'], ['Nuovo', 'Altro']]) : list([['Uno', 'A'], ['Due', 'A'], ['Tre', 'B'], ['Quattro', 'B'], ['Cinque', 'C']]));
+  });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const from = 'http://127.0.0.1:' + site.address().port;
+  const service = new LocalServer(), { port, token } = await service.listen();
+  const auth = { Authorization: 'Bearer ' + token };
+  const manage = async (action, data) => (await ask('http://127.0.0.1:' + port + '/manage/' + action, { method: data ? 'POST' : 'GET', headers: auth, body: data && JSON.stringify(data) }));
+  const follow = { on: true };
+  (async () => { let rev = 0; while (follow.on) { const r = (await ask('http://127.0.0.1:' + port + '/remote?rev=' + rev, { headers: auth }).catch(() => ({}))).json; if (r) rev = r.rev; else await wait(20); } })();
+  const seen = async (id) => {
+    const out = [];
+    for (const g of (await manage('groups', { id })).json.items) if (g.shown) out.push(...(await manage('channels', { id, group: g.key })).json.items.filter((c) => c.shown !== false).map((c) => c.name));
+    return out.sort();
+  };
+  try {
+    const added = (await manage('add', { type: 'm3u', url: from + '/uno', name: 'Uno', choose: true })).json, id = added.lists[0].id;
+    assert.strictEqual(added.import, true);
+    assert.strictEqual(added.lists[0].pending, true);
+    assert.deepStrictEqual(await seen(id), []);
+
+    let now = (await manage('import', { id })).json;
+    const draft = now.draft, step = async (data) => { const r = await manage('import', Object.assign({ id, draft }, data)); now = r.json; return r; };
+    assert.deepStrictEqual([now.selected, now.all, now.total, now.fresh, now.new], [5, 5, 3, 5, true]);
+    assert.deepStrictEqual(now.items.map((r) => [r.name, r.on, r.picked, r.count]), [['A', true, 2, 2], ['B', true, 2, 2], ['C', true, 1, 1]]);
+    // The same request sent again counts once.
+    for (let i = 0; i < 2; i++) await step({ do: 'invert', op: 'x' });
+    assert.strictEqual(now.selected, 0);
+    await step({ do: 'pick', row: now.items[1].row, on: true });
+    await step({ do: 'open', row: now.items[1].row, on: true });
+    assert.deepStrictEqual(now.items.map((r) => r.name), ['A', 'B', 'Tre', 'Quattro', 'C']);
+    await step({ do: 'pick', row: now.items[2].row, on: false });
+    assert.deepStrictEqual([now.items[1].on, now.items[1].picked], [null, 1]);
+    await step({ do: 'invert' });
+    assert.deepStrictEqual(now.items.map((r) => r.on), [true, null, true, false, true], 'an open group too counts once');
+    await step({ do: 'invert' });
+    await step({ q: 'due', channels: true, do: 'pick', on: true });
+    assert.deepStrictEqual(now.items.map((r) => [r.name, r.note, r.on]), [['Due', 'A', true]]);
+    await step({ q: 'due', channels: true, do: 'invert' });
+    assert.strictEqual(now.selected, 1);
+    await step({ q: 'due', channels: true, do: 'invert' });
+    await step({ do: 'new', on: false });
+    assert.deepStrictEqual([now.selected, now.new], [2, false]);
+    // Nothing has changed yet, and a wrong draft is refused.
+    assert.deepStrictEqual(await seen(id), []);
+    assert.notStrictEqual((await manage('choose', { id, draft: 'boh' })).status, 200);
+    assert.notStrictEqual((await step({ do: 'pick', row: 'c99', on: true })).status, 200);
+    const done = (await manage('choose', { id, draft })).json;
+    assert.ok(!done.lists[0].pending);
+    assert.deepStrictEqual(await seen(id), ['Due', 'Quattro']);
+
+    // Opened again it starts from the saved choice.
+    now = (await manage('import', { id })).json;
+    assert.deepStrictEqual([now.selected, now.new, now.items.map((r) => r.on)], [2, false, [null, null, false]]);
+    await manage('import', { id, draft: now.draft, do: 'range', from: 'g0', row: 'g2', on: true });
+    await manage('choose', { id, draft: now.draft });
+    assert.strictEqual((await seen(id)).length, 5);
+
+    // A second list: what is already there is recognised and can be skipped.
+    const two = (await manage('add', { type: 'm3u', url: from + '/due', name: 'Due', choose: true })).json.lists[1].id;
+    now = (await manage('import', { id: two })).json;
+    assert.deepStrictEqual([now.fresh, now.present, now.skip], [1, 1, false]);
+    now = (await manage('import', { id: two, draft: now.draft, do: 'skip', on: true })).json;
+    assert.deepStrictEqual([now.selected, now.skip], [1, true]);
+    await manage('import', { id: two, draft: now.draft, do: 'only', row: 'g0' });
+    // Showing a group by hand is a choice too.
+    await manage('show', { id: two, key: 'Altro', shown: true });
+    assert.ok(!(await manage('state')).json.lists[1].pending);
+    assert.deepStrictEqual(await seen(two), ['Nuovo', 'Uno']);
+  } finally { follow.on = false; service.close(); site.close(); }
+});
+
 test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {
   const asked = [];
   let text = '#EXTM3U url-tvg="http://guida.example/tutto.xml"\n';
@@ -1374,6 +1448,66 @@ test('protected channels: licence request and answer, like stream_core', () => {
   assert.strictEqual(keysNotPublished(keys, 'urn:uuid:EDEF8BA9-79D6-4ACE-A3C8-27DCD51D21ED'), true);
   assert.strictEqual(keysNotPublished(keys, 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed urn:uuid:e2719d58-a985-b3c9-781a-b030af78d30e'), false);
   assert.strictEqual(keysNotPublished({ configs: [config()] }, 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed'), false);
+});
+
+// Parameter sets as a real 4K channel sends them: BT.2020 SDR in the description, HLG only in the SEI.
+test('HLG declared only now and then: the stream goes through the service, which declares it always', async () => {
+  const hlg = require('../service/hlg'), unit = (hex) => Buffer.from(hex, 'hex');
+  const sps = '420101022000000300b00000030000030099a001e020021c4d9447b914af016a121c1228000003000800000301978297b9f80004c4b40002625b20';
+  const fixed = sps.replace('6a121c12', '6a122412');
+  const array = (type, hex) => Buffer.concat([Buffer.from([type, 0, 1, 0, hex.length / 2]), unit(hex)]);
+  const box = (sei) => {
+    const body = Buffer.concat([Buffer.alloc(22), Buffer.from([2]), array(0xa1, sps), array(0xa7, sei)]), size = Buffer.alloc(4);
+    size.writeUInt32BE(body.length + 8);
+    return Buffer.concat([unit('0000001066747970'), Buffer.alloc(8), size, Buffer.from('hvcC'), body]);
+  };
+  const init = box('4e0193011280'), plain = box('4e0193010e80');
+  const pairs = hlg.learn(init);
+  assert.deepStrictEqual(pairs.map((p) => p.map((b) => b.toString('hex'))), [[sps, fixed]]);
+  assert.strictEqual(hlg.learn(plain), null); // really SDR
+  assert.strictEqual(hlg.learn(plain, true).length, 1); // the playlist says HLG
+  assert.strictEqual(hlg.learn(Buffer.from('ftyp')), null);
+  assert.deepStrictEqual(['Rai 4K', 'RAI4K', 'Sky Uhd', 'Rai 1 HD', 'Mhlg'].map((n) => hlg.maybe(n, 'http://x/a')), [true, false, true, false, false]);
+
+  const piece = Buffer.concat([Buffer.from('prima'), unit(sps), Buffer.alloc(70000, 7), unit(sps), Buffer.from('dopo')]);
+  const wanted = piece.toString('hex').split(sps).join(fixed);
+  for (const size of [1, 13, 58, 59, 60, 70001]) {
+    const through = hlg.steady(pairs), out = [];
+    through.on('data', (c) => out.push(c));
+    for (let i = 0; i < piece.length; i += size) through.write(Buffer.from(piece.slice(i, i + size)));
+    through.end();
+    await new Promise((done) => through.on('end', done));
+    assert.strictEqual(Buffer.concat(out).toString('hex'), wanted, 'split every ' + size);
+  }
+
+  const up = http.createServer((req, res) => {
+    const base = 'http://127.0.0.1:' + up.address().port, whole = (b) => { res.setHeader('Content-Length', b.length); res.end(b); };
+    switch (req.url) {
+      case '/l.m3u': res.end('#EXTM3U\n#EXTINF:-1,Uno 4K\n' + base + '/a.m3u8\n#EXTINF:-1,Due UHD\n' + base + '/b.m3u8\n'); return;
+      case '/a.m3u8': res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,VIDEO-RANGE=HLG\nv.m3u8\n'); return;
+      case '/b.m3u8': res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n'); return;
+      case '/v.m3u8': res.end('#EXTM3U\n#EXT-X-MAP:URI="i.mp4"\n#EXTINF:6,\ns.mp4\n'); return;
+      case '/i.mp4': whole(init); return;
+      case '/s.mp4': whole(piece); return;
+      default: res.statusCode = 404; res.end();
+    }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer();
+  const { port, token } = await s.listen(), base = 'http://127.0.0.1:' + port + '/', headers = { Authorization: 'Bearer ' + token };
+  const bytes = (url) => new Promise((done, failed) => http.get(url, (r) => { const all = []; r.on('data', (c) => all.push(c)); r.on('end', () => done(Buffer.concat(all))); }).on('error', failed));
+  try {
+    await ask(base + 'lists', { method: 'POST', headers, body: JSON.stringify({ rev: 0, lists: [{ type: 'm3u', url: site + '/l.m3u' }], load: true }) });
+    let all;
+    for (let i = 0; i < 100; i++) { all = await ask(base + 'tv/channels', { headers }); if (all.status === 200) break; await wait(20); }
+    const [uno, due] = await Promise.all(all.json.channels.map((c) => ask(base + 'tv/source?id=' + c.id, { headers })));
+    assert.strictEqual(due.json.url, site + '/b.m3u8');
+    assert.ok(uno.json.url.startsWith(base));
+    const list = new URL((await ask(uno.json.url)).text.split('\n').find((l) => l.startsWith('relay?')), base).href;
+    const text = (await ask(list)).text;
+    assert.strictEqual((await bytes(new URL(/URI="([^"]+)"/.exec(text)[1], base).href)).toString('hex'), init.toString('hex').replace(sps, fixed));
+    assert.strictEqual((await bytes(new URL(text.split('\n').find((l) => l.startsWith('relay?')), base).href)).toString('hex'), wanted);
+  } finally { s.close(); up.close(); }
 });
 
 test('DASH and protected channels: pieces, licence, headers and cookies go through the service', async () => {

@@ -153,6 +153,9 @@
       draw();
     },
     isOpen: () => open,
+    speakers,
+    /// Name of a language, '' if the stream does not say it.
+    language: (code) => (known(code) ? language(code) : ''),
     draw,
   };
   $('info').addEventListener('click', () => info.toggle(false));
