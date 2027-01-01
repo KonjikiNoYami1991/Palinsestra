@@ -112,6 +112,53 @@ test('YouTube and Twitch: recognised, never opened as streams', () => {
   assert.strictEqual(found.entries[0].official.service, 'YouTube');
 });
 
+test('official players: what they open, and names that are checked', async () => {
+  const { officialOf } = require('../service/official'), { Youtube, sameChannel, playable } = require('../service/youtube'), twitch = require('../service/twitch');
+  const what = (url) => { const o = officialOf(url); return [o.embed && o.embed.kind + ' ' + o.embed.id, o.user, o.name]; };
+  assert.deepStrictEqual([
+    'https://youtu.be/M7lc1UVf-VE', 'https://www.youtube.com/c/FRANCE24/live', 'https://www.youtube.com/france24english/live', 'https://www.youtube.com/@Qualcuno', 'https://www.youtube.com/user/prova',
+    'https://www.twitch.tv/BobRoss', 'https://clips.twitch.tv/Un-Clip',
+  ].map(what), [
+    ['video M7lc1UVf-VE', undefined, undefined], [undefined, undefined, 'FRANCE24'], [undefined, undefined, 'france24english'], [undefined, undefined, 'Qualcuno'], [undefined, 'prova', undefined],
+    ['live bobross', undefined, undefined], ['clip Un-Clip', undefined, undefined],
+  ]);
+  assert.strictEqual(officialOf('https://www.youtube.com/feed/live'), null);
+  assert.deepStrictEqual([['FRANCE 24', 'FRANCE24'], ['فرانس 24 / FRANCE 24 Arabic', 'FRANCE24Arabic'], ['FRANCE 24 English', 'FRANCE24'], ['MUQDISHO TV', 'HornCableTV1']].map(([title, name]) => sameChannel(title, [name])), [true, true, false, false]);
+  let asked = 0;
+  const feed = http.createServer((req, res) => {
+    asked++;
+    if (!req.url.endsWith('user=prova')) { res.statusCode = 404; res.end(); return; }
+    res.end('<feed><yt:channelId>abcdefghijklmnopqrstuv</yt:channelId><title>La Prova</title></feed>');
+  });
+  await new Promise((done) => feed.listen(0, '127.0.0.1', done));
+  try {
+    const y = new Youtube('http://127.0.0.1:' + feed.address().port + '/'), uc = 'UCabcdefghijklmnopqrstuv';
+    assert.deepStrictEqual([await y.channelOf({ user: 'prova' }, ''), await y.channelOf({ name: 'prova' }, 'Altro'), await y.channelOf({ name: 'prova' }, 'La prova'), asked], [uc, null, uc, 1]);
+    assert.strictEqual(await y.channelOf({ name: 'altro' }, 'altro'), null);
+    assert.deepStrictEqual([playable('live', uc), playable('live', '"><x'), playable('clip', 'a'), twitch.playable('live', 'bobross'), twitch.playable('live', 'a/b')], [true, false, false, true, false]);
+  } finally { feed.close(); }
+});
+
+test('YouTube: the open stream of the same channel comes first, in another group too', async () => {
+  const list = '#EXTM3U\n#EXTINF:-1 tvg-id="f.fr" group-title="A",France 24\nhttps://www.youtube.com/c/FRANCE24/live\n#EXTINF:-1 tvg-id="f.en" group-title="A",France 24\nhttps://www.youtube.com/c/france24english/live\n'
+    + '#EXTINF:-1 tvg-id="f.fr" group-title="B",France 24\nhttp://s/1.m3u8\n#EXTINF:-1 tvg-id="g.it" group-title="C",Gi\nhttps://youtu.be/M7lc1UVf-VE\n#EXTINF:-1 tvg-id="g.it" group-title="C",Gi\nhttp://s/2.m3u8\n';
+  const web = http.createServer((req, res) => res.end(list)), server = new LocalServer();
+  await new Promise((done) => web.listen(0, '127.0.0.1', done));
+  try {
+    const { port, token } = await server.listen(), headers = { Authorization: 'Bearer ' + token }, base = 'http://127.0.0.1:' + port + '/';
+    await ask(base + 'lists', { method: 'POST', headers, body: JSON.stringify({ rev: 0, lists: [{ id: '0123456789abcdef', url: 'http://127.0.0.1:' + web.address().port + '/' }], devices: [], load: true }) });
+    for (let i = 0; i < 100 && !(server.answer && JSON.parse(server.answer).channels.length); i++) await wait(50);
+    const { channels, playlists } = JSON.parse(server.answer);
+    assert.deepStrictEqual(channels.map((c) => c.twin), [channels[2].id, undefined, undefined, undefined]);
+    assert.deepStrictEqual(channels[3].variants.map((v) => !!v.official), [false, true]);
+    assert.deepStrictEqual(playlists[0].channels[0].variants.map((v) => !!v.official), [false, true]);
+    const page = await ask(base + 'youtube?kind=live&id=UCabcdefghijklmnopqrstuv&token=' + token), no = await ask(base + 'youtube?kind=live&id=x&token=' + token);
+    assert.deepStrictEqual([page.status, page.text.includes('live_stream?autoplay=1'), no.status], [200, true, 404]);
+    const tw = await ask(base + 'twitch?kind=live&id=bobross&name=%3Cb%3E&token=' + token);
+    assert.ok(tw.text.includes('parent=127.0.0.1') && !tw.text.includes('<b><b>'));
+  } finally { server.close(); web.close(); }
+});
+
 test('DRM mark from the playlist of the Palinsestra server', () => {
   const r = new M3uReader();
   r.write(Buffer.from('#EXTM3U\n#EXTINF:-1 x-palinsestra-drm="yes",Uno\nhttp://s/1\n#EXTINF:-1 x-palinsestra-drm="maybe",Due\nhttp://s/2\n#EXTINF:-1,Tre\nhttp://s/3\n'));
@@ -1345,6 +1392,16 @@ test('technical info: codec, HDR, audio and bitrate read from the stream', () =>
   const [one] = probe.playlist('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",LANGUAGE="it",DEFAULT=YES,CHANNELS="6"\n'
     + '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,FRAME-RATE=50.000,CODECS="avc1.640028,mp4a.40.2",AUDIO="a",VIDEO-RANGE=SDR\nx/1.m3u8').variants;
   assert.deepStrictEqual([one.uri, one.video, one.profile, one.audio, one.channels, one.height, one.fps, one.hdr, one.languages], ['x/1.m3u8', 'H.264', 'High, livello 4.0', 'AAC LC', 6, 1080, 50, 'no (SDR)', ['it']]);
+  // Names of the audio tracks: taken only when it is certain which is which.
+  const sound = (group, language, name) => '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="' + group + '",LANGUAGE="' + language + '",NAME="' + name + '"\n', quality = (group) => '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="' + group + '"\n' + group + '.m3u8\n';
+  const three = (g) => sound(g, 'ita', 'Italiano') + sound(g, 'qaa', 'Originale') + sound(g, 'qad', 'Audiodescrizione');
+  const names = (tracks, text) => probe.matched(tracks.map((language) => ({ language })), probe.playlist('#EXTM3U\n' + text).sounds).map((s) => s && s.NAME);
+  assert.deepStrictEqual(names(['it', '', ''], quality('a') + quality('b') + three('a') + three('b')), ['Italiano', 'Originale', 'Audiodescrizione']);
+  assert.deepStrictEqual(names(['it', '', '', ''], quality('a') + three('a')), ['Italiano', null, null, null]);
+  assert.deepStrictEqual(names(['', 'it', ''], quality('a') + three('a')), [null, 'Italiano', null]);
+  assert.deepStrictEqual(names(['qad', 'qaa', 'ita', ''], quality('a') + three('a')), ['Audiodescrizione', 'Originale', 'Italiano', null]);
+  assert.deepStrictEqual(names(['', '', ''], quality('a') + three('a')), [null, null, null]);
+  assert.deepStrictEqual(names(['it', ''], quality('a') + quality('b') + three('a') + sound('b', 'ita', 'Italiano')), [null, null]);
   const media = probe.playlist('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts');
   assert.deepStrictEqual([media.encrypted, media.segments.length], [true, 2]);
   assert.strictEqual(probe.bytes(new Uint8Array(1000)), null);

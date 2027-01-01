@@ -215,12 +215,19 @@ the ads. So the stream is never extracted and the path of the protected channels
   frame's own policy); Twitch answers with `frame-ancestors https://<parent>`, so it works only in HTTPS or on `localhost`. Leaving the
   channels stops the player, which must never be small or covered.
 - `youtube.com/user/<name>`: `server/lib/src/youtube.dart` reads the channel's identifier from the public feed when it is opened.
-  `@name` and `/c/<name>` have no official lookup without an API key: they stay links.
+  `@name`, `/c/<name>` and `/<name>/live` may belong to somebody else among the old user names: the channel found must also be called like
+  the link or like the entry of the list (`sameChannel`), otherwise they stay links. `service/youtube.js` is the same for the LG TV.
+- LG TV (`tv/ui/official.js`): the player takes the largest free 16:9 part of the screen, measured on what is open, and is paused and
+  hidden where there is none, so nothing new can ever cover it. The keys stay with the page, which takes the focus back after a click.
+  The app's pages are files, without a `Referer`: YouTube goes in `/youtube` of the internal service, which passes on the messages.
+  Twitch also checks every page around its player (`frame-ancestors`): `/twitch` of the service takes the place of the whole page and
+  comes back through the history, where the three ways (channel before, after, list) are written before leaving.
+- The same channel as an open stream (same `tvg-id` and name) comes first: `twin` in `/tv/channels` when it is in another group.
 - `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
 - The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and
   detached windows do not ask, so they do not open them.
 - The VPN does not apply inside the page: with blocking on the channel does not open, and the automatic search by country does not try.
-- The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the remote control.
+- The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the official player.
   A WorldLiveTV channel is found out only on opening: the server answers 502 with `official` in the body. The player only sees an error, so
   the app asks again for that address (`ServerRefusal.of`) and, if it finds `official`, opens the official player.
 
@@ -271,8 +278,8 @@ port of 127.0.0.1.
 - **Steady HLG on the LG TV** (`tv/webos/service/hlg.js`): Rai 4K declares BT.2020 SDR in the SPS (transfer 14) and HLG only in an
   SEI (147), which its packager drops from the first key frame of every 6 s segment: the signalling changes twice per segment. Channels
   whose name or address says 4K/UHD/HDR/HLG and whose playlist says `VIDEO-RANGE=HLG` go through `/relay`, which writes transfer 18 in
-  the SPS of the header and of the segments: same length, pictures untouched. The link with the HDR notice reappearing on the TV is
-  deduced from the stream, to be confirmed on the TV. The Dart server does not do it yet.
+  the SPS of the header and of the segments: same length, pictures untouched. Confirmed on the real TV
+  (0.9.5). The server does the same for every HLS channel (`stream_core/hlg.dart`, in `StreamHub`); recordings stay as broadcast.
 - **WorldLiveTV on the LG TV** (`tv/webos/service/wltv.js`): the sidecar as a child process, like the VPN, started only if a list has
   its channels or somebody asks for the lists. `tv/webos/python.js` puts in the ipk a Python for the TV (python-build-standalone,
   armv7 **gnueabi**: the programs are 32-bit softfp even if the kernel says aarch64), without what it does not need, and `requests`.

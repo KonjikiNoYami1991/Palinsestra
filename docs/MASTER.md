@@ -134,6 +134,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 | LG TV | Web app with an internal Node service, not Flutter; the server is optional (user request) | LG's Flutter starts from webOS 26. A page on the TV cannot read other sites (CORS) nor choose the headers: the service can |
 | DRM | Second engine (Shaka Player) with only the **official** modules of the system or the browser; **never circumvent** the protections, never record | Legality; no Google licence to ask for, because we do not distribute the module |
 | YouTube and Twitch | Only the official embedded player, with nothing in front, or the official app and page; **never** extract the stream (yt-dlp, streamlink) nor go through the app's VPN | The rules of the two services require it: the repository must not give anyone grounds for complaint |
+| Every source inside the program | YouTube and Twitch too, with their official players; outside only as the last resort, saying why (user's rule of 01/01/2027) | Leaving Palinsestra is awkward, above all on a TV |
 | VPN | OpenVPN and WireGuard **in user space** behind a local proxy, only for what is chosen; it connects on request; blocking when it drops is optional and off by default (user request) | No administrator nor driver; the configuration belongs to the user, we do not provide VPN services |
 | Data | Everything under `PALINSESTRA_DATA_DIR` (bind mount), DB on local disk, WAL only where safe | Backup = copy the project folder |
 | Inspiration | Other players and OpenATV: **ideas only** | The program must be original |
