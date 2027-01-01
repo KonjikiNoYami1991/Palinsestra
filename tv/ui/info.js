@@ -61,7 +61,7 @@
       if (!list || !list.segments.length || list.encrypted) return;
       if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
       else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
-    } else if (!host && !item && kind !== 'file') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
+    } else if (!host && !item && kind !== 'file' && kind !== 'dash') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
   }
 
   function look() {
@@ -100,12 +100,16 @@
       f.channels = f.channels || m.audioChannelCount;
       f.speed = s.speed ? s.speed * 8000 : undefined;
     }
+    if (engine && engine.getVariantTracks) {
+      const t = engine.getVariantTracks().find((x) => x.active);
+      if (t) Object.assign(f, probe.named([t.videoCodec, t.audioCodec].filter(Boolean).join()), { fps: t.frameRate, channels: t.channelsCount, languages: [t.language], declared: t.bandwidth, choices: engine.getVideoTracks().length });
+    }
     const w = v && v.videoWidth, h = v && v.videoHeight;
     let ahead = null;
     if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
     const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
     const languages = track ? [track.language] : (f.languages || []).filter(known);
-    const kinds = { hls: 'HLS', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
+    const kinds = { hls: 'HLS', dash: 'DASH', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
     const all = c.variants;
     return [
       [T('Resolution', 'Risoluzione'), w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? T(', interlaced', ', interlacciato') : '') : NA],

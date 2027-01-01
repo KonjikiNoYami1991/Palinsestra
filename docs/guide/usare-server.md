@@ -57,7 +57,8 @@ Scegli un gruppo, poi un canale: il video parte accanto all'elenco. Nel menù ci
 converte al volo. L'audio non pesa quasi nulla. Il video invece impegna il processore, quindi se ne convertono al massimo due alla
 volta: il numero si cambia in **Amministrazione › Impostazioni**. TV, app e lettori ricevono sempre il flusso originale.
 
-**Che cosa non va nel browser**: i canali protetti da DRM, quelli in formato DASH e gli indirizzi `udp://` o `rtsp://`. Restano
+**Che cosa non va nel browser**: i canali protetti da DRM (i browser li sbloccano solo nelle pagine
+HTTPS, e il server di casa è in HTTP) e gli indirizzi `udp://` o `rtsp://`. Restano
 nell'elenco, con scritto il motivo: guardali con [l'app](#️-collegare-lapp). I canali protetti hanno il segno
 **DRM** accanto al nome, o **DRM?** se si scopre solo aprendoli ([che cosa vuol dire](usare-app.md#-canali-protetti-drm)).
 

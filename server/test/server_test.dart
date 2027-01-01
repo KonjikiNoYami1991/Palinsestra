@@ -148,6 +148,18 @@ class Upstream {
         }
         res.contentLength = part.length;
         res.write(part);
+      case '/dash/a.mpd' || '/dash/b.mpd' || '/dash/drm.mpd':
+        res.headers.set('content-type', 'application/dash+xml');
+        res.write(
+          '<MPD type="dynamic"><Location>b.mpd?k=segreto</Location><Period>'
+          '<AdaptationSet>${path.contains('drm') ? '<ContentProtection/>' : ''}'
+          '<SegmentTemplate media="\$Number\$.m4s?k=segreto" duration="1"/>'
+          '<Representation id="1" bandwidth="1"/></AdaptationSet></Period>'
+          '</MPD>',
+        );
+      case '/dash/7.m4s' || '/dash/8.m4s':
+        res.contentLength = 1;
+        res.write(path[6]);
       case '/hls/master.m3u8':
         res.write(
           '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmedia.m3u8?k=segreto\n',
@@ -1840,6 +1852,43 @@ $b/page
       expect((await send('GET', unknown)).statusCode, 404);
     },
   );
+
+  test('DASH: everything goes through the server, also for the browser', () async {
+    up.playlist =
+        '#EXTM3U\n#EXTINF:-1,Dash\n${up.base}/dash/a.mpd\n'
+        '#EXTINF:-1,Chiuso\n${up.base}/dash/drm.mpd\n';
+    await addList();
+    final path = await streamOf('Dash');
+    final first = await send('GET', path);
+    expect(first.headers.value('content-type'), 'application/dash+xml');
+    final manifest = await text(first);
+    expect(manifest, isNot(anyOf(contains('segreto'), contains('Location'))));
+    final media = RegExp('media="([^"]+)"').firstMatch(manifest)![1]!;
+    String seg(String n) =>
+        '${Uri.parse(path).resolve(media.replaceAll('&amp;', '&').replaceAll(r'$Number$', n))}';
+    expect(await text(await send('GET', seg('7'))), '7');
+    expect(await text(await send('GET', seg('8'))), '8');
+    expect(await text(await send('GET', seg('7'))), '7');
+    expect(up.hits['/dash/7.m4s'], 1);
+    expect((await send('GET', seg('..%2Fx'))).statusCode, 404);
+    expect((await send('GET', seg('7').split('?').first)).statusCode, 401);
+
+    // Asked again: from the address the source gave, without starting over.
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect(await text(await send('GET', path)), contains(media));
+    expect((up.hits['/dash/a.mpd'], up.hits['/dash/b.mpd']), (1, 1));
+
+    final closed = await send('GET', await streamOf('Chiuso'));
+    expect(closed.statusCode, 502);
+    expect(jsonDecode(await text(closed)), containsPair('protected', true));
+
+    final r = await send('GET', '/tv/channels?all=1', token: admin);
+    final list = (jsonDecode(await text(r)) as Map)['channels'] as List;
+    final dash = list.cast<Map<String, Object?>>().firstWhere(
+      (c) => c['name'] == 'Dash',
+    );
+    expect((dash['blocked'], dash['kind'] ?? 'dash'), (null, 'dash'));
+  });
 
   test('film: Range relayed, no sharing', () async {
     await addList();

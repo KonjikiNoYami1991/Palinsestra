@@ -25,6 +25,12 @@ used by server and app. In the app they are started by `LocalRecorder` (`app/lib
 `127.0.0.1` address with a random key: if the channel being watched is also being recorded, the player goes through it and the source sees
 a single connection.
 
+DASH (`dash.dart`) goes through the server like HLS. Each `Representation` gets its own template with the server's addresses; the player
+fills in only numbers (`n`, `t`), and the server puts them into the real template, so nothing else can be asked for. No `Location` is
+sent: Shaka resolves the segments from it, ffmpeg from the manifest's address. The player asks again at the same address and
+`StreamHub._refreshDash` goes on from the source's `Location`. The clock is the source's (`Date`), sent as `UTCTiming` `direct`.
+Manifests with `ContentProtection` are refused. The pages read it with the app's own copy of Shaka Player.
+
 HLS channels with audio and video in separate playlists are recorded into one file by `TrackMerger`, in pure Dart: no ffmpeg, so
 it works the same in the app and on phones. `TsMerger` interleaves the packets of MPEG-TS (bare AAC included) and rewrites PIDs,
 counters and tables; `Mp4Merger` rewrites the headers of fragmented MP4, with a clock from zero. Nothing is re-encoded. The tracks

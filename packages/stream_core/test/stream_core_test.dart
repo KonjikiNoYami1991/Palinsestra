@@ -44,6 +44,92 @@ void main() {
     });
   });
 
+  group('DASH', () {
+    final base = Uri.parse('http://h/live/m.mpd?k=1');
+    (String, List<DashTemplate>) rewrite(String periods, {bool live = true}) {
+      final links = <DashTemplate>[];
+      final text =
+          DashManifest.parse(
+            '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" '
+            'type="${live ? 'dynamic' : 'static'}">$periods</MPD>',
+          )!.rewrite(
+            base,
+            now: DateTime.utc(2027),
+            link: (t, {nested = false}) {
+              links.add(t);
+              return 'L${links.length - 1}?${t.query}';
+            },
+          );
+      return (text, links);
+    }
+
+    test('templates: each track gets its own, with the numbers only', () {
+      final (text, links) = rewrite(
+        '<Location>http://h2/x/m.mpd?s=2</Location>'
+        '<UTCTiming schemeIdUri="urn:mpeg:dash:utc:http-iso:2014" '
+        'value="http://clock/"/>'
+        '<Period><BaseURL>p/</BaseURL><AdaptationSet><SegmentTemplate '
+        'timescale="10" initialization="\$RepresentationID\$/i.mp4?a=1&amp;b=2" '
+        r'media="$RepresentationID$/$Bandwidth$-$Number%05d$.m4s?t=$Time$$$">'
+        '<SegmentTimeline><S t="0" d="20" r="3"/></SegmentTimeline>'
+        '</SegmentTemplate><Representation id="v=1" bandwidth="9"/>'
+        '<Representation id="v=2" bandwidth="8">'
+        '<BaseURL>http://cdn/q/</BaseURL></Representation>'
+        '</AdaptationSet></Period>',
+      );
+      expect(text, isNot(anyOf(contains('http://h'), contains('cdn'))));
+      expect(text, isNot(anyOf(contains('clock'), contains('BaseURL'))));
+      expect(text, contains('2027-01-01T00:00:00.000Z'));
+      expect('<SegmentTimeline>'.allMatches(text), hasLength(1));
+      expect(text, contains(r'?n=$Number$&amp;t=$Time$"'));
+      final media = links.where((t) => t.query.isNotEmpty).toList();
+      expect(links.map((t) => '${t.key}'), [
+        contains('palinsestra'),
+        'http://h/live/p/v=1/i.mp4?a=1&b=2',
+        contains('palinsestra'),
+        'http://cdn/q/v=2/i.mp4?a=1&b=2',
+      ]);
+      expect(
+        '${media.first.fill({'n': '42', 't': '100'})}',
+        r'http://h/live/p/v=1/9-00042.m4s?t=100$',
+      );
+      for (final bad in ['', '../x', '1/2', '-1']) {
+        expect(media.first.fill({'n': bad, 't': '1'}), isNull);
+      }
+    });
+
+    test('lists and single files; the manifest is asked again where told', () {
+      final (text, links) = rewrite(
+        '<Period><AdaptationSet><SegmentList duration="2">'
+        '<Initialization sourceURL="i.mp4"/><SegmentURL media="1.m4s"/>'
+        '</SegmentList><Representation id="a"/></AdaptationSet>'
+        '<AdaptationSet><Representation id="b"><BaseURL>b.mp4</BaseURL>'
+        '<SegmentBase indexRange="0-9"/></Representation></AdaptationSet>'
+        '</Period>',
+        live: false,
+      );
+      expect(links.map((t) => '${t.key}'), [
+        'http://h/live/i.mp4',
+        'http://h/live/1.m4s',
+        'http://h/live/b.mp4',
+      ]);
+      expect(text, contains('<BaseURL>L2?</BaseURL>'));
+      expect(text, contains('indexRange="0-9"'));
+      expect(text, isNot(contains('UTCTiming')));
+      final moved = DashManifest.parse(
+        '<MPD><Location>/n.mpd</Location></MPD>',
+      );
+      expect('${moved!.again(base)}', 'http://h/n.mpd');
+      expect(moved.protected, isFalse);
+      expect(
+        DashManifest.parse('<MPD><ContentProtection/></MPD>')!.protected,
+        isTrue,
+      );
+      expect(DashManifest.parse('<html></html>'), isNull);
+      expect(DashManifest.parse('<MPD'), isNull);
+    });
+  });
+
   test('HLS recordings: best variant with audio, refused formats', () {
     const master =
         '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Uno, due",'

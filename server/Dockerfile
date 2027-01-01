@@ -29,6 +29,7 @@ COPY --from=vpn /palinsestra-vpn /opt/palinsestra/bin/
 COPY LICENSE /opt/palinsestra/
 COPY third_party/mpegts/LICENSE /opt/palinsestra/LICENSE.mpegts
 COPY third_party/hls/LICENSE /opt/palinsestra/LICENSE.hls
+COPY app/assets/licenses/shaka-player.LICENSE.txt /opt/palinsestra/LICENSE.shaka-player
 # Which version it is (JSON, from install/server-docker.sh): the administration page shows it and
 # says whether there is a new one. Without it, the server works just the same.
 ARG PALINSESTRA_INSTALL=""

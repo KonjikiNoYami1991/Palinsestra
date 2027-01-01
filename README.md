@@ -245,7 +245,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali DASH
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
-- **Server**: DASH, controllo parentale, impostazioni in comune tra i dispositivi
+- **Server**: controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
 L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).

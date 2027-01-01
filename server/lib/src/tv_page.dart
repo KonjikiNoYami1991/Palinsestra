@@ -730,11 +730,12 @@ function ways(channel, where) {
   };
   const HLS = 'application/vnd.apple.mpegurl', TS = 'video/mp2t';
   const both = (type) => (where.url === where.relay ? [native(type, where.url)] : [native(type, where.url), native(type, where.relay)]);
-  const library = (video, alive) => withMpegts(video, where.relay, alive);
+  const continuous = (video, alive) => withMpegts(video, where.relay, alive);
   if (channel.kind === 'file') return channel.item ? both('').concat(both(TS)) : both('');
   if (channel.kind === 'hls') return both(HLS);
-  if (channel.kind === 'ts') return [native(TS, where.url), library];
-  return [native('', where.url), native(HLS, where.url), library];
+  if (channel.kind === 'dash') return [(video, alive) => withShaka(video, where.relay, alive)];
+  if (channel.kind === 'ts') return [native(TS, where.url), continuous];
+  return [native('', where.url), native(HLS, where.url), continuous];
 }
 
 /// Where the video is. In the app the internal service says so.
@@ -774,6 +775,7 @@ async function sniff(channel, alive, url) {
   }
   const type = (r.headers.get('content-type') || '').toLowerCase();
   if (type.indexOf('mpegurl') >= 0) channel.kind = 'hls';
+  else if (type.indexOf('dash+xml') >= 0) channel.kind = 'dash';
   else if (channel.item) channel.kind = type.indexOf('mp2t') >= 0 ? 'ts' : 'file';
   else if (r.headers.get('content-length')) channel.kind = 'file';
   else channel.kind = type.indexOf('mp2t') >= 0 ? 'ts' : 'other';
@@ -786,16 +788,33 @@ function endProbes() {
   probes = [];
 }
 
-let mpegtsReady;
-async function withMpegts(video, url, alive) {
-  mpegtsReady = mpegtsReady || new Promise((done, failed) => {
+const libraries = {};
+function library(name) {
+  return libraries[name] = libraries[name] || new Promise((done, failed) => {
     const s = element('script');
-    s.src = 'tv/mpegts.js';
+    s.src = 'tv/' + name;
     s.onload = done;
-    s.onerror = () => { mpegtsReady = null; failed(new Error('mpegts.js')); };
+    s.onerror = () => { delete libraries[name]; failed(new Error(name)); };
     document.head.append(s);
   });
-  await mpegtsReady;
+}
+
+/// DASH: only with a server, which passes both the library and the stream.
+async function withShaka(video, url, alive) {
+  await library('shaka.js');
+  if (!alive()) return;
+  shaka.polyfill.installAll();
+  if (!shaka.Player.isBrowserSupported()) throw new Error('mse');
+  const mine = engine = new shaka.Player();
+  const broken = () => { if (alive()) video.dispatchEvent(new Event('error')); };
+  mine.addEventListener('error', (e) => { if (e.detail.severity === shaka.util.Error.Severity.CRITICAL) setTimeout(broken); });
+  mine.configure({ preferredAudio: [{ language: T('en', 'it') }] });
+  await mine.attach(video);
+  if (alive()) await mine.load(new URL(url, location.href).href, null, 'application/dash+xml');
+}
+
+async function withMpegts(video, url, alive) {
+  await library('mpegts.js');
   if (!alive()) return;
   if (!window.mpegts || !mpegts.isSupported()) throw new Error('mse');
   engine = mpegts.createPlayer({ type: 'mpegts', isLive: !(playing && playing.item), url: new URL(url, location.href).href }, { enableWorker: false, lazyLoad: false, autoCleanupSourceBuffer: true });
@@ -2826,7 +2845,7 @@ const tvInfoJs = r'''
       if (!list || !list.segments.length || list.encrypted) return;
       if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
       else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
-    } else if (!host && !item && kind !== 'file') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
+    } else if (!host && !item && kind !== 'file' && kind !== 'dash') keep(probe.bytes(await start(base, ENOUGH) || new Uint8Array(0)) || {});
   }
 
   function look() {
@@ -2865,12 +2884,16 @@ const tvInfoJs = r'''
       f.channels = f.channels || m.audioChannelCount;
       f.speed = s.speed ? s.speed * 8000 : undefined;
     }
+    if (engine && engine.getVariantTracks) {
+      const t = engine.getVariantTracks().find((x) => x.active);
+      if (t) Object.assign(f, probe.named([t.videoCodec, t.audioCodec].filter(Boolean).join()), { fps: t.frameRate, channels: t.channelsCount, languages: [t.language], declared: t.bandwidth, choices: engine.getVideoTracks().length });
+    }
     const w = v && v.videoWidth, h = v && v.videoHeight;
     let ahead = null;
     if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
     const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
     const languages = track ? [track.language] : (f.languages || []).filter(known);
-    const kinds = { hls: 'HLS', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
+    const kinds = { hls: 'HLS', dash: 'DASH', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
     const all = c.variants;
     return [
       [T('Resolution', 'Risoluzione'), w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? T(', interlaced', ', interlacciato') : '') : NA],

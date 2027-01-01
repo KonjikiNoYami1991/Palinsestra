@@ -172,6 +172,18 @@ void main() {
       expect(args.indexOf('-ss'), lessThan(args.indexOf('-i')));
     });
 
+    test('the same picture in several sizes: the best one up to Full HD', () {
+      final facts = Converter.readFacts(
+        probe([
+          for (final h in [360, 1080, 2160, 720])
+            {'codec_type': 'video', 'codec_name': 'h264', 'height': h},
+        ]),
+        live: true,
+      )!;
+      expect(ConversionPlan.of(facts, {}).video!.height, 360);
+      expect(ConversionPlan.of(facts, {}, best: true).video!.height, 1080);
+    });
+
     test('ffprobe: covers ignored, broken responses refused', () {
       final f = Converter.readFacts(
         probe([

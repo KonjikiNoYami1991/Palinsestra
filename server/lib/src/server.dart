@@ -18,6 +18,7 @@ import 'convert.dart';
 import 'devices.dart';
 import 'films.dart';
 import 'hls_js.dart';
+import 'shaka_js.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
@@ -555,6 +556,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
         return _library64(req, mpegtsJsGz);
+      case ['tv', 'shaka.js']:
+        return _library64(req, shakaJsGz);
       case ['tv', 'pair']:
         _allow(req, const {'POST'});
         final (:code, :key) = pairing.begin();
@@ -2543,10 +2546,7 @@ final class PalinsestraServer {
     if (c.official != null) return null;
     final v = c.relayable(hub.resolver).firstOrNull;
     final url = (v ?? c.node.primary).entry.streamUrl.trim();
-    if (v != null) {
-      final path = Uri.tryParse(url)?.path.toLowerCase() ?? '';
-      return path.endsWith('.mpd') ? 'dash' : null;
-    }
+    if (v != null) return null;
     if (c.node.primary.drm != null) return 'drm';
     return url.startsWith('plugin:') ? 'plugin' : 'protocol';
   }

@@ -13,6 +13,7 @@ import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'dash.dart';
 import 'hls.dart';
 import 'outputs.dart';
 
@@ -58,7 +59,8 @@ typedef ActiveStream = ({
 /// - **HLS:** the playlist is rewritten so that everything goes through the
 ///   server; each segment is downloaded only once and stays in memory briefly.
 /// - **Files (films, series):** one-to-one relay, with `Range` for seeking.
-/// - **DASH:** redirect to the original address, if no headers are needed.
+/// - **DASH:** like HLS: the manifest is rewritten ([DashManifest]), and the
+///   segments go through the server. Protected ones are refused.
 ///
 /// Never any re-encoding.
 final class StreamHub {
@@ -155,7 +157,7 @@ final class StreamHub {
             channelId: s.channel.id,
             name: s.channel.node.name,
             source: s.variant.source.name,
-            kind: 'hls',
+            kind: s.dash ? 'dash' : 'hls',
             clients: s.clientsSince(now.subtract(_sessionIdle)),
             bytes: s.bytes,
             since: s.since,
@@ -183,8 +185,12 @@ final class StreamHub {
         joined = relay.join();
         return;
       }
-      if (await _freshPlaylist(channel) case final text?) {
-        _sendPlaylist(req, _sessions[channel.id]!, text, query);
+      if (_freshPlaylist(channel) case final playlist?) {
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
+        return;
+      }
+      if (await _refreshDash(channel) case final playlist?) {
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
         return;
       }
       final opened = await _openAny(channel, range: _rangeOf(req, channel));
@@ -193,7 +199,7 @@ final class StreamHub {
         _relays[channel.id] = relay;
         joined = relay.join();
         unawaited(relay.run());
-      } else if (opened.kind == _Kind.playlist) {
+      } else if (opened.kind == _Kind.playlist || opened.kind == _Kind.dash) {
         final now = DateTime.now();
         final old = _sessions[channel.id];
         final session = old != null && old.variant.key == opened.variant.key
@@ -202,10 +208,11 @@ final class StreamHub {
         session
           ..channel = channel
           ..headers = opened.headers
-          ..master = (await opened.readText(), opened.uri, now);
+          ..dash = opened.kind == _Kind.dash
+          ..master = opened.manifest ?? await _readPlaylist(opened, now);
         _sessions[channel.id] = session;
         _pruneSessions(now);
-        _sendPlaylist(req, session, session.master!.$1, query);
+        _sendPlaylist(req, session, session.master!, query);
       } else {
         up = opened;
       }
@@ -213,17 +220,14 @@ final class StreamHub {
     if (joined case final client?) {
       await _sendLive(req, client);
     } else if (up case final upstream?) {
-      if (upstream.kind == _Kind.dash) {
-        await _sendDash(req, upstream);
-      } else {
-        await _sendFile(req, upstream);
-      }
+      await _sendFile(req, upstream);
     } else {
       await req.response.close();
     }
   }
 
-  /// HLS part [name] (inner playlist, segment or key) of [channelId].
+  /// Part [name] (inner playlist, segment or key) of the HLS or DASH channel
+  /// [channelId].
   Future<void> servePart(
     HttpRequest req,
     String channelId,
@@ -231,7 +235,9 @@ final class StreamHub {
     required String query,
   }) async {
     final session = _sessions[channelId];
-    final target = session?.targets[name];
+    final known = session?.targets[name];
+    final sent = req.uri.queryParameters;
+    final target = known?.fill(sent);
     if (session == null || target == null) {
       req.response.statusCode = HttpStatus.notFound;
       await req.response.close();
@@ -243,6 +249,8 @@ final class StreamHub {
       await _sendPart(req, await _openTarget(target, range: range), session);
       return;
     }
+    // The same template gives a different segment for each number.
+    if (!identical(target, known)) name = '$name ${target.uri}';
     _Upstream? own;
     var part = _cachedPart(name);
     if (part == null) {
@@ -253,12 +261,13 @@ final class StreamHub {
       _fetching[name] = done.future;
       try {
         final up = await _openTarget(target);
-        if (up.kind == _Kind.playlist) {
+        if (up.kind == _Kind.playlist || up.kind == _Kind.dash) {
+          final playlist = await _readPlaylist(up, DateTime.now());
           part = _Part(
-            Uint8List.fromList(utf8.encode(await up.readText())),
+            Uint8List.fromList(utf8.encode(playlist.text)),
             up.contentType,
             DateTime.now().add(playlistTtl),
-            base: up.uri,
+            playlist: playlist,
           );
         } else if (up.status == HttpStatus.ok &&
             up.length >= 0 &&
@@ -284,9 +293,9 @@ final class StreamHub {
       await _sendPart(req, own, session);
       return;
     }
-    if (part!.base case final base?) {
+    if (part!.playlist case final playlist?) {
       target.isPlaylist = true;
-      _writePlaylist(req, session, utf8.decode(part.bytes), base, query, '');
+      _writePlaylist(req, session, playlist, query, '');
     } else {
       session.bytes += part.bytes.length;
       req.response
@@ -339,7 +348,13 @@ final class StreamHub {
     StreamUnavailable? last;
     for (final v in _candidates(channel)) {
       try {
-        return await _openVariant(v, range: range);
+        final up = await _openVariant(v, range: range);
+        // Here it is found out whether it is protected: another variant may
+        // not be.
+        if (up.kind == _Kind.dash) {
+          up.manifest = await _readPlaylist(up, DateTime.now());
+        }
+        return up;
       } on StreamUnavailable catch (e) {
         _cool(v);
         // "Watch it on YouTube" says more than "it does not answer". Protected
@@ -518,23 +533,6 @@ final class StreamHub {
     }
   }
 
-  Future<void> _sendDash(HttpRequest req, _Upstream up) async {
-    await up.cancel();
-    final own = up.headers.keys.any((k) => k.toLowerCase() != 'user-agent');
-    if (own) {
-      throw StreamUnavailable(
-        tr(
-          'DASH stream with its own headers: cannot be relayed yet',
-          'Stream DASH con intestazioni proprie: non ancora inoltrabile',
-        ),
-      );
-    }
-    req.response
-      ..statusCode = HttpStatus.found
-      ..headers.set(HttpHeaders.locationHeader, '${up.uri}');
-    await req.response.close();
-  }
-
   static const _forwarded = [
     HttpHeaders.contentRangeHeader,
     HttpHeaders.acceptRangesHeader,
@@ -577,53 +575,123 @@ final class StreamHub {
   // -------------------------------------------------------------------- HLS
 
   /// Main playlist already there, if another client has just asked for it.
-  Future<String?> _freshPlaylist(ServedChannel channel) async {
+  _Playlist? _freshPlaylist(ServedChannel channel) {
     final m = _sessions[channel.id]?.master;
-    if (m == null || DateTime.now().difference(m.$3) >= playlistTtl) {
+    return m == null || DateTime.now().difference(m.at) >= playlistTtl
+        ? null
+        : m;
+  }
+
+  /// A DASH player asks for the manifest every few seconds: it goes on from the
+  /// address the source gave, without choosing the variant again. `null` =
+  /// nobody was watching, or it no longer answers.
+  Future<_Playlist?> _refreshDash(ServedChannel channel) async {
+    final s = _sessions[channel.id];
+    final m = s?.master;
+    final dash = m?.dash;
+    if (s == null ||
+        m == null ||
+        dash == null ||
+        !identical(s.channel, channel) ||
+        DateTime.now().difference(s.lastUsed) > const Duration(seconds: 30)) {
       return null;
     }
-    return m.$1;
+    try {
+      final target = _Target(dash.again(m.uri), s.headers, s.variant);
+      final up = await _openTarget(target);
+      if (up.kind == _Kind.dash) {
+        return s.master = await _readPlaylist(up, DateTime.now());
+      }
+      await up.cancel();
+    } on StreamUnavailable catch (e) {
+      if (e.protected) rethrow;
+    }
+    return null;
+  }
+
+  /// Reads the whole playlist or DASH manifest.
+  static Future<_Playlist> _readPlaylist(_Upstream up, DateTime now) async {
+    // The source's clock: what comes from a cache has been waiting for `Age`.
+    var skew = Duration.zero;
+    try {
+      final date = up.header(HttpHeaders.dateHeader);
+      if (up.kind == _Kind.dash && date != null) {
+        final age = int.tryParse(up.header('age') ?? '') ?? 0;
+        skew = HttpDate.parse(date).add(Duration(seconds: age)).difference(now);
+      }
+    } on Object {
+      // Date badly written: this computer's clock is used.
+    }
+    final text = await up.readText();
+    DashManifest? dash;
+    if (up.kind == _Kind.dash) {
+      dash = DashManifest.parse(text);
+      if (dash == null) {
+        throw StreamUnavailable(
+          tr('Unreadable DASH manifest', 'Manifest DASH non leggibile'),
+        );
+      }
+      if (dash.protected) {
+        throw StreamUnavailable(
+          tr('Channel protected by DRM', 'Canale protetto da DRM'),
+          protected: true,
+        );
+      }
+    }
+    return _Playlist(text, up.uri, now, dash: dash, skew: skew);
   }
 
   void _sendPlaylist(
     HttpRequest req,
     _HlsSession session,
-    String text,
+    _Playlist playlist,
     String query,
   ) {
     session.touch(null, req.connectionInfo?.remoteAddress.address);
-    _writePlaylist(
-      req,
-      session,
-      text,
-      session.master!.$2,
-      query,
-      '${session.channel.id}/',
-    );
+    _writePlaylist(req, session, playlist, query, '${session.channel.id}/');
   }
 
   /// Relative addresses: they also work behind a proxy with a prefix.
   void _writePlaylist(
     HttpRequest req,
     _HlsSession session,
-    String text,
-    Uri base,
+    _Playlist playlist,
     String query,
     String prefix,
   ) {
-    final out = rewriteHls(text, base, (uri) {
+    String link(Uri uri, {DashTemplate? template, String start = ''}) {
       final name = Hmac(
         sha256,
         _secret,
       ).convert(utf8.encode('${session.channel.id}\n$uri')).toString();
-      session.add(name, _Target(uri, session.headers, session.variant));
-      return '$prefix$name?$query';
-    });
+      session.add(
+        name,
+        _Target(uri, session.headers, session.variant, template: template),
+      );
+      final own = template?.query ?? '';
+      return '$start$name?${own.isEmpty ? '' : '$own&'}$query';
+    }
+
+    final out = switch (playlist.dash) {
+      final dash? => dash.rewrite(
+        playlist.uri,
+        link: (t, {nested = false}) =>
+            link(t.key, template: t, start: nested ? '' : prefix),
+        now: DateTime.now().add(playlist.skew),
+      ),
+      null => rewriteHls(
+        playlist.text,
+        playlist.uri,
+        (uri) => link(uri, start: prefix),
+      ),
+    };
     final bytes = utf8.encode(out);
     req.response
       ..headers.set(
         HttpHeaders.contentTypeHeader,
-        'application/vnd.apple.mpegurl',
+        playlist.dash == null
+            ? 'application/vnd.apple.mpegurl'
+            : 'application/dash+xml',
       )
       ..headers.set(HttpHeaders.cacheControlHeader, 'no-store')
       ..contentLength = bytes.length
@@ -685,6 +753,9 @@ final class _Upstream {
   final ChannelVariant variant;
   final _head = BytesBuilder();
   late final _Kind kind;
+
+  /// Already read, if it is a DASH channel.
+  _Playlist? manifest;
   bool _cancelled = false;
 
   int get status => _res.statusCode;
@@ -924,22 +995,55 @@ final class _Client {
 
 /// Where a rewritten name leads.
 final class _Target {
-  _Target(this.uri, this.headers, this.variant);
+  _Target(this.uri, this.headers, this.variant, {this.template});
 
   final Uri uri;
   final Map<String, String> headers;
   final ChannelVariant variant;
+
+  /// For DASH segments: the address is completed with the numbers sent by the
+  /// player.
+  final DashTemplate? template;
   bool isPlaylist = false;
+
+  /// Where it leads with the numbers in [values]; `null` if some are missing.
+  _Target? fill(Map<String, String> values) {
+    final t = template;
+    if (t == null || t.query.isEmpty) return this;
+    final to = t.fill(values);
+    return to == null ? null : _Target(to, headers, variant);
+  }
 }
 
-/// Content kept in memory briefly. [base] is there only for playlists.
+/// Text, address and time of a playlist or of a DASH manifest.
+final class _Playlist {
+  const _Playlist(
+    this.text,
+    this.uri,
+    this.at, {
+    this.dash,
+    this.skew = Duration.zero,
+  });
+
+  final String text;
+  final Uri uri;
+  final DateTime at;
+
+  /// `null` = HLS.
+  final DashManifest? dash;
+
+  /// How far ahead the source's clock is.
+  final Duration skew;
+}
+
+/// Content kept in memory briefly. [playlist] is there only for playlists.
 final class _Part {
-  const _Part(this.bytes, this.type, this.expires, {this.base});
+  const _Part(this.bytes, this.type, this.expires, {this.playlist});
 
   final Uint8List bytes;
   final String type;
   final DateTime expires;
-  final Uri? base;
+  final _Playlist? playlist;
 }
 
 final class _HlsSession {
@@ -952,8 +1056,9 @@ final class _HlsSession {
   DateTime lastUsed;
   int bytes = 0;
 
-  /// Text, address and time of the last main playlist.
-  (String, Uri, DateTime)? master;
+  /// The last main playlist.
+  _Playlist? master;
+  bool dash = false;
 
   /// Rewritten names, least used first: beyond [_maxTargets] they are
   /// forgotten.

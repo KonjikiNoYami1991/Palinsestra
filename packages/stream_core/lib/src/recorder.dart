@@ -1373,9 +1373,12 @@ final class _Source {
     final req = await _open(url).timeout(stall);
     req.followRedirects = false;
     final res = await req.close().timeout(stall);
-    if (res.statusCode == HttpStatus.ok) return res;
-    // The server only sends elsewhere for DASH.
-    if (res.isRedirect) throw _dash;
+    if (res.statusCode == HttpStatus.ok) {
+      final type = res.headers.value(HttpHeaders.contentTypeHeader) ?? '';
+      if (!type.contains('dash+xml')) return res;
+      unawaited(res.drain<void>().then((_) {}, onError: (_) {}));
+      throw _dash;
+    }
     final body = await utf8.decodeStream(res).timeout(stall);
     var message = Recorder.unavailable;
     var protected = false;

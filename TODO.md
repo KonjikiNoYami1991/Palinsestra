@@ -939,7 +939,9 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [x] Links of every channel in the administration page (user request): the server's and the original, credentials covered,
       copy; `GET /tv/link` for TVs and apps, original link only with the user's permission (`providerLinks`)
 - [x] Catch-up through the server; Xtream films and series with the same API (`/player_api.php`)
-- [ ] Proxy: DASH, udp/rtp/rtsp, connection limit per source
+- [x] DASH through the server and in its pages, browser and TV (user's request of 01/01/2027): `stream_core/dash.dart`, Shaka Player.
+      Missing: recordings, protected channels in the browser (they need HTTPS and the licences through the server)
+- [ ] Proxy: udp/rtp/rtsp, connection limit per source
 - [x] App: "Link a Palinsestra server" (address and token); only the players' token stays in the app
 - [x] The guides declared by the playlists (`url-tvg`) update again by themselves every 3-12 hours (before, only once)
 - [x] The server also acts as a client (user request): `/` to watch from any browser, `/admin` in sections with search

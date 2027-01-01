@@ -7,6 +7,8 @@
 !vpn
 !third_party/sqlite
 !third_party/mpegts
+!third_party/hls
+!app/assets/licenses/shaka-player.LICENSE.txt
 **/.dart_tool
 **/build
 **/test

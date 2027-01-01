@@ -16,6 +16,7 @@ typedef MediaTrack = ({
   String codec,
   String language,
   int channels,
+  int height,
   bool deep,
 });
 
@@ -27,13 +28,20 @@ final class ConversionPlan {
   const ConversionPlan(this.video, this.audio, this.copyVideo, this.copyAudio);
 
   /// Chooses the tracks and copies everything the browser can already read
-  /// ([caps]): re-encoding is costly, above all the video.
+  /// ([caps]): re-encoding is costly, above all the video. [best] = the same
+  /// picture is there in several sizes: the largest one up to Full HD.
   factory ConversionPlan.of(
     MediaFacts facts,
     Set<String> caps, {
     int? audioIndex,
+    bool best = false,
   }) {
-    final video = facts.tracks.where((t) => t.video).firstOrNull;
+    var video = facts.tracks.where((t) => t.video).firstOrNull;
+    if (best) {
+      for (final t in facts.tracks) {
+        if (t.video && t.height <= 1080 && t.height > video!.height) video = t;
+      }
+    }
     final sounds = facts.tracks.where((t) => !t.video);
     final audio =
         sounds.where((t) => t.index == audioIndex).firstOrNull ??
@@ -217,7 +225,9 @@ final class Converter {
         'http,tcp,crypto,data',
         '-rw_timeout',
         '20000000',
-        if (hold.hls) ...[
+        if (hold.dash) ...[
+          '-allowed_extensions', 'ALL', //
+        ] else if (hold.hls) ...[
           '-allowed_extensions', 'ALL', //
           if (_picky) ...['-extension_picky', '0'],
         ] else if (!live) ...[
@@ -226,7 +236,12 @@ final class Converter {
       ];
       final input = '${_local(path)}';
       final facts = await _probe(path, input, options, live: live);
-      final plan = ConversionPlan.of(facts, caps, audioIndex: audio);
+      final plan = ConversionPlan.of(
+        facts,
+        caps,
+        audioIndex: audio,
+        best: hold.dash,
+      );
       if (plan.video == null && plan.audio == null) {
         throw ConversionException(
           'empty',
@@ -354,7 +369,9 @@ final class Converter {
   /// started: a provider that allows a single connection does not see two in a
   /// row. A refusal (DRM, YouTube, channel off) arrives from here with its own
   /// words.
-  Future<({bool hls, void Function() close})> _hold(String path) async {
+  Future<({bool hls, bool dash, void Function() close})> _hold(
+    String path,
+  ) async {
     final HttpClientResponse res;
     try {
       final req = await _client.getUrl(_local(path));
@@ -368,31 +385,21 @@ final class Converter {
         ),
       );
     }
-    if (res.isRedirect) {
-      await res.drain<void>();
-      throw ConversionException(
-        'dash',
-        tr(
-          'The channel is in DASH format, which the server does not yet '
-              'pass to the browser: watch it with the app',
-          'Il canale è in formato DASH, che il server non passa ancora al '
-              'browser: guardalo con l\'app',
-        ),
-      );
-    }
     if (res.statusCode >= 400) {
       final text = await utf8.decodeStream(res);
       var message = tr('The channel does not answer', 'Il canale non risponde');
       Object? official;
+      var code = 'stream';
       try {
         if (jsonDecode(text) case final Map<String, Object?> data) {
           message = '${data['message'] ?? message}';
           official = data['official'];
+          if (data['protected'] == true) code = 'drm';
         }
       } on FormatException {
         // The generic message stays.
       }
-      throw ConversionException('stream', message, official: official);
+      throw ConversionException(code, message, official: official);
     }
     final type = (res.headers.value('content-type') ?? '').toLowerCase();
     // Paused: only the beginning is read, the rest waits.
@@ -401,7 +408,11 @@ final class Converter {
     // A file is reopened from where it is needed: keeping it open would be too
     // much.
     if (res.contentLength >= 0) close();
-    return (hls: type.contains('mpegurl'), close: close);
+    return (
+      hls: type.contains('mpegurl'),
+      dash: type.contains('dash+xml'),
+      close: close,
+    );
   }
 
   Future<MediaFacts> _probe(
@@ -474,6 +485,7 @@ final class Converter {
           codec: codec,
           language: '${(s['tags'] as Map?)?['language'] ?? ''}',
           channels: s['channels'] as int? ?? 0,
+          height: s['height'] as int? ?? 0,
           deep: '${s['pix_fmt']}'.contains(RegExp('10|12|422|444')),
         ));
       }

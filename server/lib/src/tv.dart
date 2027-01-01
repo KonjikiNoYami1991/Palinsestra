@@ -90,6 +90,7 @@ String? tvKind(ServedChannel channel, PluginResolver? resolver) {
   if (StreamHub.isFile(v)) return 'file';
   final path = Uri.tryParse(v.entry.streamUrl.trim())?.path.toLowerCase() ?? '';
   if (path.endsWith('.m3u8') || path.endsWith('.m3u')) return 'hls';
+  if (path.endsWith('.mpd')) return 'dash';
   if (path.endsWith('.ts')) return 'ts';
   return null;
 }

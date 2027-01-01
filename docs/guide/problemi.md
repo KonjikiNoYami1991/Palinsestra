@@ -277,7 +277,7 @@ Ti stai collegando da fuori. Usa una [VPN](usare-server.md#-fuori-casa), non apr
 
 ### Un canale va nell'app ma non dal server
 
-Alcuni tipi (DASH, `udp://`, `rtp://`, `rtsp://`, `rtmp://`) passano al lettore con l'indirizzo originale: deve saperli
+Alcuni tipi (`udp://`, `rtp://`, `rtsp://`, `rtmp://`) passano al lettore con l'indirizzo originale: deve saperli
 aprire lui, e deve poterli raggiungere.
 
 ## Registrazioni

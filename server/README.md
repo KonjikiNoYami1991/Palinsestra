@@ -187,7 +187,7 @@ Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza 
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
 
 Per il browser: `GET /` e `GET /admin` (pagine), `GET /web/me` (chi sono e che cosa posso), `GET /tv/channels?all=1` (anche i canali che il
-browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). Nei canali `drm` vale `yes` (protetto) o `maybe` (si scopre aprendolo); `recordFrom` è la playlist con la versione libera che si registra al suo posto. `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
+browser non può aprire, col motivo in `blocked`: `drm`, `protocol`, `plugin`). Nei canali `drm` vale `yes` (protetto) o `maybe` (si scopre aprendolo); `recordFrom` è la playlist con la versione libera che si registra al suo posto. `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
 `recording`; `id`, e volendo `start`, `end`, `format`, `at`, `audio`, `caps`) prepara una conversione e risponde con `key` e `url` (HLS); la chiave è
 casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senza richieste pure.
 
@@ -220,9 +220,9 @@ A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/lib
 file di `PALINSESTRA_SECRETS_FILE`.
 
 ## Limiti attuali
-- DASH: rinvio all'indirizzo originale (che quindi il player vede), e solo se non servono intestazioni proprie.
+- DASH: manifest e segmenti passano dal server come per l'HLS. Quelli cifrati (DRM) no: un browser li sbloccherebbe solo in HTTPS.
 - udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non passano dal server.
-- Dal browser: niente DRM, DASH, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
+- Dal browser: niente DRM, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.
 - Registrazioni: non si registrano stream protetti (DRM, SAMPLE-AES) o DASH; l'HLS con AES-128 e chiave nel flusso sì. Gli HLS con l'audio separato diventano un file solo (TS o MP4), senza ffmpeg.

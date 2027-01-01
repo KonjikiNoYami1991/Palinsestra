@@ -246,7 +246,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: DASH channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
-- **Server**: DASH, parental control, settings shared across devices
+- **Server**: parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 
 The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) (both in Italian).

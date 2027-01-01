@@ -604,12 +604,11 @@ $('groups').onkeydown = (e) => {
 $('filter').oninput = () => { filter(); $('channels').scrollTop = 0; drawRows(); };
 
 const WHY = {
-  drm: T('Protected by DRM: it plays only in the Palinsestra app or the channel\'s own.', 'Protetto da DRM: si guarda solo con l\'app di Palinsestra o quella del canale.'),
-  dash: T('In DASH format, which the server does not yet pass to the browser: watch it with the app.', 'In formato DASH, che il server non passa ancora al browser: guardalo con l\'app.'),
+  drm: LOCKED,
   protocol: T('It is a network stream (udp, rtp, rtsp or rtmp) that a browser cannot open: watch it with the app.', 'È un flusso di rete (udp, rtp, rtsp o rtmp) che un browser non apre: guardalo con l\'app.'),
   plugin: T('A WorldLiveTV channel: the server lacks its component. Whoever manages the server finds how to add it in Administration, “Free WorldLiveTV channels”.', 'Un canale di WorldLiveTV: al server manca il suo componente. Chi gestisce il server trova come aggiungerlo in Amministrazione, «Canali gratuiti di WorldLiveTV».'),
 };
-const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): non nel browser'), dash: T('DASH: not in the browser', 'DASH: non nel browser'), protocol: T('Not in the browser', 'Non nel browser'), plugin: T('The WorldLiveTV component is missing', 'Manca il componente WorldLiveTV') };
+const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): non nel browser'), protocol: T('Not in the browser', 'Non nel browser'), plugin: T('The WorldLiveTV component is missing', 'Manca il componente WorldLiveTV') };
 
 // Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
@@ -1108,6 +1107,12 @@ const store = {
 };
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/// Why a protected channel does not play here: browsers unlock them only on secure pages.
+const LOCKED = T('Protected by DRM: ', 'Protetto da DRM: ') + (window.isSecureContext
+  ? T('the server does not pass its licences to the browser. ', 'il server non passa le sue licenze al browser. ')
+  : T('browsers unlock protected channels only on HTTPS pages, and this one is HTTP. ', 'i browser sbloccano i canali protetti solo nelle pagine HTTPS, e questa è HTTP. '))
+  + T('Watch it with the Palinsestra app or the channel\'s own.', 'Guardalo con l\'app di Palinsestra o con quella del canale.');
+
 const player = (() => {
   const mse = window.MediaSource || window.ManagedMediaSource;
   const canPlay = (type) => (mse ? mse.isTypeSupported(type) : !!document.createElement('video').canPlayType(type));
@@ -1229,10 +1234,12 @@ const player = (() => {
     if (!alive()) return null;
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
+      if (data.protected) throw Object.assign(new Error(LOCKED), { final: true });
       throw Object.assign(new Error((data.message || T('The channel does not answer.', 'Il canale non risponde.')) + (/codice (403|451)/.test(data.message) ? T(': it often happens when a channel can be watched only from its own country.', ': spesso succede quando un canale si vede solo dal suo Paese.') : '')), { official: data.official, final: true });
     }
     const type = (r.headers.get('content-type') || '').toLowerCase();
     if (type.includes('mpegurl')) return 'hls';
+    if (type.includes('dash+xml')) return 'dash';
     if (r.headers.get('content-length')) return 'file';
     return type.startsWith('audio/') && !type.includes('mp2t') ? 'native' : 'ts';
   }
@@ -1243,6 +1250,7 @@ const player = (() => {
     if (!kind) kind = await sniff(url, alive);
     if (!alive()) return;
     if (kind === 'hls') return hls(url, alive, at);
+    if (kind === 'dash') return dash(url, alive, at);
     if (kind === 'ts' && item.live) return ts(url, alive);
     // A file: the browser reads MP4 and WebM; not the other containers.
     if (kind === 'file' && item.format && !['mp4', 'm4v', 'mov', 'webm', 'mp3', 'm4a'].includes(item.format)) throw new Error('contenitore');
@@ -1277,6 +1285,29 @@ const player = (() => {
     engine.attachMedia(video);
   }
 
+  async function dash(url, alive, at) {
+    await script('tv/shaka.js');
+    if (!alive()) return;
+    shaka.polyfill.installAll();
+    if (!mse || !shaka.Player.isBrowserSupported()) throw new Error('mse');
+    const mine = engine = new shaka.Player();
+    const broken = (e) => { if (e && e.code !== shaka.util.Error.Code.LOAD_INTERRUPTED && alive()) trouble('dash ' + (e.category === shaka.util.Error.Category.MEDIA ? 'media ' : '') + e.code); };
+    mine.addEventListener('error', (e) => { if (e.detail.severity === shaka.util.Error.Severity.CRITICAL) setTimeout(broken, 0, e.detail); });
+    const facts = () => {
+      if (!alive()) return;
+      const now = mine.getVariantTracks().find((t) => t.active);
+      if (now) { state.video = now.videoCodec; state.sound = now.audioCodec; state.known = true; }
+      on.change();
+    };
+    for (const e of ['trackschanged', 'adaptation', 'variantchanged']) mine.addEventListener(e, facts);
+    mine.configure({ preferredAudio: [{ language: T('en', 'it') }], streaming: { bufferBehind: 60, bufferingGoal: 20 } });
+    await mine.attach(video);
+    if (!alive()) return;
+    if (item.shift) state.offset = at;
+    try { await mine.load(new URL(url, location.href).href, item.live || item.shift || !at ? null : at, 'application/dash+xml'); } catch (e) { broken(e); return; }
+    facts();
+  }
+
   async function ts(url, alive) {
     await script('tv/mpegts.js');
     if (!alive()) return;
@@ -1294,7 +1325,7 @@ const player = (() => {
       body: JSON.stringify({ ...item.request(at), caps: plain ? [] : caps, ...(item.track === undefined ? {} : { audio: item.track }) }),
     });
     const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw Object.assign(new Error(d.message || T('The server does not answer.', 'Il server non risponde.')), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
+    if (!r.ok) throw Object.assign(new Error(d.error === 'drm' ? LOCKED : d.message || T('The server does not answer.', 'Il server non risponde.')), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
     return d;
   }
 
@@ -1399,11 +1430,18 @@ const player = (() => {
     audio() {
       const name = (code, i) => { try { return code ? new Intl.DisplayNames(T('en', 'it'), { type: 'language' }).of(code) : 'Audio ' + (i + 1); } catch { return code; } };
       if (state.mode === 'convert' && state.tracks) return { list: state.tracks.map((t, i) => ({ id: t.index, name: name(t.language, i) })), now: state.track };
+      if (engine && engine.getAudioTracks) {
+        const list = engine.getAudioTracks();
+        return { list: list.map((t, i) => ({ id: i, name: (t.label || name(t.language === 'und' ? '' : t.language, i)) + (t.roles && t.roles.includes('description') ? T(' (audio description)', ' (audiodescrizione)') : '') })), now: list.findIndex((t) => t.active) };
+      }
       if (engine && engine.audioTracks) return { list: engine.audioTracks.map((t, i) => ({ id: i, name: t.name || name(t.lang, i) })), now: engine.audioTrack };
       return { list: [], now: 0 };
     },
     setAudio(id) {
-      if (state.mode === 'convert') { item.track = id; start('convert', item.live ? 0 : position()); } else if (engine) engine.audioTrack = id;
+      if (state.mode === 'convert') { item.track = id; start('convert', item.live ? 0 : position()); } else if (engine && engine.getAudioTracks) {
+        const track = engine.getAudioTracks()[id];
+        if (track) engine.selectAudioTrack(track);
+      } else if (engine) engine.audioTrack = id;
     },
   };
 })();
