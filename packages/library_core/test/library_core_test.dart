@@ -341,7 +341,31 @@ void main() {
         isFalse,
       );
       expect(same(one('Rai 3', null), one('Rai 3 TGR Lazio', null)), isFalse);
+      expect(
+        same(
+          one('SuperTennis', 'supertennis.it'),
+          one('Super Tennis', 'super tennis'),
+        ),
+        isTrue,
+      );
+      expect(
+        same(one('Super!', 'super'), one('Super Tv', 'super tv')),
+        isFalse,
+      );
+      expect(
+        same(one('Italia 2', 'italia.2.it'), one('Italia 2 Tv', 'italia 2 tv')),
+        isFalse,
+      );
       // The same name in two countries.
+      final tv8 = one('Tv8', 'tv8');
+      bool italian(ChannelVariant v) =>
+          sameChannel(tv8, v, homeOf: (_) => 'it');
+      expect(italian(one('TV8 HD', 'tv8.mn')), isFalse);
+      expect(italian(one('TV8', 'TV8.HD.it')), isTrue);
+      expect(
+        same(one('Tv2000', 'tv2000.it'), one('TV 2000', 'TV2000.va')),
+        isTrue,
+      );
       expect(same(one('La 1', 'La1.es'), one('La 1', 'La1.ch')), isFalse);
       expect(
         same(one('La 1', null, 'Spagna'), one('La 1', null, 'Svizzera')),

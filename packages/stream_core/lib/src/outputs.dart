@@ -180,7 +180,7 @@ final class ChannelIndex {
         final chosen = v.chosen!;
         if (chosen.excludedFromFailover ||
             done.contains(chosen.failoverClass) ||
-            !sameChannel(wanted, chosen, _names)) {
+            !sameChannel(wanted, chosen, names: _names, homeOf: _homeOf)) {
           continue;
         }
         done.add(chosen.failoverClass);
@@ -210,6 +210,33 @@ final class ChannelIndex {
   }
 
   static const _names = NameNormalizer();
+
+  /// The country most channels of a playlist say they are from: that of those
+  /// that do not say it (`TV8` in an Italian playlist is not the one of
+  /// Mongolia). A playlist that never says it is taken to be from the country
+  /// of the whole library.
+  String? _homeOf(ChannelVariant v) => _homes[v.source.id] ?? _homes[''];
+
+  late final Map<String, String> _homes = () {
+    final counts = <String, Map<String, int>>{};
+    for (final c in channels) {
+      for (final v in c.node.variants) {
+        for (final country in countriesOf(v)) {
+          for (final where in [v.source.id, '']) {
+            (counts[where] ??= {}).update(
+              country,
+              (n) => n + 1,
+              ifAbsent: () => 1,
+            );
+          }
+        }
+      }
+    }
+    return {
+      for (final MapEntry(:key, :value) in counts.entries)
+        key: value.entries.reduce((a, b) => b.value > a.value ? b : a).key,
+    };
+  }();
 
   /// Channels by name, to find the same one elsewhere.
   late final Map<String, List<ServedChannel>> _named = () {

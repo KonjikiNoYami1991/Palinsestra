@@ -142,24 +142,45 @@ List<DuplicateSet> findDuplicates(
 /// alone is not enough. Each playlist writes the ids in its own way (`Rai1.it`,
 /// `rai 1`), so here they are compared as names. Regional editions, `+1` and
 /// channels of different countries stay separate.
+///
+/// [homeOf]: country of the channels of a playlist that do not say their own.
+/// With it, when only one of the two countries is known they are not the same.
 bool sameChannel(
   ChannelVariant a,
-  ChannelVariant b, [
+  ChannelVariant b, {
   NameNormalizer names = const NameNormalizer(),
-]) {
+  String? Function(ChannelVariant v)? homeOf,
+}) {
   if (names.identityKey(a.title) != names.identityKey(b.title)) return false;
-  final x = countriesOf(a), y = countriesOf(b);
+  final last = RegExp(r'\.([a-z]{2})(?:@.*)?$');
+  Set<String> countries(ChannelVariant v) {
+    var own = countriesOf(v);
+    if (own.isEmpty) {
+      // Also a country the app has no name for.
+      final code = last.firstMatch(v.tvgId ?? '')?[1];
+      own = {
+        if (code != null && code != 'tv' && code != 'hd' && code != 'sd') code,
+      };
+    }
+    if (own.isEmpty) own = {?homeOf?.call(v)};
+    // They share the channels of Italy.
+    return {for (final c in own) c == 'sm' || c == 'va' ? 'it' : c};
+  }
+
+  final x = countries(a), y = countries(b);
+  if (homeOf != null && x.isEmpty != y.isEmpty) return false;
   if (x.isNotEmpty && y.isNotEmpty && x.intersection(y).isEmpty) return false;
   final i = a.tvgId ?? '', j = b.tvgId ?? '';
   if (i.isEmpty || j.isEmpty) return a.nameKey == b.nameKey;
-  String bare(String id) => names.identityKey(
-    id
-        .split('@')
-        .first
-        .replaceFirst(RegExp(r'\.[a-z]{2}$'), '')
-        .replaceAll('.', ' '),
-  );
-  return i == j || bare(i) == bare(j);
+  if (i == j) return true;
+  String bare(String id) =>
+      id.replaceFirst(last, '').split('@').first.replaceAll('.', ' ');
+  String joined(String name) => names.channelKey(name).replaceAll(' ', '');
+  // `Super Tv` is not `Super!`, nor `Italia 2 Tv` `Italia 2`: with different
+  // ids the words that usually say nothing count.
+  return names.identityKey(bare(i)) == names.identityKey(bare(j)) &&
+      (joined(bare(i)) == joined(bare(j)) ||
+          joined(a.title) == joined(b.title));
 }
 
 /// Comparable address: without spaces and fragment, scheme and host in lower
