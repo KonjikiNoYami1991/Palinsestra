@@ -227,6 +227,12 @@ class PlaybackController extends ChangeNotifier {
   /// returns a message for the user, or `null`.
   Future<String?> Function(ChannelNode channel)? rescue;
 
+  /// Why the server this channel comes from does not pass it on.
+  Future<ServerRefusal?> Function(String url) askServer = ServerRefusal.of;
+
+  /// Opening the server was already asked about: once is enough.
+  int _asked = -1;
+
   /// Which way the last opening went.
   NetworkTunnel? _through;
 
@@ -899,6 +905,16 @@ class PlaybackController extends ChangeNotifier {
       );
       return;
     }
+    if (!waiting && reason == null && retry && _official == null) {
+      // More errors can arrive for the same opening.
+      if (_asked == _openSeq && _asking) return;
+      if (_asked != _openSeq &&
+          _state == PlaybackState.opening &&
+          ServerAdmin.parseStream(current.entry.streamUrl) != null) {
+        unawaited(_askServer(current, error));
+        return;
+      }
+    }
     // Without the VPN the other variants would do no better.
     final next = waiting
         ? null
@@ -943,6 +959,30 @@ class PlaybackController extends ChangeNotifier {
     );
     unawaited(_open(next));
   }
+
+  /// The server found out on opening that the channel is on YouTube or Twitch:
+  /// the official player opens it here. Otherwise the error goes on, with the
+  /// server's reason.
+  Future<void> _askServer(ChannelVariant v, String error) => NetworkOptions.via(
+    v.route,
+    () async {
+      final seq = _asked = _openSeq;
+      _asking = true;
+      final ServerRefusal? why;
+      try {
+        why = await askServer(v.entry.streamUrl);
+      } finally {
+        if (seq == _openSeq) _asking = false;
+      }
+      if (seq != _openSeq || _channel == null) return;
+      if (why?.official case final video?) {
+        _resolvedUrl = '${video.page}';
+        return _openOfficial(video, seq);
+      }
+      _onError(error, reason: why?.message, retry: !(why?.protected ?? false));
+    },
+  );
+  bool _asking = false;
 
   Future<void> _askRescue(ChannelNode channel) async {
     final seq = _openSeq;

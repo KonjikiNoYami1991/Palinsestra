@@ -299,6 +299,7 @@ String buildPlaylist(
   required String token,
   PluginResolver? resolver,
   Map<String, List<String>> logos = const {},
+  ParentalView? lock,
 }) {
   final sb = StringBuffer()
     ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
@@ -324,6 +325,10 @@ String buildPlaylist(
     attribute('group-title', c.group.join(' | '));
     attribute(Protection.attribute, c.protection.code);
     if (several) attribute(ChannelVariant.originAttribute, v.origin);
+    attribute(
+      ParentalView.attribute,
+      (lock?.locks(c.node.key) ?? false) ? '1' : null,
+    );
     if (c.replay case (_, final info)) {
       attribute('catchup', 'default');
       attribute('catchup-days', '${info.days ?? CatchupInfo.defaultDays}');

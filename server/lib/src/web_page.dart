@@ -64,6 +64,7 @@ const webHtml = r'''
       <div id="spin" hidden><span></span></div>
       <button type="button" id="mini-open" aria-label="Torna al video"></button>
       <button type="button" id="mini-close" aria-label="Chiudi il video"></button>
+      <div id="watch-note" role="status" hidden></div>
       <div id="controls">
         <div id="seek-row" hidden><span id="time"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione"><span id="total"></span></div>
         <div class="buttons">
@@ -77,6 +78,8 @@ const webHtml = r'''
           <span id="mode"></span>
           <select id="audio-track" aria-label="Lingua dell'audio" hidden></select>
           <select id="version" aria-label="Versione del canale" hidden></select>
+          <label id="c-fit" class="menu" hidden><select id="fit" aria-label="Formato immagine"></select></label>
+          <label id="c-sleep" class="menu" hidden><span id="sleep-left"></span><select id="sleep" aria-label="Timer di spegnimento"></select></label>
           <button type="button" id="c-pip"></button>
           <button type="button" id="c-full"></button>
           <button type="button" id="c-stop"></button>
@@ -104,6 +107,7 @@ const webHtml = r'''
 <div id="toast" role="status" hidden></div>
 <script src="web/player.js"></script>
 <script src="web/library.js"></script>
+<script src="web/watch.js"></script>
 <script src="web/app.js"></script>
 </body>
 </html>
@@ -205,6 +209,14 @@ body[data-view=live] #live { display: grid }
 #screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; flex: none; color: #fff }
 #video-box, #video-box video { width: 100%; height: 100%; display: block }
 /* Official players (YouTube, Twitch): nothing in front, controls below. */
+/* Picture format, with the app's names; the official players keep their own. */
+#screen[data-fit]:not(.official) #video-box { container-type: size; display: grid; place-items: center }
+#screen[data-fit=fill] video { object-fit: cover } #screen:is([data-fit=stretch], [data-fit=wide], [data-fit=classic]) video { object-fit: fill }
+#screen[data-fit=wide] #video-box video { width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16) }
+#screen[data-fit=classic] #video-box video { width: min(100cqw, 100cqh * 4 / 3); height: min(100cqh, 100cqw * 3 / 4) }
+#watch-note { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: auto; padding: 8px 14px; border-radius: 12px; background: #000c; color: #fff; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+#watch-note[hidden] { display: none } #watch-note button { background: none; color: #fff; border: 1px solid #fff8; border-radius: 8px; min-height: 40px; padding: 0 12px } #watch-note button:hover { background: #ffffff2e }
+#screen.official #watch-note { position: static; order: 1; margin: 8px auto } #screen.official #controls { order: 2 }
 #screen.official { aspect-ratio: auto; max-height: none; display: flex; flex-direction: column }
 #screen.official #video-box { aspect-ratio: 16 / 9; height: auto; max-height: calc(100vh - 280px); min-height: 200px; flex: 0 1 auto }
 #screen.official:fullscreen #video-box { aspect-ratio: auto; max-height: none; flex: 1 }
@@ -216,6 +228,10 @@ body[data-view=live] #live { display: grid }
 .buttons { display: flex; align-items: center; gap: 2px }
 .buttons button { background: none; border: 0; color: #fff; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .buttons button:hover { background: #ffffff2e }
 .buttons select { background: #000a; color: #fff; border-color: #fff6; width: auto; max-width: 150px; min-height: 40px }
+/* An icon with the system's list on top: it works with mouse, touch and keyboard. */
+.menu { position: relative; min-width: 44px; height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 8px; flex: none; font-size: .875rem; white-space: nowrap } .menu[hidden] { display: none }
+.menu:hover { background: #ffffff2e } .menu:focus-within { outline: 2px solid var(--sun) } .menu.on { color: var(--sun) } .menu span:empty { display: none }
+.buttons .menu select { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; opacity: 0; cursor: pointer } .menu option { color: #fff; background: #13201c }
 #volume { width: 90px; accent-color: var(--sun); height: 32px }
 #mode { margin-inline: 8px auto; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #seek-row { display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; font-size: .875rem }
@@ -283,7 +299,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
 .link { background: var(--bg); border-radius: 8px; padding: 10px 12px; font: .875rem/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere; user-select: all }
 #toast { position: fixed; z-index: 9; inset: auto 16px 22px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); background: #13201c; color: #fff; border: 1px solid #ffffff55; border-radius: 12px; padding: 12px 18px; display: flex; gap: 14px; align-items: center }
 #toast button { background: var(--sun); color: #13201c; border: 0; border-radius: 8px; min-height: 40px; padding: 0 14px; font-weight: 650 }
-.only-small { display: none }
+.only-small, .small-facts { display: none }
 
 @media (max-width: 1180px) {
   body { grid-template-columns: 72px minmax(0, 1fr) }
@@ -299,7 +315,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
   #nav a { flex: 1 1 auto; padding: 0 3px; flex-direction: column; gap: 1px; justify-content: center; min-height: 52px; font-size: .75rem } #nav a span { position: static; width: auto; height: auto; clip-path: none } #nav a.admin { margin: 0 }
   #app { grid-template: "stage" auto "browse" minmax(0, 1fr) / minmax(0, 1fr) }
   #stage { padding: 0; gap: 0; max-height: 72dvh } #screen { border-radius: 0 }
-  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts) { display: none } body[data-view=live] .title #about-logo { display: none }
+  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts:not([open])) { display: none } body[data-view=live] .small-facts { display: inline-flex } body[data-view=live] .title #about-logo { display: none }
   body[data-view=live] #about-actions { flex-wrap: nowrap; overflow-x: auto } #about-actions > * { flex: none }
   body[data-view=watch] #stage { grid-row: 1 / -1; max-height: none }
   #guide, #page { grid-row: 1 / -1; padding: 14px 12px 0 }
@@ -449,6 +465,7 @@ const ICONS = {
   play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
+  fit: 'M3 5h18v14H3zM7 12h10M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5', moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', info: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11v5.5M12 7.5v.5',
   star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
@@ -1044,7 +1061,7 @@ addEventListener('message', (e) => {
 player.listen({
   notice,
   official: (o) => offer(o),
-  change: () => { playsFreely(); drawControls(); drawFacts(); },
+  change: () => { playsFreely(); drawControls(); watching.drawFacts(); },
   progress: () => { drawTime(); library.save(false); },
   ended: () => library.ended(),
   other: (item) => {
@@ -1081,24 +1098,14 @@ function drawAbout() {
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     ...(c.official ? [button([icon('link'), openOn(c.official)[0]], openOn(c.official)[1])] : []),
     button([icon('link'), 'Link'], () => showLink(c)),
+    ...(item ? [button([icon('info'), T('Information', 'Informazioni')], watching.toggleFacts, 'plain small-facts')] : []),
     ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
+  // The guide may have just told when the programme ends.
+  watching.draw(!!frame);
 }
 
-function drawFacts() {
-  const { video, state, item } = player;
-  if (!item || !$('facts').open) return;
-  const q = video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
-  const rows = [
-    [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
-    [T('Picture', 'Immagine'), video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : T('none', 'nessuna')],
-    [T('Video format', 'Formato video'), state.video || T('not available', 'non disponibile')], [T('Audio format', 'Formato audio'), state.sound || T('not available', 'non disponibile')],
-    [T('Dropped frames', 'Fotogrammi persi'), q ? q.droppedVideoFrames + T(' of ', ' su ') + q.totalVideoFrames : T('not available', 'non disponibile')],
-  ];
-  $('facts').querySelector('dl').replaceChildren(...rows.flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
-}
-$('facts').ontoggle = drawFacts;
-setInterval(drawFacts, 2000);
+watching.begin();
 
 // ---------------------------------------------------------------------- VPN
 
@@ -1216,6 +1223,7 @@ function drawControls() {
   const o = frame && $('screen').classList.contains('official');
   for (const id of ['c-play', 'c-mute', 'volume']) $(id).hidden = o;
   $('mode').textContent = o ? T('Official player of ', 'Lettore ufficiale di ') + frame.title : !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
+  watching.draw(!!o);
   const sounds = player.audio(), c = item && item.channel;
   $('audio-track').hidden = sounds.list.length < 2;
   if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
@@ -1266,7 +1274,7 @@ document.addEventListener('keydown', (e) => {
   if (!me || e.ctrlKey || e.metaKey || e.altKey || $('card').open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const on = !!player.item, live = on && player.item.live, act = {
     '/': () => $('search-text').focus(), ...(on ? {
-      f: full, m: player.mute, i: () => { $('facts').open = !$('facts').open; },
+      f: full, m: player.mute, i: watching.toggleFacts, r: watching.nextFit,
       ...(e.target.tagName === 'BUTTON' ? {} : { ' ': player.toggle }),
       ...(live ? (document.body.dataset.view === 'live' && !$('groups').contains(e.target) ? { ArrowUp: () => zap(-1), ArrowDown: () => zap(1) } : {}) : { ArrowLeft: acts['c-back'], ArrowRight: acts['c-forward'] }),
     } : {}),
@@ -1325,6 +1333,7 @@ if (T(true, false)) {
     'Gruppo': 'Group', 'Filtra i canali di questo gruppo': 'Filter the channels of this group',
     'Filtra questo gruppo': 'Filter this group', 'Torna al video': 'Back to the video', 'Chiudi il video': 'Close the video',
     'Posizione': 'Position', 'Lingua dell\'audio': 'Audio language', 'Versione del canale': 'Version of the channel',
+    'Formato immagine': 'Picture format', 'Timer di spegnimento': 'Sleep timer',
     'Informazioni tecniche': 'Technical information', 'Guida TV': 'TV guide', 'Giorno': 'Day',
     'Griglia dei programmi': 'Grid of the programmes', 'Chiudi': 'Close',
   };
@@ -1511,7 +1520,10 @@ const player = (() => {
     engine = new Hls({ startPosition: item.live ? -1 : state.mode === 'convert' || item.shift ? 0 : at, backBufferLength: 60, maxBufferLength: 30, enableWorker: false, manifestLoadingMaxRetry: 2, renderTextTracksNatively: true });
     const mine = engine;
     let healed = false;
-    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.known = true; });
+    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.channels = (d.audio && d.audio.metadata && d.audio.metadata.channelCount) || state.channels; state.known = true; });
+    // What really arrives: picture and sound can be in separate pieces.
+    const arrived = {};
+    engine.on(Hls.Events.FRAG_LOADED, (_, d) => { if (d.frag.duration && typeof d.frag.sn === 'number') { arrived[d.frag.type] = d.frag.stats.total * 8 / d.frag.duration; state.bitrate = (arrived.main || 0) + (arrived.audio || 0); } });
     engine.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (alive()) on.change(); });
     engine.on(Hls.Events.ERROR, (_, d) => {
       if (!alive() || !d.fatal) return;
@@ -1576,7 +1588,7 @@ const player = (() => {
   async function take(d, at, alive) {
     session = d.key;
     // A catch-up already begins from the right point: the duration is not the piece's.
-    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
+    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio, source: [d.video, d.audioCodec].filter(Boolean).join(', ').toUpperCase() });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
     on.notice(null, T('One moment…', 'Un momento…'));
     await hls(d.url, alive, at);
@@ -1652,7 +1664,7 @@ const player = (() => {
   addEventListener('pagehide', () => { drop(session); session = null; });
 
   return {
-    token: null, caps, open, close, seek, position, length,
+    token: null, caps, script, open, close, seek, position, length,
     listen(to) { on = to; },
     get item() { return item; },
     get video() { return video; },
@@ -2039,6 +2051,203 @@ const library = (() => {
   }
 
   return { guide, page, channelCard, programmeCard, recordCard, replay, save, ended };
+})();
+''';
+
+const webWatchJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// While watching: picture format, sleep timer and technical information, with the app's names.
+'use strict';
+/* global $, T, player, probe, make, icon, button, hour, now, blocked, frame, stop, drawControls */
+const watching = (() => {
+  // ------------------------------------------------------------ picture format
+
+  const FITS = { auto: T('Automatic', 'Automatico'), wide: '16:9', classic: '4:3', fill: T('Fill (crop)', 'Riempi (ritaglia)'), stretch: T('Stretch (distort)', 'Allarga (deforma)') };
+  let fit = 'auto';
+  function setFit(name) {
+    fit = name;
+    $('screen').dataset.fit = name;
+    drawControls();
+  }
+  function nextFit() {
+    const all = Object.keys(FITS);
+    setFit(all[(all.indexOf(fit) + 1) % all.length]);
+    note(T('Picture: ', 'Immagine: ') + FITS[fit]);
+  }
+
+  // --------------------------------------------------------------- sleep timer
+
+  const MINUTES = [15, 30, 60, 90, 120], WARN = 60000, FADE = 30000, MORE = 15 * 60000;
+  let ends = 0, programme = false, tick = null, faded = false;
+  const left = () => Math.max(0, ends - Date.now());
+  const remaining = (ms) => { const s = Math.floor(ms / 1000), m = Math.ceil(s / 60), h = Math.floor(m / 60); return s < 60 ? s + ' s' : m < 60 ? m + ' min' : h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
+  /// End of the programme on air, if the guide knows it.
+  function programmeEnd() {
+    const c = blocked || (player.item && player.item.channel), p = c && (now.get(c.id) || {}).now, end = p ? Date.parse(p.stop) : 0;
+    return end > Date.now() ? end : 0;
+  }
+  function loud() {
+    if (faded && player.video) player.video.volume = player.volume / 100;
+    faded = false;
+  }
+  function arm(end, follows) {
+    loud();
+    if (warned) note('');
+    ends = end;
+    programme = !!follows;
+    clearInterval(tick);
+    tick = setInterval(onTick, 1000);
+    onTick();
+    drawControls();
+  }
+  function cancel() {
+    loud();
+    clearInterval(tick);
+    ends = 0;
+    note('');
+    drawControls();
+  }
+  function onTick() {
+    const ms = left();
+    if (!ms) {
+      cancel();
+      if (player.item || frame) stop();
+      return;
+    }
+    if (ms <= FADE && player.video) { faded = true; player.video.volume = player.volume / 100 * ms / FADE; }
+    if (ms > WARN) { $('sleep-left').textContent = remaining(ms); return; }
+    $('sleep-left').textContent = remaining(ms);
+    const text = (programme ? T('At the end of the programme playback stops (in ', 'A fine programma la riproduzione si ferma (tra ') + remaining(ms) + ')' : T('In ', 'Tra ') + remaining(ms) + T(' playback stops', ' la riproduzione si ferma'));
+    // The buttons are not redrawn every second: whoever is on one would lose it.
+    if (ends === warned) { $('watch-note').querySelector('span').textContent = text; return; }
+    note(text, [button(T('Postpone 15 min', 'Rimanda di 15 min'), () => arm(ends + MORE), 'x'), button(T('Cancel', 'Annulla'), cancel, 'x')]);
+    warned = ends;
+  }
+  let warned = 0;
+  function pickSleep(value) {
+    if (value === 'cancel') cancel();
+    else if (value === 'end') { const end = programmeEnd(); if (end) arm(end, true); } else if (value) arm(Date.now() + value * 60000);
+  }
+
+  // Inside the screen, so it can be seen in full screen too.
+  let noteTimer;
+  function note(text, actions) {
+    clearTimeout(noteTimer);
+    warned = 0;
+    $('watch-note').replaceChildren(...(text ? [make('span', null, text), ...(actions || [])] : []));
+    $('watch-note').hidden = !text;
+    if (text && !actions) noteTimer = setTimeout(note, 1500, '');
+  }
+
+  /// The two menus of the bar: an icon with the system's own list above it.
+  function draw(official) {
+    $('c-fit').hidden = !player.item || official;
+    fill($('fit'), Object.entries(FITS), fit);
+    const end = programmeEnd();
+    $('c-sleep').hidden = !player.item && !official;
+    $('c-sleep').classList.toggle('on', !!ends);
+    $('sleep-left').textContent = ends ? remaining(left()) : '';
+    fill($('sleep'), [['', ends ? T('Stops at ', 'Si ferma alle ') + hour(ends) : T('No timer', 'Nessun timer')],
+      ...MINUTES.map((m) => [String(m), T('In ' + m + ' minutes', 'Tra ' + m + ' minuti')]),
+      ...(end ? [['end', T('At the end of the programme (', 'A fine programma (') + hour(end) + ')']] : []),
+      ...(ends ? [['cancel', T('Cancel the timer', 'Annulla il timer')]] : [])], '');
+  }
+  function fill(select, entries, value) {
+    const key = JSON.stringify([entries, value]);
+    // An open list would close if it were redrawn.
+    if (select.dataset.key !== key) { select.dataset.key = key; select.replaceChildren(...entries.map(([id, name]) => new Option(name, id, false, id === value))); }
+    select.value = value;
+  }
+
+  // ------------------------------------------------------ technical information
+
+  const NA = T('not available', 'non disponibile'), comma = (n, digits) => n.toFixed(digits).replace('.', T('.', ','));
+  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
+  const rate = (bps) => (bps >= 1e6 ? comma(bps / 1e6, 1) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  const size = (w, h) => (w >= 3200 || h >= 2000 ? '4K' : w >= 1800 || h >= 1000 ? 'Full HD' : w >= 1200 || h >= 700 ? 'HD' : 'SD');
+  let before = null;
+  function frames(v) {
+    const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    if (!q || !q.totalVideoFrames) return {};
+    const at = performance.now(), n = q.totalVideoFrames, last = before && before.of === v ? before : null, long = last && at - last.at > 1500;
+    if (!last || long) before = { of: v, at, n };
+    return { fps: long && !v.paused ? (n - last.n) * 1000 / (at - last.at) : last && last.fps, dropped: q.droppedVideoFrames, total: n };
+  }
+
+  /// What the player in use knows of the stream.
+  function known() {
+    const { state, engine } = player, f = {};
+    if (typeof probe !== 'undefined') Object.assign(f, probe.named([state.video, state.sound].filter(Boolean).join()));
+    f.video ||= state.video;
+    f.audio ||= state.sound;
+    f.channels = state.channels;
+    f.bitrate = state.bitrate;
+    if (!engine) return f;
+    if (engine.levels) {
+      const l = engine.levels[engine.currentLevel];
+      f.choices = engine.levels.length;
+      if (l) Object.assign(f, { declared: l.averageBitrate || l.bitrate, fps: l.frameRate, hdr: { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[l.attrs && l.attrs['VIDEO-RANGE']] });
+      const a = engine.audioTracks[engine.audioTrack];
+      if (a) f.language = a.lang;
+    } else if (engine.getVariantTracks) {
+      const t = engine.getVariantTracks().find((x) => x.active);
+      if (t) Object.assign(f, { fps: t.frameRate, channels: t.channelsCount, language: t.language, declared: t.bandwidth, choices: engine.getVideoTracks().length, hdr: { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[t.hdr] });
+    } else if (engine.mediaInfo) {
+      const m = engine.mediaInfo, s = engine.statisticsInfo || {};
+      Object.assign(f, { fps: m.fps, channels: m.audioChannelCount, bitrate: s.speed ? s.speed * 8000 : undefined });
+    }
+    return f;
+  }
+  const language = (code) => { try { return code && code !== 'und' ? new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) : ''; } catch { return code; } };
+
+  function rows() {
+    const { video: v, state, item } = player, c = item.channel, f = known(), counted = frames(v), w = v && v.videoWidth, h = v && v.videoHeight;
+    let ahead = null;
+    if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+    const at = c && c.variants ? c.variants.findIndex((x) => x.id === item.stream) : -1;
+    const spoken = language(f.language) || (state.tracks && language((state.tracks.find((t) => t.index === state.track) || {}).language));
+    return [
+      [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
+      ...(state.mode === 'convert' && state.source ? [[T('At the source', 'Alla sorgente'), state.source]] : []),
+      [T('Resolution', 'Risoluzione'), w ? w + '×' + h + ' (' + size(w, h) + ')' : NA],
+      [T('Frame rate', 'Fotogrammi'), f.fps ? comma(f.fps, 2) + ' fps' : counted.fps ? T('about ', 'circa ') + Math.round(counted.fps) + ' fps' : NA],
+      ['Video', f.video || NA],
+      [T('Profile', 'Profilo'), f.profile || NA],
+      ['HDR', f.hdr || (f.video ? T('not declared', 'non dichiarato') : NA)],
+      ['Audio', f.audio ? f.audio + (f.channels ? ', ' + speakers(f.channels) : '') : NA],
+      [T('Audio language', 'Lingua audio'), spoken || NA],
+      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.declared ? rate(f.declared) + T(' (declared)', ' (dichiarato)') : NA],
+      ['Buffer', ahead === null ? NA : comma(ahead, 1) + ' s'],
+      [T('Dropped frames', 'Fotogrammi persi'), counted.total ? counted.dropped + T(' of ', ' su ') + counted.total : NA],
+      [T('Stream', 'Flusso'), (!player.engine ? 'file' : player.engine.levels ? 'HLS' : player.engine.getVariantTracks ? 'DASH' : T('continuous MPEG-TS', 'MPEG-TS continuo')) + (f.choices > 1 ? ', ' + f.choices + T(' qualities', ' qualità') : '')],
+      ...(c ? [['VPN', c.vpn || T('none', 'nessuna')]] : []),
+      ...(at >= 0 ? [[T('Version', 'Versione'), (at + 1) + T(' of ', ' di ') + c.variants.length + ': ' + c.variants[at].name]] : []),
+    ];
+  }
+  function drawFacts() {
+    const box = $('facts');
+    box.hidden = !player.item;
+    if (box.hidden || !box.open) return;
+    if (typeof probe === 'undefined') player.script('tv/probe.js').then(drawFacts, () => {});
+    box.querySelector('dl').replaceChildren(...rows().flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
+  }
+  function toggleFacts() {
+    $('facts').open = !$('facts').open;
+    if ($('facts').open && !document.fullscreenElement) $('facts').scrollIntoView({ block: 'nearest' });
+  }
+
+  return {
+    draw, drawFacts, toggleFacts, nextFit,
+    begin() {
+      for (const [id, symbol, name] of [['c-fit', 'fit', T('Picture format', 'Formato immagine')], ['c-sleep', 'moon', T('Sleep timer', 'Timer di spegnimento')]]) { $(id).title = name; $(id).prepend(icon(symbol)); }
+      $('fit').onchange = (e) => setFit(e.target.value);
+      $('sleep').onchange = (e) => { pickSleep(e.target.value); drawControls(); };
+      $('facts').ontoggle = drawFacts;
+      setInterval(drawFacts, 2000);
+    },
+  };
 })();
 ''';
 
