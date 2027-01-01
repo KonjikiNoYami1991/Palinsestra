@@ -32,15 +32,17 @@ class SourceFilter {
   const SourceFilter.pending()
     : excludedGroups = const {},
       excludedVariants = const {},
-      knownGroups = const {_pendingMarker},
+      knownGroups = const {pendingMarker},
       newGroups = NewGroupPolicy.exclude;
 
   static const none = SourceFilter();
-  static const _pendingMarker = '\u0000in-attesa';
+
+  /// The only known group of a source still waiting for the choice.
+  static const pendingMarker = '\u0000in-attesa';
 
   /// The source is still waiting for the user to choose what to import.
   bool get isPending =>
-      knownGroups.length == 1 && knownGroups.first == _pendingMarker;
+      knownGroups.length == 1 && knownGroups.first == pendingMarker;
 
   final Set<String> excludedGroups;
   final Set<VariantKey> excludedVariants;

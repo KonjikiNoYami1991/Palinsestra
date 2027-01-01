@@ -44,6 +44,7 @@ final class LibraryUpdate {
     required this.errors,
     required this.sources,
     required this.statuses,
+    this.pending = const {},
   });
 
   /// Sequence number: the same round can arrive twice (result of the call and
@@ -57,6 +58,9 @@ final class LibraryUpdate {
   final Map<String, String> errors;
   final List<PlaylistSource> sources;
   final Map<String, SourceStatus> statuses;
+
+  /// Sources waiting for the user to choose what to import.
+  final Set<String> pending;
 }
 
 /// Favourites lists (in their order) and the channels of each.
@@ -1214,6 +1218,7 @@ final class _BackendWorker {
         statuses: {
           for (final s in sources) s.id: ?services.library.sourceStatus(s.id),
         },
+        pending: services.library.pendingSources(),
       ),
     );
     return _seq;

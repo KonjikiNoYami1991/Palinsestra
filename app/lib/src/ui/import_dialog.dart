@@ -46,7 +46,7 @@ Future<bool> showImportChoice(
     barrierDismissible: false,
     builder: (_) => ImportChoiceDialog(
       preview: preview,
-      initial: current.isPending ? SourceFilter.none : current,
+      initial: current,
       isNew: isNew,
       onConfirm: (f) => library.applyImportChoice(sourceId, f),
     ),
@@ -75,13 +75,8 @@ class ImportChoiceDialog extends StatefulWidget {
   State<ImportChoiceDialog> createState() => _ImportChoiceDialogState();
 }
 
-/// Row of the list: a group ([item] null) or an entry of [group].
-typedef _Row = ({int depth, ImportGroup group, ImportItem? item, String path});
-
 class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
-  late final _sel = ImportSelection(widget.preview, widget.initial);
-  late NewGroupPolicy _newGroups = widget.initial.newGroups;
-  final _expanded = <String>{};
+  late final _choice = ImportChoice(widget.preview, widget.initial);
   final _query = TextEditingController();
   bool _busy = false;
 
@@ -92,13 +87,13 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   Object? _anchor;
   bool _anchorOn = true;
 
-  /// The list is rebuilt only if what it shows changes, not at every tick: it
-  /// can have a hundred thousand entries.
-  List<_Row>? _cache;
-
   ImportPreview get _p => widget.preview;
 
-  bool get _searching => _query.text.trim().isNotEmpty;
+  ImportSelection get _sel => _choice.selection;
+
+  List<ImportRow> get _rows => _choice.rows;
+
+  bool get _searching => _choice.searching;
 
   @override
   void dispose() {
@@ -108,38 +103,19 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
 
   // -------------------------------------------------------------- choice
 
-  static Object _idOf(_Row r) => r.item?.key ?? r.group.pathKey;
+  static Object _idOf(ImportRow r) => r.item?.key ?? r.group.pathKey;
 
-  bool? _stateOf(_Row r) => switch (r.item) {
-    final i? => _sel.includes(i, r.group),
-    _ => _sel.stateOf(r.group),
-  };
-
-  void _apply(PickAction action, Iterable<_Row> rows) => setState(() {
-    final (groups, items) = _targets(rows);
-    _sel.apply(action, groups: groups, items: items);
-  });
-
-  static (Set<String>, Set<VariantKey>) _targets(Iterable<_Row> rows) => (
-    {
-      for (final r in rows)
-        if (r.item == null) r.group.pathKey,
-    },
-    {for (final r in rows) ?r.item?.key},
-  );
+  void _apply(PickAction action, Iterable<ImportRow> rows) =>
+      setState(() => _choice.apply(action, rows));
 
   /// Everything in the list: the search results or the playlist.
-  void _applyListed(PickAction action) => _searching
-      ? _apply(action, _rows)
-      : setState(() => _sel.apply(action, groups: const {''}));
+  void _applyListed(PickAction action) =>
+      setState(() => _choice.applyListed(action));
 
-  void _only(Iterable<_Row> rows) => setState(() {
-    final (groups, items) = _targets(rows);
-    _sel.only(groups: groups, items: items);
-  });
+  void _only(Iterable<ImportRow> rows) => setState(() => _choice.only(rows));
 
-  void _toggle(_Row r) {
-    final on = _stateOf(r) != true;
+  void _toggle(ImportRow r) {
+    final on = _choice.stateOf(r) != true;
     if (HardwareKeyboard.instance.isShiftPressed && _anchorIndex >= 0) {
       _applyRange(r);
       return;
@@ -153,82 +129,31 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
       _anchor == null ? -1 : _rows.indexWhere((r) => _idOf(r) == _anchor);
 
   /// From the last ticked row up to [r], with the same choice.
-  void _applyRange(_Row r) {
-    final rows = _rows;
+  void _applyRange(ImportRow r) {
     final id = _idOf(r);
-    final a = _anchorIndex, b = rows.indexWhere((x) => _idOf(x) == id);
+    final a = _anchorIndex, b = _rows.indexWhere((x) => _idOf(x) == id);
     if (a < 0 || b < 0) return;
-    _apply(
-      _anchorOn ? PickAction.include : PickAction.exclude,
-      rows.sublist(a < b ? a : b, (a < b ? b : a) + 1),
+    setState(
+      () => _choice.applyRange(
+        _anchorOn ? PickAction.include : PickAction.exclude,
+        a,
+        b,
+      ),
     );
   }
 
-  void _skipPresent(bool skip) => setState(
-    () => _sel.apply(
-      skip ? PickAction.exclude : PickAction.include,
-      items: _p.presentKeys,
-    ),
-  );
+  void _skipPresent(bool skip) => setState(() => _choice.skipPresent(skip));
 
   Future<void> _confirm() async {
     setState(() => _busy = true);
-    await widget.onConfirm(_sel.filter(newGroups: _newGroups));
+    await widget.onConfirm(_choice.filter());
     if (mounted) Navigator.of(context).pop(true);
   }
 
   // --------------------------------------------------------------- view
 
-  List<_Row> get _rows => _cache ??= _searching ? _found() : _tree();
-
-  List<_Row> _tree() {
-    final rows = <_Row>[];
-    void visit(ImportGroup g, int depth) {
-      for (final c in g.groups) {
-        rows.add((depth: depth, group: c, item: null, path: c.name));
-        if (_expanded.contains(c.pathKey)) visit(c, depth + 1);
-      }
-      for (final i in g.items) {
-        rows.add((depth: depth, group: g, item: i, path: ''));
-      }
-    }
-
-    visit(_p.root, 0);
-    return rows;
-  }
-
-  /// Groups (or channels) that contain all the words searched. Groups are
-  /// searched in the whole path: "italia sport" finds `Italia › Sport`.
-  List<_Row> _found() {
-    const norm = NameNormalizer();
-    final words = norm.fold(_query.text).trim().split(RegExp(r'\s+'));
-    bool matches(String s) => words.every(norm.fold(s).contains);
-    final rows = <_Row>[];
-    void visit(ImportGroup g, String path) {
-      if (_findChannels) {
-        for (final i in g.items) {
-          if (matches(i.title)) {
-            rows.add((depth: 0, group: g, item: i, path: path));
-          }
-        }
-      }
-      for (final c in g.groups) {
-        final full = path.isEmpty ? c.name : '$path › ${c.name}';
-        if (!_findChannels && matches(full)) {
-          rows.add((depth: 0, group: c, item: null, path: full));
-        }
-        visit(c, full);
-      }
-    }
-
-    visit(_p.root, '');
-    return rows;
-  }
-
-  void _relist(VoidCallback change) => setState(() {
-    change();
-    _cache = null;
-  });
+  void _search() =>
+      setState(() => _choice.search(_query.text, channels: _findChannels));
 
   @override
   Widget build(BuildContext context) {
@@ -327,8 +252,8 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             label: Text(tr('Ignore', 'Ignora')),
           ),
         ],
-        selected: {_newGroups},
-        onSelectionChanged: (s) => setState(() => _newGroups = s.first),
+        selected: {_choice.newGroups},
+        onSelectionChanged: (s) => setState(() => _choice.newGroups = s.first),
       ),
     ],
   );
@@ -337,16 +262,8 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   late final _similar = _p.count(ImportStatus.similar);
   late final _fresh = _p.count(ImportStatus.fresh);
 
-  Widget _header(ThemeData theme, List<_Row> rows) {
-    final skipping =
-        _present > 0 &&
-        !_p.root.allGroups
-            .followedBy([_p.root])
-            .any(
-              (g) => g.items.any(
-                (i) => i.status == ImportStatus.present && _sel.includes(i, g),
-              ),
-            );
+  Widget _header(ThemeData theme, List<ImportRow> rows) {
+    final skipping = _choice.skipsPresent;
     final n = rows.length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -395,14 +312,17 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             suffixIcon: _searching
                 ? IconButton(
                     tooltip: tr('Clear the search', 'Svuota la ricerca'),
-                    onPressed: () => _relist(_query.clear),
+                    onPressed: () {
+                      _query.clear();
+                      _search();
+                    },
                     icon: const Icon(Icons.close),
                   )
                 : null,
             isDense: true,
             border: const OutlineInputBorder(),
           ),
-          onChanged: (_) => _relist(() {}),
+          onChanged: (_) => _search(),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -416,10 +336,16 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
                   value: false,
                   label: Text(tr('Groups', 'Gruppi')),
                 ),
-                const ButtonSegment(value: true, label: Text('Canali')),
+                ButtonSegment(
+                  value: true,
+                  label: Text(tr('Channels', 'Canali')),
+                ),
               ],
               selected: {_findChannels},
-              onSelectionChanged: (s) => _relist(() => _findChannels = s.first),
+              onSelectionChanged: (s) {
+                _findChannels = s.first;
+                _search();
+              },
             ),
             if (_searching)
               FilledButton.tonal(
@@ -469,7 +395,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     );
   }
 
-  Widget _rowMenu(_Row r, String name) => PopupMenuButton<VoidCallback>(
+  Widget _rowMenu(ImportRow r, String name) => PopupMenuButton<VoidCallback>(
     tooltip: tr('Quick choices for $name', 'Scelte rapide per $name'),
     icon: const Icon(Icons.more_vert, size: 18),
     onSelected: (f) => f(),
@@ -499,24 +425,19 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
       ),
       if (r.item == null && r.group.groups.isNotEmpty)
         PopupMenuItem(
-          value: () => _relist(() {
+          value: () {
             _query.clear();
-            // The whole branch, with what contains it if one came from the
-            // search.
-            final parts = r.group.pathKey.split(GroupNode.pathKeySeparator);
-            for (var i = 1; i <= parts.length; i++) {
-              _expanded.add(parts.take(i).join(GroupNode.pathKeySeparator));
-            }
-            _expanded.addAll(r.group.allGroups.map((g) => g.pathKey));
-          }),
+            _choice.openBranch(r.group);
+            _search();
+          },
           child: Text(tr('Open the whole branch', 'Apri tutto il ramo')),
         ),
     ],
   );
 
-  Widget _groupRow(_Row r) {
+  Widget _groupRow(ImportRow r) {
     final g = r.group;
-    final open = _expanded.contains(g.pathKey);
+    final open = _choice.isOpen(g);
     final on = _sel.selectedOf(g), total = _sel.totalOf(g);
     return Padding(
       padding: EdgeInsets.only(left: r.depth * 24.0),
@@ -526,11 +447,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
             IconButton(
               tooltip: open ? tr('Close', 'Chiudi') : tr('Open', 'Apri'),
               icon: Icon(open ? Icons.expand_more : Icons.chevron_right),
-              onPressed: () => _relist(
-                () => open
-                    ? _expanded.remove(g.pathKey)
-                    : _expanded.add(g.pathKey),
-              ),
+              onPressed: () => setState(() => _choice.setOpen(g, !open)),
             ),
           Checkbox(
             tristate: true,
@@ -555,7 +472,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
     );
   }
 
-  Widget _itemRow(_Row r, ImportItem it) {
+  Widget _itemRow(ImportRow r, ImportItem it) {
     final theme = Theme.of(context);
     final (label, color) = switch (it.status) {
       // In the results one needs to know where the channel comes from.

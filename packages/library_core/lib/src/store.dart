@@ -992,6 +992,15 @@ final class LibraryStore {
   SourceFilter sourceFilter(String sourceId) =>
       _loadFilters()[sourceId] ?? SourceFilter.none;
 
+  /// The sources whose groups the user has not chosen yet.
+  Set<String> pendingSources() => {
+    for (final r in _db.select(
+      'SELECT source_id FROM filter_group WHERE kind = ? AND group_key = ?',
+      [_knownGroup, SourceFilter.pendingMarker],
+    ))
+      r['source_id'] as String,
+  };
+
   /// Replaces the filter of source [sourceId] (hidden entries included). The
   /// previous state goes in the history of choices with [label].
   void setSourceFilter(String sourceId, SourceFilter filter, {String? label}) =>

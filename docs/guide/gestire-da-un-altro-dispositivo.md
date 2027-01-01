@@ -132,6 +132,7 @@ Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
 | Nome, accesa o spenta, posto, togliere | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Link, utente, password | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Aggiungere un file | ✅ | ✅ | ✅ ¹ | ❌ ² | ❌ ² |
+| Scegliere gruppi e canali prima di importare | ✅ | ✅ | ✅ | ❌ | ✅ ⁹ |
 | Numeri LCN per Paese e regione | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Numero scelto da te per un canale | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Mostrare, nascondere e ordinare i gruppi | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -159,6 +160,7 @@ Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
 7. Sono strumenti per preparare le liste, e li ha solo l'app. I doppioni la TV LG li unisce già da sola.
 8. Le app per le TV LG non possono scrivere file, e molte TV Android non hanno con che cosa scegliere dove salvare: apri la
    pagina da un telefono o da un computer, e il file si scarica lì.
+9. La pagina del server e quella dell'app. Sulla TV LG la lista entra intera: gruppi e canali si nascondono subito dopo.
 
 **Proxy** e tempo massimo di attesa non sono di una playlist ma di tutta l'app (**Impostazioni**); sulla TV LG non ci sono, si usa
 la VPN. Numero massimo di collegamenti e icona di una playlist non esistono da nessuna parte. Se la TV usa **Palinsestra Server**,

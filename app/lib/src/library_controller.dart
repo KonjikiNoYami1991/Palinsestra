@@ -141,6 +141,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   var _applied = 0;
   List<PlaylistSource> _sources = const [];
   Map<String, SourceStatus> _statuses = const {};
+  Set<String> _pending = const {};
   List<String> _groupPath = const [];
   bool _everything = false;
   String _query = '';
@@ -154,6 +155,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   List<PlaylistSource> get sources => _sources;
   @override
   SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
+
+  @override
+  bool isPending(String sourceId) => _pending.contains(sourceId);
 
   /// Errors of the last update, by source (credentials already removed).
   @override
@@ -1479,6 +1483,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     _errors = u.errors;
     _sources = u.sources;
     _statuses = u.statuses;
+    _pending = u.pending;
     // An update of the parents can change the children (pending, missing).
     if (_family.isNotEmpty) unawaited(loadFamily().catchError((Object _) {}));
     if (u.library case final lib?) {

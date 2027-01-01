@@ -24,6 +24,7 @@
   <p id="info" class="info"></p>
   <div id="list-buttons" class="row">
     <button id="change">Modifica</button>
+    <a id="import-link" class="button">Scegli che cosa importare</a>
     <button id="refresh-one">Aggiorna adesso</button>
     <a id="settings-link" class="button">Altre impostazioni</a>
     <button id="export">Esporta su file</button>
@@ -95,8 +96,40 @@
     <label for="guide">Link della guida XMLTV (facoltativo: di solito lo dice la lista)</label>
     <input id="guide" type="url" autocapitalize="none" autocomplete="off" spellcheck="false">
   </div>
+  <label id="choose-field" class="check"><input id="choose" type="checkbox" class="switch" role="switch" checked> Scegli gruppi e canali prima di importare</label>
   <button id="save" class="main">Salva</button>
 </form>
+
+<section id="import" hidden>
+  <div id="imp-failed" hidden>
+    <p class="info">La lista non si legge, quindi non c'è ancora niente da scegliere.</p>
+    <div class="row"><button id="imp-again">Riprova</button><a id="imp-edit" class="button">Modifica</a></div>
+  </div>
+  <div id="imp-choice">
+    <p id="imp-info" class="info"></p>
+    <label id="imp-skip-row" class="check"><input id="imp-skip" type="checkbox" class="switch" role="switch"> <span>Salta i canali già presenti <small>Stesso indirizzo o stesso tvg-id di un canale che hai già</small></span></label>
+    <div id="imp-search">
+      <label for="imp-in" class="hidden">Che cosa cercare</label>
+      <select id="imp-in"><option value="">Gruppi</option><option value="1">Canali</option></select>
+      <label for="imp-find" class="hidden">Cerca</label>
+      <input id="imp-find" type="search" maxlength="200" autocomplete="off" placeholder="Cerca… (es. italia sport)">
+    </div>
+    <div class="row">
+      <button id="imp-only"></button>
+      <button id="imp-all">Tutti</button>
+      <button id="imp-none">Nessuno</button>
+      <button id="imp-invert">Inverti</button>
+    </div>
+    <p id="imp-hint" class="info"></p>
+    <ul id="imp-rows"></ul>
+    <button id="imp-more" hidden>Mostra altri</button>
+    <label class="check"><input id="imp-new" type="checkbox" class="switch" role="switch"> Importa da soli i gruppi che la lista aggiungerà</label>
+  </div>
+  <div id="imp-bar" class="row">
+    <button id="imp-save" class="main"></button>
+    <button id="imp-cancel"></button>
+  </div>
+</section>
 
 <section id="settings" hidden>
   <p id="set-when" class="info"></p>

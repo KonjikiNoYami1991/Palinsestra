@@ -1798,8 +1798,17 @@ const adminHtml = r'''
     <details class="add"><summary>Aggiungi una playlist</summary><form id="add-source">
       <label for="source-name">Nome</label>
       <input id="source-name" maxlength="200" autocomplete="off">
-      <label for="source-location">Indirizzo, o file nella cartella delle playlist</label>
-      <input id="source-location" required autocomplete="off">
+      <label for="source-type">Tipo di lista</label>
+      <select id="source-type"><option value="link">Link (M3U, JSON o XML)</option><option value="xtream">Xtream Codes (server, utente, password)</option><option value="network">FTP o WebDAV (per esempio un NAS)</option><option value="file">File nella cartella delle playlist</option></select>
+      <label for="source-location" id="source-location-label"></label>
+      <input id="source-location" required autocapitalize="none" autocomplete="off" spellcheck="false">
+      <div id="source-login">
+        <label for="source-username">Utente</label>
+        <input id="source-username" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <label for="source-password">Password</label>
+        <input id="source-password" type="password" autocomplete="new-password">
+      </div>
+      <label class="check"><input type="checkbox" id="source-choose" checked> Scegli gruppi e canali prima di importare</label>
       <button>Aggiungi playlist</button>
     </form></details>
     <details class="add"><summary>Canali gratuiti di WorldLiveTV</summary>
@@ -2211,7 +2220,11 @@ if (T(true, false)) {
     'Cerca tra le impostazioni': 'Search the settings', 'Cerca un\'impostazione': 'Search a setting', 'Panoramica': 'Overview',
     'In visione adesso': 'Now watching', 'Aggiorna tutte': 'Update all', 'Gruppi e ordine dei canali': 'Groups and channel order',
     'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name',
-    'Indirizzo, o file nella cartella delle playlist': 'Address, or a file in the playlist folder',
+    'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
+    'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
+    'FTP o WebDAV (per esempio un NAS)': 'FTP or WebDAV (for example a NAS)',
+    'File nella cartella delle playlist': 'File in the playlist folder',
+    'Scegli gruppi e canali prima di importare': 'Choose groups and channels before importing',
     'Aggiungi playlist': 'Add playlist', 'Canali gratuiti di WorldLiveTV': 'Free WorldLiveTV channels',
     'Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall\'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.': 'Free channels, chosen by lists and groups: no links to look for. WorldLiveTV is a project separate from Palinsestra and works from Italy. Its component is needed on the server: if it is missing, the button below tells how to add it.',
     'Scegli o cambia le liste di WorldLiveTV': 'Choose or change the WorldLiveTV lists',
@@ -3125,9 +3138,11 @@ function showSources(sources) {
     lines: [
       [s.location],
       [(s.enabled ? '' : T('Off · ', 'Spenta · ')) + (s.entries ?? 0) + T(' entries · checked: ', ' voci · controllata: ') + when(s.checkedAt)],
+      ...(s.pending ? [[T('Waiting: no channel gets in until you choose what to import.', 'In attesa: non entra nessun canale finché non scegli che cosa importare.'), true]] : []),
       ...(s.error ? [[T('Error: ', 'Errore: ') + s.error, true]] : []),
     ],
     actions: [
+      ...(s.enabled || s.pending ? [[s.pending ? T('Choose what to import', 'Scegli che cosa importare') : T('Groups and channels', 'Gruppi e canali'), () => openLists('#import=' + encodeURIComponent(s.id) + '&back')]] : []),
       [T('Update', 'Aggiorna'), () => api('POST', 'refresh?source=' + encodeURIComponent(s.id)).then(() => T('Playlist updated.', 'Playlist aggiornata.'))],
       [s.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => api('PATCH', 'sources/' + encodeURIComponent(s.id), { enabled: !s.enabled }).then(() => T('Done.', 'Fatto.'))],
       [T('Delete', 'Elimina'), () => remove(T('the playlist “', 'la playlist «') + s.name + T('”', '»'), 'sources/' + encodeURIComponent(s.id))],
@@ -3324,12 +3339,13 @@ $('add-device').onsubmit = (e) => {
     return keep ? T('Device linked: now joining the playlists.', 'Dispositivo associato: ora unisco le playlist.') : T('Device linked.', 'Dispositivo associato.');
   });
 };
-$('open-lists').onclick = (e) => run(e.target, async () => {
+async function openLists(where) {
   // The page has its own permission: the administration token stays here.
   localStorage.setItem('palinsestra-remote', (await api('POST', 'lists')).token);
-  location.href = 'lists/';
+  location.href = 'lists/' + where;
   return T('Opening…', 'Apro…');
-});
+}
+$('open-lists').onclick = (e) => run(e.target, () => openLists(''));
 $('add-user').onsubmit = (e) => {
   e.preventDefault();
   run(e.submitter, async () => {
@@ -3405,16 +3421,60 @@ $('add-vpn').onsubmit = (e) => {
 };
 $('refresh').onclick = (e) => run(e.target, () => api('POST', 'refresh').then(() => T('Playlists updated.', 'Playlist aggiornate.')));
 $('backup').onclick = (e) => run(e.target, () => api('POST', 'backups').then(() => T('Backup done.', 'Backup fatto.')));
-for (const [form, path, label] of [['source', 'sources', T('Playlist added.', 'Playlist aggiunta.')], ['guide', 'guides', T('Guide added: it downloads in the background.', 'Guida aggiunta: si scarica in sottofondo.')]]) {
-  $('add-' + form).onsubmit = (e) => {
-    e.preventDefault();
-    run(e.submitter, async () => {
-      const r = await api('POST', path, { name: $(form + '-name').value, location: $(form + '-location').value });
-      e.target.reset();
-      return r.error ? T('Added, but it does not load: ', 'Aggiunta, ma non si carica: ') + r.error : label;
-    });
-  };
+$('add-guide').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const r = await api('POST', 'guides', { name: $('guide-name').value, location: $('guide-location').value });
+    e.target.reset();
+    return r.error ? T('Added, but it does not load: ', 'Aggiunta, ma non si carica: ') + r.error : T('Guide added: it downloads in the background.', 'Guida aggiunta: si scarica in sottofondo.');
+  });
+};
+// Adding a playlist: first the type, then its fields, as in the app.
+function sourceFields() {
+  const type = $('source-type').value, [label, example] = {
+    link: [T('Playlist link', 'Link della playlist'), 'https://…'],
+    xtream: [T('Server address', 'Indirizzo del server'), T('http://tv.example.com:8080', 'http://tv.esempio.it:8080')],
+    network: [T('Address of the file', 'Indirizzo del file'), T('ftp://nas/list.m3u or webdavs://nas/list.m3u', 'ftp://nas/lista.m3u o webdavs://nas/lista.m3u')],
+    file: [T('Name of the file', 'Nome del file'), T('list.m3u', 'lista.m3u')],
+  }[type];
+  $('source-location-label').textContent = label;
+  $('source-location').placeholder = example;
+  $('source-login').hidden = type !== 'xtream' && type !== 'network';
+  $('source-username').required = $('source-password').required = type === 'xtream';
 }
+$('source-type').onchange = sourceFields;
+sourceFields();
+/** A `get.php` link is an Xtream Codes: this way guide, films and series come along. */
+$('source-location').oninput = () => {
+  let link;
+  try { link = new URL($('source-location').value.trim()); } catch { return; }
+  const user = link.searchParams.get('username'), pass = link.searchParams.get('password');
+  if (!/\/(get|player_api)\.php$/.test(link.pathname) || !user || !pass) return;
+  $('source-type').value = 'xtream';
+  $('source-location').value = link.origin;
+  $('source-username').value = user;
+  $('source-password').value = pass;
+  sourceFields();
+  say(T('It is an Xtream Codes link: the fields have been filled in for you.', 'È un link Xtream Codes: ho riempito io i campi.'));
+};
+$('add-source').onsubmit = (e) => {
+  e.preventDefault();
+  run(e.submitter, async () => {
+    const type = $('source-type').value, user = $('source-username').value.trim(), password = $('source-password').value;
+    let location = $('source-location').value.trim();
+    if (type === 'network') {
+      const parts = /^((?:ftps?|webdavs?|https?):\/\/)(?:[^/@]*@)?(.+)$/i.exec(location);
+      if (!parts) throw new Error(T('The address must start with ftp://, ftps://, webdav:// or webdavs://', 'L\'indirizzo deve iniziare con ftp://, ftps://, webdav:// o webdavs://'));
+      if (user) location = parts[1] + encodeURIComponent(user) + ':' + encodeURIComponent(password) + '@' + parts[2];
+    } else if (type === 'link' && !/^[a-z]+:\/\//i.test(location)) throw new Error(T('The link must start with http:// or https://', 'Il link deve iniziare con http:// o https://'));
+    const choose = $('source-choose').checked;
+    const r = await api('POST', 'sources', { name: $('source-name').value, choose, ...(type === 'xtream' ? { server: location, username: user, password } : { location }) });
+    e.target.reset();
+    sourceFields();
+    if (r.error) return T('Added, but it does not load: ', 'Aggiunta, ma non si carica: ') + r.error;
+    return choose ? openLists('#import=' + encodeURIComponent(r.id) + '&back') : T('Playlist added.', 'Playlist aggiunta.');
+  });
+};
 // Guides by country: the server reads the lists, here you only tick.
 let guideCountries = [], guideStates = {}, guidePicks = new Set();
 $('gs-open').onclick = async (e) => {

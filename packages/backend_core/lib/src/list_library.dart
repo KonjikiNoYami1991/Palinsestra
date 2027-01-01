@@ -19,6 +19,9 @@ abstract interface class ListLibrary {
   Map<String, String> get errors;
   SourceStatus? statusOf(String sourceId);
 
+  /// Is it waiting for the user to choose what to import?
+  bool isPending(String sourceId);
+
   /// Parent group (`pathKey`) → children's keys in the chosen order.
   Map<String, List<String>> get groupOrder;
   void setGroupOrder(Map<String, List<String>> order);
@@ -33,10 +36,12 @@ abstract interface class ListLibrary {
   Future<void> applyImportChoice(String sourceId, SourceFilter filter);
   Future<void> setChannelOrders(Map<String, List<ChannelKey>> orders);
 
-  /// Adds a playlist (the link's credentials are kept apart) and reads it.
+  /// Adds a playlist (the link's credentials are kept apart) and reads it. With
+  /// [choose] nothing gets in until [applyImportChoice].
   Future<String> addSource({
     required String name,
     required String location,
+    bool choose = false,
     String? id,
   });
   Future<void> editSource(PlaylistSource source);
