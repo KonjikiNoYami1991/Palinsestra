@@ -69,7 +69,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP of the TV
 ares-novacom --device tv --getkey          # asks for the passphrase
 node tv/webos/build.js                     # creates the ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -191,7 +191,7 @@ USB sticks and disks, and a recording would stop as soon as you close Palinsestr
 
 ### Favourites, reminders, catch-up, films and series without a server
 
-From version 0.10.0 on, the TV and your lists are enough. The screens are the same as when there is the server.
+From version 0.10.1 on, the TV and your lists are enough. The screens are the same as when there is the server.
 
 - **Favourites**: **yellow** on a channel, or **→** on the channel and the first entry. From the phone: in the management page open the group,
   tap **⠿** next to the channel and choose **Add to the favourites**. The **★ Favourites** group appears above “All the channels”.

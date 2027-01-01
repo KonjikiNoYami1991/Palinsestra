@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -195,7 +195,7 @@ le chiavette e i dischi USB, e una registrazione si fermerebbe appena chiudi Pal
 
 ### Preferiti, promemoria, replay, film e serie senza server
 
-Dalla versione 0.10.0 bastano la TV e le tue liste. Le schermate sono le stesse di quando c'è il server.
+Dalla versione 0.10.1 bastano la TV e le tue liste. Le schermate sono le stesse di quando c'è il server.
 
 - **Preferiti**: **giallo** su un canale, oppure **→** sul canale e la prima voce. Dal telefono: nella pagina di gestione apri il gruppo,
   tocca **⠿** accanto al canale e scegli **Aggiungi ai preferiti**. Il gruppo **★ Preferiti** compare sopra «Tutti i canali».
