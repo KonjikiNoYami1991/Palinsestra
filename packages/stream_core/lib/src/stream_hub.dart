@@ -245,9 +245,15 @@ final class StreamHub {
     }
     session.touch(name, req.connectionInfo?.remoteAddress.address);
     final range = req.headers.value(HttpHeaders.rangeHeader);
-    if (range != null) {
-      await _sendPart(req, await _openTarget(target, range: range), session);
-      return;
+    if (range != null && !target.isPlaylist) {
+      final up = await _openTarget(target, range: range);
+      if (up.kind != _Kind.playlist && up.kind != _Kind.dash) {
+        await _sendPart(req, up, session);
+        return;
+      }
+      // Some players (Chrome) ask for everything with a range: a playlist is
+      // always given whole, with its addresses rewritten.
+      await up.cancel();
     }
     // The same template gives a different segment for each number.
     if (!identical(target, known)) name = '$name ${target.uri}';

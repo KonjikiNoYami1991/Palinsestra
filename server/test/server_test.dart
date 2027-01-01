@@ -1839,7 +1839,15 @@ $b/page
       final master = await text(await send('GET', path));
       expect(master, isNot(contains('segreto')));
       final mediaUri = base.resolve(next(master));
+      // Chrome's own player asks for the playlists with a range too.
+      final ranged = await send(
+        'GET',
+        '$mediaUri',
+        headers: {'range': 'bytes=0-'},
+      );
+      expect(ranged.statusCode, 200);
       final media = await text(await send('GET', '$mediaUri'));
+      expect(await text(ranged), media);
       expect(media, isNot(contains('segreto')));
       final seg = '${mediaUri.resolve(next(media))}';
       final parts = await Future.wait([

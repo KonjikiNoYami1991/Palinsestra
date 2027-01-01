@@ -7,7 +7,7 @@
 // and these entries do not appear.
 'use strict';
 const CONTROL = 'palinsestra-tv-control';
-const ME = T('This TV cannot record. Whoever manages the server must link it again, with the code, from “Link a TV”.', 'Questa TV non può registrare. Chi amministra il server deve collegarla di nuovo, con il codice, da «Collega una TV».');
+const ME = T('This TV is not allowed to record. Whoever manages the server must let its user record, then link the TV again with the code, from “Link a TV”.', 'Questa TV non ha il permesso di registrare. Chi amministra il server deve darlo al suo utente e poi ricollegare la TV con il codice, da «Collega una TV».');
 
 /// What the server allows (`null` = version that does not say).
 let features = null;
@@ -642,7 +642,7 @@ async function recorder(method, path, body) {
   if (!store.get(CONTROL)) throw new Error(ME);
   return (await ask(method, 'v1/' + path, body, true)).data;
 }
-const record = (body) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start)); say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : T('The server records “', 'Il server registra «') + (body.title || T('the channel', 'il canale')) + T('”.', '».')); });
+const record = (body, name) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start)); say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : T('The server records “', 'Il server registra «') + (body.title || name || T('the channel', 'il canale')) + T('”.', '».')); });
 const recordAlways = (c, title) => attempted(async () => {
   await recorder('POST', 'rules', { text: title, match: 'exact', channelId: c.id });
   await loadRecordings();
@@ -653,9 +653,13 @@ const endRecording = (r) => attempted(async () => {
   say(r.state === 'recording' ? T('Stopped: the recorded part stays.', 'Fermata: la parte registrata resta.') : T('Recording cancelled.', 'Registrazione annullata.'));
 });
 
-function recordNow(c, done) {
+async function recordNow(c, done) {
+  // Better to know it now than after choosing for how long.
+  if (!store.get(CONTROL)) { say(ME); return; }
+  // Another device may have started, or stopped, a recording in the meantime.
+  await loadRecordings().catch(() => {});
   const now = (programmes.get(c.id) || {}).now, minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
-  const go = (stop, title) => () => record({ channel: c.id, title, stop }).then(() => { if (done) done(); });
+  const go = (stop, title) => () => record({ channel: c.id, title, stop }, c.name).then(() => { if (done) done(); });
   const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
   choose(T('Record ', 'Registra ') + c.name, c.recordFrom ? T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”.', '».') : drmOf(c) === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : drmOf(c) ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
     ...(mine ? [[T('Stop “', 'Ferma «') + mine.title + T('”', '»'), () => endRecording(mine).then(() => { if (done) done(); })]] : []),
@@ -686,7 +690,7 @@ function openRecordings() {
           [T('Delete the rule', 'Elimina la regola'), again(async () => { rules = await recorder('DELETE', 'rules/' + x.id); await loadRecordings(); })], [T('Close', 'Chiudi'), null]]);
         return;
       }
-      const remove = () => choose(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), T('The file is deleted too, forever.', 'Si elimina anche il file, per sempre.'), [[T('Cancel', 'Annulla'), null], [T('Delete', 'Elimina'), again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say('Eliminata.'); })]]);
+      const remove = () => choose(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), T('The file is deleted too, forever.', 'Si elimina anche il file, per sempre.'), [[T('Cancel', 'Annulla'), null], [T('Delete', 'Elimina'), again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say(T('Deleted.', 'Eliminata.')); })]]);
       choose(r.title, r.channel + ' · ' + moment(r.start) + (r.error ? '\n' + r.error : ''), [
         ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
         ...(r.state === 'recording' ? [[r.paused ? T('Resume', 'Riprendi') : T('Pause (this part does not stay)', 'Pausa (questo tratto non resta)'), again(async () => { recordings = await recorder('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')); })]] : []),

@@ -1596,11 +1596,16 @@ const library = (() => {
   });
 
   /// Records now, for as long as you like.
-  function recordCard(c, p) {
+  async function recordCard(c, p) {
+    // Another device may have started a recording in the meantime.
+    await loadRecordings().catch(() => {});
+    const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
     openCard(T('Record ', 'Registra ') + c.name,
       c.recordFrom && make('p', { class: 'note' }, openFrom(c) + '.'),
+      mine && make('p', null, T('The server is already recording “', 'Il server sta già registrando «') + mine.title + T('”, until ', '», fino alle ') + hour(mine.stop) + '.'),
+      mine && make('div', { class: 'actions' }, button(T('Stop that recording', 'Ferma quella registrazione'), () => endRecording(mine, closeCard))),
       p && make('p', null, T('On air: ', 'In onda: ') + p.title + T(', until ', ', fino alle ') + hour(p.stop) + '.'),
       p && make('div', { class: 'actions' }, button(T('Until the end of the programme', 'Fino alla fine del programma'), () => go(p.stop, p.title), 'main'), button(T('All episodes', 'Tutte le puntate'), () => always(c, p.title))),
       make('label', { for: 'rec-minutes' }, T('Or for how many minutes', 'Oppure per quanti minuti')), minutes,
@@ -1753,7 +1758,7 @@ const library = (() => {
         button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
     $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
-      !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet.', 'Ancora niente da vedere.'))));
+      !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet. You can watch the recordings, not make them: whoever manages the server decides it, under “Users”.', 'Ancora niente da vedere. Puoi guardare le registrazioni ma non farne: lo decide chi amministra il server, in «Utenti».'))));
     pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
   }
 
