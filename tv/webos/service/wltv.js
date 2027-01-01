@@ -148,12 +148,15 @@ class Wltv {
 
   /** One request to the component: its answer, or an error with text for the viewer. */
   async get(where, method) {
-    const { port, token } = await this.start();
+    const { port, token } = await this.start(), mine = this.child;
     return new Promise((done, failed) => {
+      // The connection drops before the system says that the component has ended: without this, a
+      // channel opened in between would still be asked of the one that is gone.
+      const dropped = () => { if (this.child === mine) this.stop(); failed(problem('unavailable')); };
       const req = http.request({ host: '127.0.0.1', port, path: where, method: method || 'GET', headers: { Authorization: 'Bearer ' + token }, agent: false }, (res) => {
         const parts = [];
         res.on('data', (c) => parts.push(c));
-        res.on('aborted', () => end(() => failed(problem('unavailable'))));
+        res.on('aborted', () => end(dropped));
         res.on('end', () => end(() => {
           let data = null;
           try { data = JSON.parse(Buffer.concat(parts).toString('utf8')); } catch (e) { /* below */ }
@@ -161,9 +164,10 @@ class Wltv {
           else failed(problem(data && data.error, res.statusCode));
         }));
       });
-      const end = (work) => { clearTimeout(timer); work(); };
-      const timer = setTimeout(() => { failed(problem('timeout')); req.destroy(); }, method ? UPDATE : ANSWER);
-      req.on('error', () => end(() => failed(problem('unavailable'))));
+      let late = false;
+      const end = (work) => { clearTimeout(timer); if (!late) work(); };
+      const timer = setTimeout(() => { late = true; failed(problem('timeout')); req.destroy(); }, method ? UPDATE : ANSWER);
+      req.on('error', () => { if (!late) end(dropped); });
       req.end();
     });
   }
