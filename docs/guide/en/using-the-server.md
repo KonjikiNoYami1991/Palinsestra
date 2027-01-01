@@ -281,7 +281,7 @@ needed for a few minutes: if your subscription allows only one, set the margins 
 
 ### Where they end up
 
-The finished recordings are downloaded from the server's page and appear in every player in the **“Registrazioni”** (recordings) group. The files are named like this:
+The finished recordings are downloaded from the server's page and appear in every player in the **Recordings** group. The files are named like this:
 
 ```text
 2026.12.22-20.30.05.123-Piazza Uno-Evening news.ts
