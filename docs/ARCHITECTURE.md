@@ -217,6 +217,8 @@ the ads. So the stream is never extracted and the path of the protected channels
   detached windows do not ask, so they do not open them.
 - The VPN does not apply inside the page: with blocking on the channel does not open, and the automatic search by country does not try.
 - The server does not relay them: the original link stays in the playlist, the TV gets `official`, which opens with the remote control.
+  A WorldLiveTV channel is found out only on opening: the server answers 502 with `official` in the body. The player only sees an error, so
+  the app asks again for that address (`ServerRefusal.of`) and, if it finds `official`, opens the official player.
 
 ## The app's VPN
 
