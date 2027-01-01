@@ -261,7 +261,7 @@ momento. Se hai collegato l'app con un link già pronto, la prima volta serve il
 conservato, resta solo il permesso di registrare, nel portachiavi. **Registra sempre** crea la regola per tutte le puntate.
 
 In **Registrazioni** (tasto **H**) c'è la parte del server: guardi quelle finite, metti in pausa o fermi quelle in corso, elimini, e
-accendi o spegni le regole. Il pulsante **Registra** mentre guardi un canale del server fa registrare lui.
+crei, cambi, accendi o spegni le regole. Il pulsante **Registra** mentre guardi un canale del server fa registrare lui.
 
 Dalla stessa scheda puoi annullarla, o fermarla tenendo la parte già registrata.
 
