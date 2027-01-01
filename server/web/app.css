@@ -93,6 +93,14 @@ body[data-view=live] #live { display: grid }
 #screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; flex: none; color: #fff }
 #video-box, #video-box video { width: 100%; height: 100%; display: block }
 /* Official players (YouTube, Twitch): nothing in front, controls below. */
+/* Picture format, with the app's names; the official players keep their own. */
+#screen[data-fit]:not(.official) #video-box { container-type: size; display: grid; place-items: center }
+#screen[data-fit=fill] video { object-fit: cover } #screen:is([data-fit=stretch], [data-fit=wide], [data-fit=classic]) video { object-fit: fill }
+#screen[data-fit=wide] #video-box video { width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16) }
+#screen[data-fit=classic] #video-box video { width: min(100cqw, 100cqh * 4 / 3); height: min(100cqh, 100cqw * 3 / 4) }
+#watch-note { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: auto; padding: 8px 14px; border-radius: 12px; background: #000c; color: #fff; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+#watch-note[hidden] { display: none } #watch-note button { background: none; color: #fff; border: 1px solid #fff8; border-radius: 8px; min-height: 40px; padding: 0 12px } #watch-note button:hover { background: #ffffff2e }
+#screen.official #watch-note { position: static; order: 1; margin: 8px auto } #screen.official #controls { order: 2 }
 #screen.official { aspect-ratio: auto; max-height: none; display: flex; flex-direction: column }
 #screen.official #video-box { aspect-ratio: 16 / 9; height: auto; max-height: calc(100vh - 280px); min-height: 200px; flex: 0 1 auto }
 #screen.official:fullscreen #video-box { aspect-ratio: auto; max-height: none; flex: 1 }
@@ -104,6 +112,10 @@ body[data-view=live] #live { display: grid }
 .buttons { display: flex; align-items: center; gap: 2px }
 .buttons button { background: none; border: 0; color: #fff; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .buttons button:hover { background: #ffffff2e }
 .buttons select { background: #000a; color: #fff; border-color: #fff6; width: auto; max-width: 150px; min-height: 40px }
+/* An icon with the system's list on top: it works with mouse, touch and keyboard. */
+.menu { position: relative; min-width: 44px; height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 8px; flex: none; font-size: .875rem; white-space: nowrap } .menu[hidden] { display: none }
+.menu:hover { background: #ffffff2e } .menu:focus-within { outline: 2px solid var(--sun) } .menu.on { color: var(--sun) } .menu span:empty { display: none }
+.buttons .menu select { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; opacity: 0; cursor: pointer } .menu option { color: #fff; background: #13201c }
 #volume { width: 90px; accent-color: var(--sun); height: 32px }
 #mode { margin-inline: 8px auto; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #seek-row { display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; font-size: .875rem }
@@ -171,7 +183,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
 .link { background: var(--bg); border-radius: 8px; padding: 10px 12px; font: .875rem/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere; user-select: all }
 #toast { position: fixed; z-index: 9; inset: auto 16px 22px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); background: #13201c; color: #fff; border: 1px solid #ffffff55; border-radius: 12px; padding: 12px 18px; display: flex; gap: 14px; align-items: center }
 #toast button { background: var(--sun); color: #13201c; border: 0; border-radius: 8px; min-height: 40px; padding: 0 14px; font-weight: 650 }
-.only-small { display: none }
+.only-small, .small-facts { display: none }
 
 @media (max-width: 1180px) {
   body { grid-template-columns: 72px minmax(0, 1fr) }
@@ -187,7 +199,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
   #nav a { flex: 1 1 auto; padding: 0 3px; flex-direction: column; gap: 1px; justify-content: center; min-height: 52px; font-size: .75rem } #nav a span { position: static; width: auto; height: auto; clip-path: none } #nav a.admin { margin: 0 }
   #app { grid-template: "stage" auto "browse" minmax(0, 1fr) / minmax(0, 1fr) }
   #stage { padding: 0; gap: 0; max-height: 72dvh } #screen { border-radius: 0 }
-  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts) { display: none } body[data-view=live] .title #about-logo { display: none }
+  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts:not([open])) { display: none } body[data-view=live] .small-facts { display: inline-flex } body[data-view=live] .title #about-logo { display: none }
   body[data-view=live] #about-actions { flex-wrap: nowrap; overflow-x: auto } #about-actions > * { flex: none }
   body[data-view=watch] #stage { grid-row: 1 / -1; max-height: none }
   #guide, #page { grid-row: 1 / -1; padding: 14px 12px 0 }

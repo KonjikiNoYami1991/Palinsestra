@@ -578,6 +578,7 @@ $b/page
       '/web/app.js',
       '/web/player.js',
       '/web/library.js',
+      '/web/watch.js',
       '/tv/tv.js',
       '/tv/extra.js',
       '/tv/guide.js',

@@ -24,6 +24,7 @@ const ICONS = {
   play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
+  fit: 'M3 5h18v14H3zM7 12h10M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5', moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', info: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11v5.5M12 7.5v.5',
   star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
@@ -608,7 +609,7 @@ addEventListener('message', (e) => {
 player.listen({
   notice,
   official: (o) => offer(o),
-  change: () => { playsFreely(); drawControls(); drawFacts(); },
+  change: () => { playsFreely(); drawControls(); watching.drawFacts(); },
   progress: () => { drawTime(); library.save(false); },
   ended: () => library.ended(),
   other: (item) => {
@@ -645,24 +646,14 @@ function drawAbout() {
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     ...(c.official ? [button([icon('link'), openOn(c.official)[0]], openOn(c.official)[1])] : []),
     button([icon('link'), 'Link'], () => showLink(c)),
+    ...(item ? [button([icon('info'), T('Information', 'Informazioni')], watching.toggleFacts, 'plain small-facts')] : []),
     ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
+  // The guide may have just told when the programme ends.
+  watching.draw(!!frame);
 }
 
-function drawFacts() {
-  const { video, state, item } = player;
-  if (!item || !$('facts').open) return;
-  const q = video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
-  const rows = [
-    [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
-    [T('Picture', 'Immagine'), video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : T('none', 'nessuna')],
-    [T('Video format', 'Formato video'), state.video || T('not available', 'non disponibile')], [T('Audio format', 'Formato audio'), state.sound || T('not available', 'non disponibile')],
-    [T('Dropped frames', 'Fotogrammi persi'), q ? q.droppedVideoFrames + T(' of ', ' su ') + q.totalVideoFrames : T('not available', 'non disponibile')],
-  ];
-  $('facts').querySelector('dl').replaceChildren(...rows.flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
-}
-$('facts').ontoggle = drawFacts;
-setInterval(drawFacts, 2000);
+watching.begin();
 
 // ---------------------------------------------------------------------- VPN
 
@@ -780,6 +771,7 @@ function drawControls() {
   const o = frame && $('screen').classList.contains('official');
   for (const id of ['c-play', 'c-mute', 'volume']) $(id).hidden = o;
   $('mode').textContent = o ? T('Official player of ', 'Lettore ufficiale di ') + frame.title : !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
+  watching.draw(!!o);
   const sounds = player.audio(), c = item && item.channel;
   $('audio-track').hidden = sounds.list.length < 2;
   if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
@@ -830,7 +822,7 @@ document.addEventListener('keydown', (e) => {
   if (!me || e.ctrlKey || e.metaKey || e.altKey || $('card').open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const on = !!player.item, live = on && player.item.live, act = {
     '/': () => $('search-text').focus(), ...(on ? {
-      f: full, m: player.mute, i: () => { $('facts').open = !$('facts').open; },
+      f: full, m: player.mute, i: watching.toggleFacts, r: watching.nextFit,
       ...(e.target.tagName === 'BUTTON' ? {} : { ' ': player.toggle }),
       ...(live ? (document.body.dataset.view === 'live' && !$('groups').contains(e.target) ? { ArrowUp: () => zap(-1), ArrowDown: () => zap(1) } : {}) : { ArrowLeft: acts['c-back'], ArrowRight: acts['c-forward'] }),
     } : {}),

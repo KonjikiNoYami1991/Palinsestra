@@ -48,7 +48,14 @@ Scegli un gruppo, poi un canale: il video parte accanto all'elenco. Nel menù ci
 
 - **Mentre guardi**: preferiti, registrazione, replay dall'inizio, schermo intero, riquadro sopra alle altre finestre. Se apri un'altra
   sezione il video resta in un angolo.
-- **Con la tastiera**: frecce su e giù per cambiare canale, spazio per la pausa, **F** per lo schermo intero, **M** per il muto.
+- **Timer di spegnimento** (la luna nella barra del video): tra 15, 30, 60, 90 o 120 minuti, o a fine programma se c'è la guida. Un
+  minuto prima avvisa, con **Rimanda di 15 min** e **Annulla**, poi abbassa il volume piano piano e ferma il video.
+- **Formato immagine** (il rettangolo con le frecce): automatico, 16:9, 4:3, riempi, allarga. Ricaricando la pagina torna automatico.
+  Sui canali di YouTube e Twitch non c'è: lì l'immagine è del loro lettore.
+- **Informazioni tecniche**, sotto al video (sul telefono **Informazioni**, fra i pulsanti): risoluzione, fotogrammi, codec, HDR, audio,
+  bitrate, buffer, VPN, e se il server sta convertendo.
+- **Con la tastiera**: frecce su e giù per cambiare canale, spazio per la pausa, **F** per lo schermo intero, **M** per il muto,
+  **R** per il formato immagine, **I** per le informazioni tecniche.
 - **Su un altro dispositivo** non serve il token: apri la pagina e scrivi il codice che mostra in **Amministrazione › Collega una
   TV**. Oppure manda a ogni [utente](#-utenti) **il suo indirizzo per guardare dal browser**: vede solo ciò che gli permetti, e niente
   amministrazione.

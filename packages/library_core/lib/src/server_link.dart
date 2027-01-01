@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'official.dart';
 import 'sync.dart';
 
 /// Failed link to a Palinsestra server, with a message already suitable for the
@@ -354,6 +355,48 @@ Future<(int, Object?)> _send(
     return (res.statusCode, jsonDecode(utf8.decode(bytes)));
   } on FormatException {
     return (res.statusCode, null); // It is not JSON: the code is enough.
+  }
+}
+
+/// Why the server does not pass a channel on. A player only sees that the
+/// address does not open; the reason is in the body of the answer.
+final class ServerRefusal {
+  const ServerRefusal({this.official, this.message, this.protected = false});
+
+  /// The channel plays only on YouTube or Twitch, with their player.
+  final OfficialVideo? official;
+  final String? message;
+
+  /// Protected by DRM: trying again is pointless.
+  final bool protected;
+
+  /// Asks about [url], an address given by the server; `null` for all others,
+  /// if the channel opens after all or if the server does not answer.
+  static Future<ServerRefusal?> of(String url) async {
+    if (ServerAdmin.parseStream(url) == null) return null;
+    try {
+      return await _talk(const Duration(seconds: 10), (client) async {
+        final req = await client.getUrl(Uri.parse(url.trim()));
+        // A redirect would take the token elsewhere.
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.acceptLanguageHeader, language);
+        final res = await req.close();
+        // It opens: no need to receive the video, closing is enough.
+        if (res.statusCode < 400) return null;
+        final data = jsonDecode(await utf8.decodeStream(res));
+        if (data is! Map) return null;
+        final link = data['official'];
+        return ServerRefusal(
+          official: link is Map ? OfficialVideo.of('${link['url']}') : null,
+          message: data['message'] is String ? '${data['message']}' : null,
+          protected: data['protected'] == true,
+        );
+      });
+    } on ServerLinkException {
+      return null;
+    } on FormatException {
+      return null;
+    }
   }
 }
 

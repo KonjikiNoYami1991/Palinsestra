@@ -23,6 +23,7 @@ if (T(true, false)) {
     'Gruppo': 'Group', 'Filtra i canali di questo gruppo': 'Filter the channels of this group',
     'Filtra questo gruppo': 'Filter this group', 'Torna al video': 'Back to the video', 'Chiudi il video': 'Close the video',
     'Posizione': 'Position', 'Lingua dell\'audio': 'Audio language', 'Versione del canale': 'Version of the channel',
+    'Formato immagine': 'Picture format', 'Timer di spegnimento': 'Sleep timer',
     'Informazioni tecniche': 'Technical information', 'Guida TV': 'TV guide', 'Giorno': 'Day',
     'Griglia dei programmi': 'Grid of the programmes', 'Chiudi': 'Close',
   };
@@ -209,7 +210,10 @@ const player = (() => {
     engine = new Hls({ startPosition: item.live ? -1 : state.mode === 'convert' || item.shift ? 0 : at, backBufferLength: 60, maxBufferLength: 30, enableWorker: false, manifestLoadingMaxRetry: 2, renderTextTracksNatively: true });
     const mine = engine;
     let healed = false;
-    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.known = true; });
+    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.channels = (d.audio && d.audio.metadata && d.audio.metadata.channelCount) || state.channels; state.known = true; });
+    // What really arrives: picture and sound can be in separate pieces.
+    const arrived = {};
+    engine.on(Hls.Events.FRAG_LOADED, (_, d) => { if (d.frag.duration && typeof d.frag.sn === 'number') { arrived[d.frag.type] = d.frag.stats.total * 8 / d.frag.duration; state.bitrate = (arrived.main || 0) + (arrived.audio || 0); } });
     engine.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (alive()) on.change(); });
     engine.on(Hls.Events.ERROR, (_, d) => {
       if (!alive() || !d.fatal) return;
@@ -274,7 +278,7 @@ const player = (() => {
   async function take(d, at, alive) {
     session = d.key;
     // A catch-up already begins from the right point: the duration is not the piece's.
-    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
+    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio, source: [d.video, d.audioCodec].filter(Boolean).join(', ').toUpperCase() });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
     on.notice(null, T('One moment…', 'Un momento…'));
     await hls(d.url, alive, at);
@@ -350,7 +354,7 @@ const player = (() => {
   addEventListener('pagehide', () => { drop(session); session = null; });
 
   return {
-    token: null, caps, open, close, seek, position, length,
+    token: null, caps, script, open, close, seek, position, length,
     listen(to) { on = to; },
     get item() { return item; },
     get video() { return video; },

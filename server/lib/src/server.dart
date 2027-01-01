@@ -1423,6 +1423,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', webPlayerJs);
       case ['library.js']:
         return _asset(req, 'text/javascript', webLibraryJs);
+      case ['watch.js']:
+        return _asset(req, 'text/javascript', webWatchJs);
       case ['hls.js']:
         return _library64(req, hlsJsGz);
       case ['me']:

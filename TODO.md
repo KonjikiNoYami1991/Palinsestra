@@ -793,7 +793,8 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
       Twitch only in HTTPS or on localhost
 - [ ] `@name` and `/c/<name>` YouTube links inside the page: they need the YouTube API (a key), otherwise they open YouTube
-- [ ] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube does not open (on the LG TV it does)
+- [x] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube opens with the official player
+      (`ServerRefusal`, 01/01/2027; automatic tests only, never tried with the app on screen and a real server)
 
 ## Logos
 - [ ] Priority: `tvg-logo` → EPG `<icon>` → logo repository
@@ -978,6 +979,10 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [ ] Proxy: udp/rtp/rtsp, connection limit per source
 - [x] App: "Link a Palinsestra server" (address and token); only the players' token stays in the app
 - [x] The guides declared by the playlists (`url-tvg`) update again by themselves every 3-12 hours (before, only once)
+- [x] Page for watching: sleep timer, picture format, full technical information (`server/web/watch.js`, 01/01/2027)
+- [ ] Clean-up of duplicates, derived playlists and editor in the administration: the engine is already in `backend_core`
+      (`duplicates`, `createDerived`, `updateDerived`, `editorView`, `editDerived`); missing are the API (the edits are closures
+      today: they need a list of operations that can travel as JSON) and the pages. In this order, each one useful by itself
 - [x] The server also acts as a client (user request): `/` to watch from any browser, `/admin` in sections with search
 - [x] Conversion with ffmpeg for browsers, only if needed (AAC audio, H.264 video by the processor, 2 videos together at most)
 - [ ] User's test: update the LXC, watch from PC, phone and tablet (Safari and iPhone never tested)

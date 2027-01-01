@@ -55,6 +55,7 @@ library;
     ('webAppJs', 'app.js'),
     ('webPlayerJs', 'player.js'),
     ('webLibraryJs', 'library.js'),
+    ('webWatchJs', 'watch.js'),
     ('adminHtml', 'admin.html'),
     ('adminCss', 'admin.css'),
     ('adminJs', 'admin.js'),
