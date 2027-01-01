@@ -54,7 +54,7 @@ Se un link non risponde, quel file non è stato pubblicato: usa il comando del t
 **Linux** (una distribuzione recente; la prima riga vale per Debian e Ubuntu), nel [terminale](parole.md):
 
 ```sh
-sudo apt install libmpv2 libgtk-3-0 libsecret-1-0
+sudo apt install libmpv2 libgtk-3-0 libsecret-1-0 libgles2
 mkdir -p ~/Apps && tar -xzf palinsestra-linux-x64.tar.gz -C ~/Apps
 ~/Apps/Palinsestra/palinsestra
 ```

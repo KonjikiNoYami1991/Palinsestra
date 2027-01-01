@@ -28,7 +28,7 @@ recordings and an optional homelab server.
 
 </div>
 
-> ⚠️ **Status (January 2027):** in development. The desktop app is complete enough for first trials: on Linux it has been
+> ⚠️ **Status (January 2027):** first public [beta, 0.10.0](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). The desktop app is complete enough for first trials: on Linux it has been
 > built and used with test streams, on macOS it **starts and plays real channels**, on Windows it **installs and works**.
 > The Android app builds but has never been started on a device; the iPhone one has never been built. Details in [What has been tried](#-what-has-been-tried).
 
@@ -120,6 +120,11 @@ You do not need a GitHub account.
 Prefer to look first, or do it by hand? The guides explain every step: [app](docs/guide/en/install-app.md),
 [server](docs/guide/en/install-server.md). Then move on to the
 [first steps](docs/guide/en/first-steps.md).
+
+### 💻 Ready-made packages for computers
+
+Quicker than the command, but **not signed** (Windows and macOS show a warning) and they do not update from inside the app. Download them from the
+[latest version](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), then follow the [guide](docs/guide/en/install-app.md#-ready-made-packages).
 
 ### 📱 On TVs and phones
 
@@ -259,9 +264,9 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Player**: teletext and DVB subtitles on real channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
 - **Server**: settings shared across devices
-- **Other**: installation packages for computers, profiles for children
+- **Other**: signed packages for computers, profiles for children
 
-The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) .
+The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md).
 
 ## 🏗️ Layout
 

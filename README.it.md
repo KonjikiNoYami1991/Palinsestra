@@ -28,7 +28,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 </div>
 
-> ⚠️ **Stato (gennaio 2027):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
+> ⚠️ **Stato (gennaio 2027):** prima [beta pubblica, la 0.10.0](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). L'app per computer è completa per le prime prove: su Linux è stata compilata e
 > usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **si installa e funziona**.
 > L'app Android si compila ma non è mai stata avviata su un dispositivo; quella per iPhone non è mai stata compilata. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
@@ -119,6 +119,11 @@ Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sc
 
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
 [server](docs/guide/installare-server.md). Dopo si passa ai [primi passi](docs/guide/primi-passi.md).
+
+### 💻 Pacchetti pronti per computer
+
+Più rapidi del comando, ma **non firmati** (Windows e macOS mostrano un avviso) e senza aggiornamento dall'app. Si scaricano
+dall'[ultima versione](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), poi segui la [guida](docs/guide/installare-app.md#-pacchetti-pronti).
 
 ### 📱 Su TV e telefoni
 
@@ -256,7 +261,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Player**: teletext e sottotitoli DVB su canali veri
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
 - **Server**: impostazioni in comune tra i dispositivi
-- **Altro**: pacchetti d'installazione per i computer, profili per bambini
+- **Altro**: pacchetti firmati per i computer, profili per bambini
 
 L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).
 

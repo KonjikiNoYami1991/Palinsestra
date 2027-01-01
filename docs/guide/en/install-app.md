@@ -53,7 +53,7 @@ If a link does not answer, that file has not been published: use the command for
 **Linux** (a recent distribution; the first line is for Debian and Ubuntu), in the [terminal](words.md):
 
 ```sh
-sudo apt install libmpv2 libgtk-3-0 libsecret-1-0
+sudo apt install libmpv2 libgtk-3-0 libsecret-1-0 libgles2
 mkdir -p ~/Apps && tar -xzf ~/Downloads/palinsestra-linux-x64.tar.gz -C ~/Apps
 ~/Apps/Palinsestra/palinsestra
 ```
