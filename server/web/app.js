@@ -551,7 +551,7 @@ const AGREED = 'palinsestra-web-official', POLICIES = {
 const agreed = (o) => (store.get(AGREED) || '').split(',').includes(o.service);
 /// Twitch lets itself be embedded only in secure pages with a name, or on this computer.
 const hostable = (o) => o.service !== 'Twitch' || location.hostname === 'localhost' || (location.protocol === 'https:' && !/^[\d.]+$|:/.test(location.hostname));
-const inside = (o) => !!(o.embed || o.user) && hostable(o);
+const inside = (o) => !!(o.embed || o.user || o.name) && hostable(o);
 const openOn = (o) => [T('Open on ', 'Apri su ') + o.service, () => window.open(o.url, '_blank', 'noopener')];
 let frame = null, framed = null;
 function closeOfficial() {
@@ -586,7 +586,7 @@ async function showOfficial(o, c) {
   notice('', T('Opening the official player…', 'Apro il lettore ufficiale…'));
   let { embed } = o;
   if (!embed) {
-    const r = await fetch('web/youtube?user=' + encodeURIComponent(o.user), { headers: { Authorization: 'Bearer ' + me.token } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const r = await fetch('web/youtube?' + new URLSearchParams(o.user ? { user: o.user } : { name: o.name, title: c ? c.name : '' }), { headers: { Authorization: 'Bearer ' + me.token } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
     if (frame !== mine) return;
     if (!r) { frame = null; notice(T('YouTube does not say which channel this is: it opens in a tab of its own.', 'YouTube non dice di quale canale si tratta: si apre in una scheda a parte.'), '', [openOn(o)]); return; }
     embed = { kind: 'live', id: r.id };
@@ -597,7 +597,8 @@ async function showOfficial(o, c) {
     mine.src = 'https://www.youtube.com/embed/' + (live ? 'live_stream' : encodeURIComponent(embed.id)) + '?' + q;
     // This way the player tells its errors.
     mine.onload = () => mine.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://www.youtube.com');
-  } else mine.src = 'https://player.twitch.tv/?' + new URLSearchParams({ [live ? 'channel' : 'video']: embed.id, parent: location.hostname, autoplay: 'true' });
+  } else if (embed.kind === 'clip') mine.src = 'https://clips.twitch.tv/embed?' + new URLSearchParams({ clip: embed.id, parent: location.hostname, autoplay: 'true' });
+  else mine.src = 'https://player.twitch.tv/?' + new URLSearchParams({ [live ? 'channel' : 'video']: embed.id, parent: location.hostname, autoplay: 'true' });
   $('screen').classList.add('official');
   $('video-box').replaceChildren(mine);
   notice('', '');

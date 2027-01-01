@@ -589,6 +589,7 @@ $b/page
       '/tv/keys.js',
       '/tv/parental.js',
       '/tv/playback.js',
+      '/tv/official.js',
       '/lists/remote.js',
     ]) {
       final js = File('${tmp.path}/pagina.js')
@@ -2291,6 +2292,37 @@ $b/page
     final opened = await send('GET', await streamOf('Cinque'));
     expect(opened.statusCode, 502);
     expect((jsonDecode(await text(opened)) as Map)['official'], tube);
+  });
+
+  test('YouTube: the open stream of the same channel comes first', () async {
+    up.playlist =
+        '#EXTM3U\n'
+        '#EXTINF:-1 tvg-id="f.fr" group-title="A",France 24\n'
+        'https://www.youtube.com/c/FRANCE24/live\n'
+        '#EXTINF:-1 tvg-id="f.en" group-title="A",France 24\n'
+        'https://www.youtube.com/c/france24english/live\n'
+        '#EXTINF:-1 tvg-id="f.fr" group-title="B",France 24\n'
+        '${up.base}/live.ts\n';
+    await addList();
+    final token = server.tokens.player;
+    final r = await send('GET', '/tv/channels', token: token);
+    final all = jsonDecode(await text(r)) as Map<String, Object?>;
+    final list = (all['channels']! as List).cast<Map<String, Object?>>();
+    // The English one is another channel.
+    expect([for (final c in list) c['twin']], [list.last['id'], null, null]);
+    expect((list.first['official']! as Map)['name'], 'FRANCE24');
+    final whole = ((all['playlists']! as List).single as Map)['channels'];
+    final joined = (whole as List).whereType<Map<String, Object?>>().single;
+    expect(
+      [for (final v in joined['variants']! as List) (v as Map)['official']],
+      [isNull, isNotNull],
+    );
+    final page = await send('GET', '/tv');
+    expect(
+      page.headers.value('content-security-policy'),
+      contains('frame-src https://www.youtube.com https://player.twitch.tv'),
+    );
+    await text(page);
   });
 
   test('sources: an Xtream Codes login instead of an address', () async {

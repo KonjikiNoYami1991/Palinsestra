@@ -110,7 +110,15 @@
     const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
     const languages = track ? [track.language] : (f.languages || []).filter(known);
     const kinds = { hls: 'HLS', dash: 'DASH', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
-    const all = c.variants;
+    const all = c.variants, theirs = onService.active();
+    if (theirs) {
+      return [
+        [T('Player', 'Lettore'), T('official player of ', 'lettore ufficiale di ') + theirs.service],
+        [T('Quality', 'Qualità'), T('chosen by ', 'la sceglie ') + theirs.service],
+        ['VPN', T('no, normal network', 'no, rete normale')],
+        ...(all ? [[T('Version', 'Versione'), (versionOf(c) + 1) + T(' of ', ' di ') + all.length + ': ' + all[versionOf(c)].name]] : []),
+      ];
+    }
     return [
       [T('Resolution', 'Risoluzione'), w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? T(', interlaced', ', interlacciato') : '') : NA],
       [T('Frame rate', 'Fotogrammi'), f.fps ? f.fps.toFixed(2).replace('.', T('.', ',')) + ' fps' : counted.fps ? T('about ', 'circa ') + Math.round(counted.fps) + ' fps' : NA],
