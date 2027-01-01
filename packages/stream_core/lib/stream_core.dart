@@ -14,6 +14,7 @@ export 'src/drm_gateway.dart';
 export 'src/drm_license.dart';
 export 'src/drm_relay.dart';
 export 'src/free_space.dart';
+export 'src/hlg.dart';
 export 'src/hls.dart';
 export 'src/mp4_merger.dart' show Mp4Merger, isProtectedInit;
 export 'src/outputs.dart';

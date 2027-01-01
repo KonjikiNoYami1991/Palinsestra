@@ -14,6 +14,7 @@ import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'dash.dart';
+import 'hlg.dart';
 import 'hls.dart';
 import 'outputs.dart';
 
@@ -291,7 +292,9 @@ final class StreamHub {
       return;
     }
     session.touch(name, req.connectionInfo?.remoteAddress.address);
-    final range = req.headers.value(HttpHeaders.rangeHeader);
+    var range = req.headers.value(HttpHeaders.rangeHeader);
+    // HLG pieces are corrected whole (see SteadyHlg).
+    if (range?.trim() == 'bytes=0-' && session.isHlg) range = null;
     if (range != null && !target.isPlaylist) {
       final up = await _openTarget(target, range: range);
       if (up.kind != _Kind.playlist && up.kind != _Kind.dash) {
@@ -325,10 +328,16 @@ final class StreamHub {
         } else if (up.status == HttpStatus.ok &&
             up.length >= 0 &&
             up.length <= _maxPart) {
+          final bytes = await up.readAll(stallTimeout);
+          final learnt = session.dash
+              ? null
+              : SteadyHlg.learn(bytes, sure: session.isHlg);
+          (learnt ?? session.hlg)?.apply(bytes);
           part = _Part(
-            await up.readAll(stallTimeout),
+            bytes,
             up.contentType,
             DateTime.now().add(_partTtl),
+            hlg: learnt,
           );
         } else {
           own = up; // too large or without a length: it just passes through
@@ -350,6 +359,8 @@ final class StreamHub {
       target.isPlaylist = true;
       _writePlaylist(req, session, playlist, query, '');
     } else {
+      // From the copy in memory too: this session may be newer than it.
+      if (part.hlg case final found?) session.hlg = found;
       session.bytes += part.bytes.length;
       req.response
         ..headers.set(HttpHeaders.contentTypeHeader, part.type)
@@ -611,7 +622,7 @@ final class StreamHub {
     unawaited(res.done.then((_) {}, onError: (_) {}).whenComplete(up.cancel));
     try {
       await res.addStream(
-        up.chunks().map((c) {
+        (session?.hlg?.through(up.chunks()) ?? up.chunks()).map((c) {
           session?.bytes += c.length;
           return c;
         }),
@@ -1105,12 +1116,15 @@ final class _Playlist {
 
 /// Content kept in memory briefly. [playlist] is there only for playlists.
 final class _Part {
-  const _Part(this.bytes, this.type, this.expires, {this.playlist});
+  const _Part(this.bytes, this.type, this.expires, {this.playlist, this.hlg});
 
   final Uint8List bytes;
   final String type;
   final DateTime expires;
   final _Playlist? playlist;
+
+  /// Found in this MP4 header: what to correct in the pieces that follow.
+  final SteadyHlg? hlg;
 }
 
 final class _HlsSession {
@@ -1126,6 +1140,11 @@ final class _HlsSession {
   /// The last main playlist.
   _Playlist? master;
   bool dash = false;
+
+  /// What to correct in the pieces; `null` = they pass just as they are.
+  SteadyHlg? hlg;
+  bool get isHlg =>
+      hlg != null || (!dash && SteadyHlg.inPlaylist(master?.text ?? ''));
 
   /// Rewritten names, least used first: beyond [_maxTargets] they are
   /// forgotten.
