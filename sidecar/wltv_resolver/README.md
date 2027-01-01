@@ -39,7 +39,9 @@ python -m wltv_resolver serve   # stampa {"event":"ready","port":...,"token":...
 | `GET /v1/unprotected` | `broadcasters`: le emittenti che di sicuro non usano DRM (legge il codice dell'addon, non apre nessun canale) |
 | `GET /v1/lists` | liste e gruppi che WorldLiveTV offre oggi (li chiede l'addon al suo servizio) |
 | `GET /v1/lists/url?pick=<lista>:<gruppi>` | indirizzo della lista composta dall'addon; `pick` si ripete, senza gruppi vale tutta la lista |
-| `POST /v1/update[?force=1]` | aggiorna subito l'addon |
+| `GET /v1/addon` | `installed`, `previous`, `skipped` (versione messa da parte), `checked_at` ed `error` dell'ultimo controllo, `updating`, `every_hours` |
+| `POST /v1/update[?force=1]` | aggiorna subito l'addon, anche alla versione messa da parte; risponde come `/v1/addon`, più `status` |
+| `POST /v1/rollback` | torna alla versione precedente e mette da parte quella di adesso: il controllo automatico la salta finché non ne esce una più nuova |
 
 Token: header `Authorization: Bearer <token>` o parametro `token`. Errori:
 `{"error": codice, "message": ..., "details": [...]}` con codici stabili

@@ -238,6 +238,7 @@
         ...(state.vpn ? [{ key: 'vpn', name: '⇄ VPN', right: hasVpn() ? (state.vpn.on ? T('On', 'Accese') : T('Off', 'Spente')) : '', open: vpnPage }] : []),
         ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: T('History of the order of the playlists', 'Cronologia dell\'ordine delle playlist'), open: () => pastPage() }] : []),
         { key: 'dispositivi', name: T('Manage from your phone or computer', 'Gestisci dal telefono o dal computer'), right: state.devices.length ? count(state.devices.length, T('linked', 'collegato'), T('linked', 'collegati')) : '', open: () => (state.devices.length ? devicesPage() : pair()) },
+        { key: 'tasti', name: T('Keys of the remote control', 'Tasti del telecomando'), text: T('What OK, the arrows and the others do while you watch a channel', 'Che cosa fanno OK, le frecce e gli altri mentre guardi un canale'), open: () => remote.page() },
         { key: 'server', name: T('Use a Palinsestra server', 'Usa un server Palinsestra'), open: () => { stop(); host.settings(); } },
         {
           key: 'versione', name: T('Version and updates', 'Versione e aggiornamenti'), right: version,

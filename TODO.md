@@ -766,6 +766,11 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] DRM data from playlists (`#KODIPROP`, three forms) and from WorldLiveTV; engine chosen by itself channel by channel
 - [x] Windows: WebView2 in the app, falling back to the browser · Linux and macOS: default browser · Android: WebView
 - [x] «DRM» / «DRM?» mark next to the channels in app, server and TV (31/12), WorldLiveTV included, without opening them all
+- [x] LG TV: keys of the remote control chosen by the viewer (user request, 01/01/2027: "the ok key or some keys associated with various
+      functions while watching a channel"): `tv/ui/keys.js`, on the server's `/tv` page too. OK held down = menu of functions and keys
+- [ ] The same on a real remote control: OK, ← and → held down, which keys arrive. On Android TV and Fire TV the coloured and
+      playback keys can already be chosen in **Settings › Controls**; OK, arrows and "held down" cannot
+- [ ] Functions the LG TV does not have yet, and keys could then open: audio and subtitles, picture format, sleep timer
 - [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
 - [ ] LG TV, on the real one: protected channels through the server (`tunnel.js`, `activityManager`), multicast, FLV
 - [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never
