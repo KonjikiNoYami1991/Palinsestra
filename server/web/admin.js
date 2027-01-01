@@ -161,6 +161,20 @@ if (T(true, false)) {
     'Nome utente, se la VPN lo chiede (spesso non è l\'email dell\'abbonamento)': 'User name, if the VPN asks for it (often it is not the email of the subscription)',
     'Password, se la VPN la chiede': 'Password, if the VPN asks for it', 'Aggiungi VPN': 'Add VPN',
     'Fai un backup adesso': 'Make a backup now',
+    'Controllo parentale': 'Parental control',
+    'Quello che blocchi chiede un PIN su TV, browser, app e ogni altro lettore collegato a questo server: è il server a non mandare il canale, quindi non basta conoscerne l\'indirizzo.': 'What you block takes a PIN on TVs, browsers, apps and any other player linked to this server: it is the server that does not send the channel, so knowing its address is not enough.',
+    'Adesso è spento e non blocca nulla. Accendendolo si bloccano da soli i gruppi per adulti; il resto lo scegli dopo.': 'It is off now and blocks nothing. Turning it on blocks the groups for adults by itself; you choose the rest afterwards.',
+    'Scegli un PIN, da 4 a 8 cifre': 'Choose a PIN, 4 to 8 digits', 'Scrivilo di nuovo': 'Type it again', 'Accendi il controllo parentale': 'Turn parental control on',
+    'È acceso: scrivi il PIN per vedere e cambiare i blocchi': 'It is on: type the PIN to see and change the blocks', 'Sblocca': 'Unlock', 'Richiudi adesso': 'Lock again now',
+    'Cerca un canale, un gruppo o una playlist da bloccare': 'Search a channel, a group or a playlist to block', 'Bloccati adesso': 'Blocked now', 'Gruppi per adulti': 'Groups for adults',
+    'Non farli nemmeno comparire finché non c\'è il PIN': 'Do not even show them until the PIN is typed', 'Si riconoscono da queste parole nel nome:': 'They are recognised by these words in the name:',
+    'Altre parole, separate da virgole': 'Other words, separated by commas', 'Salva le parole': 'Save the words', 'Utenti senza blocchi': 'Users without blocks',
+    'Per loro il controllo parentale non vale: serve per chi guarda con Kodi, VLC e altri lettori, che non possono chiedere il PIN. Dai il loro indirizzo solo a chi può vedere tutto.': 'Parental control does not apply to them: it is for those who watch with Kodi, VLC and other players, which cannot ask for the PIN. Give their address only to those who may see everything.',
+    'Cambia il PIN o spegni': 'Change the PIN or turn it off', 'PIN attuale': 'Current PIN', 'PIN nuovo': 'New PIN', 'Cambia il PIN': 'Change the PIN', 'Spegni il controllo parentale': 'Turn parental control off',
+    'PIN dimenticato': 'Forgotten PIN', 'Il PIN non si può rileggere. Sul computer del server cancella il file': 'The PIN cannot be read back. On the server\'s computer delete the file',
+    'nella cartella dei dati e riavvia il server: il controllo parentale si spegne, con tutti i suoi blocchi. Il resto non cambia.': 'in the data folder and restart the server: parental control turns off, with all its blocks. The rest does not change.',
+    'Che cosa non può fare': 'What it cannot do',
+    'Chi ha in mano un dispositivo può sempre togliere l\'app o aprire la playlist originale altrove. Chi amministra il server può spegnere tutto come scritto qui sopra. Ai dispositivi associati arrivano le playlist con i loro indirizzi veri: lì vale il PIN dell\'app, non questo.': 'Whoever owns a device can always remove the app or open the original playlist elsewhere. Whoever manages the server can turn everything off as written above. Linked devices receive the playlists with their real addresses: there the app\'s own PIN applies, not this one.',
   };
   const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
   document.documentElement.lang = 'en';
@@ -191,14 +205,14 @@ function say(text, bad) {
   $('message').className = bad ? 'bad' : '';
 }
 
-async function api(method, path, body) {
+async function api(method, path, body, token) {
   const res = await fetch('v1/' + path, {
     method,
-    headers: { Authorization: 'Bearer ' + admin },
+    headers: { Authorization: 'Bearer ' + (token || admin) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (res.status === 401) logout();
+  if (res.status === 401 && !token) logout();
   if (!res.ok) throw new Error(data.message || T('Error ', 'Errore ') + res.status);
   return data;
 }
@@ -721,6 +735,78 @@ async function editRule(r) {
 
 let editing = null;
 
+// --------------------------------------------------------- parental control
+
+// The temporary token of the unlock, valid only for this page; the blocks; the channels, to search them.
+let parentalKey = null, blocks = null, blockable = [];
+const parentalApi = (body) => api(body ? 'PATCH' : 'GET', 'parental', body, parentalKey).catch((e) => { if (parentalKey && !body) { parentalKey = null; openParental(); } throw e; });
+
+async function parentalAsk(path, body) {
+  const r = await fetch('parental' + path, { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + (parentalKey || admin) }, body: body && JSON.stringify(body) }), data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(data.message || T('Error ', 'Errore ') + r.status), { status: r.status });
+  return data;
+}
+
+async function openParental() {
+  for (const id of ['parental-new', 'parental-open', 'parental-rules']) $(id).hidden = true;
+  let state;
+  try { ({ state } = await parentalAsk('')); } catch (e) { if (parentalKey && e.status === 401) { parentalKey = null; return openParental(); } say(e.message, true); return undefined; }
+  if (state && state.locked) { parentalKey = null; $('parental-open').hidden = false; return undefined; }
+  if (!state) { parentalKey = null; $('parental-new').hidden = false; return undefined; }
+  $('parental-until').textContent = T('Unlocked here until ', 'Sbloccato qui fino alle ') + new Date(state.until).toLocaleTimeString(T('en-GB', 'it-IT'), { timeStyle: 'short' }) + '.';
+  try { blocks = await parentalApi(); } catch (e) { say(e.message, true); return undefined; }
+  $('parental-rules').hidden = false;
+  drawParental();
+  const res = await fetch('tv/channels?all=1', { headers: { Authorization: 'Bearer ' + parentalKey } }).catch(() => null);
+  blockable = res && res.ok ? (await res.json()).channels.map((c) => ({ kind: 'channel', id: c.id, name: c.name, where: c.group.join(' › ') })) : [];
+  return undefined;
+}
+
+const KINDS = { channel: T('Channel', 'Canale'), group: T('Group', 'Gruppo'), source: T('Whole playlist', 'Playlist intera') };
+/** Sends a change; the answer is how the blocks are now. */
+async function changeParental(body, done) {
+  blocks = await parentalApi(body);
+  if (blocks.token) parentalKey = blocks.token;
+  if (blocks.enabled) drawParental(); else { parentalKey = null; await openParental(); }
+  return done;
+}
+const turnBlock = (x, on) => changeParental({ items: [{ kind: x.kind, id: x.id, on }] }, T('“', '«') + x.name + (on ? T('” now takes the PIN.', '» adesso chiede il PIN.') : T('” is no longer blocked.', '» non è più bloccato.')));
+
+function drawParental() {
+  const all = [...blocks.sources.map((x) => ({ ...x, kind: 'source' })), ...blocks.groups.map((x) => ({ ...x, kind: 'group' })), ...blocks.channels.map((x) => ({ ...x, kind: 'channel', locked: true }))];
+  const line = (x, on, note) => ({ title: x.name, lines: [[[KINDS[x.kind], x.where, note].filter(Boolean).join(' · ')]], actions: [[on ? T('Unblock', 'Togli il blocco') : T('Block', 'Blocca'), () => turnBlock(x, !on)]] });
+  const locked = all.filter((x) => x.locked), adult = all.filter((x) => x.adult && !x.locked);
+  list('parental-list', [...locked.map((x) => line(x, true)), ...adult.map((x) => ({ title: x.name, lines: [[T('Group for adults: blocked by itself', 'Gruppo per adulti: bloccato da solo')]] }))], T('Nothing yet.', 'Ancora niente.'));
+  const words = flat($('parental-find').value).split(/\s+/).filter(Boolean), isLocked = (x) => locked.some((y) => y.kind === x.kind && y.id === x.id);
+  const found = words.length ? [...all.filter((x) => x.kind !== 'channel'), ...blockable].filter((x) => words.every((w) => flat(x.name).includes(w))) : [];
+  $('parental-found').hidden = !words.length;
+  list('parental-found', found.slice(0, 50).map((x) => line(x, isLocked(x))).concat(found.length > 50 ? [{ title: T('There are more: search to narrow them down.', 'Ce ne sono altri: cerca per restringere.') }] : []), T('Nothing with these words.', 'Niente con queste parole.'));
+  $('parental-hide').checked = blocks.hideAdult;
+  $('parental-words').textContent = blocks.keywords.join(', ');
+  if (document.activeElement !== $('parental-more')) $('parental-more').value = blocks.extraKeywords.join(', ');
+  $('parental-people').hidden = !blocks.users.length;
+  list('parental-users', blocks.users.map((u) => ({ title: u.name, lines: [[u.free ? T('No blocks', 'Senza blocchi') : T('With the blocks', 'Con i blocchi')]], actions: [[u.free ? T('Apply the blocks', 'Applica i blocchi') : T('Remove the blocks', 'Togli i blocchi'), () => changeParental({ items: [{ kind: 'user', id: u.id, on: !u.free }] }, T('Done.', 'Fatto.'))]] })), '');
+}
+$('parental-find').oninput = drawParental;
+/** Two equal PINs, or the reason. */
+function twoPins(one, two) {
+  const pin = $(one).value.trim();
+  if (!/^\d{4,8}$/.test(pin)) throw new Error(T('The PIN has 4 to 8 digits', 'Il PIN ha da 4 a 8 cifre'));
+  if (pin !== $(two).value.trim()) throw new Error(T('The two PINs are different.', 'I due PIN sono diversi.'));
+  return pin;
+}
+const parentalForm = (id, work) => { $(id).onsubmit = async (e) => { e.preventDefault(); try { say(await work()); e.target.reset(); if (blocks && !$('parental-rules').hidden) drawParental(); } catch (error) { say(error.message, true); } }; };
+parentalForm('parental-new', async () => { const said = await changeParental({ pin: twoPins('parental-pin', 'parental-again') }, T('Parental control on.', 'Controllo parentale acceso.')); await openParental(); return said; });
+parentalForm('parental-open', async () => { const r = await parentalAsk('/unlock', { pin: $('parental-code').value.trim(), minutes: 30 }); parentalKey = r.token || null; await openParental(); return ''; });
+parentalForm('parental-extra', () => changeParental({ extraKeywords: $('parental-more').value.split(',') }, T('Saved.', 'Salvato.')));
+parentalForm('parental-change', async () => { const said = await changeParental({ pin: twoPins('parental-next', 'parental-next-again'), current: $('parental-now').value.trim() }, T('PIN changed.', 'PIN cambiato.')); await openParental(); return said; });
+$('parental-hide').onchange = () => changeParental({ hideAdult: $('parental-hide').checked }, T('Saved.', 'Salvato.')).then(say, (e) => say(e.message, true));
+$('parental-lock').onclick = () => parentalAsk('/lock', {}).then(openParental).then(() => say(T('Locked.', 'Bloccato.')), (e) => say(e.message, true));
+$('parental-off').onclick = async () => {
+  if (!$('parental-change').reportValidity() || !confirm(T('Turn parental control off? The PIN and all the blocks go.', 'Spegnere il controllo parentale? Spariscono il PIN e tutti i blocchi.'))) return;
+  try { const current = $('parental-now').value.trim(); $('parental-change').reset(); say(await changeParental({ off: true, current }, T('Parental control off.', 'Controllo parentale spento.'))); } catch (e) { say(e.message, true); }
+};
+
 function showUsers(all) {
   const chosen = $('tv-user').value;
   $('tv-user').replaceChildren(new Option(T('All (sees every channel)', 'Tutti (vede ogni canale)'), ''), ...all.map((u) => new Option(u.name, u.id)));
@@ -1062,6 +1148,7 @@ async function enter() {
     await load();
     $('login').hidden = true;
     $('panel').hidden = $('logout').hidden = false;
+    if (location.hash === '#parentale') openParental();
     dispatchEvent(new Event('palinsestra-loaded'));
     if (!$('aggiornamenti').hidden) loadAddon();
     say('');
@@ -1077,6 +1164,7 @@ function logout() {
   clearInterval(timer);
   $('login').hidden = false;
   $('panel').hidden = $('logout').hidden = true;
+  parentalKey = null;
 }
 
 $('login').onsubmit = (e) => {
@@ -1472,6 +1560,7 @@ function showSection() {
   const now = pages.find((s) => '#' + s.id === location.hash) || pages[0];
   for (const s of pages) s.hidden = s !== now;
   for (const a of $('menu').querySelectorAll('a')) if (a.hash === '#' + now.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  if (now.id === 'parentale' && !$('panel').hidden) openParental();
   if (now.id === 'vpn' && !$('panel').hidden) loadVpnTargets().catch(() => {});
   if (now.id === 'aggiornamenti' && !$('panel').hidden) loadAddon();
   scrollTo(0, 0);

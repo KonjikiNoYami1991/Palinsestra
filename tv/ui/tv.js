@@ -231,6 +231,7 @@ async function get(path) {
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
+  if (r.status === 423) throw refusal(((await r.json().catch(() => ({}))).message || '') + '.');
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
@@ -1272,7 +1273,10 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 // Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
-  if (change.lists || change.vpn) await start();
+  if (change.lists || change.vpn || change.parental) await start();
+  // Just blocked, while it was being watched.
+  const on = playing && channels.find((c) => c.id === playing.id);
+  if (change.parental && on && on.pin === true) { stop(); show('browse'); say(T('Blocked: the PIN is needed.', 'Bloccato: serve il PIN.')); return; }
   if (change.saver) { saver.restart(); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.

@@ -44,6 +44,7 @@ svg.i.full { fill: currentColor }
 #search { flex: 0 1 560px }
 #search input { background: #ffffff1f; border-color: #ffffff59; color: #fff } #search input::placeholder { color: #dcebe5 }
 .who { margin-inline-start: auto; display: flex; align-items: center; gap: 12px }
+#pin-button:not([hidden]) { display: inline-flex; align-items: center; gap: 8px }
 .who button { background: none; border: 1px solid #ffffff66; border-radius: 99px; min-height: 44px; padding: 0 16px; color: #fff }
 #nav { grid-area: nav; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto }
 #nav a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 10px; color: var(--ink); text-decoration: none; white-space: nowrap }
@@ -77,6 +78,7 @@ body[data-view=live] #live { display: grid }
 .drm { flex: none; display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--soft); border-radius: 4px; color: var(--soft); font-size: .72rem; font-weight: 700; line-height: 1.35; vertical-align: middle }
 .drm.vpn { border-color: var(--accent); color: var(--ink) } .steps { display: grid; gap: 8px } .steps button { text-align: start; height: auto; padding-block: 8px; overflow-wrap: anywhere } .ticks { max-height: 45dvh; overflow-y: auto; display: grid }
 .drm.service { border-color: var(--ink); color: var(--ink) } .drm.from { font-weight: 500; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .row .below { display: flex; align-items: center } .row .now:empty + .drm.from { margin-inline-start: 0 }
+.drm.pin { border: 0; padding: 0 } .drm.pin .i { width: 1.1rem; height: 1.1rem; vertical-align: text-bottom }
 .drm.yes { background: var(--soft); color: var(--bg) }
  .row .now { color: var(--soft); font-size: .875rem }
 .row .progress { margin-top: 4px; height: 3px }
@@ -177,6 +179,8 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(720px, calc(100v
 dialog::backdrop { background: #000b }
 dialog form { padding: 24px; position: relative }
 #card-in { display: grid; gap: 14px } #card-title { padding-inline-end: 44px; overflow-wrap: anywhere }
+dialog form.rule { padding: 0; display: grid; gap: 14px } .rule .field { display: grid; gap: 6px } .rule details { border-top: 1px solid var(--line) } .rule details > * + * { margin-top: 14px } .rule summary { cursor: pointer; padding: 12px 0; font-weight: 650 } .rule fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px } .rule legend { padding: 0; margin-bottom: 4px }
+.rule textarea { font: inherit; color: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); width: 100%; resize: vertical } .tick { display: flex; align-items: center; gap: 8px; min-height: 40px } .tick input { width: 22px; height: 22px; accent-color: var(--accent); flex: none }
 dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; background: none; border-radius: 99px; display: grid; place-items: center } dialog .close:hover { background: var(--hover) }
 .film { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px } .film > div { display: grid; gap: 12px; align-content: start }
 .episode { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); min-height: 50px; padding: 6px 4px } .episode:hover { background: var(--hover) }

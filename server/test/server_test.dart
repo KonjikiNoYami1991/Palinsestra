@@ -586,6 +586,7 @@ $b/page
       '/web/watch.js',
       '/tv/tv.js',
       '/tv/extra.js',
+      '/tv/rules.js',
       '/tv/guide.js',
       '/tv/probe.js',
       '/tv/qr.js',

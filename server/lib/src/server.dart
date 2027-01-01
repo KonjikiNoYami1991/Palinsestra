@@ -599,6 +599,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', tvCss);
       case ['tv', 'tv.js']:
         return _asset(req, 'text/javascript', tvJs);
+      case ['tv', 'rules.js']:
+        return _asset(req, 'text/javascript', tvRulesJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
       case ['tv', 'probe.js']:
@@ -1042,7 +1044,10 @@ final class PalinsestraServer {
         return _json(req.response, {'state': _parentalState(viewer)});
       case ('POST', ['unlock']):
         final body = await _body(req);
-        if (viewer.lock == null) {
+        // `check`: the PIN is asked for again, to confirm something.
+        final again =
+            viewer.grant != null && (_typed<bool>(body, 'check') ?? false);
+        if (viewer.lock == null && !again) {
           return _json(req.response, {'state': _parentalState(viewer)});
         }
         final minutes = _typed<num>(body, 'minutes') ?? 60;
@@ -1054,6 +1059,9 @@ final class PalinsestraServer {
           );
         }
         await parental.check(_typed<String>(body, 'pin')?.trim() ?? '');
+        if (again && viewer.lock == null) {
+          return _json(req.response, {'state': _parentalState(viewer)});
+        }
         return _json(
           req.response,
           _granted(req, Duration(seconds: (minutes * 60).round())),
