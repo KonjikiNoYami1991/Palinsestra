@@ -741,7 +741,11 @@ final class _Job {
       _broken = true;
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
     }
+    final natural = !r.to.isAfter(
+      DateTime.now().add(const Duration(seconds: 1)),
+    );
     end();
+    if (!fatal && !owner._closed && !r.paused) await _tail(wait: natural);
     try {
       await _drain(all: true);
     } on FileSystemException {
@@ -1027,6 +1031,48 @@ final class _Job {
       await _drain();
     }
     return p.ended;
+  }
+
+  /// The segments of the tracks do not come out together: without the last ones
+  /// of the audio the file would end in silence. With [wait] those not yet
+  /// published are waited for, for a little.
+  Future<void> _tail({required bool wait}) async {
+    final merger = _merger;
+    if (merger == null) return;
+    final source = _Source(const Duration(seconds: 5));
+    final until = DateTime.now().add(Duration(seconds: wait ? 15 : 3));
+    try {
+      await Future.wait([
+        for (final x in _renditions.values.skip(1))
+          () async {
+            while (merger.isBehind(x.track) &&
+                !owner._closed &&
+                DateTime.now().isBefore(until)) {
+              final p = MediaPlaylist.parse(await source.text(x.at));
+              final next = (x.last ?? -1) + 1 - p.first;
+              if (next < 0 || p.unsupported != null) return;
+              if (next >= p.segments.length) {
+                if (!wait || p.ended) return;
+                await Future<void>.delayed(const Duration(seconds: 1));
+                continue;
+              }
+              final s = p.segments[next];
+              if (s.map != x.map) return;
+              final data = await source.bytes(x.at.resolve(s.uri));
+              merger.add(
+                x.track,
+                data,
+                jump: s.jump,
+                number: x.last = p.first + next,
+              );
+            }
+          }(),
+      ]).timeout(until.difference(DateTime.now()));
+    } on Object {
+      // What has arrived is enough.
+    } finally {
+      source.close();
+    }
   }
 
   /// Writes what is ready, one at a time.

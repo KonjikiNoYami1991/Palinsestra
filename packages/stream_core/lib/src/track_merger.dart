@@ -283,6 +283,14 @@ abstract base class TrackMerger {
     return out;
   }
 
+  /// True if [track] has got less far than the video.
+  bool isBehind(MergeTrack track) {
+    final video = tracks.first;
+    return track._timeline != null &&
+        track._timeline == video._timeline &&
+        video._last - track._last > second ~/ 2;
+  }
+
   /// Throws away what has arrived so far.
   void discard() {
     for (final t in tracks) {

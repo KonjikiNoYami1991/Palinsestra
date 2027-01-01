@@ -25,6 +25,9 @@ final class _Source {
   int ready = 3;
   int window = 3;
   bool ended = false;
+
+  /// Segments the audio has still to publish.
+  int late = 0;
   String extra = '';
   final missing = <String>{};
   final asked = <String>[];
@@ -68,6 +71,7 @@ final class _Source {
       '#EXT-X-STREAM-INF:BANDWIDTH=9,AUDIO="g"\nv.m3u8\n';
 
   String list(String track) {
+    final ready = this.ready - (track == 'v' ? 0 : late);
     final from = ready > window ? ready - window : 0;
     return [
       '#EXTM3U', '#EXT-X-TARGETDURATION:1', '#EXT-X-MEDIA-SEQUENCE:$from', //
@@ -316,6 +320,35 @@ void main() {
       expect(x.health.holeCount, 1);
       expect(x.health.lost.inSeconds, inInclusiveRange(2, 3));
       if (tools) faithful(s, again.fileOf(x)!.path, whole: false);
+    });
+
+    test('the last sound is waited for, $kind', () async {
+      final s = _Source(mp4)
+        ..window = 6
+        ..ready = 6
+        ..late = 1;
+      await s.start();
+      final r = recorder(s);
+      final now = DateTime.now();
+      final x = await r.add(
+        channelId: 'c',
+        channel: 'Uno',
+        title: 'Prova',
+        start: now,
+        stop: now.add(const Duration(seconds: 2)),
+      );
+      await until(() => s.asked.contains('v5.${s.tail}'));
+      await until(() => DateTime.now().isAfter(x.to));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect(x.state, RecordingState.recording);
+      s.late = 0;
+      await until(() => x.state == RecordingState.done);
+      if (!tools) return;
+      final file = r.fileOf(x)!.path;
+      final end = packets(file, 'v:0').last.$1;
+      for (final sound in ['a:0', 'a:1']) {
+        expect(packets(file, sound).last.$1, closeTo(end, 0.3));
+      }
     });
 
     test(
