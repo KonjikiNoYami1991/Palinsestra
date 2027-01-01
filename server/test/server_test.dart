@@ -2250,6 +2250,70 @@ $b/page
     expect(load().recordingsDir, '${tmp.path}/altra');
   });
 
+  test('alerts: recordings, space and playlists, each to whom it concerns', () async {
+    await addList();
+    expect(await api('GET', 'alerts'), isEmpty);
+    final id = Uri.parse(await streamOf('Uno')).pathSegments.last;
+    const paths = ['/live/a', '/live/b', '/hls/master.m3u8', '/film.mp4'];
+    up.down.addAll(paths);
+    final now = DateTime.now();
+    await server.recorder.add(
+      channelId: id,
+      channel: 'Uno',
+      title: 'Persa',
+      start: now,
+      stop: now.add(const Duration(seconds: 1)),
+    );
+    await until(
+      () => server.recorder.all.single.state == RecordingState.failed,
+    );
+    List<String> kinds(Object? all) => [
+      for (final a in all! as List) (a as Map)['kind'] as String,
+    ];
+    final failed = (await api('GET', 'alerts') as List).first as Map;
+    expect(failed['title'], contains('Persa'));
+
+    // Three different channels in a row that do not open: the playlist is off.
+    for (final name in ['Uno', 'Due', 'Tre']) {
+      await send('GET', await streamOf(name)).then((r) => r.drain<void>());
+    }
+    expect(kinds(await api('GET', 'alerts')), ['recording', 'source']);
+
+    // Who only records does not manage the playlists.
+    final made = await api(
+      'POST',
+      'users',
+      status: 201,
+      body: {'name': 'Salotto', 'record': true},
+    );
+    final token = Uri.parse(
+      ((made as List).single as Map)['playlistUrl'] as String,
+    ).queryParameters['token']!;
+    final hers = await send(
+      'GET',
+      '/v1/alerts',
+      token: server.tokens.controlOf(token),
+    );
+    expect(kinds(jsonDecode(await utf8.decodeStream(hers))), ['recording']);
+    final seen = await api(
+      'POST',
+      'alerts/seen',
+      body: {
+        'ids': [failed['id']],
+      },
+    );
+    expect(kinds(seen), ['source']);
+
+    // One that opens is enough to say that it is back.
+    up.down.removeAll(paths);
+    final r = await send('GET', await streamOf('Due'));
+    await r.drain<void>();
+    expect(r.statusCode, 200);
+    expect(await api('GET', 'alerts'), isEmpty);
+    free = 1000;
+    expect(kinds(await api('GET', 'alerts')), ['space']);
+  });
+
   test('changed folder: the old recordings stay visible', () async {
     await addList();
     final id = Uri.parse(await streamOf('Uno')).pathSegments.last;

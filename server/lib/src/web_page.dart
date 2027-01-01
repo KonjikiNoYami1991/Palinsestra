@@ -656,6 +656,17 @@ async function awaitLogos() {
   if (other) loadChannels(); else if (state.loading) logosTimer = setTimeout(awaitLogos, 5000);
 }
 
+/// What went wrong is said once; the rest is in the recordings page.
+const toldAlerts = new Set();
+async function tellAlerts() {
+  if (!me || !features.record || document.hidden) return;
+  const all = await read('v1/alerts', true).catch(() => []);
+  const news = all.filter((a) => a.urgent && !toldAlerts.has(a.id + a.title));
+  for (const a of news) toldAlerts.add(a.id + a.title);
+  if (news.length && location.hash !== '#/registrazioni') say(news[0].title + (news.length > 1 ? T(', and more: ', ', e altri avvisi: ') + (news.length - 1) : ''), [T('Open', 'Apri'), () => { location.hash = '#/registrazioni'; }]);
+}
+setInterval(tellAlerts, 300000);
+
 async function loadChannels(first) {
   clearTimeout(loadTimer);
   try {
@@ -668,7 +679,7 @@ async function loadChannels(first) {
     for (const c of channels) { c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo'); c.find = plain(c.name); }
     makeGroups();
     route();
-    if (first) resume();
+    if (first) { resume(); setTimeout(tellAlerts, 4000); }
     loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
     awaitLogos();
   } catch (e) {
@@ -1865,14 +1876,17 @@ const library = (() => {
   async function recordingsPage() {
     clearTimeout(pageTimer);
     const again = () => { if (location.hash === '#/registrazioni') return recordingsPage(); return undefined; };
-    let rules = [];
-    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
+    let rules = [], alerts = [];
+    // An older server has no alerts.
+    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null, features.record ? read('v1/alerts', true).then((a) => { alerts = a; }, () => {}) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
     const tools = make('div', { class: 'actions', hidden: true }), ticks = several(tools, (b, act) => attempt(async () => { const said = await act(); await again(); say(said); }), recordingActions((method, path) => api(method, 'v1/' + path, undefined, true), size));
     ticks.draw(features.record ? recordings.map(recordingItem) : []);
     const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, ticks.tick(recordingItem(r)), make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const notice = (a) => make('div', { class: 'item' }, make('div', null, make('b', null, a.title), make('small', a.urgent ? { class: 'bad' } : null, a.text + (a.at ? ' · ' + new Date(a.at).toLocaleString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''))), make('div', { class: 'actions' }, a.dismissible && button(T('Seen', 'Ho visto'), () => attempt(async () => { await api('POST', 'v1/alerts/seen', { ids: [a.id] }, true); await again(); }))));
     const lists = [
+      [T('To know', 'Da sapere'), alerts.map(notice)],
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
       [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
@@ -2848,12 +2862,23 @@ function facts(all) {
 }
 
 /// What calls for attention, at the top of the overview.
-const alerts = { server: [], sources: [], guides: [] };
+const alerts = { server: [], found: [] };
+const alertPlaces = { space: 'impostazioni', recording: 'registrazioni', source: 'playlist', guide: 'guide' };
 function showAlerts() {
-  const all = [...alerts.server, ...alerts.sources, ...alerts.guides];
+  const all = [
+    ...alerts.found.map((a) => ({
+      title: a.title, lines: [[a.text + (a.at ? ' · ' + when(a.at) : ''), a.urgent]],
+      actions: [
+        [T('Open', 'Apri'), async () => { location.hash = alertPlaces[a.kind]; return T('Done.', 'Ecco.'); }],
+        ...(a.dismissible ? [[T('Seen', 'Ho visto'), async () => { alerts.found = await api('POST', 'alerts/seen', { ids: [a.id] }); showAlerts(); return T('Done.', 'Fatto.'); }]] : []),
+      ],
+    })),
+    ...alerts.server.map(([title, text, to]) => ({ title, lines: [[text]], actions: to === 'panoramica' ? [] : [[T('Open', 'Apri'), async () => { location.hash = to; return T('Done.', 'Ecco.'); }]] })),
+  ];
   $('alerts').hidden = !all.length;
-  list('alerts', all.map(([title, text, to]) => ({ title, lines: [[text]], actions: to === 'panoramica' ? [] : [[T('Open', 'Apri'), async () => { location.hash = to; return T('Done.', 'Ecco.'); }]] })), '');
+  list('alerts', all, '');
 }
+const loadAlerts = async () => { alerts.found = await api('GET', 'alerts'); showAlerts(); };
 
 function showStatus(s) {
   showSpace(s.recordingSpace);
@@ -2872,7 +2897,6 @@ function showStatus(s) {
   alerts.server = [
     ...(s.update.stage === 'available' ? [[T('There is a new version of the server', 'C\'è una versione nuova del server'), modifications(s.update.changes.length) + (s.update.canRun ? T(': it installs with one click.', ': si installa con un clic.') : T(': here is how to install it.', ': ti dico come installarla.')), 'aggiornamenti']] : []),
     ...(s.conversion.available ? [] : [[T('ffmpeg is missing: some channels will not play in the browser', 'Manca ffmpeg: nel browser alcuni canali non si vedranno'), T('Run the server\'s installation script again: it adds it.', 'Rilancia lo script d\'installazione del server, che lo aggiunge.'), 'panoramica']]),
-    ...(s.recordingSpace.free !== null && s.recordingSpace.free < s.recordingSpace.minFree ? [[T('Space almost full: recordings are suspended', 'Spazio quasi finito: le registrazioni sono sospese'), T('Free some space, or change folder in the settings.', 'Libera spazio, o cambia cartella nelle impostazioni.'), 'impostazioni']] : []),
     ...(s.ready && !s.channels ? [[T('No channels yet', 'Ancora nessun canale'), T('Start by adding a playlist.', 'Comincia aggiungendo una playlist.'), 'playlist']] : []),
   ];
   showAlerts();
@@ -3562,9 +3586,7 @@ function countVpnPicks(found) {
 }
 
 function showSources(sources) {
-  alerts.sources = sources.filter((s) => s.enabled && s.error).map((s) => [T('The playlist “', 'La playlist «') + s.name + T('” does not update', '» non si aggiorna'), s.error, 'playlist']);
   if (!sources.length) $('add-source').parentElement.open = true;
-  showAlerts();
   tickSources.draw(sources);
   list('sources', sources.map((s) => ({
     tick: tickSources.tick(s),
@@ -3595,8 +3617,7 @@ async function load() {
   showInstaller(installing);
   showSettings(settings);
   showSources(sources);
-  alerts.guides = guides.filter((g) => g.error).map((g) => [T('A guide does not update', 'Una guida non si aggiorna') + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
-  showAlerts();
+  await loadAlerts();
   const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
   tickGuides.draw(ownGuides);
   list('guides', guides.map((g) => ({
@@ -3640,7 +3661,7 @@ async function enter() {
     if (!$('aggiornamenti').hidden) loadAddon();
     say('');
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
+    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); loadAlerts().catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
     loadChannels().catch(() => {});
   } catch (e) { say(e.message, true); }
 }

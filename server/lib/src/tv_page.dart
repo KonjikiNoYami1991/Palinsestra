@@ -1930,6 +1930,9 @@ let recordings = [];
 async function loadRecordings() { recordings = await read('tv/recordings', !!store.get(CONTROL)); }
 /// Keeps "● REC" true over the video: recordings start and end by themselves, or from elsewhere.
 const followRecordings = (shown) => { if (features && features.recordings && store.get(CONTROL) && !document.hidden) loadRecordings().then(() => { render(); if (shown === true && view === 'watch' && !choice) showBar(); else drawBar(); }).catch(() => {}); };
+/// What went wrong is said once, over the video too; the rest is in the recordings.
+const toldAlerts = new Set();
+const followAlerts = () => { if (features && store.get(CONTROL) && !document.hidden && !choice) recorder('GET', 'alerts').then((all) => { const news = all.filter((a) => a.urgent && !toldAlerts.has(a.id + a.title)); news.forEach((a) => toldAlerts.add(a.id + a.title)); if (news.length) say('⚠ ' + news[0].title + (news.length > 1 ? T(', and more: ', ', e altri avvisi: ') + (news.length - 1) : '') + T('. See Recordings.', '. Vedi Registrazioni.')); }).catch(() => {}); };
 /// The recording, scheduled or under way, of that programme.
 const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.state === 'scheduled' || r.state === 'recording')
   && Math.abs(Date.parse(r.stop) - Date.parse(p.stop)) < 60000 && Date.parse(r.start) >= Date.parse(p.start) - 60000 && Date.parse(r.start) < Date.parse(p.stop));
@@ -2277,16 +2280,17 @@ function severalRecordings(all, done) {
 }
 
 function openRecordings() {
-  let rules = [];
+  let rules = [], alerts = [];
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
   // With two recordings or more, and the permission, the first row is the one to choose several.
-  const first = () => (store.get(CONTROL) && recordings.length > 1 ? 1 : 0);
+  const several = () => (store.get(CONTROL) && recordings.length > 1 ? 1 : 0), first = () => alerts.length + several();
   const p = {
     title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length,
     row(n) {
-      const i = n - first();
+      const i = n - first(), a = alerts[n];
+      if (a) return { key: '!' + a.id, name: (a.urgent ? '⚠ ' : '') + a.title, text: a.text + (a.at ? ' · ' + moment(a.at) : ''), right: T('To know', 'Da sapere') };
       if (i < 0) return { key: '+più', name: T('Select several', 'Scegli più voci'), text: T('To delete, stop or cancel them together', 'Per eliminarle, fermarle o annullarle insieme') };
       const r = sorted()[i];
       if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? T('Paused', 'In pausa') : states[r.state] };
@@ -2294,7 +2298,13 @@ function openRecordings() {
       return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned, right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
     },
     open(n) {
-      const i = n - first();
+      const i = n - first(), a = alerts[n];
+      if (a) {
+        choose(a.title, a.text + (a.at ? '\n' + moment(a.at) : ''), [
+          ...(a.dismissible ? [[T('Seen: do not show it again', 'Ho visto: non mostrarlo più'), () => attempted(async () => { alerts = await recorder('POST', 'alerts/seen', { ids: [a.id] }); }).then(() => redraw(p))]] : []),
+          [T('Close', 'Chiudi'), null]]);
+        return;
+      }
       if (i < 0) { severalRecordings(sorted(), () => redraw(p)); return; }
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });
       if (!r) {
@@ -2315,8 +2325,11 @@ function openRecordings() {
   openPanel(p);
   attempted(async () => {
     await loadRecordings();
-    if (store.get(CONTROL)) rules = await recorder('GET', 'rules');
-  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (first()) p.selected = Math.max(p.selected, 1); redraw(p); });
+    if (!store.get(CONTROL)) return;
+    rules = await recorder('GET', 'rules');
+    // An older server has no alerts.
+    alerts = await recorder('GET', 'alerts').catch(() => []);
+  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
 }
 
 // ------------------------------------------------------------------ search
@@ -2371,7 +2384,7 @@ extra = {
     ];
   },
   /// Channels arrived: [found] are the possibilities declared by the server.
-  ready(found) { features = found || null; if (features) { loadShared().catch(() => {}); followRecordings(); } },
+  ready(found) { features = found || null; if (features) { loadShared().catch(() => {}); followRecordings(); setTimeout(followAlerts, 8000); } },
   paired(control) { store.set(CONTROL, control || null); },
   active: () => !!features,
   /// In the standalone app, of all this there is only the choice of the VPN.
@@ -2435,6 +2448,7 @@ $('panel-list').addEventListener('wheel', (e) => { const p = panel(); if (p) { p
 $('ask-list').addEventListener('click', (e) => { const row = e.target.closest('.row'); if (row && choice) { choice.selected = Number(row.dataset.index); choiceKey('ok'); } });
 setInterval(checkReminders, 15000);
 setInterval(followRecordings, 30000);
+setInterval(followAlerts, 300000);
 setInterval(() => { if (features && token && !document.hidden) loadShared().catch(() => {}); }, 300000);
 ''';
 

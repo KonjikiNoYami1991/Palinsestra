@@ -990,8 +990,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       after. With rules for series. HLS with separate audio too (tested on
       Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
       user's choice of 01/01/2027, never DRM). The same channel in several playlists: always from the unprotected
-      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Missing: DASH, health of the recorded stream
-- [~] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server (done); the health of the stream is missing
+      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Missing: DASH
+- [x] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server; what is wrong with the stream is in the alerts
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 
 **Synchronisation between devices**
@@ -1008,7 +1008,9 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 
 **Monitoring**
 - [ ] Dashboard: active streams, connected clients, recordings, CPU/GPU/disk/bandwidth usage, health of the sources
-- [ ] Notifications (dead source, disk almost full, failed recording)
+- [x] Notifications: space running out (reckoned on what is scheduled too), recordings failed, incomplete, badly received or at
+      risk, playlists and guides that do not work (`v1/alerts`). In the administration page, the page for watching, the TV and the
+      app, which shows its own recordings' too. By choice no e-mail and no outside service
 - [ ] Exportable metrics (e.g. Prometheus) for those who already have a monitoring system
 
 **Inspiration (ideas only)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.

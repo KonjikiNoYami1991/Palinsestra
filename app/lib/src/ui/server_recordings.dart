@@ -10,6 +10,7 @@ import 'package:storage_core/language.dart';
 import '../library_controller.dart';
 import '../playback.dart';
 import '../server_recorder.dart';
+import 'alert_tile.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
 import 'record_section.dart';
 import 'recordings_page.dart' show formatSize;
@@ -87,6 +88,7 @@ class _ServerPanelState extends State<_ServerPanel> {
   ServerAdmin? _admin;
   List<ServerRecording> _all = const [];
   List<ServerRule> _rules = const [];
+  List<ServerAlert> _alerts = const [];
   bool _busy = true;
   String? _error;
   Timer? _tick;
@@ -118,6 +120,17 @@ class _ServerPanelState extends State<_ServerPanel> {
     if (admin == null) return;
     _all = await admin.recordings();
     _rules = await admin.rules();
+    unawaited(_readAlerts(admin));
+  }
+
+  /// On their own: they do not hold up the rest.
+  Future<void> _readAlerts(ServerAdmin admin) async {
+    try {
+      final alerts = await admin.alerts();
+      if (mounted) setState(() => _alerts = alerts);
+    } on ServerLinkException {
+      // The rest of the page says what is wrong.
+    }
   }
 
   Future<void> _run(Future<void> Function() action) async {
@@ -412,6 +425,18 @@ class _ServerPanelState extends State<_ServerPanel> {
                         'questa app chiusa.',
                   ),
           ),
+        if (_admin != null)
+          for (final a in _alerts)
+            AlertTile(
+              key: Key('server-alert-${a.id}'),
+              title: a.title,
+              text: a.text,
+              at: a.at,
+              urgent: a.urgent,
+              onSeen: !a.dismissible || _busy
+                  ? null
+                  : () => _run(() async => _alerts = await _admin!.seen(a.id)),
+            ),
         if (_admin != null && sorted.length > 1)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
