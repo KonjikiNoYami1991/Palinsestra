@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.8.4_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.8.5_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -245,6 +245,17 @@ la rotella del telecomando.
 I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
 nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
+
+### Gruppi e canali mentre guardi
+
+Mentre guardi un canale premi **OK** (o **←**): sulla sinistra si apre l'elenco, e il video continua accanto.
+
+1. Si apre sul **gruppo e sul canale che stai guardando**. Con **↑ ↓** scorri i canali: di ognuno vedi che cosa va in onda e a che
+   punto è.
+2. Con **←** passi ai **gruppi**: mentre scorri, accanto cambiano i canali. Con **→** o **OK** torni ai canali.
+3. **OK** sul canale e si cambia. **Indietro**: torni al video, e non è cambiato niente.
+
+Con liste molto lunghe tieni premuta la freccia: più la tieni, più corre.
 
 ### Guida TV
 

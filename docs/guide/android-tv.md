@@ -165,6 +165,17 @@ Se il box non viene riconosciuto come TV e vedi l'interfaccia da telefono: **Imp
 TV › Sempre**. Un tasto fa altro? Si riassegna in **Impostazioni › Tastiera e telecomando**. Tutti i dettagli sono in
 [Dal divano, col telecomando](usare-app.md#-dal-divano-col-telecomando).
 
+### Gruppi e canali mentre guardi
+
+Mentre guardi un canale premi **OK** (o **←**): sulla sinistra si apre l'elenco, e il video continua accanto.
+
+1. Si apre sul **gruppo e sul canale che stai guardando**. Con **↑ ↓** scorri i canali: di ognuno vedi che cosa va in onda e a che
+   punto è.
+2. Con **←** passi ai **gruppi**: mentre scorri, accanto cambiano i canali. Con **→** o **OK** torni ai canali.
+3. **OK** sul canale e si cambia. **Indietro**: torni al video, e non è cambiato niente.
+
+Con liste molto lunghe tieni premuta la freccia: più la tieni, più corre.
+
 ## 🔄 Aggiornare
 
 Rifai la stessa strada con i file nuovi: liste, preferiti e impostazioni restano. L'app sulla TV non si aggiorna da sola.

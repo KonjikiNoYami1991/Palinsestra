@@ -853,6 +853,9 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       `/api/put`, `/api/order`. Tested between two apps and with the real webOS service (Free-TV); never with a real TV. Favourites are missing
 - [x] Marks in the names, like Ⓖ (user request): `library_core/marks.dart` and `service/marks.js`; removed from the name and from the comparisons,
       label "blocked by country", free variants first
+- [~] Groups and channels over the video while watching (user request, 1/1/2027): two columns on the left, the video beside, details of
+      the highlighted channel; it opens on the group and channel being watched, held arrows go faster. Same on Android TV
+      (`tv_browser.dart`). Tested in Chrome with 30,000 channels and 600 groups, never on real TVs
 - [x] Grid TV guide (`tv/ui/guide.js`), without coloured keys too; 0 = previous channel. Never tested on the real TV
 - [~] "Manage" on the LG TV with the remote control alone (user request): everything `tv/remote/` does, with the same operations
       (`/manage/…` in `service/server.js`, pages in `app/manage.js`). Out: VPN files from a USB stick (LG does not let apps

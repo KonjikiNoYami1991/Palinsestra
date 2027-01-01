@@ -27,6 +27,12 @@ const tvHtml = r'''
   <header><h1>Palinsestra</h1><p id="clock"></p></header>
   <div id="groups" role="listbox" aria-label="Gruppi" tabindex="0"></div>
   <div id="channels" role="listbox" aria-label="Canali" tabindex="0"></div>
+  <aside id="about" hidden>
+    <h2 id="about-name"></h2>
+    <p id="about-now"></p>
+    <div class="progress"><span id="about-progress"></span></div>
+    <p id="about-next"></p>
+  </aside>
   <footer id="hints"></footer>
 </section>
 <section id="bar" hidden>
@@ -109,6 +115,26 @@ h1 { font-size: 3rem; }
 #browse h1 { font-size: 2.25rem; color: var(--accent); }
 #clock { font-variant-numeric: tabular-nums; }
 #hints { grid-column: 1 / 3; color: var(--soft); font-size: 1.5rem; }
+/* While watching: groups and channels on the left, the video stays visible beside them. */
+#browse.over { grid-template: auto 1fr auto / 25rem 46rem 1fr; gap: 1.2rem 1.5rem; padding-right: 0; background: linear-gradient(to right, rgba(15, 22, 19, .93) 77.5rem, transparent 77.5rem); }
+#browse.over header { padding-right: 1rem; }
+#browse.over #groups { grid-column: 1; grid-row: 2; }
+#browse.over #channels { grid-column: 2; grid-row: 2; }
+#browse.over #hints { grid-column: 1 / 3; grid-row: 3; min-height: 4rem; }
+#browse.over .row { padding: 0 1rem; gap: 1rem; }
+#browse.over #channels .row { background: rgba(29, 41, 37, .6); }
+#browse.over #channels.active .row.selected { background: var(--accent); }
+#browse.over .row .number { width: 4.5rem; }
+#browse.over .row .logo { width: 5rem; }
+#browse.over #channels .row { position: relative; padding-bottom: .5rem; }
+/* Along the bottom of the row: this way the name has all the width. */
+#browse.over .row > .progress { position: absolute; left: 13rem; right: 1rem; bottom: .25rem; width: auto; height: .35rem; }
+#about { grid-column: 3; grid-row: 2; align-self: end; justify-self: end; max-width: 34rem; margin-right: 4.8rem; padding: 1.4rem 1.8rem; border-radius: 1.2rem; background: var(--panel); }
+#about h2 { font-size: 2rem; }
+#about h2, #about-next { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#about-now { font-size: 1.6rem; }
+#about-next { color: var(--soft); font-size: 1.5rem; }
+#about .progress { margin: .9rem 0; }
 #groups, #channels { overflow: hidden; outline: none; min-height: 0; }
 .row { height: 5.6rem; margin-bottom: .6rem; padding: 0 1.5rem; border-radius: .8rem; display: flex; align-items: center; gap: 1.5rem; cursor: pointer; border: .25rem solid transparent; }
 #channels .row { background: var(--row); }
@@ -292,6 +318,7 @@ const store = {
 let token = host ? null : store.get(TOKEN);
 let channels = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
+let home = null;         // group the channel being watched was chosen from: the list goes back there
 let playing = null;      // chosen channel, even if it still has to start
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
 let extra = null;        // the extra functions of a server: tv/ui/extra.js
@@ -510,6 +537,22 @@ function setChannels(all, playlists) {
   openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
 
+/// Goes back to the group and the channel being watched, after a look around the others.
+function returnToPlaying() {
+  if (!playing || playing.item) return;
+  const has = (g) => g.list.some((c) => c.id === playing.id);
+  if (!groups[group] || entryKey(groups[group]) !== home || !has(groups[group])) {
+    let i = groups.findIndex((g) => entryKey(g) === home && has(g));
+    if (i < 0) i = groups.findIndex((g) => g.key === ALL && has(g));
+    if (i < 0) i = groups.findIndex(has);
+    if (i < 0) return;
+    group = i;
+    shown = groups[i].list;
+    home = entryKey(groups[i]);
+  }
+  selected = shown.findIndex((c) => c.id === playing.id);
+}
+
 /// From the entry at the top of the groups: the guide of all the channels.
 function openGuideOfAll() {
   openGroup(groups.findIndex((g) => g.key === ALL), playing ? playing.id : store.get(LAST));
@@ -554,18 +597,22 @@ function drawList(box, count, index, make) {
   return [first, first + list.length];
 }
 
+let skimming = false, skimTimer;   // groups scrolled fast: their channels are drawn on stopping
 function render() {
   if (view !== 'browse' || !groups.length) return;
+  const over = !!playing;
+  $('browse').classList.toggle('over', over);
   $('groups').classList.toggle('active', column === 'groups');
   $('channels').classList.toggle('active', column === 'channels');
   drawList($('groups'), groups.length, group, (i, old) => {
     const g = groups[i];
     const e = element('div', 'row');
     e.dataset.key = entryKey(g);
+    e.classList.toggle('playing', over && entryKey(g) === home);
     e.append(element('span', 'name', g.name), isGroup(g) && g.list.every((c) => c.vpn && c.vpn === g.list[0].vpn) ? vpnMark(g.list[0]) : '', element('span', 'count', g.open ? '' : g.list.length));
     return e;
   });
-  const [from, to] = drawList($('channels'), shown.length, selected, (i, old) => {
+  const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
     const key = c.id + '|' + (c.vpn || '');
     let e = old.get(key);
@@ -589,12 +636,27 @@ function render() {
     e.classList.toggle('playing', !!playing && playing.id === c.id);
     return e;
   });
-  write($('hints'), column === 'groups'
+  drawAbout(over && !skimming ? shown[selected] : null);
+  write($('hints'), over ? (column === 'groups'
+    ? T('↑ ↓ group · OK or → channels · Back to the video', '↑ ↓ gruppo · OK o → canali · Indietro al video')
+    : T('OK watch · ← groups · → options · digits go to the channel · Back to the video', 'OK guarda · ← gruppi · → opzioni · numeri vai al canale · Indietro al video')) : column === 'groups'
     ? (groups[group].order && groups[group].order !== 'lcn' ? T('TV order (LCN): ', 'Ordine della TV (LCN): ') + (host ? T('“Manage”, the playlist, then the country', '«Gestisci», la playlist, poi il Paese') : T('choose the country from the server\'s page', 'scegli il Paese dalla pagina del server')) + ' · ' : '')
       + T('↑ ↓ group · OK or → channels · ', '↑ ↓ gruppo · OK o → canali · ') + (extra && extra.vpnHere() && isGroup(groups[group]) ? T('yellow its VPN · ', 'giallo la sua VPN · ') : '') + T('Back ', 'Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
     : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (extra && extra.active() ? T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV') : T('TV guide, link', 'guida TV, link')) + (extra && extra.vpn ? T(' · yellow VPN', ' · giallo VPN') : '') + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
+}
+
+/// Beside the list, while watching: what the highlighted channel is showing.
+function drawAbout(c) {
+  $('about').hidden = !c;
+  if (!c) return;
+  const p = programmes.get(c.id) || {}, now = p.now;
+  $('about-name').textContent = c.name;
+  $('about-now').textContent = now ? hour(now.start) + '–' + hour(now.stop) + '  ' + now.title : T('No guide', 'Nessuna guida');
+  $('about-progress').parentNode.hidden = !now;
+  $('about-progress').style.width = percent(now);
+  $('about-next').textContent = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
 }
 
 function percent(p) {
@@ -708,8 +770,8 @@ function play(channel) {
   note = '';
   if (!channel.item) store.set(LAST, channel.id);
   say('');
-  const i = shown.indexOf(channel);
-  if (i >= 0) selected = i;
+  if (groups[group] && shown.some((c) => c.id === channel.id)) home = entryKey(groups[group]);
+  returnToPlaying();
   show('watch');
   showBar();
   zapTimer = setTimeout(() => open(channel), 350);
@@ -1108,9 +1170,23 @@ const keys = {
 };
 const names = { ChannelUp: 'pageUp', ChannelDown: 'pageDown', PageUp: 'pageUp', PageDown: 'pageDown', GoBack: 'back', BrowserBack: 'back' };
 
+/// An arrow held down goes faster and faster: lists can have tens of thousands of rows.
+let held = 0;
+function faster(count) { return held < 12 ? 1 : held < 40 ? 3 : Math.max(8, Math.round(count / 300)); }
+
 function move(step) {
-  if (column === 'groups') openGroup(Math.max(0, Math.min(groups.length - 1, group + step)), playing && playing.id);
-  else { selected = Math.max(0, Math.min(shown.length - 1, selected + step)); render(); }
+  if (column === 'groups') {
+    step *= faster(groups.length);
+    clearTimeout(skimTimer);
+    skimming = held > 1;
+    if (skimming) skimTimer = setTimeout(() => { skimming = false; render(); }, 200);
+    openGroup(Math.max(0, Math.min(groups.length - 1, group + step)), playing && playing.id);
+  } else if (shown.length) {
+    // One step at a time it goes round; held down it stops at the end.
+    const to = selected + step * faster(shown.length);
+    selected = Math.abs(step) === 1 && !held ? (to + shown.length) % shown.length : Math.max(0, Math.min(shown.length - 1, to));
+    render();
+  }
 }
 
 function browseKey(key) {
@@ -1133,7 +1209,12 @@ function browseKey(key) {
         if (playing && playing.id === shown[selected].id) { show('watch'); showBar(); } else play(shown[selected]);
       }
       break;
-    case 'back': if (playing) show('watch'); else exit(); break;
+    case 'back':
+      if (!playing) { exit(); break; }
+      // Just a look: ↑ ↓ on the video stay those of the group being watched.
+      returnToPlaying();
+      show('watch');
+      break;
     case 'stop': stop(); render(); break;
     default: return !!extra && extra.key(key);
   }
@@ -1182,7 +1263,7 @@ function watchKey(key) {
 
 function openList() {
   column = 'channels';
-  if (playing) selected = Math.max(0, shown.findIndex((c) => c.id === playing.id));
+  returnToPlaying();
   show('browse');
 }
 
@@ -1191,6 +1272,7 @@ document.addEventListener('keydown', (e) => {
   const code = e.keyCode;
   const d = code >= 48 && code <= 57 ? code - 48 : code >= 96 && code <= 105 ? code - 96 : -1;
   const key = names[e.key] || keys[code];
+  held = e.repeat ? held + 1 : 0;
   let used = false;
   if (extra && extra.modal()) used = extra.choiceKey(key);
   else if (view === 'panel') used = extra.panelKey(key, e);
@@ -1201,6 +1283,8 @@ document.addEventListener('keydown', (e) => {
   else if (key) used = view === 'guide' ? guide.key(key) : view === 'browse' ? browseKey(key) : watchKey(key);
   if (used) e.preventDefault();
 });
+
+document.addEventListener('keyup', () => { held = 0; });
 
 // The remote control's pointer: click on a row, wheel to scroll.
 for (const id of ['groups', 'channels']) {

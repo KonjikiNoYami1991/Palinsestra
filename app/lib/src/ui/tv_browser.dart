@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:epg_core/epg_core.dart';
 import 'package:flutter/gestures.dart';
@@ -250,11 +251,22 @@ class TvBrowserState extends State<TvBrowser> {
     }
   }
 
+  /// Repeats of the arrow held down: it goes faster and faster, because lists
+  /// can have tens of thousands of rows (same steps as the LG TV).
+  int _held = 0;
+  int _faster(int count) => _held < 12
+      ? 1
+      : _held < 40
+      ? 3
+      : math.max(8, (count / 300).round());
+
   void _move(int delta) => setState(() {
+    delta *= _faster(_onGroups ? _groups.length : _channels.length);
     if (!_onGroups) {
       if (_channels.isEmpty) return;
-      // One step at a time it goes round; by pages it stops at the end.
-      _channel = delta.abs() == 1
+      // One step at a time it goes round; by pages or held down it stops at the
+      // end.
+      _channel = delta.abs() == 1 && _held == 0
           ? (_channel + delta) % _channels.length
           : (_channel + delta).clamp(0, _channels.length - 1);
       return;
@@ -267,6 +279,16 @@ class TvBrowserState extends State<TvBrowser> {
   });
 
   bool _onKey(LogicalKeyboardKey k) {
+    _held = 0;
+    return _key(k);
+  }
+
+  bool _onKeyRepeat(LogicalKeyboardKey k) {
+    _held++;
+    return _key(k);
+  }
+
+  bool _key(LogicalKeyboardKey k) {
     _moved = true;
     switch (k) {
       case LogicalKeyboardKey.arrowUp:
@@ -388,6 +410,7 @@ class TvBrowserState extends State<TvBrowser> {
       focusNode: _focus,
       autofocus: true,
       onKey: _onKey,
+      onKeyRepeat: _onKeyRepeat,
       onTap: _ok,
       onLongPress: _options,
       child: Material(
@@ -417,6 +440,7 @@ class TvBrowserState extends State<TvBrowser> {
                           selected: _group,
                           active: _onGroups,
                           onWheel: (d) {
+                            _held = 0;
                             _onGroups = true;
                             _move(d);
                           },
@@ -453,6 +477,7 @@ class TvBrowserState extends State<TvBrowser> {
                                 selected: _channel,
                                 active: !_onGroups,
                                 onWheel: (d) {
+                                  _held = 0;
                                   _onGroups = false;
                                   _move(d);
                                 },
@@ -659,6 +684,13 @@ class TvBrowserState extends State<TvBrowser> {
                   overflow: TextOverflow.ellipsis,
                   style: t.bodySmall?.copyWith(color: color, height: 1.2),
                 ),
+              // With very large texts there is no room for it in the row.
+              if (now != null &&
+                  MediaQuery.textScalerOf(context).scale(1) < 1.3)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: TvProgress(now, height: 2, color: color),
+                ),
             ],
           ),
         ),
@@ -749,9 +781,19 @@ class TvBrowserState extends State<TvBrowser> {
 
 /// How much of the programme on air has passed.
 class TvProgress extends StatelessWidget {
-  const TvProgress(this.programme, {super.key, this.now = DateTime.now});
+  const TvProgress(
+    this.programme, {
+    super.key,
+    this.now = DateTime.now,
+    this.height = 4,
+    this.color,
+  });
 
   final EpgProgramme programme;
+  final double height;
+
+  /// Colour of the text beside it (`null` = the theme's).
+  final Color? color;
   final DateTime Function() now;
 
   @override
@@ -764,7 +806,9 @@ class TvProgress extends StatelessWidget {
       value: (now().difference(programme.start).inSeconds / total)
           .clamp(0, 1)
           .toDouble(),
-      minHeight: 4,
+      minHeight: height,
+      color: color,
+      backgroundColor: color?.withValues(alpha: 0.25),
       borderRadius: BorderRadius.circular(2),
       semanticsLabel: tr(
         'Progress of the programme',

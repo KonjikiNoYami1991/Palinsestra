@@ -203,6 +203,7 @@ class RemoteTarget extends StatelessWidget {
     this.focusNode,
     this.autofocus = false,
     this.onKey,
+    this.onKeyRepeat,
     required this.onTap,
     this.onLongPress,
     required this.child,
@@ -213,6 +214,9 @@ class RemoteTarget extends StatelessWidget {
 
   /// Key pressed or repeated; true = used.
   final bool Function(LogicalKeyboardKey key)? onKey;
+
+  /// Key held down, if it must do something other than [onKey].
+  final bool Function(LogicalKeyboardKey key)? onKeyRepeat;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
   final Widget child;
@@ -230,7 +234,10 @@ class RemoteTarget extends StatelessWidget {
       onKeyEvent: (node, e) =>
           e is! KeyUpEvent &&
               node.hasPrimaryFocus &&
-              (onKey?.call(e.logicalKey) ?? false)
+              ((e is KeyRepeatEvent ? onKeyRepeat ?? onKey : onKey)?.call(
+                    e.logicalKey,
+                  ) ??
+                  false)
           ? KeyEventResult.handled
           : KeyEventResult.ignored,
       child: child,

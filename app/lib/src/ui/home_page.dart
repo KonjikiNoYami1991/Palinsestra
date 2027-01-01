@@ -703,6 +703,19 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _showBrowser(bool on) {
+    // The list opens on the channel being watched, even if it is not in the
+    // group that was open (chosen with the digits, or from the guide).
+    final c = player.channel;
+    if (on &&
+        !_tvPanel &&
+        c != null &&
+        !MediaLibrary.isMedia(c) &&
+        !lib.visibleChannels.any((v) => v.key == c.key)) {
+      if (lib.query.isNotEmpty) lib.search('');
+      if (!lib.visibleChannels.any((v) => v.key == c.key)) {
+        lib.selectGroup(const []);
+      }
+    }
     setState(() => _tvPanel = on);
     _focusTv();
   }

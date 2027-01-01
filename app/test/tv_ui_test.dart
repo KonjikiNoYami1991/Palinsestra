@@ -135,6 +135,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('the list opens on the channel being watched, in its group', (
+    tester,
+  ) async {
+    await start(tester);
+    await press(tester, _down);
+    await press(tester, _ok);
+    final watched = playback.channel!;
+    // A group without that channel stays open beside (another page, the digits).
+    final other = lib.topGroups.firstWhere(
+      (g) => !g.allChannels.any((c) => c.key == watched.key),
+    );
+    lib.selectGroup(other.path);
+    await settle(tester);
+    await press(tester, _ok);
+    expect(selected(watched.name), findsOneWidget);
+    expect(playback.channel, watched);
+
+    // Held down it stops at the end, one press at a time it goes round.
+    await tester.sendKeyDownEvent(_down, physicalKey: _physical(_down));
+    for (var i = 0; i < 60; i++) {
+      await tester.sendKeyRepeatEvent(_down, physicalKey: _physical(_down));
+    }
+    await tester.sendKeyUpEvent(_down, physicalKey: _physical(_down));
+    await settle(tester);
+    expect(selected(lib.visibleChannels.last.name), findsOneWidget);
+    await press(tester, _down);
+    expect(selected(lib.visibleChannels.first.name), findsOneWidget);
+    await back(tester);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('several playlists: "All" under each one, and you go back there', (
     tester,
   ) async {
