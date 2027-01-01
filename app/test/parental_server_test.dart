@@ -15,6 +15,7 @@ import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/parental_share.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/parental_share_dialog.dart';
 
 import 'helpers.dart';
 
@@ -53,6 +54,9 @@ class _Server {
       switch (r.uri.path) {
         case '/health':
           out = {'status': 'ok', 'ready': true};
+        case '/playlist.m3u':
+          r.response.write(playlist);
+          return r.response.close();
         case '/parental':
           out = {
             'state': pin == null ? null : {'locked': !open},
@@ -170,6 +174,63 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(ServerLocks.shared.lock);
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('sending the blocks from the settings: PIN, token, result', (
+    tester,
+  ) async {
+    HttpOverrides.global = null;
+    final parental = ParentalControl();
+    final lib = (await tester.runAsync(() async {
+      await server.start();
+      final lib = await open('#EXTM3U\n');
+      await lib.addSource(
+        name: 'Salotto',
+        location: '${server.base}playlist.m3u?token=guarda',
+      );
+      await parental.setPin('1357');
+      return lib;
+    }))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () =>
+                showParentalShare(context, parental: parental, library: lib),
+            child: const Text('apri'),
+          ),
+        ),
+      ),
+    );
+    Future<void> tap(Finder what) async {
+      await tester.runAsync(() => tester.tap(what));
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final send = find.byKey(const Key('parental-share-send'));
+    final pin = find.byKey(const Key('parental-share-pin'));
+    await tap(find.text('apri'));
+    expect(find.text('Salotto'), findsWidgets);
+    await tester.enterText(pin, '9999');
+    await tap(send);
+    expect(find.text('PIN sbagliato'), findsOneWidget);
+
+    await tester.enterText(pin, '1357');
+    await tap(send);
+    expect(server.changes, isEmpty);
+    await tester.enterText(
+      find.byKey(const Key('parental-share-token')),
+      'admin',
+    );
+    await tap(send);
+    expect(find.textContaining('Fatto.'), findsOneWidget);
+    expect(server.changes.single['pin'], '1357');
+    expect(tester.takeException(), isNull);
   });
 
   test(
