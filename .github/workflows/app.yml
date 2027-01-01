@@ -119,7 +119,19 @@ jobs:
           GOTOOLCHAIN: auto
           GOFLAGS: -mod=readonly
         run: |
-          command -v go >/dev/null || brew install --quiet go # the Intel runners do not have it
+          # The Intel runners have no Go, and there Homebrew would compile it from its source: the
+          # official archive, with the version and the sha256 that install/go.sh uses.
+          if ! command -v go >/dev/null; then
+            version=$(sed -n 's/^GO_VERSION=\([0-9.]*\).*/\1/p' install/app.sh)
+            hash=$(sed -n 's/.*goarch=darwin-amd64 gohash=\([0-9a-f]*\).*/\1/p' install/go.sh)
+            name="v0.0.1-go$version.darwin-amd64"
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/go.zip" "https://proxy.golang.org/golang.org/toolchain/@v/$name.zip"
+            echo "$hash  $RUNNER_TEMP/go.zip" | shasum -a 256 -c -
+            unzip -q "$RUNNER_TEMP/go.zip" -d "$RUNNER_TEMP/go"
+            export GOROOT="$RUNNER_TEMP/go/golang.org/toolchain@$name"
+            chmod -R u+x "$GOROOT/bin" "$GOROOT/pkg/tool"
+            export PATH="$GOROOT/bin:$PATH"
+          fi
           app="$PWD/${{ matrix.bundle }}/Palinsestra.app"
           mkdir -p "$app/Contents/Resources/sidecar/wltv_resolver"
           cp -R sidecar/wltv_resolver/wltv_resolver "$app/Contents/Resources/sidecar/wltv_resolver/"
