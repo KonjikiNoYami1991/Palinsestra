@@ -181,7 +181,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 ### 🛋️ Convenience
 - **Users** with their own preferences, light, dark or system theme, **backup and restore**
 - **Updates itself**: tells you when there is a new version and installs it with one click (tried on Linux)
-- **Parental control** with a PIN: locked channels, groups and playlists, timed unlock
+- **Parental control** with a PIN in the app, on the server and on the LG TV: locked channels, groups and playlists, timed unlock. The server itself refuses what is locked
 - **Complete menus**: in the system bar on macOS, in the window on Windows and Linux; title bar with channel and
   programme, in the theme's colours (tested on Linux)
 - **Customisable shortcuts** for keyboard and remote (`?` key for the list) and touch gestures
@@ -246,7 +246,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
-- **Server**: parental control, settings shared across devices
+- **Server**: settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children
 
 The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) (both in Italian).

@@ -30,8 +30,10 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
   loro cartella e continuano a comparire.
 - **Utenti** (facoltativi): ognuno ha i suoi indirizzi per playlist e guida, i gruppi da nascondere e la scelta se
   vedere le registrazioni. Niente password: gli indirizzi li dà chi amministra, e si possono cambiare o togliere
-  uno alla volta. L'indirizzo comune resta e mostra tutto. Non è ancora un controllo parentale: chi conosce
-  l'indirizzo comune vede tutto. Uno stream già aperto finisce quando si chiude il player.
+  uno alla volta. L'indirizzo comune resta e mostra tutto. Uno stream già aperto finisce quando si chiude il player.
+- **Controllo parentale** (spento all'inizio): canali, gruppi e playlist che chiedono un PIN ovunque. Decide il server: stream, replay,
+  film, registrazioni, link e guide dei canali bloccati rispondono 423 a chi non ha sbloccato. Del PIN si salva solo un'impronta
+  (PBKDF2), dopo cinque errori si aspetta. [Come si usa](../docs/guide/usare-server.md#-controllo-parentale).
 - **Film e serie**: i cataloghi delle liste Xtream Codes del server arrivano a TV e app, che ritrovano anche il punto in cui
   si era rimasti e «La mia lista». Funzionano anche nei lettori Xtream Codes: indirizzo del server, un nome utente
   qualsiasi e il token dei player come password. Lì ci sono solo film e serie: i canali restano nella playlist.
@@ -168,6 +170,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET settings` · `PATCH settings` | impostazioni generali (`recordingsDir`, `minFreeGb`, `marginBefore`, `marginAfter`, `backupHours`, `backupKeep`, `updateHours`, `maxConversions`: video convertiti insieme per i browser, 0-16; `null` = valore di partenza) |
 | `GET users` · `POST users` | elenco con gli indirizzi · aggiungi (`name`) |
 | `PATCH users/<id>` · `DELETE users/<id>` | modifica (`name`, `hiddenGroups`, `recordings`, `films`, `record`, `providerLinks`) · elimina |
+| `GET parental` · `PATCH parental` | controllo parentale; se c'è un PIN serve averlo sbloccato · `pin`, `current` (quello di adesso, per cambiarlo o spegnere), `off`, `hideAdult`, `extraKeywords`, `items` (`[{kind, id, on}]`, `kind` = `channel`, `group`, `title`, `source`, `user`) |
 | `POST control` | permesso di registrare (`control`) per chi guarda con `token` |
 | `POST users/<id>/token` | cambia i suoi indirizzi |
 | `POST tv` | collega la TV che mostra `code`, e volendo solo con i canali di `user` |

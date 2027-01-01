@@ -690,6 +690,9 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
       (`app/lib/src/parental.dart`, `parental.json`): 4–8 digit PIN as PBKDF2-HMAC-SHA256 with salt (120,000 rounds,
       in an isolate), channels, groups (subgroups too) and whole playlists blocked, window from Settings ›
       Parental control
+- [x] Also on the server (which decides: 423 without the PIN), in its pages, on `/tv`, on the LG TV without a server and from the phone
+      (01/01/2027). Same rules and PIN record everywhere; the app sends its own with "Block there too…" (`app/lib/src/parental_share.dart`)
+- [ ] Sending the blocks to an Android TV; keeping the blocks the same by themselves after the first time
 - [ ] Block by EPG classification (XMLTV `<rating>`) when available, and by time slot
 - [x] Automatically hide the adult groups (configurable keywords), not just block them: fixed
       whole words (adult, adulti, xxx, 18+, porn, erotic…) plus those added in the window
@@ -1023,7 +1026,7 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 **Synchronisation between devices**
 - [~] Shared: favourites, reminders, watched films and resume point (done). Orders, history and settings are missing
 - [~] Users with their own addresses, hidden groups and recordings yes/no (done, `server/lib/src/users.dart`);
-      parental control enforced by the server and synchronised app preferences are missing
+      parental control enforced by the server (done 01/01/2027); synchronised app preferences are missing
 - [ ] Offline operation of the client, realigning when the server is available again
 
 **Network and security**

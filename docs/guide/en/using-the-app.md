@@ -397,6 +397,10 @@ On this computer playlists, **favourites, reminders and parental control are sha
 
 The channels taken from a Palinsestra server have [its own parental control](using-the-server.md#-parental-control), with its own PIN, which applies on all the devices linked to it.
 
+**To have the same blocks on the server and on an LG TV**, unlock and press **Block there too…**, choose the server or the TV and type this app's PIN. The server also asks for its administration token, which is not kept.
+Blocks are only added: what was already blocked there stays. If there is a different PIN there, it is not changed: make them the same first. Later changes do not travel by themselves, press the button again.
+An Android TV has its own parental control, in its settings.
+
 > [!WARNING]
 > **The PIN cannot be recovered.** If you forget it, close the app and delete the `parental.json` file in the [data folder](#-where-is-my-data): you remove the PIN, but lose the blocks too. It also means that whoever knows how to use that computer well can get around it.
 

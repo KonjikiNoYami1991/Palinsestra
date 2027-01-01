@@ -235,6 +235,8 @@ non sono di casa, poi riapri l'app.
 
 Non si recupera. Chiudi l'app e cancella `parental.json` dalla
 [cartella dei dati](usare-app.md#-dove-stanno-i-miei-dati). Perderai anche i blocchi.
+Per il PIN del server: [Controllo parentale](usare-server.md#-controllo-parentale). Per quello di una TV LG senza server:
+[Controllo parentale sulla TV](tv-lg.md#-controllo-parentale-sulla-tv).
 
 ### I promemoria non arrivano
 

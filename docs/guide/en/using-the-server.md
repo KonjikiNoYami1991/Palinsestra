@@ -221,7 +221,7 @@ not enough. To begin with it is off and blocks nothing.
 
 1. Choose a PIN of 4 to 8 digits, type it again and press **Turn parental control on**. The **groups for adults** are blocked by themselves: they are recognised by their name, and you can add other words.
 2. In **Search a channel, a group or a playlist to block** find what you want and block it. Further down, **Blocked now** lists everything.
-3. If you prefer, tick **Do not even show them until the PIN is typed**: the blocked channels disappear from the lists instead of asking for the PIN.
+3. The groups for adults do not even appear until the PIN is typed. To see them in the lists with a padlock, untick **Do not even show them until the PIN is typed**. Everything else you block always stays visible, with the padlock.
 
 ✅ **It worked if** on the TV or in the browser, opening a blocked channel, you are asked for the PIN. On the TV you type it with the remote, on a number pad on the screen.
 
@@ -230,9 +230,14 @@ not enough. To begin with it is off and blocks nothing.
 - Kodi, VLC and the other players cannot ask for the PIN: there what is blocked does not open. In **Users without blocks** you choose those to whom parental control does not apply; give their address only to those
   who may see everything.
 - **Forgotten the PIN?** It cannot be read back. On the server's computer delete the `parental.json` file in the data folder and restart the server: parental control turns off, with all its blocks. The rest does not
-  change.
+  change. Installed with the script or on Proxmox (inside the container): `rm /var/lib/palinsestra/parental.json && systemctl restart palinsestra`. With Docker, from the `server` folder:
+  `rm data/parental.json && docker compose restart`.
 
-Whoever has a device in their hands can always remove the app or open the original playlist elsewhere. Devices kept [the same as the server](#-keeping-the-tvs-and-the-other-devices-the-same) receive the real addresses:
+**Already using parental control in the app?** In the app's settings press **Block there too…**: the server gets the same PIN and the same blocks. In the app, opening a channel the server blocks, you are asked for
+the server's PIN; if it is the same as the app's you type it only once. Channels for adults hidden by the server do not reach the app at all: give that app the address of a *user without blocks*, or show them with
+the padlock.
+
+Whoever has the administration token can change or turn off the blocks only with the PIN, but whoever can open the server's computer can delete that file. Whoever has a device in their hands can always remove the app or open the original playlist elsewhere. Devices kept [the same as the server](#-keeping-the-tvs-and-the-other-devices-the-same) receive the real addresses:
 there [the app's parental control](using-the-app.md#-parental-control) applies.
 
 ## ⏺️ Recording

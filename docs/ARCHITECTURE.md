@@ -102,6 +102,19 @@ Every text for the user exists in English and Italian, side by side where it is 
 - **Playlists separate by default:** every source has its own groups and channels; with several sources
   each one is a top-level folder. Only the sources the user chooses are joined.
 
+## Parental control
+One set of rules (`ParentalRules`, `ParentalPin`, `PinAttempts` in `library_core/parental.dart`; the same in `tv/webos/service/parental.js`, which
+reads the same PIN record) enforced by whoever hands out the channel, never only by the page:
+
+- **App**: `PlaybackController.gate`, `LibraryController` filter. **Server**: `server/lib/src/parental.dart`, every address of a blocked channel
+  (stream, catch-up, film, recording, conversion, link, guide) answers 423 `locked`. **LG TV without a server**: `need`, `locks` and `watched` in
+  `tv/webos/service/server.js`. New features that open or list a channel must go through these.
+- `POST /parental/unlock` gives a **temporary token that takes the place of the viewer's**, so the addresses made with it stop working when it
+  expires; what is open is cut. In the app `ServerLocks` swaps it into addresses and requests, and never saves it.
+- The server's M3U marks blocked channels with `x-palinsestra-pin="1"`; the hidden adult ones are absent. Users "without blocks" are for players
+  that cannot ask for a PIN.
+- Five wrong PINs, then waits of 1, 2, 5 and 15 minutes, kept across restarts. There is no way to read the PIN back.
+
 ## Derived playlists (logical copies) and editor
 
 Decision of the user (December 2026). The originals are never modified: only a

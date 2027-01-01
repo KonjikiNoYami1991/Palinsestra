@@ -165,7 +165,7 @@ Quando proprio devi scrivere un indirizzo sulla TV: `https://` si può saltare, 
 | Preferiti, promemoria, film visti | [gli stessi ovunque](usare-app.md#preferiti-e-promemoria-su-più-dispositivi) | per dispositivo |
 | Registrazioni | le fa il server e le rivedi da ogni schermo | le fa l'app, solo mentre è aperta |
 | VPN | [quella del server](usare-server.md#️-vpn-del-server), per tutti | ognuno importa la sua |
-| Chi vede che cosa | gli [utenti del server](usare-server.md#-utenti), con indirizzi propri | il [controllo parentale](usare-app.md#-controllo-parentale) di ogni app |
+| Chi vede che cosa | gli [utenti del server](usare-server.md#-utenti), con indirizzi propri, e il suo [controllo parentale](usare-server.md#-controllo-parentale) | il [controllo parentale](usare-app.md#-controllo-parentale) di ogni app o TV |
 
 ## 🔁 Senza server: tenere uguali due dispositivi
 

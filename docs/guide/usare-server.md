@@ -14,7 +14,7 @@ esempio `http://192.168.1.10:8750`. Non li hai più? [Come ritrovarli](parole.md
 Le parole che non conosci sono in [Le parole, spiegate](parole.md).
 
 [Entrare](#-entrare) · [Guardare dal browser](#-guardare-dal-browser) · [Playlist e guide](#-playlist-e-guide) · [Collegare l'app](#️-collegare-lapp) ·
-[Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Registrare](#️-registrare) ·
+[Kodi](#-kodi) · [Altri lettori](#-vlc-e-altri-lettori) · [Utenti](#-utenti) · [Controllo parentale](#-controllo-parentale) · [Registrare](#️-registrare) ·
 [Impostazioni](#️-impostazioni-generali) · [Aggiornamenti](#-aggiornamenti) · [Backup](#-backup) · [Fuori casa](#-fuori-casa)
 
 ---
@@ -235,8 +235,41 @@ dispositivi. Per ognuno scegli:
 telefono.
 
 > [!NOTE]
-> Non è un controllo parentale: chi conosce l'indirizzo comune vede tutto. A chi deve vedere meno dai solo il suo. Questi
-> utenti sono anche separati da quelli dell'app.
+> Nascondere un gruppo non lo chiude a chiave: chi conosce l'indirizzo comune vede tutto. A chi deve vedere meno dai solo il suo,
+> e per chiudere a chiave usa il [controllo parentale](#-controllo-parentale). Questi utenti sono anche separati da quelli dell'app.
+
+## 🔒 Controllo parentale
+
+**Amministrazione › Controllo parentale.** Ciò che blocchi chiede un **PIN** su TV, browser, app e ogni altro lettore collegato a
+questo server: è il server che non manda il canale, quindi conoscerne l'indirizzo non basta. All'inizio è spento e non blocca niente.
+
+1. Scegli un PIN da 4 a 8 cifre, ripetilo e accendi il controllo parentale. I **gruppi per adulti** si bloccano da soli: si
+   riconoscono dal nome, e puoi aggiungere altre parole.
+2. In **Cerca un canale, un gruppo o una playlist da bloccare** trova quello che vuoi e bloccalo. Più sotto c'è l'elenco di ciò
+   che è bloccato adesso.
+3. I gruppi per adulti non compaiono nemmeno, finché non si scrive il PIN. Per vederli nell'elenco col lucchetto togli la spunta alla
+   voce apposta. Tutto il resto che blocchi si vede sempre, col lucchetto.
+
+✅ **Ha funzionato se** sulla TV o nel browser, aprendo un canale bloccato, ti viene chiesto il PIN. Sulla TV lo scrivi col
+telecomando, coi numeri o con le frecce.
+
+- Chi scrive il PIN sblocca per il tempo che sceglie, e solo su quel dispositivo. Dopo diversi errori bisogna aspettare.
+- Anche dalla TV LG e dalla pagina per guardare puoi bloccare un canale o un gruppo mentre guardi, col PIN.
+- Kodi, VLC e gli altri lettori non possono chiedere il PIN: lì ciò che è bloccato non si apre. In **Utenti senza blocchi**
+  scegli per chi il controllo non vale; dai il loro indirizzo solo a chi può vedere tutto.
+- **PIN dimenticato?** Non si può rileggere. Sul computer del server cancella il file `parental.json` nella cartella dei dati e
+  riavvia: il controllo si spegne, con tutti i suoi blocchi. Il resto non cambia. Installato con lo script o su Proxmox (dentro il
+  container): `rm /var/lib/palinsestra/parental.json && systemctl restart palinsestra`. Con Docker, dalla cartella `server`:
+  `rm data/parental.json && docker compose restart`.
+
+**Usi già il controllo parentale nell'app?** Nelle sue impostazioni premi **Blocca anche lì…**: il server riceve lo stesso PIN e gli
+stessi blocchi. Aprendo dall'app un canale bloccato dal server ti viene chiesto il PIN del server; se è uguale a quello dell'app lo
+scrivi una volta sola. I canali per adulti nascosti dal server all'app non arrivano proprio: dalle l'indirizzo di un *utente senza
+blocchi*, oppure mostrali col lucchetto.
+
+Chi ha il token di amministrazione cambia o spegne i blocchi solo col PIN, ma chi può aprire il computer del server può cancellare
+quel file. Chi ha in mano un dispositivo può sempre togliere l'app o aprire altrove la playlist originale. I dispositivi a cui il server
+tiene uguali le playlist ricevono gli indirizzi veri: lì vale il [controllo parentale dell'app](usare-app.md#-controllo-parentale).
 
 ## ⏺️ Registrare
 

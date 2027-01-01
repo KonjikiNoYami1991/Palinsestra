@@ -182,7 +182,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 ### 🛋️ Comodità
 - **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**
 - **Si aggiorna da sola**: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
-- **Controllo parentale** con PIN: canali, gruppi e playlist bloccati, sblocco a tempo
+- **Controllo parentale** con PIN nell'app, sul server e sulla TV LG: canali, gruppi e playlist bloccati, sblocco a tempo. È il server stesso a rifiutare ciò che è bloccato
 - **Menù completi**: nella barra di sistema su macOS, nella finestra su Windows e Linux; barra del titolo con canale e
   programma, dei colori del tema (provati su Linux)
 - **Scorciatoie personalizzabili** per tastiera e telecomando (tasto `?` per l'elenco) e gesti col dito
@@ -245,7 +245,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
-- **Server**: controllo parentale, impostazioni in comune tra i dispositivi
+- **Server**: impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
 
 L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).

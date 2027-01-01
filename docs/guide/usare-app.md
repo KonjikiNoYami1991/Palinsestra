@@ -472,6 +472,14 @@ servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella 
 - Per guardare un canale bloccato si scrive il PIN, che vale per il tempo scelto: 30 minuti, un'ora, tre ore o fino
   alla chiusura.
 
+I canali presi da un server Palinsestra hanno [il suo controllo parentale](usare-server.md#-controllo-parentale), col suo PIN, che vale
+su tutti i dispositivi collegati.
+
+**Per avere gli stessi blocchi sul server e su una TV LG** sblocca e premi **Blocca anche lì…**, scegli il server o la TV e scrivi il
+PIN di questa app. Il server chiede anche il suo token di amministrazione, che non viene conservato. I blocchi si aggiungono soltanto:
+quelli già presenti lì restano. Se lì c'è un PIN diverso non viene cambiato: prima rendili uguali. Le modifiche successive non
+viaggiano da sole, ripremi il pulsante. Una Android TV ha il suo controllo parentale, nelle sue impostazioni.
+
 > [!WARNING]
 > **Il PIN non si recupera.** Se lo dimentichi, chiudi l'app e cancella il file `parental.json` nella
 > [cartella dei dati](#-dove-stanno-i-miei-dati): togli il PIN, ma perdi anche i blocchi. Vuol dire anche che chi sa

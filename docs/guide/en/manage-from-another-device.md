@@ -62,6 +62,8 @@ device.
 - **Give a channel a number, or hide it**: open the group, tap **⠿** and **Number…**, or use the switch.
 - **Other settings** of each list: how often it updates, whether to show new groups by itself, the TV guide, the User-Agent, user name and password,
   and the [rules](playlists.md) that hide, rename or move by themselves.
+- **Parental control** of the LG TV: PIN, blocked groups and channels ([how it works](lg-tv.md#-parental-control-on-the-tv)). When it is on, changing
+  anything takes the PIN.
 - **Go back to how it was**: **History**, inside a list, shows every change with date and device. You look at what changed, give the important
   versions a name and restore. **History of the order** is in the page with all the lists. On the app and on the server it also contains the order of
   groups and channels; on the LG TV that is in the history of each list.

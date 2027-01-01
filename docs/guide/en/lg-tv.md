@@ -206,6 +206,24 @@ They stay on the TV even when you switch it off and when you update the app. **I
 parental control on, what is blocked stays blocked among films, catch-up and search too. Catch-up, films and series have been tried only with
 made-up sources, never with a real subscription.
 
+## 🔒 Parental control on the TV
+
+Without a server: **Manage › Parental control**, then choose a PIN of 4 to 8 digits. You type it with the **numbers** of the remote or, if it has none,
+with the **arrows** and **OK**.
+
+- The groups for adults are blocked by themselves and do not even appear; you can choose to see them with a padlock. From there you also block groups,
+  channels and whole playlists, or with **→** on a channel.
+- Whoever types the PIN unlocks for the time they choose. When the app is opened again everything is blocked again. After five mistakes you have to
+  wait, and switching the TV off does not get around it.
+- With blocks on, **Manage** asks for the PIN too, on the TV and in the page on the phone. In that same page you find **Parental control**, to block
+  and unlock; unlocking there does not unlock the TV.
+- Do you already have blocks in the app on your computer or phone? [Send them to the TV](using-the-app.md#-parental-control) with the same PIN.
+- **Forgotten the PIN?** On the TV it cannot be read back or removed: the only way is to uninstall the app and install it again, and **the TV's lists are
+  lost too**.
+
+With a server, [the server's parental control](using-the-server.md#-parental-control) applies, and the PIN is its own. The block concerns Palinsestra:
+the TV's other apps are blocked from the TV's settings.
+
 ## 🛡️ VPN on the TV
 
 The TV has no VPN of its own, but the app does: **only what you choose** goes through it (a channel, a group, a list, or everything), and the

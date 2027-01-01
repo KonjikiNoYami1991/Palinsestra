@@ -141,6 +141,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
 | Scegliere che cosa fanno i tasti mentre guardi | **Tasti del telecomando** |
 | Versione dell'addon WorldLiveTV, aggiornarlo, tornare alla precedente | **Addon WorldLiveTV** |
+| Controllo parentale | **Controllo parentale**: un PIN, e gruppi, canali o intere playlist da bloccare |
 | Passare a un server | **Usa un server Palinsestra** |
 
 Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta USB**, perché
@@ -206,6 +207,24 @@ Dalla prossima versione dopo la 0.9.5 bastano la TV e le tue liste. Le schermate
 Restano sulla TV anche spegnendola e aggiornando l'app. **Se disinstalli l'app si perdono**, come le liste. Col controllo parentale
 acceso, ciò che è bloccato resta bloccato anche tra film, replay e ricerca.
 Replay, film e serie sono provati solo con sorgenti finte, mai con un abbonamento vero.
+
+## 🔒 Controllo parentale sulla TV
+
+Senza server: **Gestisci › Controllo parentale**, poi scegli un PIN da 4 a 8 cifre. Lo scrivi coi **numeri** del telecomando o, se non li
+ha, con le **frecce** e **OK**.
+
+- I gruppi per adulti si bloccano da soli e non compaiono nemmeno; puoi scegliere di vederli col lucchetto. Blocchi poi gruppi, canali e
+  intere playlist da lì, oppure con **→** su un canale.
+- Chi scrive il PIN sblocca per il tempo che sceglie. Riaprendo l'app è di nuovo tutto bloccato. Dopo cinque errori bisogna aspettare, e
+  spegnere la TV non serve ad aggirarlo.
+- Con i blocchi attivi anche **Gestisci** chiede il PIN, sulla TV e dalla pagina sul telefono. Dal telefono, nella stessa pagina,
+  trovi **Controllo parentale** per bloccare e sbloccare; sbloccare lì non sblocca la TV.
+- Hai già i blocchi nell'app del computer o del telefono? [Mandali alla TV](usare-app.md#-controllo-parentale) con lo stesso PIN.
+- **PIN dimenticato?** Sulla TV non si può rileggere né togliere: l'unico modo è disinstallare e reinstallare l'app, e **si perdono anche
+  le liste** della TV.
+
+Col server vale [il controllo parentale del server](usare-server.md#-controllo-parentale), e il PIN è il suo. Il blocco riguarda Palinsestra:
+le altre app della TV si bloccano dalle impostazioni della TV.
 
 ## 🛡️ VPN sulla TV
 

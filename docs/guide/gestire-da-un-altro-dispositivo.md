@@ -59,6 +59,8 @@ insieme app e server sullo stesso dispositivo.
   utente e password, e le [regole](playlist.md) che nascondono, rinominano o spostano da sole.
 - **Accendere il risparmio dati** della TV o del telefono, in fondo alla pagina con tutte le liste, per le linee lente o a consumo. Sulla
   pagina del server non c'è: lì lo sceglie ogni TV.
+- **Controllo parentale** della TV LG: PIN, gruppi e canali bloccati ([come funziona](tv-lg.md#-controllo-parentale-sulla-tv)). Se è acceso,
+  per cambiare qualcosa serve il PIN.
 - **Tornare a com'era**: **Cronologia**, dentro una lista, mostra ogni modifica con data e dispositivo. Guardi che cosa è
   cambiato, dai un nome alle versioni importanti e ripristini. **Cronologia dell'ordine** è nella pagina con tutte le liste.
   Sull'app e sul server contiene anche l'ordine di gruppi e canali; sulla TV LG quello sta nella cronologia di ogni lista.

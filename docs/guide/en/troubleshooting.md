@@ -207,7 +207,8 @@ The computer has a `no_proxy` environment variable that would make some addresse
 
 ### I have forgotten the PIN
 
-It cannot be recovered. Close the app and delete `parental.json` from the [data folder](using-the-app.md#-where-is-my-data). You will lose the blocks too. For the server's PIN: [Parental control](using-the-server.md#-parental-control).
+It cannot be recovered. Close the app and delete `parental.json` from the [data folder](using-the-app.md#-where-is-my-data). You will lose the blocks too. For the server's PIN: [Parental control](using-the-server.md#-parental-control). For that of an LG TV without a server:
+[Parental control on the TV](lg-tv.md#-parental-control-on-the-tv).
 
 ### The reminders do not arrive
 
