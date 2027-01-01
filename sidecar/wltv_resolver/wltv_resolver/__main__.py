@@ -72,7 +72,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.cmd == "update":
         try:
-            print(json.dumps(store.update(force=args.force)))
+            print(json.dumps(store.update(force=args.force, manual=True)))
             return 0
         except UpdateError as exc:
             print(json.dumps({"error": "update_failed", "message": str(exc)}))
