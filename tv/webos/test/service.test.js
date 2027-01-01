@@ -956,6 +956,80 @@ test('management from the remote control: the page operations, without linked de
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
+test('what to import: chosen after adding and later, without changing anything before', async () => {
+  const list = (names) => '#EXTM3U\n' + names.map(([name, group]) => '#EXTINF:-1 group-title="' + group + '",' + name + '\nhttp://s/' + encodeURIComponent(name) + '\n').join('');
+  const site = http.createServer((req, res) => {
+    res.end(req.url === '/due' ? list([['Uno', 'Altro'], ['Nuovo', 'Altro']]) : list([['Uno', 'A'], ['Due', 'A'], ['Tre', 'B'], ['Quattro', 'B'], ['Cinque', 'C']]));
+  });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const from = 'http://127.0.0.1:' + site.address().port;
+  const service = new LocalServer(), { port, token } = await service.listen();
+  const auth = { Authorization: 'Bearer ' + token };
+  const manage = async (action, data) => (await ask('http://127.0.0.1:' + port + '/manage/' + action, { method: data ? 'POST' : 'GET', headers: auth, body: data && JSON.stringify(data) }));
+  const follow = { on: true };
+  (async () => { let rev = 0; while (follow.on) { const r = (await ask('http://127.0.0.1:' + port + '/remote?rev=' + rev, { headers: auth }).catch(() => ({}))).json; if (r) rev = r.rev; else await wait(20); } })();
+  const seen = async (id) => {
+    const out = [];
+    for (const g of (await manage('groups', { id })).json.items) if (g.shown) out.push(...(await manage('channels', { id, group: g.key })).json.items.filter((c) => c.shown !== false).map((c) => c.name));
+    return out.sort();
+  };
+  try {
+    const added = (await manage('add', { type: 'm3u', url: from + '/uno', name: 'Uno', choose: true })).json, id = added.lists[0].id;
+    assert.strictEqual(added.import, true);
+    assert.strictEqual(added.lists[0].pending, true);
+    assert.deepStrictEqual(await seen(id), []);
+
+    let now = (await manage('import', { id })).json;
+    const draft = now.draft, step = async (data) => { const r = await manage('import', Object.assign({ id, draft }, data)); now = r.json; return r; };
+    assert.deepStrictEqual([now.selected, now.all, now.total, now.fresh, now.new], [5, 5, 3, 5, true]);
+    assert.deepStrictEqual(now.items.map((r) => [r.name, r.on, r.picked, r.count]), [['A', true, 2, 2], ['B', true, 2, 2], ['C', true, 1, 1]]);
+    // The same request sent again counts once.
+    for (let i = 0; i < 2; i++) await step({ do: 'invert', op: 'x' });
+    assert.strictEqual(now.selected, 0);
+    await step({ do: 'pick', row: now.items[1].row, on: true });
+    await step({ do: 'open', row: now.items[1].row, on: true });
+    assert.deepStrictEqual(now.items.map((r) => r.name), ['A', 'B', 'Tre', 'Quattro', 'C']);
+    await step({ do: 'pick', row: now.items[2].row, on: false });
+    assert.deepStrictEqual([now.items[1].on, now.items[1].picked], [null, 1]);
+    await step({ do: 'invert' });
+    assert.deepStrictEqual(now.items.map((r) => r.on), [true, null, true, false, true], 'an open group too counts once');
+    await step({ do: 'invert' });
+    await step({ q: 'due', channels: true, do: 'pick', on: true });
+    assert.deepStrictEqual(now.items.map((r) => [r.name, r.note, r.on]), [['Due', 'A', true]]);
+    await step({ q: 'due', channels: true, do: 'invert' });
+    assert.strictEqual(now.selected, 1);
+    await step({ q: 'due', channels: true, do: 'invert' });
+    await step({ do: 'new', on: false });
+    assert.deepStrictEqual([now.selected, now.new], [2, false]);
+    // Nothing has changed yet, and a wrong draft is refused.
+    assert.deepStrictEqual(await seen(id), []);
+    assert.notStrictEqual((await manage('choose', { id, draft: 'boh' })).status, 200);
+    assert.notStrictEqual((await step({ do: 'pick', row: 'c99', on: true })).status, 200);
+    const done = (await manage('choose', { id, draft })).json;
+    assert.ok(!done.lists[0].pending);
+    assert.deepStrictEqual(await seen(id), ['Due', 'Quattro']);
+
+    // Opened again it starts from the saved choice.
+    now = (await manage('import', { id })).json;
+    assert.deepStrictEqual([now.selected, now.new, now.items.map((r) => r.on)], [2, false, [null, null, false]]);
+    await manage('import', { id, draft: now.draft, do: 'range', from: 'g0', row: 'g2', on: true });
+    await manage('choose', { id, draft: now.draft });
+    assert.strictEqual((await seen(id)).length, 5);
+
+    // A second list: what is already there is recognised and can be skipped.
+    const two = (await manage('add', { type: 'm3u', url: from + '/due', name: 'Due', choose: true })).json.lists[1].id;
+    now = (await manage('import', { id: two })).json;
+    assert.deepStrictEqual([now.fresh, now.present, now.skip], [1, 1, false]);
+    now = (await manage('import', { id: two, draft: now.draft, do: 'skip', on: true })).json;
+    assert.deepStrictEqual([now.selected, now.skip], [1, true]);
+    await manage('import', { id: two, draft: now.draft, do: 'only', row: 'g0' });
+    // Showing a group by hand is a choice too.
+    await manage('show', { id: two, key: 'Altro', shown: true });
+    assert.ok(!(await manage('state')).json.lists[1].pending);
+    assert.deepStrictEqual(await seen(two), ['Nuovo', 'Uno']);
+  } finally { follow.on = false; service.close(); site.close(); }
+});
+
 test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {
   const asked = [];
   let text = '#EXTM3U url-tvg="http://guida.example/tutto.xml"\n';

@@ -9,9 +9,9 @@ import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
 
 void main() {
-  final cases =
-      jsonDecode(File('test/declared_heights.json').readAsStringSync())
-          as Map<String, Object?>;
+  final cases = jsonDecode(
+    File('test/declared_heights.json').readAsStringSync(),
+  ) as Map<String, Object?>;
 
   test('height promised by the name', () {
     for (final MapEntry(:key, :value)
@@ -46,7 +46,8 @@ void main() {
       final variants = [
         for (final c in library.root.allChannels)
           c.primary
-            ..failoverClass = unsafe.contains(
+            ..failoverClass =
+                unsafe.contains(
                   int.parse(c.primary.entry.streamUrl.split('/').last),
                 )
                 ? 9

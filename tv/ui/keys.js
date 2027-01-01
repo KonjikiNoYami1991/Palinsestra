@@ -24,6 +24,8 @@
     last: [T('Last channel watched', 'Ultimo canale visto'), () => { if (!goBack()) say(T('You have not watched another channel yet.', 'Non hai ancora guardato un altro canale.')); }],
     version: [T('Next version of the channel', 'Versione successiva del canale'), () => { if (playing.variants) nextVersion(playing); else say(T('This channel has only one version.', 'Questo canale ha una sola versione.')); }],
     info: [T('Technical info', 'Info tecniche'), () => info.toggle()],
+    tracks: [T('Audio and subtitles', 'Audio e sottotitoli'), () => playback.pick()],
+    timer: [T('Sleep timer', 'Timer di spegnimento'), () => playback.timer()],
     record: [T('Record or stop', 'Registra o ferma'), () => recordNow(playing, again), records, SERVER],
     favorite: [T('Add to or remove from the favourites', 'Metti o togli dai preferiti'), () => toggleFavorite(playing).then(again), withServer, SERVER],
     programmes: [T('Programmes of this channel', 'Programmi di questo canale'), () => openGuide(playing), withServer, SERVER],

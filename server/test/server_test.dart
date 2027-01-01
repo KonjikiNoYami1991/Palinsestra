@@ -173,9 +173,13 @@ class Upstream {
         res.write(path[6]);
       case '/hls/master.m3u8':
         res.write(
-          '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmedia.m3u8?k=segreto\n',
+          '#EXTM3U\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=1,RESOLUTION=640x360\n'
+          'media.m3u8?k=segreto\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=9,RESOLUTION=1920x1080\n'
+          'big.m3u8\n',
         );
-      case '/hls/media.m3u8':
+      case '/hls/media.m3u8' || '/hls/big.m3u8':
         res.write('#EXTM3U\n$hlsExtra#EXTINF:4,\nseg.ts?k=segreto\n');
       case '/hls/seg.ts':
         res.contentLength = 4;
@@ -585,6 +589,7 @@ $b/page
       '/tv/qr.js',
       '/tv/info.js',
       '/tv/keys.js',
+      '/tv/playback.js',
       '/lists/remote.js',
     ]) {
       final js = File('${tmp.path}/pagina.js')
@@ -2311,6 +2316,12 @@ $b/page
     final due = Uri.parse(await streamOf('Due')).pathSegments.last;
     final uno = Uri.parse(await streamOf('Uno')).pathSegments.last;
     final hls = await text(await send('GET', '/stream/$due?token=$token'));
+    // Data saving: only the qualities within the limit are left.
+    final light = await text(
+      await send('GET', '/stream/$due?token=$token&max=480'),
+    );
+    expect(hls, contains('1920x1080'));
+    expect(light, allOf(contains('640x360'), isNot(contains('1920x1080'))));
     expect(hls, contains('token=$token'));
     expect(hls, isNot(contains(server.tokens.player)));
 
