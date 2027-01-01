@@ -23,8 +23,9 @@ const { History, ORDER, look } = require('./history');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { coverLink, stripCredentials } = require('./links');
+const { GuideCache } = require('./guide_cache');
 const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
-const { Wltv, isWltv, cleanPicks } = require('./wltv');
+const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
 const { kindOf } = require('./m3u');
 const drm = require('./drm');
@@ -102,7 +103,7 @@ function ruled(raw, rules) {
 
 const noGroup = () => T('No group', 'Senza gruppo');
 
-const MAX_GUIDES = 6;
+const MAX_GUIDES = 6, HALF_HOUR = 1800000;
 /** How a chosen guide is called: the site or, if it is one of many there, the file too. */
 const guideName = (g, host) => { const file = /([^/?]+\.(?:xz|gz))(?:\?.*)?$/i.exec(g[0]); return (file ? file[1] + ' · ' : '') + host(g[0]); };
 
@@ -182,6 +183,7 @@ class LocalServer {
     this.heads = new Map();  // id of a version → channel it sits under
     this.vpn = new Vpn();
     this.wltv = new Wltv(() => this.compose());
+    this.guideCache = new GuideCache();
     this.guideList = new GuideSources(() => this.vpn.via([]));
     this.past = new History();
     this.author = T('LG TV', 'TV LG');   // who is making the edit
@@ -239,6 +241,7 @@ class LocalServer {
     const wanted = JSON.stringify(active.map((l) => [l.id, linkOf(l), l.guide]));
     if (this.loading && this.wanted === wanted) { this.compose(); return; }
     const missing = active.filter(old);
+    if (data) this.guidesNow = true;  // asked by hand: the guides too
     // With a list never seen before the TV waits; whoever is watching carries on meanwhile.
     if (missing.some((l) => !this.data.has(l.id) || this.data.get(l.id).key !== linkOf(l))) this.answer = null;
     this.wanted = wanted;
@@ -366,14 +369,48 @@ class LocalServer {
     };
   }
 
+  /** The guides of a list, each with its other servers: the chosen ones, those it declares or, for WorldLiveTV, its own. */
+  guidesFor(list, data) {
+    if (list.guide) return guidesOf(list.guide);
+    if (!data.guides.length && data.entries.some((e) => isWltv(e.url))) return WORLD_GUIDES;
+    return bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries)).map((g) => [g]);
+  }
+
+  /** What a guide has for the channels `wanted`: downloaded only if the copy kept here is older than `age`. */
+  async readGuide(servers, wanted, age, route, mine) {
+    const kept = await this.guideCache.read(servers[0], wanted);
+    if (kept && Date.now() - kept.at < age) return kept;
+    let partial = null;
+    for (const url of servers) {
+      const reader = new GuideReader(wanted, Date.now());
+      let whole = true;
+      try {
+        await read(url, { via: await this.vpn.via([route]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); });
+      } catch (e) { whole = false; }
+      if (mine !== this.generation) return null;
+      const found = { programmes: reader.end(), icons: reader.icons() };
+      if (whole) {
+        await this.guideCache.write(servers[0], wanted, found);
+        return found;
+      }
+      partial = partial && partial.programmes.size ? partial : found;
+    }
+    // None has answered: better the programmes of before.
+    return kept || partial;
+  }
+
   async loadGuides(mine) {
-    const lists = new Map(), urls = [], wanted = new Set(), from = [];
+    const lists = new Map(), urls = [], wanted = new Set(), from = [], ages = new Map(), now = this.guidesNow;
     for (const list of this.lists) {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
       from.push([list.id, data.at]);
-      const named = list.guide ? guidesOf(list.guide) : bestGuides(data.guides, groupsOf(data.entries, list.view).filter((g) => g.shown).map((g) => g.entries)).map((g) => [g]);
-      for (const g of named) if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
+      const named = this.guidesFor(list, data), every = list.every || EVERY;
+      for (const g of named) {
+        if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
+        // As often as the list; WorldLiveTV's are made once a day and count the downloads.
+        ages.set(g[0], WORLD_GUIDES.some((w) => w[0] === g[0]) ? (now ? HALF_HOUR : 20 * HALF_HOUR) : now ? 0 : Math.min(ages.has(g[0]) ? ages.get(g[0]) : Infinity, Math.min(every, EVERY) * 54000));
+      }
       // Those of the hidden groups too: showing them must not mean downloading everything again.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
     }
@@ -384,23 +421,15 @@ class LocalServer {
     // Guides all removed: their programmes go too.
     if (!urls.length) this.programmes = all;
     for (const servers of urls) {
-      let reader = null;
-      for (const url of servers) {
-        const next = new GuideReader(wanted, Date.now());
-        try {
-          await read(url, { via: await this.vpn.via(['s:' + lists.get(servers[0])]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); next.write(c); });
-          reader = next;
-          break;
-        } catch (e) { reader = reader || next; /* without a better one it keeps what it has read */ }
-        if (mine !== this.generation) return;
-      }
+      const found = await this.readGuide(servers, wanted, ages.get(servers[0]), 's:' + lists.get(servers[0]), mine);
       if (mine !== this.generation) return;
       // The first guide that has a channel wins, as in the app.
-      for (const [id, list] of reader.end()) if (!all.has(id)) all.set(id, list);
-      for (const [id, logo] of reader.icons()) if (!icons.has(id)) icons.set(id, logo);
+      for (const [id, list] of found.programmes) if (!all.has(id)) all.set(id, list);
+      for (const [id, logo] of found.icons) if (!icons.has(id)) icons.set(id, logo);
       this.programmes = new Map(all);
     }
     this.guidesRead = guides;
+    this.guidesNow = false;
     if (JSON.stringify([...icons]) === JSON.stringify([...this.icons])) return;
     this.icons = icons;
     this.shown = null;
@@ -650,7 +679,7 @@ class LocalServer {
     const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     return Promise.resolve({
       every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream' && !l.picks, guideSources: true, removeGuides: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
-      guides: l.guide ? guidesOf(l.guide).map((g) => ({ name: guideName(g, host), mine: true })) : !d || !d.guides.length ? [] : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
+      guides: l.guide ? guidesOf(l.guide).map((g) => ({ name: guideName(g, host), mine: true })) : !d ? [] : !d.guides.length ? this.guidesFor(l, d).map((g) => ({ name: 'WorldLiveTV: ' + guideName(g, host), mine: false })) : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
     });
   }
 

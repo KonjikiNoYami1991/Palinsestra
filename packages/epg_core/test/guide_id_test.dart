@@ -27,6 +27,10 @@ void main() {
     expect(find(['Rai 1'], 'rai1'), 'rai 1');
     expect(find(['Rai 1', 'RAI1'], 'rai1'), 'rai1');
     expect(find(['Mediaset.20.it'], 'mediaset20'), 'mediaset.20.it');
+    // The free services, with and without their `Tv`.
+    expect(find(['PlutoAnime.it'], 'PlutoTvAnime.it'), 'plutoanime.it');
+    expect(find(['SamsungPlutoTvFilm.it'], 'PlutoTvFilm.it'), isNull);
+    expect(find(['Anime.it'], 'PlutoTvAnime.it'), isNull);
     expect(find(['Rai1.it'], 'Rai 1.IT'), 'rai1.it');
     expect(find(['RTL 102.5 TV'], 'rtl102.5tv'), 'rtl 102.5 tv');
     expect(find(['Первый канал'], 'первыйканал'), 'первый канал');

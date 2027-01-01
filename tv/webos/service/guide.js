@@ -24,12 +24,14 @@ function time(s) {
 }
 
 /// Channels everybody calls in two ways.
-const SAME_AS = { '20mediaset': 'mediaset20' };
+const SAME_AS = { '20mediaset': 'mediaset20', rai3tgraosta: 'rai3tgrvalledaosta', rai3tgrfvgbis: 'rai3tgrfurlanijajulijskakrajina', rairadio2visualradio: 'rairadio2' };
+/// The free services' channels: `PlutoTvAnime` and `PlutoAnime` are the same.
+const SERVICE = /^(pluto|rakuten|samsung|wedo|rlaxx)tv(?=.)/;
 
 /** Name and country of a guide id; null without letters (numbers only match when written the same). */
 function parsed(lower) {
   const m = /^(.*[^.\s])\.([a-z]{2})$/.exec(lower), country = m && m[2] !== 'tv' ? m[2] : '';
-  const name = (country ? m[1] : lower).replace(/(?<=\p{N})[^\p{L}\p{M}\p{N}+&]+(?=\p{N})/gu, '.').replace(/[^\p{L}\p{M}\p{N}+&.]+/gu, '').replace(/(?<!\p{N})\.|\.(?!\p{N})/gu, '');
+  const name = (country ? m[1] : lower).replace(/(?<=\p{N})[^\p{L}\p{M}\p{N}+&]+(?=\p{N})/gu, '.').replace(/[^\p{L}\p{M}\p{N}+&.]+/gu, '').replace(/(?<!\p{N})\.|\.(?!\p{N})/gu, '').replace(SERVICE, '$1');
   return /\p{L}/u.test(name) ? { name: SAME_AS[name] || name, country } : null;
 }
 

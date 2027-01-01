@@ -8,6 +8,7 @@ global.T = (en, it) => it;
 const assert = require('assert');
 const fs = require('fs');
 const http = require('http');
+const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
@@ -140,6 +141,8 @@ test('guide: ids spelled in another way, repeated channels and logos', () => {
   // The same cases as packages/epg_core/test/guide_id_test.dart.
   assert.strictEqual(find(['Rai 1', 'RAI1'], 'rai1'), 'rai1');
   assert.strictEqual(find(['Mediaset.20.it'], 'mediaset20'), 'mediaset.20.it');
+  assert.strictEqual(find(['PlutoAnime.it'], 'PlutoTvAnime.it'), 'plutoanime.it');
+  assert.strictEqual(find(['SamsungPlutoTvFilm.it'], 'PlutoTvFilm.it'), null);
   assert.strictEqual(find(['RTL 102.5 TV'], 'rtl102.5tv'), 'rtl 102.5 tv');
   for (const id of ['rai1', 'rai3', 'rete44k', 'rtl102.5', 'ae']) assert.strictEqual(find(['Rai 1 +1', 'Rai 1 HD', 'Rai 3 TGR Lazio', 'Rai 2', 'Rete 4 4K', 'RTL 1025', 'A&E'], id), null);
   assert.strictEqual(find(['Rai1.fr'], 'rai1.it'), null);
@@ -493,6 +496,64 @@ test('groups and order from the phone, kept when the list changes', async () => 
   } finally { s.close(); up.close(); }
 });
 
+test('WorldLiveTV has its guide by itself, downloaded once', async () => {
+  // With the component: the module looks for it only once, so a fresh copy of the service.
+  const drop = () => { for (const k of Object.keys(require.cache)) if (k.includes(path.join('webos', 'service'))) delete require.cache[k]; };
+  process.env.PALINSESTRA_WLTV_PYTHON = process.execPath;
+  drop();
+  const { LocalServer } = require('../service/server'), { GUIDES } = require('../service/wltv'), { GuideCache } = require('../service/guide_cache');
+  delete process.env.PALINSESTRA_WLTV_PYTHON;
+  drop();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'guide-')), asked = [];
+  let broken = false;
+  const at = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/[-:T]/g, '').slice(0, 14) + ' +0000';
+  const show = (id, title) => `<programme channel="${id}" start="${at(-1)}" stop="${at(1)}"><title>${title}</title></programme>`;
+  const up = http.createServer((req, res) => {
+    asked.push(req.url);
+    if (req.url === '/l') { res.end('#EXTM3U\n' + ['rai1', 'k2', 'PlutoTvAnime.it'].map((id) => `#EXTINF:-1 tvg-id="${id}",${id}\nplugin://plugin.video.wltvhelper/?play/x/${id}\n`).join('')); return; }
+    if (broken || req.url === '/off') { res.statusCode = 429; res.end(); return; }
+    res.end('<tv>' + (req.url === '/wltv' ? show('rai1', 'Tg1') + show('PlutoAnime.it', 'Naruto') : show('Rai1.it', 'Altro') + show('K2.it', 'Cartoni')) + '</tv>');
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const base = 'http://127.0.0.1:' + up.address().port;
+  GUIDES.splice(0, 2, [base + '/wltv'], [base + '/off', base + '/rytec']);
+  const start = async (list) => {
+    const s = new LocalServer();
+    s.changed = async () => { s.rev++; };
+    s.wltv = { start: () => Promise.resolve(), learn() {}, mark: () => undefined, close() {}, version: 0 };
+    s.guideCache = new GuideCache([dir]);
+    await s.listen();
+    if (list) { s.lists = [list]; await s.refresh(); } else await s.add({ type: 'm3u', url: base + '/l' });
+    await s.loading;
+    return s;
+  };
+  const titles = (s) => ['rai1', 'k2', 'plutotvanime.it'].map((id) => ((s.programmes.get(id) || [])[0] || {}).title);
+  let s = await start();
+  try {
+    assert.deepStrictEqual(titles(s), ['Tg1', 'Cartoni', 'Naruto']);
+    assert.deepStrictEqual(asked.filter((u) => u !== '/l'), ['/wltv', '/off', '/rytec']);
+    const list = s.lists[0];
+    assert.ok((await s.settings({ id: list.id })).guides[0].name.startsWith('WorldLiveTV: '));
+    // Switched on again: the list is read, the guides are those kept.
+    s.close();
+    asked.length = 0;
+    s = await start(list);
+    assert.deepStrictEqual(titles(s), ['Tg1', 'Cartoni', 'Naruto']);
+    assert.deepStrictEqual(asked, ['/l']);
+    // Updated by hand with the sites down: nothing is lost.
+    broken = true;
+    await s.refresh({});
+    await s.loading;
+    assert.deepStrictEqual(titles(s), ['Tg1', 'Cartoni', 'Naruto']);
+    // A guide chosen by the user takes their place.
+    broken = false;
+    s.lists[0] = Object.assign({}, list, { guide: base + '/rytec' });
+    await s.refresh();
+    await s.loading;
+    assert.deepStrictEqual(titles(s), ['Altro', 'Cartoni', undefined]);
+  } finally { s.close(); up.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true, force: true }) : 0; }
+});
+
 test('management from the phone', async () => {
   let refuse = false;
   const up = http.createServer((req, res) => {
@@ -621,6 +682,7 @@ test('management from the phone', async () => {
 // the traffic goes through there.
 const FAKE_VPN = `#!${process.execPath}
 const http = require('http');
+const os = require('os');
 const say = (m) => console.log(JSON.stringify(m));
 require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
   const m = JSON.parse(l);
@@ -1135,6 +1197,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
   Object.assign(process.env, { PALINSESTRA_WLTV_PYTHON: fake, PALINSESTRA_WLTV_DATA: path.join(dir, 'data') });
   drop();
   const fresh = require('../service/server'), server = new fresh.LocalServer();
+  require('../service/wltv').GUIDES.length = 0; // no guides from the real sites
   delete process.env.PALINSESTRA_WLTV_PYTHON;
   delete process.env.PALINSESTRA_WLTV_DATA;
   drop();

@@ -225,6 +225,21 @@ class WltvException implements Exception {
 bool isWltvUrl(String url) =>
     url.trim().toLowerCase().startsWith('plugin://plugin.video.wltvhelper');
 
+/// The TV guides for a WorldLiveTV playlist, which declares none (same ones in
+/// `tv/webos/service/wltv.js`). Each has its other servers after the first.
+///
+/// The first is the one the add-on itself uses, made for its lists by
+/// epg-guide.com, which offers it for free: it allows 5 downloads an hour. The
+/// second, Rytec's for Italy, fills its gaps and is there if it stops.
+const wltvGuides = [
+  ['http://epg-guide.com/wltv.xz'],
+  [
+    'http://www.xmltvepg.nl/rytecIT_Basic.xz',
+    'http://rytecepg.wanwizard.eu/rytecIT_Basic.xz',
+    'http://epg.vuplus-community.net/rytecIT_Basic.xz',
+  ],
+];
+
 /// Client of the sidecar's HTTP API.
 class WltvClient implements PluginResolver, WltvCatalog {
   WltvClient(

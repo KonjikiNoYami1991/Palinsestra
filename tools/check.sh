@@ -13,6 +13,8 @@ set -uo pipefail
 # The tests look for the Italian texts, whatever the language of the computer
 # (those of the English ones set the language by themselves).
 export PALINSESTRA_LANG=it
+# The tests do not download the real WorldLiveTV guide.
+export PALINSESTRA_WLTV_GUIDE=no
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -gt 0 ]; then pkgs=("$@"); else
   pkgs=(); for p in "$ROOT"/packages/*/pubspec.yaml; do [ -f "$p" ] && pkgs+=("$(basename "$(dirname "$p")")"); done

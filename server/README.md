@@ -117,6 +117,7 @@ Cartella delle registrazioni, spazio libero e backup si possono cambiare anche d
 | `PALINSESTRA_BACKUP_DIR` | `<dati>/backups` | |
 | `PALINSESTRA_BACKUP_HOURS` / `_KEEP` | `24` / `7` | ogni quanto (`0` = mai) e quante copie tenere |
 | `PALINSESTRA_WLTV_URL` / `_TOKEN` | nessuno | sidecar WorldLiveTV già avviato |
+| `PALINSESTRA_WLTV_GUIDE` | automatica | `no`: le liste WorldLiveTV non portano la loro guida TV |
 | `PALINSESTRA_DATA_DIR`, `_DB_DIR`, `_CACHE_DIR`, `_DB_JOURNAL` | | vedi `docs/DATA_AND_BACKUP.md` |
 
 ## Sicurezza

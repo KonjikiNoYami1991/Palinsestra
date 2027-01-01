@@ -167,4 +167,4 @@ class Logos {
   }
 }
 
-module.exports = { Logos, typeOf };
+module.exports = { writable, Logos, typeOf };

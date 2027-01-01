@@ -1249,27 +1249,24 @@ final class _BackendWorker {
     return playlist < min ? min : playlist;
   }
 
-  /// The guides declared by the playlists (`url-tvg` / `x-tvg-url`) become EPG
-  /// sources. Any credentials go to the keychain.
+  /// The guides of the playlists (see [playlistGuides]) become EPG sources.
+  /// They come after those already there, so they only fill what is missing.
+  /// Any credentials go to the keychain.
   Future<void> _syncEpgFeeds(List<LoadedPlaylist> playlists) async {
     final epg = services.epg;
     final known = {for (final f in epg.feeds()) f.name: f};
     // A child repeats its parents' guides: the same guide is not downloaded
     // twice. Addresses are compared with lower-case scheme and host.
     final locations = <String, String>{
-      for (final f in known.values) streamUrlKey(f.location) ?? '': f.name,
+      for (final f in known.values)
+        for (final l in [f.location, ...f.mirrors])
+          streamUrlKey(l) ?? '': f.name,
     };
     var added = false;
     for (final p in playlists) {
-      final raw = declaredEpgUrls(p.document.headerAttributes);
-      if (raw == null) continue;
-      // Some playlists list more than one, separated by commas.
-      final urls = raw
-          .split(',')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty);
+      final declared = declaredEpgUrls(p.document.headerAttributes) != null;
       var i = 0;
-      for (final url in urls) {
+      for (final [url, ...mirrors] in playlistGuides(p.document)) {
         if (!isRemoteUrl(url)) continue;
         final name = 'playlist:${p.source.id}${i == 0 ? '' : ':$i'}';
         i++;
@@ -1288,7 +1285,11 @@ final class _BackendWorker {
           name: name,
           kind: EpgFeedKind.url,
           location: extracted.template,
-          refreshInterval: _guideInterval(p.source.refreshInterval),
+          // WorldLiveTV's is made once a day.
+          refreshInterval: _guideInterval(
+            declared ? p.source.refreshInterval : null,
+          ),
+          mirrors: mirrors,
         );
         locations[location] = name;
         if (known[name] != feed) {
@@ -1299,6 +1300,27 @@ final class _BackendWorker {
     }
     if (added) await services.epgScheduler.refresh();
   }
+}
+
+/// The guides of a playlist, each followed by its other servers: those it
+/// declares or, if it declares none and has WorldLiveTV channels, [wltvGuides]
+/// (`PALINSESTRA_WLTV_GUIDE=no` leaves them out; the tests do).
+List<List<String>> playlistGuides(
+  M3uDocument document, {
+  Map<String, String>? environment,
+}) {
+  if (declaredEpgUrls(document.headerAttributes) case final raw?) {
+    return [
+      // Some playlists list more than one, separated by commas.
+      for (final url in raw.split(','))
+        if (url.trim() case final u when u.isNotEmpty) [u],
+    ];
+  }
+  final env = environment ?? Platform.environment;
+  return env['PALINSESTRA_WLTV_GUIDE'] != 'no' &&
+          document.entries.any((e) => isWltvUrl(e.url))
+      ? wltvGuides
+      : const [];
 }
 
 /// Guides declared in a playlist's header: `url-tvg`, or `x-tvg-url` if it is

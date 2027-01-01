@@ -20,7 +20,15 @@ final class GuideIds {
   final _names = <String, String?>{};
 
   /// Channels everybody calls in two ways.
-  static const _sameAs = {'20mediaset': 'mediaset20'};
+  static const _sameAs = {
+    '20mediaset': 'mediaset20',
+    'rai3tgraosta': 'rai3tgrvalledaosta',
+    'rai3tgrfvgbis': 'rai3tgrfurlanijajulijskakrajina',
+    'rairadio2visualradio': 'rairadio2',
+  };
+
+  /// The free services' channels: `PlutoTvAnime` and `PlutoAnime` are the same.
+  static final _service = RegExp('^(pluto|rakuten|samsung|wedo|rlaxx)tv(?=.)');
 
   static final _country = RegExp(r'^(.*[^.\s])\.([a-z]{2})$');
   static final _betweenDigits = RegExp(
@@ -42,7 +50,8 @@ final class GuideIds {
         // `102.5` is not `1025`, and `4 4K` is not `44K`.
         .replaceAll(_betweenDigits, '.')
         .replaceAll(_signs, '')
-        .replaceAll(_dots, '');
+        .replaceAll(_dots, '')
+        .replaceFirstMapped(_service, (m) => m[1]!);
     return _letter.hasMatch(name)
         ? (name: _sameAs[name] ?? name, country: country)
         : null;

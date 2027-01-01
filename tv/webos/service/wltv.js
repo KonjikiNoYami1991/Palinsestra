@@ -24,6 +24,15 @@ const READY = 30000, ANSWER = 40000, ARRIVE = 60000;
 const STUCK = 8000;
 
 const available = () => fs.existsSync(PYTHON);
+/**
+ * The guides for a WorldLiveTV list, which declares none (same ones as `wltvGuides` in
+ * packages/library_core): the one the add-on itself uses, 5 downloads an hour at most, and
+ * Rytec's for Italy, on three servers, for its gaps.
+ */
+const GUIDES = [
+  ['http://epg-guide.com/wltv.xz'],
+  ['http://www.xmltvepg.nl/rytecIT_Basic.xz', 'http://rytecepg.wanwizard.eu/rytecIT_Basic.xz', 'http://epg.vuplus-community.net/rytecIT_Basic.xz'],
+];
 const isWltv = (url) => /^plugin:\/\/plugin\.video\.wltvhelper\b/i.test(url);
 /** Broadcaster of a link: `rai` in `…/play/rai/Rai 1`, or `…/?play/rai/Rai 1`. */
 const broadcaster = (url) => { const m = /[/?]play\/([^/|]+)\//i.exec(url); return m ? m[1].toLowerCase() : ''; };
@@ -201,4 +210,4 @@ class Wltv {
   }
 }
 
-module.exports = { Wltv, isWltv, available, cleanPicks };
+module.exports = { GUIDES, Wltv, isWltv, available, cleanPicks };

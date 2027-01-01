@@ -138,6 +138,21 @@ lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima.
 > È stata controllata la risposta, non la riproduzione a schermo. Su Android e sul Mac questa parte non è
 > ancora stata avviata su un dispositivo vero: se la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
+## La guida TV
+
+Arriva da sola: non devi aggiungere niente. Una lista WorldLiveTV porta con sé due guide, scaricate dai siti di chi le fa:
+
+1. quella che usa WorldLiveTV stesso, di [epg-guide.com](https://epg-guide.com/), gratuita e rifatta ogni mattina;
+2. quella per l'Italia di **Rytec**, che riempie i buchi e resta se la prima non risponde.
+
+- **Ne avevi già scelta una?** Resta la prima: queste riempiono solo i canali vuoti. Sulla TV LG senza server, invece, le
+  guide che scegli tu valgono al posto di queste.
+- **Quanti canali copre**: il 1° gennaio 2027, sulla lista DTT, 131 canali su 157, con tutti i nazionali più visti. Restano
+  vuoti quelli che nessuna delle due guide conosce, come La7 Cinema, Bloomberg e i canali RaiPlay, e nelle altre liste quasi
+  tutte le radio e le TV locali. Meglio vuoto che sbagliato.
+- epg-guide.com permette pochi scaricamenti all'ora: Palinsestra la riprende una o due volte al giorno.
+- Sul server, per farne a meno: `PALINSESTRA_WLTV_GUIDE=no`.
+
 ## Con il server
 
 Con il [server Palinsestra](installare-server.md) i canali WorldLiveTV funzionano su **tutti** i dispositivi: TV LG,
