@@ -46,6 +46,10 @@ final class MergeTrack {
     'ca': 'cat', 'eu': 'eus', 'gl': 'glg', 'he': 'heb', 'hi': 'hin',
   };
 
+  /// What to add to the times of the next segments, in ticks: with DASH each
+  /// track, in each period, can count from a place of its own.
+  int shift = 0;
+
   /// Its segments are being fetched: the others wait for it.
   bool coming = false;
 

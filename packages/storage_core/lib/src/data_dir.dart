@@ -109,6 +109,16 @@ final class DataDir {
         probe.writeAsStringSync('ok');
         probe.deleteSync();
       } on FileSystemException catch (e) {
+        if (isDiskFull(e)) {
+          throw FileSystemException(
+            tr(
+              'The disk is full: free some space in',
+              'Il disco è pieno: libera un po\' di spazio in',
+            ),
+            dir,
+            e.osError,
+          );
+        }
         throw FileSystemException(
           tr(
             'Folder not writable: $dir. If it is a Docker volume or bind mount, '
@@ -133,3 +143,13 @@ final class DataDir {
   @override
   String toString() => 'DataDir(data: $root, db: $databases, cache: $cache)';
 }
+
+/// True if [e] is a full disk (ENOSPC or an exhausted quota; on Windows
+/// ERROR_DISK_FULL and ERROR_HANDLE_DISK_FULL).
+bool isDiskFull(FileSystemException e) =>
+    (Platform.isWindows
+            ? const {112, 39}
+            : Platform.isMacOS || Platform.isIOS
+            ? const {28, 69}
+            : const {28, 122})
+        .contains(e.osError?.errorCode);

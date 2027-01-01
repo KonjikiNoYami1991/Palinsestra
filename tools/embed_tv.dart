@@ -30,6 +30,7 @@ library;
     ('tvQrJs', 'qr.js'),
     ('tvInfoJs', 'info.js'),
     ('tvKeysJs', 'keys.js'),
+    ('tvParentalJs', 'parental.js'),
     ('tvPlaybackJs', 'playback.js'),
   ]) {
     final text = File('tv/ui/$file').readAsStringSync();

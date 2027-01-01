@@ -587,6 +587,7 @@ $b/page
       '/tv/qr.js',
       '/tv/info.js',
       '/tv/keys.js',
+      '/tv/parental.js',
       '/tv/playback.js',
       '/lists/remote.js',
     ]) {

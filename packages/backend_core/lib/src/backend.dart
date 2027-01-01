@@ -910,6 +910,10 @@ final class Backend {
     );
   }
 
+  /// What the user should know about the opening of the archives, in words
+  /// (empty = nothing).
+  Future<List<String>> notices() => _call((w) => w.services.notices);
+
   /// EPG guides with their state, in order of priority.
   Future<List<EpgSource>> guides() =>
       _call((w) => w.services.epg.sourceInfos());
@@ -918,6 +922,7 @@ final class Backend {
   /// from [epgEvents]). Credentials must already be written in the keychain.
   Future<void> saveGuide(EpgFeed feed) => _call((w) {
     w.services.epg.saveFeed(feed);
+    w.services.rememberGuides();
     unawaited(w.services.epgScheduler.refresh());
     return null;
   });
@@ -933,6 +938,7 @@ final class Backend {
   Future<bool> _removeGuide(String name) => _call((w) {
     if (w.services.epg.sourceInfo(name) == null) return false;
     w.services.epg.removeSource(name);
+    w.services.rememberGuides();
     return true;
   });
 
@@ -1134,6 +1140,7 @@ final class _BackendWorker {
     try {
       _toMain.send(_Result(id, await fn(this)));
     } on Object catch (e, st) {
+      services.heal(e);
       _sendFailure(_toMain, id, e, st);
     }
   }

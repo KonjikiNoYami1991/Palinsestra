@@ -17,11 +17,13 @@ async function ask(method, path, body, control) {
   if (host) return { status: 200, data: await host.ask(method, path, body) };
   const r = await fetch(path, {
     method,
-    headers: { Authorization: 'Bearer ' + (control ? store.get(CONTROL) : token) },
+    headers: { Authorization: 'Bearer ' + (control && !parental.opened() ? store.get(CONTROL) : token) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => null);
   if (r.ok || (r.status === 409 && data && data.state)) return { status: r.status, data };
+  if (r.status === 401 && parental.drop()) return ask(method, path, body, control);
+  if (r.status === 423) throw Object.assign(new Error(data.message + '.'), { locked: true });
   if (control && r.status === 401) { store.set(CONTROL, null); throw new Error(ME); }
   throw new Error((data && data.message) || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
 }
@@ -29,7 +31,7 @@ const read = async (path, control) => (await ask('GET', path, undefined, control
 
 /// Does [action] and, if it fails, says why.
 async function attempted(action) {
-  try { return await action(); } catch (e) { say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
+  try { return await action(); } catch (e) { if (e.locked) { parental.unlock(e.message, () => attempted(action)); return undefined; } say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
 }
 
 const day = (t) => new Date(t).toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -383,6 +385,7 @@ function channelMenu(c) {
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     ...(extra.vpn ? [['⇄ VPN…', () => chooseVpn(c)]] : []),
     [T('∞ Show link', '∞ Mostra link'), () => showLink(c)],
+    ...(parental.can ? [[T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), () => parental.menu(c)]] : []),
   ]);
 }
 
@@ -404,7 +407,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = features.vpn ? 4 : 3;
+  const lock = parental.can ? 3 + (features.vpn ? 1 : 0) : -1, top = Math.max(features.vpn ? 4 : 3, lock + 1);
   const p = {
     title: c.name,
     note: c.groupName,
@@ -414,6 +417,7 @@ function openGuide(c) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti') };
       if (i === 1) return { key: 'registra', name: T('● Record now…', '● Registra adesso…') };
       if (i === 2) return { key: 'link', name: T('∞ Show link', '∞ Mostra link') };
+      if (i === lock) return { key: 'pin', name: T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), right: c.pin === undefined ? '' : T('Blocked', 'Bloccato') };
       if (i < top) return { key: 'vpn', name: '⇄ VPN…', right: c.vpn || T('normal network', 'rete normale') };
       const x = list[i - top];
       const right = recordingOf(c, x) ? T('● To be recorded', '● Si registra') : shared.state.reminders[reminderKey(c, x)] ? T('Reminder', 'Promemoria') : isLive(x) ? T('On air', 'In onda') : canReplay(c, x) ? T('Watch again', 'Da rivedere') : '';
@@ -427,6 +431,7 @@ function openGuide(c) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
       else if (i === 2) showLink(c);
+      else if (i === lock) parental.menu(c, () => redraw(p));
       else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
@@ -464,7 +469,7 @@ function openProgramme(c, p, done) {
 function playReplay(c, p) {
   const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
   playItem({
-    id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
+    pin: c.pin, id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
     // Not all archives allow seeking: then it is reopened further on.
     where: (skip) => ({ url: 'replay/' + c.id + '?token=' + encodeURIComponent(token) + '&start=' + (start + skip) + '&end=' + end, skip }),
   });
@@ -781,7 +786,7 @@ function openRecordings() {
       }
       const remove = () => choose(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), T('The file is deleted too, forever.', 'Si elimina anche il file, per sempre.'), [[T('Cancel', 'Annulla'), null], [T('Delete', 'Elimina'), again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say(T('Deleted.', 'Eliminata.')); })]]);
       choose(r.title, r.channel + ' · ' + moment(r.start) + (r.error ? '\n' + r.error : ''), [
-        ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
+        ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ pin: r.pin, id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
         ...(r.state === 'recording' ? [[r.paused ? T('Resume', 'Riprendi') : T('Pause (this part does not stay)', 'Pausa (questo tratto non resta)'), again(async () => { recordings = await recorder('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')); })]] : []),
         r.state === 'done' || r.state === 'failed' ? [T('Delete', 'Elimina'), remove] : [r.state === 'recording' ? T('Stop', 'Ferma') : T('Cancel the recording', 'Annulla la registrazione'), () => endRecording(r).then(() => redraw(p))],
         [T('Close', 'Chiudi'), null]]);
@@ -885,8 +890,8 @@ extra = {
     ...(isFavorite(c) ? [['★', '']] : []),
     ...(c.replayDays ? [[T('Catch-up', 'Replay'), '']] : []),
   ],
-  modal: () => !!choice,
-  choiceKey,
+  modal: () => !!choice || parental.modal(),
+  choiceKey: (key, digit) => (parental.modal() ? parental.key(key, digit) : choiceKey(key)),
   panelKey,
   redraw: drawPanel,
   /// End of a film or a catch-up: back to where you started from.
