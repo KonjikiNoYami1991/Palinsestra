@@ -82,10 +82,26 @@ class GuideIds {
 const NOTICE = /^(?:no epg(?: (?:data|info|information))?(?: (?:available|found))?|no (?:tv )?(?:guide|programme?|program|schedule|event)s? (?:data|info|information|details)(?: (?:available|found))?|no (?:data|info|information|details|(?:tv )?guide|programme?s?|programs?|programming|schedule|listings?) (?:available|found)|no information|(?:epg|(?:tv )?guide|schedule|(?:programme? |program )?(?:data|info|information|details)|programming) (?:is |are )?(?:currently )?(?:not available|unavailable)|(?:epg|guida(?: tv)?|palinsesto|programmazione|programmi|informazioni?(?: sul programma)?|dati) (?:al momento )?(?:non disponibil[ei]|assent[ei])|nessun[ao]? (?:epg|guida|informazione|programmazione|dato)(?: disponibile)?|keine? (?:epg|epg daten|programm|programmdaten|programminformation(?:en)?|sendungsinformation(?:en)?|informationen|daten) (?:verfügbar|vorhanden)|kein epg|keine (?:epg daten|programmdaten|programminformation(?:en)?|sendungsinformation(?:en)?)|(?:epg|programm|programminformation(?:en)?) nicht (?:verfügbar|vorhanden)|(?:epg|programme|programmation|guide|grille|informations?) (?:non |in|pas )disponibles?|(?:aucune?|pas d|pas de) (?:epg|information|programme|programmation|donnée)s?(?: disponibles?)|aucune information|pas d epg|(?:epg|guía|programación|información|programa) no disponible|sin (?:epg|programación|información|datos)(?: disponibles?)?|(?:epg|guia|programação|informação|informações|programa) (?:não disponíve(?:l|is)|indisponíve(?:l|is))|sem (?:epg|programação|informação|informações)|geen (?:epg|programma ?informatie|programmagegevens|informatie|gegevens)(?: beschikbaar)?|brak (?:epg|informacji|informacji o programie|danych|danych epg|programu))$/;
 function placeholder(title) { return title.length <= 80 && NOTICE.test(title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()); }
 
-/** Reads an XMLTV in pieces keeping only the wanted channels and the next 36 hours. */
+/// Programmes already over, for the channels with catch-up: at most this many, without plot.
+const MAX_PAST = 40000;
+
+/**
+ * Reads an XMLTV in pieces keeping only the wanted channels and the next 36 hours. `archive`: the
+ * channels with catch-up, each with its days; of those the past is kept too.
+ */
 class GuideReader {
-  constructor(wanted, now) {
+  constructor(wanted, now, archive) {
     this.wanted = wanted;
+    this.now = now;
+    // By spelling: the guide may write the ids in another way.
+    this.archive = new Map();
+    this.days = 0;
+    for (const [id, days] of archive || []) {
+      const p = parsed(id);
+      for (const key of [id].concat(p ? [p.name + ' ' + p.country, p.name + ' '] : [])) this.archive.set(key, Math.max(days, this.archive.get(key) || 0));
+      this.days = Math.max(this.days, days);
+    }
+    this.past = 0;
     this.names = new Set();
     for (const id of wanted) { const p = parsed(id); if (p) this.names.add(p.name + ' ' + p.country); }
     this.from = now - 4 * HOUR;
@@ -177,15 +193,23 @@ class GuideReader {
       if (this.chosen.get(id) !== raw) return;
     }
     const at = time(attribute('start')), stop = time(attribute('stop'));
-    if (!(at < this.to) || stop <= this.from || at < this.from - 24 * HOUR) return;
+    if (!(at < this.to)) return;
+    const old = stop <= this.from || at < this.from - 24 * HOUR;
+    if (old && (!(stop > at) || at < this.now - this.days * 24 * HOUR || at < this.now - this.daysOf(id) * 24 * HOUR || ++this.past > MAX_PAST)) return;
     if (!this.found.has(id)) this.found.set(id, []);
     const p = { start: at, stop, title };
-    const d = this.room > 0 && /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(text.slice(close, end));
+    const d = !old && this.room > 0 && /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(text.slice(close, end));
     if (d) {
       p.description = unescape(d[1]).slice(0, 300);
       this.room -= p.description.length;
     }
     this.found.get(id).push(p);
+  }
+
+  /** Days of catch-up of a channel of the guide. */
+  daysOf(id) {
+    const p = parsed(id);
+    return this.archive.get(id) || (p && (this.archive.get(p.name + ' ' + p.country) || this.archive.get(p.name + ' '))) || 0;
   }
 
   end() {

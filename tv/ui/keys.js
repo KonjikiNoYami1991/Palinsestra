@@ -10,7 +10,8 @@
 {
   const KEPT = 'palinsestra-tv-keys', HOLD = 600;
   const SERVER = T('This function needs a Palinsestra server.', 'Questa funzione richiede un server Palinsestra.');
-  const withServer = () => !!features, records = () => !!features && !!features.recordings;
+  const LATER = T('The lists are still loading.', 'Le liste si stanno ancora caricando.');
+  const ready = () => !!features, records = () => !!features && !!features.recordings;
   const again = () => { if (view === 'watch') showBar(); };
 
   /// What a key can do: name, action and, if it is not always there, when it is and why it is not.
@@ -27,10 +28,10 @@
     tracks: [T('Audio and subtitles', 'Audio e sottotitoli'), () => playback.pick()],
     timer: [T('Sleep timer', 'Timer di spegnimento'), () => playback.timer()],
     record: [T('Record or stop', 'Registra o ferma'), () => recordNow(playing, again), records, SERVER],
-    favorite: [T('Add to or remove from the favourites', 'Metti o togli dai preferiti'), () => toggleFavorite(playing).then(again), withServer, SERVER],
-    programmes: [T('Programmes of this channel', 'Programmi di questo canale'), () => openGuide(playing), withServer, SERVER],
+    favorite: [T('Add to or remove from the favourites', 'Metti o togli dai preferiti'), () => toggleFavorite(playing).then(again), ready, LATER],
+    programmes: [T('Programmes of this channel', 'Programmi di questo canale'), () => openGuide(playing), ready, LATER],
     recordings: [T('Recordings', 'Registrazioni'), () => openRecordings(), records, SERVER],
-    search: [T('Search', 'Cerca'), () => openSearch(), withServer, SERVER],
+    search: [T('Search', 'Cerca'), () => openSearch(), ready, LATER],
     vpn: [T('VPN of the channel', 'VPN del canale'), () => chooseVpn(playing, again), () => extra.vpnHere(), T('There is no VPN to choose.', 'Non c\'è nessuna VPN da scegliere.')],
     link: [T('Show link', 'Mostra link'), () => showLink(playing, again)],
     pause: [T('Pause or resume', 'Pausa o riprendi'), () => togglePause()],
@@ -65,7 +66,7 @@
     const all = {
       ok: 'list', 'ok-hold': 'menu', left: 'list', right: 'bar', up: 'next', down: 'prev', pageUp: 'next', pageDown: 'prev',
       green: 'guide', guide: 'guide', info: 'bar', play: 'pause', pause: 'pause', toggle: 'pause', stop: 'stop',
-      red: withServer() ? 'record' : 'none', yellow: withServer() ? 'favorite' : extra.vpnHere() ? 'vpn' : 'none', blue: withServer() ? 'search' : 'none',
+      red: host ? 'none' : 'record', yellow: 'favorite', blue: 'search',
     };
     return all[slot] || 'none';
   }

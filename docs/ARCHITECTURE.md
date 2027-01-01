@@ -291,6 +291,12 @@ port of 127.0.0.1.
   newer (version, then hotfix); `POST /v1/update` is always the person's and takes it back. After a failure it tries again in 5
   minutes, then twice as long each time, up to the usual 6 hours. Interfaces: `WltvAddon` (library_core) with `addon_section.dart`,
   `/v1/worldlive/addon` on the server (administrators), `addon` of the management protocol on the LG TV.
+- **Favourites, catch-up, films on the LG TV alone:** the service answers the same requests as the server (`/sync`, `/viewing`, `/v1/search`,
+  `/v1/channels/<id>/guide`, `/tv/films/…`), so `tv/ui/extra.js` is one; only the address of a video is asked for (`/tv/replay`, `/tv/film`),
+  because it goes to the TV's player or through `/relay`. `personal.js` keeps favourites, reminders and what was watched; the page
+  saves them (`keep` in the answers, `host.js`). `films.js` splits the catalogue while it arrives and writes it to a file: in memory there are 24 bytes
+  a title plus the names, for five minutes after the last look. `catchup.js` follows `library_core/catchup.dart`, same cases in
+  `library_core/test/catchup.json`. Everything asks `locks` and `locksFilm`. Recording is left out: no USB for apps, and the service ends with the app.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.

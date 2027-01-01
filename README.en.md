@@ -230,7 +230,7 @@ set up on their own (the Android and LG TV apps carry their own). [Step-by-step 
 | Linux | Works with test streams |
 | macOS | Works with real channels (tried on macOS 27.3) |
 | Windows | Works (tried on a real PC) |
-| LG TVs (webOS 22 and later) | In testing, standalone or with the server; [managed from a phone or computer, also from the app, with playlists kept in sync](docs/guide/gestire-da-un-altro-dispositivo.md): [guide, in Italian](docs/guide/tv-lg.md) |
+| LG TVs (webOS 22 and later) | In testing, standalone (favourites, reminders, catch-up, films and series included) or with the server; [managed from a phone or computer, also from the app, with playlists kept in sync](docs/guide/gestire-da-un-altro-dispositivo.md): [guide, in Italian](docs/guide/tv-lg.md) |
 | Android · Android TV · Google TV | Project written (gestures, picture-in-picture, remote control, VPN and WorldLiveTV included), built, never started; no automatic 50/60 Hz switching |
 | Fire TV Stick (Fire OS) | Same as Android (same app) |
 | Fire TV on Vega OS | Under evaluation (cannot run Android apps) |

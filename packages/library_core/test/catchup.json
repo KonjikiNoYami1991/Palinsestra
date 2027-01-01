@@ -1,0 +1,106 @@
+{
+ "start": 1797625800,
+ "end": 1797628500,
+ "now": 1797670800,
+ "cases": [
+  {
+   "attributes": {
+    "catchup": "default",
+    "catchup-source": "http://h/a?s={utc}&e={utcend}&d={duration:60}&t={Y}{m}{d}{H}{M}"
+   },
+   "live": "http://h/live",
+   "url": "http://h/a?s=1797625800&e=1797628500&d=45&t=202612182030"
+  },
+  {
+   "attributes": {
+    "catchup-source": "http://h/${start:Y-m-d_H-M-S}/${offset:60}"
+   },
+   "live": "http://h/live",
+   "url": "http://h/2026-12-18_20-30-00/750"
+  },
+  {
+   "attributes": {
+    "catchup": "append",
+    "catchup-source": "?from={utc}&x={boh}"
+   },
+   "live": "http://h/c.m3u8",
+   "url": "http://h/c.m3u8?from=1797625800&x={boh}"
+  },
+  {
+   "attributes": {
+    "catchup": "shift",
+    "catchup-days": "3"
+   },
+   "live": "http://h/c.m3u8?tok=1",
+   "url": "http://h/c.m3u8?tok=1&utc=1797625800&lutc=1797670800",
+   "days": 3
+  },
+  {
+   "attributes": {
+    "catchup": "flussonic"
+   },
+   "live": "http://h:80/rai1/index.m3u8?token=x",
+   "url": "http://h:80/rai1/index-1797625800-2700.m3u8?token=x"
+  },
+  {
+   "attributes": {
+    "catchup": "fs"
+   },
+   "live": "http://h/rai1/mpegts",
+   "url": "http://h/rai1/timeshift_abs-1797625800.ts"
+  },
+  {
+   "attributes": {
+    "catchup": "xc"
+   },
+   "live": "http://h:8080/live/u/p/123.m3u8",
+   "url": "http://h:8080/timeshift/u/p/45/2026-12-18:20-30/123.m3u8"
+  },
+  {
+   "attributes": {
+    "catchup": "xc",
+    "catchup-correction": "1.5"
+   },
+   "live": "http://h:8080/live/u/p/123.ts",
+   "url": "http://h:8080/timeshift/u/p/45/2026-12-18:22-00/123.ts"
+  },
+  {
+   "attributes": {
+    "catchup": "xc"
+   },
+   "live": "http://h/strano",
+   "url": null
+  },
+  {
+   "attributes": {
+    "catchup": "boh"
+   },
+   "live": "http://h/x",
+   "url": null
+  },
+  {
+   "attributes": {
+    "catchup": "default"
+   },
+   "live": "http://h/x",
+   "url": null
+  },
+  {
+   "attributes": {},
+   "live": "http://h/x",
+   "url": null
+  },
+  {
+   "attributes": {},
+   "live": "http://h/live",
+   "url": "http://h/1797622200",
+   "header": {
+    "catchup": "default",
+    "catchup-source": "http://h/{utc}",
+    "catchup-days": "2",
+    "catchup-correction": "-1"
+   },
+   "days": 2
+  }
+ ]
+}
