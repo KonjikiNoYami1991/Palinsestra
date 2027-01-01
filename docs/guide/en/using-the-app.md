@@ -22,7 +22,7 @@ The title bar says the channel and the programme on now.
 
 Is the **groups column** hidden? It comes back with the **Show the groups** button above the channels, with **View › Groups column** or with **B**.
 
-![The View menu](../immagini/menu.webp)
+![The View menu](images/menu.webp)
 
 ## 🔎 Finding a channel
 
@@ -50,7 +50,7 @@ From the channel's menu choose **Give a number…**: from then on, typing it tak
 To number many together, open a group or a list of favourites, then **Sort › Number the listed channels…** and choose where to start from. Your numbers win over those of the playlist, which is not modified;
 every user has their own.
 
-![The menu of a channel](../immagini/menu-canale.webp)
+![The menu of a channel](images/channel-menu.webp)
 
 ## ⭐ Favourites
 
@@ -150,7 +150,7 @@ already seen, half for what is still to come). If you change channel it starts o
 
 If you have an [Xtream Codes](playlists.md#xtream-codes-access) list and the server offers films or series, you find them by pressing **N** or the **Films and series** button above the channels.
 
-![The film catalogue with the Continue watching row](../immagini/film.webp)
+![The film catalogue with the Continue watching row](images/films.webp)
 
 - **Finding a title**: choose **Films** or **Series**, then a category on the left, or search: pieces of words are enough, even without accents. You can sort by newest, name or rating.
 - **The card** shows plot, length, genre, direction and actors, if the server supplies them. With **Enter** it starts right away.
@@ -158,7 +158,7 @@ If you have an [Xtream Codes](playlists.md#xtream-codes-access) list and the ser
 - **From the start** restarts a film left halfway; **My list** keeps aside those to watch.
 - Towards the end a title counts as **already watched**. You can also mark it or unmark it by hand.
 
-![The card of a series, with seasons and episodes](../immagini/serie.webp)
+![The card of a series, with seasons and episodes](images/series.webp)
 
 In **series** choose season and episode. While you watch, the buttons next to the time take you to the episode before or after; when you finish one, the next waits for you in **Continue watching**. It does not start by itself.
 
@@ -175,7 +175,7 @@ Good to know:
 
 Press **G**. With a click on a programme its card opens:
 
-![The card of a programme in the guide](../immagini/programma.webp)
+![The card of a programme in the guide](images/programme.webp)
 
 - **Watch now** goes to the channel.
 - **Reminder** warns you shortly before the start, and from the notice you can watch or **record**; **All episodes** does it every time the title comes back in the guide.
@@ -267,7 +267,7 @@ Why like this? YouTube and Twitch allow their videos to be shown outside their s
 
 ## 📌 Tiles: other channels in a corner
 
-![A large channel and two small ones in the corner](../immagini/riquadri.webp)
+![A large channel and two small ones in the corner](images/tiles.webp)
 
 Press **Y**: the channel you are watching shrinks into a corner and goes on, and you choose another. Or, from the menu of a channel in the list, **Watch in a tile (PiP)**. You can have up to **five channels together**: one large and four small.
 
@@ -287,7 +287,7 @@ catch-up stay only in the large one.
 
 Press **V**.
 
-![Four channels together: the border marks the one you hear](../immagini/multiview.webp)
+![Four channels together: the border marks the one you hear](images/multiview.webp)
 
 You hear only one pane at a time: click it, or press its number from **1** to **4**. **Enter** chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
 
@@ -409,7 +409,7 @@ An Android TV has its own parental control, in its settings.
 
 They open with the **gear** or with **Ctrl+,** (on a Mac **⌘,**). On the left are the **sections**, on the right the entries; in a narrow window choose the section first. If there is room, the channel stays visible beside them and goes on: every choice applies right away, there is nothing to save.
 
-![The settings beside the channel being watched](../immagini/impostazioni.png)
+![The settings beside the channel being watched](images/settings.webp)
 
 - **You do not know where an entry is?** Type it in **Search** (**Ctrl+F**): words like “adverts” or “speakers” work too. **Enter** takes you to the first one found.
 - **With the keyboard or the remote only**: arrows to move, **Enter** to choose, **Esc** to go back and close.

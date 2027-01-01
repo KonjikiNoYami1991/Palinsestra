@@ -11,10 +11,10 @@
 
 Palinsestra is an IPTV player for **your** legal playlists: it shows the channels and the TV guide and puts the lists in order. It contains no channels and supplies none: you bring the playlist ([legal use](../../README.md#️-legal-use-and-disclaimer)).
 
-![The main window: groups on the left, channels in the middle, video on the right](immagini/principale.webp)
+![The main window: groups on the left, channels in the middle, video on the right](en/images/main.webp)
 
 > [!NOTE]
-> The screenshots are real, but channels and programmes were made up for these guides. For now they show the program in Italian: in English the layout is the same.
+> The screenshots are real, but channels and programmes were made up for these guides.
 
 ## 🧭 Where do I start?
 

@@ -24,7 +24,7 @@ recordings and an optional homelab server.
 [Tying it all together](docs/guide/en/connect-everything.md)<br>
 [WorldLiveTV](docs/guide/en/worldlivetv.md) · [Troubleshooting](docs/guide/en/troubleshooting.md)
 
-[![Palinsestra main window](docs/guide/immagini/principale.webp)](docs/guide/README.md)
+[![Palinsestra main window](docs/guide/en/images/main.webp)](docs/guide/README.md)
 
 </div>
 

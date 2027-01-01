@@ -105,7 +105,9 @@ are studied, never their implementation.
 - [x] Robustness round before the first release (1/1/2027): damaged databases repaired, full disk, abrupt stops during a recording,
       network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
 - [x] All guides and READMEs in English (main version) and Italian, command page and scripts that link the guide in the chosen
-      language (user request of 01/01/2027); links checked by `tools/check_links.py`. Missing: screenshots of the program in English
+      language (user request of 01/01/2027); links checked by `tools/check_links.py`. Screenshots in English in `docs/guide/en/images/`
+- [ ] After 0.10.1: last Italian words in the English app ("derivata", "disattivata" in the playlist manager, "automatica" and "mai" in the
+      history, DRM messages, two lines of the licence notices); the correction is ready and tested
 - [x] Texts of the English interface that had stayed in Italian: dates of the guide, languages of the tracks, Xtream Codes window, main user,
       a few labels, licence notices, "User name" in the server's page
 - [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)

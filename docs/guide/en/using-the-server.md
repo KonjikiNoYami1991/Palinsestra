@@ -19,7 +19,7 @@ In place of `SERVER-ADDRESS` go the four numbers the script wrote at the end of 
 
 ## 🔑 Signing in
 
-![The server's sign-in page](../immagini/server-accesso.png)
+![The server's sign-in page](images/server-sign-in.webp)
 
 You need the **administration token**: a long line of letters and numbers, written at the end of the installation. Copy it and paste it in the box, without spaces before or after.
 
@@ -37,7 +37,7 @@ It is a password: whoever has it controls the server. The players receive **anot
 
 ## 🍿 Watching in the browser
 
-![The page for watching](../immagini/server-guardare.png)
+![The page for watching](images/server-watch.webp)
 
 Choose a group, then a channel: the video starts beside the list. In the menu there are also **TV guide**, **Films** and **Series** (if your lists have them) and **Recordings**. The search at the top
 finds channels, programmes and films together.
@@ -68,7 +68,7 @@ HTTPS pages: with the home server over HTTP it opens in a separate tab.
 
 ## 📥 Playlists and guides
 
-![The playlists on the server](../immagini/server-playlist.png)
+![The playlists on the server](images/server-playlists.webp)
 
 1. In **Playlists** choose the type of list (link, Xtream Codes, FTP or WebDAV, file), type the [link](words.md#-channels-and-lists) or the login and press **Add playlist**. The list of groups and
    channels opens: [choose what to import](#choosing-what-to-import). To take everything without choosing, first untick **Choose groups and channels before importing**.
@@ -98,7 +98,7 @@ player noticing.
 
 In **Other players: Kodi, VLC…** you find the two links to give to the players:
 
-![The addresses for the players](../immagini/server-indirizzi.png)
+![The addresses for the players](images/server-addresses.webp)
 
 > [!WARNING]
 > These links are private too: whoever has them can watch your channels.
@@ -134,7 +134,7 @@ User name, password and token are covered by `***` until you press **Show all**.
 Do you have Palinsestra with **its own** playlists on an LG TV, an Android box, a phone or another computer? The server can keep them the same as its own. It is always on, so the change also reaches whoever is off
 at that moment, as soon as they open Palinsestra again.
 
-![The linked devices](../immagini/server-dispositivi.png)
+![The linked devices](images/server-devices.webp)
 
 1. On the device ask for the code: on the LG TV **Manage from your phone or computer**, elsewhere **Settings › Other devices › Link a device**.
 2. In the server's page, in **Linked devices**, press **Search the network** and then **Choose**.
@@ -167,7 +167,7 @@ It does not find it? Open the page with the server's IP address, not with a name
 **Without a token, with a code.** Handy on Android TV, Fire TV and phones: type only the address and choose **Link with a code**. The app shows six digits, which you type in the server's page, in
 **Administration › Link a TV**, choosing a user if you like. The app receives the permission to watch and to record, never the administration token.
 
-![Connecting the app to the server](../immagini/collega-server.png)
+![Connecting the app to the server](images/connect-server.webp)
 
 The administration token will do, which the app uses once and **does not keep**: it is left only with the permission to watch and to [record](#from-the-apps-guide). You can also paste the complete address of the
 playlist, for example that of [a user](#-users). The channels update every hour.
@@ -198,7 +198,7 @@ Typing those links with the remote is a penance: the **Kore** or **Yatse** app o
 
 ## 👥 Users
 
-![A user's preferences](../immagini/server-utenti.png)
+![A user's preferences](images/server-users.webp)
 
 Optional. In **Users › Add a user** type a name and you get **addresses of their own**, to put on their devices. For each one you choose:
 
@@ -242,7 +242,7 @@ there [the app's parental control](using-the-app.md#-parental-control) applies.
 
 ## ⏺️ Recording
 
-![The list of the recordings](../immagini/server-registrazioni.png)
+![The list of the recordings](images/server-recordings.webp)
 
 With the tick boxes you choose more than one and then delete, stop or cancel them together. **Select all** leaves out those in progress and scheduled: those you tick yourself. The same boxes are in the list of the
 **Playlists** and of the **EPG guides**.
@@ -315,7 +315,7 @@ Those that went wrong are kept apart, in **Failed**.
 
 ## ⚙️ General settings
 
-![The general settings](../immagini/server-impostazioni.png)
+![The general settings](images/server-settings.webp)
 
 They apply to everybody and **right away**, without restarting. Emptying a box brings back the starting value.
 

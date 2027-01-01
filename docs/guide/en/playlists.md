@@ -23,7 +23,7 @@ For those who have lists that are long, untidy or more than one. You do everythi
 
 ## Adding and managing
 
-![The manager: the playlists on the left, the tabs at the top](../immagini/gestore.png)
+![The manager: the playlists on the left, the tabs at the top](images/manager.webp)
 
 The **+** at the top right adds a playlist. For each one you can:
 
@@ -76,7 +76,7 @@ box: the other two fill in by themselves.
   [export](#exporting) you can have it removed.
 - If the server starts with `http://`, user name and password travel in clear text. If the provider has an `https://` address, use that one.
 
-![The boxes for an Xtream Codes access](../immagini/xtream.png)
+![The boxes for an Xtream Codes access](images/xtream.webp)
 
 ### Choosing groups and channels
 
@@ -107,7 +107,7 @@ flowchart LR
 2. Give it a name and tick one or more **parents**: with several parents you get a single list.
 3. Leave **Follow the parents** on to receive the new channels. Your changes stay.
 
-![Creating a child](../immagini/figlia.png)
+![Creating a child](images/child.webp)
 
 4. Now parent and child are both on and you would see the channels twice: **turn off the parent** with its switch. The child keeps updating.
 
@@ -117,7 +117,7 @@ flowchart LR
 
 Choose the child and open **Editor**.
 
-![The channel editor](../immagini/editor.png)
+![The channel editor](images/editor.webp)
 
 - The **⋮** menu edits, duplicates or deletes a channel; the arrows move it.
 - Tick several channels, or use the button for all the visible ones after a search, to **change group**, **find and replace** or **remove the duplicates** in one go.

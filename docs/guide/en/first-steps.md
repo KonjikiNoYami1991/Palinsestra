@@ -16,7 +16,7 @@ that comes with your subscription: a **link**, an `.m3u` / `.m3u8` **file** or a
 
 The first time it opens, press **Add playlist**.
 
-![The window for adding a playlist](../immagini/aggiungi-playlist.png)
+![The window for adding a playlist](images/add-playlist.webp)
 
 Choose the type of list and the app asks you only for what it needs:
 
@@ -37,7 +37,7 @@ Choose the type of list and the app asks you only for what it needs:
 
 ## 2. Choose what to import
 
-![Choosing the groups to import](../immagini/importa.webp)
+![Choosing the groups to import](images/import.webp)
 
 Untick the groups you do not want; the arrow opens a group so you can choose single channels. Then press **Import**.
 
@@ -56,7 +56,7 @@ your mind whenever you like, and the original file is never modified.
 
 ## 3. Watch
 
-![The main window](../immagini/principale.webp)
+![The main window](images/main.webp)
 
 Three columns: **groups**, **channels**, **video**. One click on a channel and it starts.
 
@@ -77,7 +77,7 @@ If the window is narrow, the groups go into a drawer: it opens with **Show the g
 
 Press **G**, or the icon with the columns above the channels.
 
-![The grid guide, with the channel being watched in the tile](../immagini/guida.webp)
+![The grid guide, with the channel being watched in the tile](images/guide.webp)
 
 The channel you are watching carries on in a tile. With a click on a programme you can watch it, record it or be told when it
 starts.
