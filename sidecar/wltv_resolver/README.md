@@ -66,6 +66,9 @@ all'uscita. Se cade, la richiesta successiva lo riavvia. Cerca:
 - il sidecar: `PALINSESTRA_WLTV_SIDECAR_DIR`, altrimenti una cartella `sidecar/wltv_resolver`
   accanto all'eseguibile o in una cartella superiore (va bene per le build di sviluppo).
 
+Sulla TV LG lo avvia il servizio dell'app (`tv/webos/service/wltv.js`), col Python che `tv/webos/python.js` mette nell'ipk.
+`serve --until-eof` lo fa finire quando si chiude il suo ingresso, cioè quando chi l'ha avviato non c'è più.
+
 Su macOS `install/app.sh` prepara un Python con `requests` dentro l'app (`Contents/Resources/sidecar/python`).
 
 ### Dentro l'app Android

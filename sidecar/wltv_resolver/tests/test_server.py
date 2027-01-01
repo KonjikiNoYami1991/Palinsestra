@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import json
+import os
+import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -97,6 +100,27 @@ class ServerTest(unittest.TestCase):
             "https://liste.example/tv/all/groups/merge.m3u8?tv=g1,g2&radio=*",
         )
         self.assertEqual(self.call("/v1/lists/url")[0], 400)
+
+
+class ParentTest(unittest.TestCase):
+    def test_ends_when_its_input_closes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, PALINSESTRA_DATA_DIR=tmp, PALINSESTRA_CACHE_DIR=tmp)
+            env.update(HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9")
+            child = subprocess.Popen(
+                [sys.executable, "-m", "wltv_resolver", "serve", "--until-eof"],
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                env=env,
+                cwd=Path(__file__).parent.parent,
+                text=True,
+            )
+            self.assertEqual(json.loads(child.stdout.readline())["event"], "ready")
+            self.assertIsNone(child.poll())
+            child.stdin.close()
+            self.assertEqual(child.wait(timeout=10), 0)
+            child.stdout.close()
 
 
 if __name__ == "__main__":

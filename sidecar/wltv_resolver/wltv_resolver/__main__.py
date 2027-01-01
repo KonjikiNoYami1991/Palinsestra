@@ -18,6 +18,7 @@ import logging
 import os
 import secrets
 import sys
+import threading
 
 from . import paths
 from .resolver import ResolveError, Resolver
@@ -31,6 +32,12 @@ def _build():
     return store, resolver
 
 
+def _leave_at_eof() -> None:
+    while sys.stdin.buffer.read(4096):
+        pass
+    os._exit(0)  # an add-on waiting for a site must not hold the process
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="wltv_resolver", description=__doc__.splitlines()[0])
     parser.add_argument("--debug", action="store_true", help="detailed logs on stderr")
@@ -42,6 +49,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     serve.add_argument(
         "--update-hours", type=float, default=6.0, help="interval between checks (0 = never)"
+    )
+    serve.add_argument(
+        "--until-eof",
+        action="store_true",
+        help="ends when its input closes: whoever started it is no longer there",
     )
     resolve = sub.add_parser("resolve", help="resolves a link and prints the JSON")
     resolve.add_argument("url")
@@ -91,6 +103,8 @@ def main(argv: list[str] | None = None) -> int:
     if generated:
         ready["token"] = token
     print(json.dumps(ready), flush=True)
+    if args.until_eof:
+        threading.Thread(target=_leave_at_eof, name="wltv-parent", daemon=True).start()
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:
