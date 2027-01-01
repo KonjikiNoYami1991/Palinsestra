@@ -232,7 +232,7 @@ final class DrmEngine implements PlaybackEngine {
 
   double _volume = 100;
   Duration _buffer = Duration.zero;
-  bool _low = false;
+  int? _limit;
   List<String> _audio = const [];
   List<String> _subtitle = const [];
   VideoAspect _aspect = VideoAspect.auto;
@@ -394,7 +394,7 @@ final class DrmEngine implements PlaybackEngine {
           'audio': _audio,
           'subtitle': _subtitle,
           'buffer': _buffer.inSeconds,
-          'low': _low,
+          'limit': _limit,
           'aspect': _aspect.name,
         },
       );
@@ -675,9 +675,10 @@ final class DrmEngine implements PlaybackEngine {
   Future<void> setBuffer(Duration ahead) async => _buffer = ahead;
 
   @override
-  Future<void> setLowQuality(bool low) async {
-    _low = low;
-    _command('low', low);
+  Future<void> setQualityLimit(int? max) async {
+    if (max == _limit) return;
+    _limit = max;
+    _command('limit', max);
   }
 
   @override
@@ -750,6 +751,11 @@ final class DrmEngine implements PlaybackEngine {
       videoBitrate: real('videoBitrate'),
       audioBitrate: real('audioBitrate'),
       buffer: s.isEmpty ? null : _time(s['buffer']),
+      limit: _limit,
+      qualities: switch (_tracks['video']) {
+        final List<Object?> all when all.isNotEmpty => all.length,
+        _ => null,
+      },
       drm: switch (s['system']) {
         final String id => DrmSystem.parse(id)?.label ?? id,
         _ => null,

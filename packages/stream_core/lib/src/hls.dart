@@ -62,7 +62,41 @@ final _sound = RegExp(
 ///
 /// Same rules as `limited` in `tv/webos/service/limit.js`: every new case goes
 /// into `test/hls_limits.json`.
-String limitHls(String text, int max) {
+String limitHls(String text, int max) => _limited(text, max).text;
+
+/// For a player that does not change quality by itself: only the best quality
+/// within [max], with every address complete. [only]: its address, when nothing
+/// else (sound, subtitles) is listed apart. `null` = nothing to choose from.
+({String text, int choices, Uri? only})? pickHls(
+  String text,
+  Uri base,
+  int max,
+) {
+  final found = _limited(text, max, one: true);
+  if (found.choices < 2) return null;
+  final whole = rewriteHls(found.text, base, (to) => '$to');
+  final lines = [for (final l in whole.split('\n')) l.trim()];
+  final address = lines
+      .where((l) => l.isNotEmpty && !l.startsWith('#'))
+      .firstOrNull;
+  final apart = lines.any(
+    (l) =>
+        l.startsWith('#EXT-X-MEDIA:') &&
+        !l.contains('TYPE=CLOSED-CAPTIONS') &&
+        l.contains('URI='),
+  );
+  return (
+    text: whole,
+    choices: found.choices,
+    only: apart || address == null ? null : Uri.tryParse(address),
+  );
+}
+
+({String text, int choices}) _limited(
+  String text,
+  int max, {
+  bool one = false,
+}) {
   final lines = text.split('\n');
   final all = <({int from, int to, int bandwidth, int level})>[];
   final sound = <({int from, int to, int bandwidth, int level})>[];
@@ -93,7 +127,7 @@ String limitHls(String text, int max) {
       level: _level(a['RESOLUTION'], bandwidth),
     ));
   }
-  if (all.length < 2) return text;
+  if (all.length < 2) return (text: text, choices: all.length);
   var kept = [
     for (final v in all)
       if (max > 0 && v.level <= max) v,
@@ -108,14 +142,25 @@ String limitHls(String text, int max) {
       ),
     ];
   }
+  if (one) {
+    kept = [
+      kept.reduce(
+        (a, b) =>
+            b.level > a.level || b.level == a.level && b.bandwidth > a.bandwidth
+            ? b
+            : a,
+      ),
+    ];
+  }
   final gone = {
     for (final v in all.followedBy(sound))
       if (!kept.contains(v)) ...[v.from, v.to],
   };
-  return [
+  final left = [
     for (var i = 0; i < lines.length; i++)
       if (!gone.contains(i)) lines[i],
   ].join('\n');
+  return (text: left, choices: all.length);
 }
 
 /// Height a quality is worth: a film in 1280×536 is a 720. Without the size, a

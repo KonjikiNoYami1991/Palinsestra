@@ -49,8 +49,9 @@ abstract interface class PlaybackEngine {
   /// on shaky networks, but slightly slower channel changes).
   Future<void> setBuffer(Duration ahead);
 
-  /// Preferred variant in multi-quality streams (HLS): highest or lowest.
-  Future<void> setLowQuality(bool low);
+  /// Highest quality in multi-quality streams, in lines: `null` = no limit, 0 =
+  /// the lightest. A quality chosen by hand from the tracks stays.
+  Future<void> setQualityLimit(int? max);
 
   /// The stream has ended (film reached its end, live stream closed by the
   /// source).
@@ -475,7 +476,32 @@ class PlaybackController extends ChangeNotifier {
     _failures = 0;
     _failoverAt = null;
     _replay = null;
-    await _open(variant ?? channel.primary);
+    _byHand = variant != null;
+    await _open(variant ?? _first(channel));
+  }
+
+  /// Data saving in force: highest quality in lines, 0 = the lightest, `null` =
+  /// off.
+  int? Function()? saving;
+
+  /// The variant was asked for by name.
+  bool _byHand = false;
+
+  ChannelVariant _first(ChannelNode channel) => switch (saving?.call()) {
+    final max? => channel.lightest(max),
+    _ => channel.primary,
+  };
+
+  /// Data saving has changed: if another version of the channel is due, it moves
+  /// to that one.
+  void savingChanged() {
+    final c = _channel, v = _variant;
+    if (c == null || v == null || _byHand) return;
+    if (_replay != null || _official != null) return;
+    if (_state != PlaybackState.playing && _state != PlaybackState.opening) {
+      return;
+    }
+    if (_first(c).key != v.key) unawaited(play(c));
   }
 
   /// Position of the variant being watched among the channel's (`null` = there
@@ -532,7 +558,8 @@ class PlaybackController extends ChangeNotifier {
     _message = null;
     _failoverAt = null;
     _replay = null;
-    await _open(channel.primary);
+    _byHand = false;
+    await _open(_first(channel));
   }
 
   Future<void> stop() async {
@@ -599,6 +626,9 @@ class PlaybackController extends ChangeNotifier {
       _through,
       _seen,
     );
+    final byHand = _byHand;
+    _byHand = other._byHand;
+    other._byHand = byHand;
     _channel = other._channel;
     other._channel = channel;
     _variant = other._variant;

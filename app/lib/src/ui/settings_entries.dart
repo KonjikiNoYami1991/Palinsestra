@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../app_tools.dart';
+import '../data_saver.dart';
 import '../device_sync.dart';
 import '../folders.dart';
 import '../device_manager.dart';
@@ -722,22 +723,87 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       SettingsSection.network,
       tr('Data saving', 'Risparmio dati'),
       keywords: tr(
-        'low quality usage connection',
-        'qualità bassa consumo connessione',
+        'low quality usage slow connection mobile metered hotspot 480p 720p',
+        'qualità bassa consumo connessione lenta dati mobili hotspot 480p 720p',
       ),
       shared: true,
-      build: (context) => SwitchListTile(
-        key: const Key('settings-low-quality'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr('Data saving', 'Risparmio dati')),
-        subtitle: Text(
-          tr(
-            'In streams with several qualities it picks the lowest',
-            'Nei flussi con più qualità sceglie la più bassa',
+      build: (context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SwitchListTile(
+            key: const Key('settings-data-saver'),
+            contentPadding: EdgeInsets.zero,
+            title: Text(DataSaver.title),
+            subtitle: Text(
+              tr(
+                'For slow or metered lines: channels with several qualities '
+                    'stop at the one you choose, among the versions of a '
+                    'channel the lighter one opens, playlists and guides '
+                    'update by themselves once a day at most.\n'
+                    'A channel with only one quality cannot be made lighter: '
+                    'the technical info says so. Recordings keep the best '
+                    'quality.',
+                'Per le linee lente o a consumo: i canali con più qualità si '
+                    'fermano a quella che scegli, fra le versioni di un canale '
+                    'si apre la più leggera, playlist e guide si aggiornano da '
+                    'sole una volta al giorno al massimo.\n'
+                    'Un canale con una sola qualità non si può alleggerire: lo '
+                    'dicono le info tecniche. Le registrazioni restano alla '
+                    'qualità migliore.',
+              ),
+            ),
+            value: s.qualityLimit != null,
+            onChanged: (on) => s.qualityLimit = on ? DataSaver.initial : null,
           ),
-        ),
-        value: s.lowQuality,
-        onChanged: (on) => s.lowQuality = on,
+          if (s.qualityLimit != null) ...[
+            const SizedBox(height: 8),
+            DropdownMenu<int>(
+              key: const Key('settings-data-saver-limit'),
+              label: Text(tr('Picture quality', 'Qualità del video')),
+              initialSelection: s.qualityLimit,
+              onSelected: (v) {
+                if (v != null) s.qualityLimit = v;
+              },
+              dropdownMenuEntries: [
+                for (final max in DataSaver.choices)
+                  DropdownMenuEntry(value: max, label: DataSaver.name(max)),
+              ],
+            ),
+            if (s.metered != null || s.saverOnMetered)
+              SwitchListTile(
+                key: const Key('settings-data-saver-metered'),
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  tr(
+                    'Only on metered networks',
+                    'Solo sulle reti a consumo',
+                  ),
+                ),
+                subtitle: Text(switch (s.metered) {
+                  null => tr(
+                    'This device does not say which networks are metered: '
+                        'data saving stays off here',
+                    'Questo dispositivo non dice quali reti sono a consumo: '
+                        'qui il risparmio dati resta spento',
+                  ),
+                  true => tr(
+                    'Mobile data, a phone\'s hotspot. The network in use is '
+                        'metered',
+                    'Dati mobili, hotspot del telefono. La rete in uso è a '
+                        'consumo',
+                  ),
+                  false => tr(
+                    'Mobile data, a phone\'s hotspot. The network in use is '
+                        'not metered',
+                    'Dati mobili, hotspot del telefono. La rete in uso non è '
+                        'a consumo',
+                  ),
+                }),
+                value: s.saverOnMetered,
+                onChanged: (on) => s.saverOnMetered = on,
+              ),
+          ],
+        ],
       ),
     ),
     SettingEntry(

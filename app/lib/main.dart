@@ -142,10 +142,21 @@ Future<void> main(List<String> args) async {
       settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
   library.worldLiveFile = File('${root}worldlive.json');
   // Before the first download, and on every change.
-  var network = (settings.proxy, settings.networkTimeout, settings.userAgent);
+  // On Android the system says which networks are metered: data saving may
+  // depend on it.
+  if (Platform.isAndroid) {
+    await NativeWindow.watchMetered((on) => settings.metered = on);
+  }
+  Object connection() => (
+    settings.proxy,
+    settings.networkTimeout,
+    settings.userAgent,
+    settings.saving != null,
+  );
+  var network = connection();
   await backend.setNetwork(settings.network);
   settings.addListener(() {
-    final now = (settings.proxy, settings.networkTimeout, settings.userAgent);
+    final now = connection();
     if (now == network) return;
     network = now;
     unawaited(backend.setNetwork(settings.network));
@@ -189,6 +200,7 @@ Future<void> main(List<String> args) async {
     library: library,
     vpn: vpn,
     user: () => settings.user.id,
+    settings: settings,
   );
   // Who makes the changes, for the version history.
   void author() => backend.author = settings.users.length > 1

@@ -79,7 +79,7 @@ final class EngineSlot implements PlaybackEngine {
   @override
   Future<void> setBuffer(Duration ahead) => _e.setBuffer(ahead);
   @override
-  Future<void> setLowQuality(bool low) => _e.setLowQuality(low);
+  Future<void> setQualityLimit(int? max) => _e.setQualityLimit(max);
   @override
   Future<void> setPaused(bool paused) => _e.setPaused(paused);
   @override

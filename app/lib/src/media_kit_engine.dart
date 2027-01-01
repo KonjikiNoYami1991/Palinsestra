@@ -3,7 +3,8 @@
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show InternetAddress;
+import 'dart:io' show Directory, FileSystemException, InternetAddress;
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:media_kit/media_kit.dart';
@@ -11,7 +12,9 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:storage_core/storage_core.dart';
 
 import 'audio_output.dart';
+import 'data_saver.dart';
 import 'device_class.dart';
+import 'light_master.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -51,6 +54,9 @@ final class MediaKitEngine implements PlaybackEngine {
     unawaited(_set('cache-secs', '36000'));
     _log = player.stream.error.listen(_onLog);
     _buffer = player.stream.buffering.listen(_onBuffering);
+    _qualities = player.stream.tracks.listen((_) {
+      if (_limit != null) unawaited(_fitQuality());
+    });
     _audio = player.stream.audioParams.listen((_) => _fitAudio());
     // Speakers connected or disconnected.
     _devices = player.stream.audioDevices.listen((_) => _fitAudio());
@@ -67,7 +73,10 @@ final class MediaKitEngine implements PlaybackEngine {
   }) async {
     _opened++;
     _reported = false;
-    final media = Media(url, httpHeaders: headers);
+    _asked = (url, headers);
+    _choices = null;
+    _light = false;
+    var media = Media(url, httpHeaders: headers);
     _uri = media.uri;
     _remote = _leaves(url);
     _targets = NetworkOptions.targets;
@@ -83,15 +92,47 @@ final class MediaKitEngine implements PlaybackEngine {
     await _applyNetwork(url);
     // The quality chosen by hand holds for the previous channel: in this one
     // that track may not exist.
-    if (_videoPicked) {
-      _videoPicked = false;
+    if (_videoPicked || _fitted) {
+      _videoPicked = _fitted = false;
       await _set('vid', 'auto');
       await _set('aid', 'auto');
     }
     // Meanwhile the channel changed, or the VPN was turned on.
     if (opened != _opened) return;
+    if (_limit case final max?) {
+      // The previous channel keeps playing otherwise, as if nothing happened.
+      if (!_buffering.isClosed) _buffering.add(true);
+      await player.stop();
+      final found = await lightMaster(
+        url,
+        max,
+        headers: headers,
+        folder: _folder ??= Directory.systemTemp.createTempSync('palinsestra'),
+      );
+      if (opened != _opened) return;
+      if (found != null) {
+        _choices = found.choices;
+        _light = found.url != url;
+        if (_light) {
+          media = Media(found.url, httpHeaders: headers);
+          _uri = media.uri;
+        }
+      }
+    }
     return player.open(media);
   }
+
+  /// What was last asked to be opened, as it was asked.
+  (String, Map<String, String>)? _asked;
+
+  /// Qualities of the open stream, if they were read before opening it.
+  int? _choices;
+
+  /// libmpv was only given the quality due (see [lightMaster]).
+  bool _light = false;
+
+  /// Where the playlists with a single quality go.
+  Directory? _folder;
 
   /// The stream open right now comes from outside the computer.
   bool _remote = false;
@@ -177,12 +218,14 @@ final class MediaKitEngine implements PlaybackEngine {
   @override
   Future<void> stop() {
     _opened++;
+    _asked = null;
     _remote = false;
     return player.stop();
   }
 
   late final StreamSubscription<String> _log;
   late final StreamSubscription<bool> _buffer;
+  late final StreamSubscription<Tracks> _qualities;
   final _buffering = StreamController<bool>.broadcast();
   String? _uri;
   final _errors = StreamController<String>.broadcast();
@@ -324,18 +367,40 @@ final class MediaKitEngine implements PlaybackEngine {
   // libavformat demuxer option for HLS: it applies from opening. For the
   // channel already open, switch to the right track.
   @override
-  Future<void> setLowQuality(bool low) async {
-    if (low == _low) return;
-    _low = low;
-    await _set('hls-bitrate', low ? 'min' : 'max');
-    if (_uri == null) return;
-    final video = [
+  Future<void> setQualityLimit(int? max) async {
+    if (max == _limit) return;
+    _limit = max;
+    await _set('hls-bitrate', DataSaver.rate(max));
+    if (_uri == null || _asked == null) return;
+    if (!_light) return _fitQuality();
+    // The other qualities are not there: a live channel is opened again, a film
+    // would lose its place and changes from the next time.
+    final opened = _opened;
+    final film =
+        await _prop('seekable') == 'yes' &&
+        await _prop('partially-seekable') != 'yes';
+    final (url, headers) = _asked!;
+    if (!film && opened == _opened) await open(url, headers: headers);
+  }
+
+  /// Once the lines of every quality are known, moves to the right one: the
+  /// bandwidth chosen at opening is only a guess.
+  Future<void> _fitQuality() async {
+    if (_videoPicked) return;
+    final opened = _opened;
+    final best = DataSaver.pick([
       for (final t in await tracks())
         if (t.kind == TrackKind.video && t.bitrate != null) t,
-    ]..sort((a, b) => a.bitrate! - b.bitrate!);
-    if (video.length < 2) return;
-    await selectTrack(TrackKind.video, (low ? video.first : video.last).id);
-    await _followAudio((low ? video.first : video.last).bitrate!);
+    ], _limit);
+    if (best == null || best.selected || opened != _opened || _videoPicked) {
+      return;
+    }
+    _fitted = true;
+    await player.setVideoTrack(
+      player.state.tracks.video.where((t) => t.id == best.id).firstOrNull ??
+          VideoTrack.auto(),
+    );
+    await _followAudio(best.bitrate!);
   }
 
   /// In HLS every quality has its own audio: keeping the previous one would
@@ -355,8 +420,14 @@ final class MediaKitEngine implements PlaybackEngine {
     if (same != null) await _set('aid', '${same['id']}');
   }
 
-  bool _low = false;
+  /// Highest quality, in lines: 0 = the lightest, `null` = no limit.
+  int? _limit;
+
+  /// Quality chosen by hand.
   bool _videoPicked = false;
+
+  /// Quality chosen by [_fitQuality].
+  bool _fitted = false;
 
   @override
   Future<void> setDeinterlace(bool enabled) =>
@@ -564,6 +635,16 @@ final class MediaKitEngine implements PlaybackEngine {
     return rate is num ? rate.round() : null;
   }
 
+  /// How many qualities the stream offers (`null` = not known yet).
+  Future<int?> _countQualities() async {
+    final video = [
+      for (final t in await tracks())
+        if (t.kind == TrackKind.video) t,
+    ];
+    if (video.isEmpty) return null;
+    return math.max(1, video.where((t) => t.bitrate != null).length);
+  }
+
   @override
   Future<StreamStats> stats() async {
     final s = player.state;
@@ -603,6 +684,8 @@ final class MediaKitEngine implements PlaybackEngine {
           (await _prop('audio-out-params/format'))?.startsWith('spdif') ??
           false,
       upmixed: _filters.contains('pan='),
+      limit: _limit,
+      qualities: _limit == null ? null : _choices ?? await _countQualities(),
     );
   }
 
@@ -612,10 +695,16 @@ final class MediaKitEngine implements PlaybackEngine {
     await _devices.cancel();
     await _log.cancel();
     await _buffer.cancel();
+    await _qualities.cancel();
     await _routes.cancel();
     await _errors.close();
     await _buffering.close();
     await player.dispose();
+    try {
+      _folder?.deleteSync(recursive: true);
+    } on FileSystemException {
+      // The system empties its own temporary folder.
+    }
   }
 }
 

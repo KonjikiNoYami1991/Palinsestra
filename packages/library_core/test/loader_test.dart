@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:library_core/library_core.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import 'package:test/test.dart';
 
 const good =
@@ -246,6 +247,16 @@ void main() {
         isTrue,
       );
       now = DateTime.utc(2026, 12, 17, 20);
+    });
+
+    test('data saving: once a day at most, except at home', () {
+      addTearDown(() => NetworkOptions.current = const NetworkOptions());
+      NetworkOptions.current = const NetworkOptions(saving: true);
+      const h = Duration(hours: 1);
+      expect(loader.currentInterval(urlSource()), h * 6, reason: 'at home');
+      expect(NetworkOptions.interval('https://tv.example/l', h), h * 24);
+      expect(NetworkOptions.interval('https://tv.example/l', h * 72), h * 72);
+      expect(NetworkOptions.interval('http://192.168.1.5/l', h), h);
     });
   });
 

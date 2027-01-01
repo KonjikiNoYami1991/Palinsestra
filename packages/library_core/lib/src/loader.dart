@@ -245,10 +245,14 @@ final class PlaylistLoader {
   Duration? currentInterval(PlaylistSource source) {
     final every = source.refreshInterval;
     if (every == null || source.kind != SourceKind.url) return every;
-    if (!source.adaptive) return every;
-    return adaptive.effective(
-      every,
-      store.sourceStatus(source.id)?.nextInterval,
+    return NetworkOptions.interval(
+      source.location,
+      source.adaptive
+          ? adaptive.effective(
+              every,
+              store.sourceStatus(source.id)?.nextInterval,
+            )
+          : every,
     );
   }
 

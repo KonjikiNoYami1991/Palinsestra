@@ -107,7 +107,8 @@ function config(open) {
       advanced: certificates,
     },
     streaming: { bufferingGoal: Math.max(10, open.buffer || 0) },
-    abr: { restrictions: open.low ? { maxHeight: 480 } : {} },
+    // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
+    abr: { restrictions: open.limit == null ? {} : { maxHeight: open.limit || 1 } },
   };
 }
 
@@ -252,7 +253,7 @@ const commands = {
     else video.currentTime = Math.min(range.end, Math.max(range.start, value));
   },
   track: ({ value }) => select(value),
-  low: ({ value }) => player && player.configure('abr.restrictions.maxHeight', value ? 480 : Infinity),
+  limit: ({ value }) => player && player.configure('abr.restrictions.maxHeight', value == null ? Infinity : value || 1),
   languages: ({ value }) => player && player.configure({
     preferredAudio: value.audio.map((language) => ({ language })),
     preferredText: value.subtitle.map((language) => ({ language })),

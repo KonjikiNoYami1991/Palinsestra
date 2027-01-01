@@ -2606,6 +2606,8 @@ final class PalinsestraServer {
         // The first is the channel itself: the server changes it by itself if
         // it drops.
         if (versions.length > 1) 'variants': variants,
+        // By hand, on the server: data saving leaves it alone.
+        if (versions.length > 1 && c.node.chosen) 'chosen': true,
         if (c.replay case (_, final info))
           'replayDays': info.days ?? CatchupInfo.defaultDays,
       });

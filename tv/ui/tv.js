@@ -548,7 +548,7 @@ function versionOf(channel) {
   if (!all) return 0;
   const at = all.findIndex((v) => v.id === (detour || chosen()[channel.id]));
   // Never in place of a version chosen by hand.
-  return at >= 0 ? at : saver.limit() === null ? 0 : saver.lightest(all, saver.limit());
+  return at >= 0 ? at : saver.limit() === null || channel.chosen ? 0 : saver.lightest(all, saver.limit());
 }
 
 function setVersion(channel, id) {

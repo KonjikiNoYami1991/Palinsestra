@@ -81,7 +81,7 @@ void main() {
       expect(s.pip.tiles.single.channel?.name, 'Uno');
       await _settle();
       expect(s.first.volume, 0);
-      expect(s.first.lowQuality, isTrue);
+      expect(s.first.qualityLimit, 0);
 
       await s.watch('Due');
       final second = s.slot.engine.value as FakeEngine;
@@ -92,7 +92,7 @@ void main() {
       expect(s.main.state, PlaybackState.playing);
       expect(s.pip.tiles.single.channel?.name, 'Due');
       expect((s.first.volume, second.volume), (100, 0));
-      expect((s.first.lowQuality, second.lowQuality), (false, true));
+      expect((s.first.qualityLimit, second.qualityLimit), (null, 0));
       // Neither of the two streams reconnected.
       expect(s.first.opened, ['http://x/Uno']);
       expect(second.opened, ['http://x/Due']);

@@ -30,6 +30,7 @@ import '../remote_lists.dart';
 import '../reminders.dart';
 import '../settings.dart';
 import '../audio_output.dart';
+import '../data_saver.dart';
 import '../pip_layout.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
@@ -2247,6 +2248,27 @@ class _HomePageState extends State<HomePage> {
           tr('Audio, subtitles and picture…', 'Audio, sottotitoli e immagine…'),
           on: watching,
         ),
+        MenuGroup(DataSaver.title, [
+          MenuCommand(
+            tr('Off: the best quality', 'Spento: la qualità migliore'),
+            () => settings.qualityLimit = null,
+            checked: settings.qualityLimit == null,
+          ),
+          for (final max in DataSaver.choices)
+            MenuCommand(
+              DataSaver.name(max),
+              () => settings.qualityLimit = max,
+              checked: settings.qualityLimit == max,
+            ),
+          if (settings.metered != null) ...[
+            line,
+            flag(
+              tr('Only on metered networks', 'Solo sulle reti a consumo'),
+              settings.saverOnMetered,
+              (v) => settings.saverOnMetered = v,
+            ),
+          ],
+        ]),
         line,
         MenuGroup(tr('Sleep timer', 'Timer di spegnimento'), [
           for (final m in sleepChoices)

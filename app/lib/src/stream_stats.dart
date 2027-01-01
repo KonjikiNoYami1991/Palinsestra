@@ -3,6 +3,8 @@
 
 import 'package:storage_core/language.dart';
 
+import 'data_saver.dart';
+
 /// Statistics of the stream being played, for the diagnostics panel. Any field
 /// can be missing: it depends on the stream and on the system.
 class StreamStats {
@@ -27,6 +29,8 @@ class StreamStats {
     this.audioLanguage,
     this.dropped,
     this.container,
+    this.limit,
+    this.qualities,
   });
 
   /// Profile declared by the stream (for example `High`).
@@ -44,6 +48,12 @@ class StreamStats {
 
   /// Stream type, as libmpv calls it (`hls`, `mpegts`…).
   final String? container;
+
+  /// Data saving in force (see [DataSaver]), `null` = off.
+  final int? limit;
+
+  /// How many picture qualities the stream offers (`null` = unknown).
+  final int? qualities;
 
   static String get missing => tr('not available', 'non disponibile');
 
@@ -164,6 +174,8 @@ class StreamStats {
       dropped == null ? missing : '$dropped',
     ),
     (tr('Stream', 'Flusso'), container == null ? missing : _flow(container!)),
+    if (limit case final max?)
+      (DataSaver.title, DataSaver.effect(max, qualities)),
     if (drm case final d?)
       (tr('Protection', 'Protezione'), d)
     else

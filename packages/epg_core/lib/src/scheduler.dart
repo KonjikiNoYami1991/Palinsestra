@@ -293,7 +293,10 @@ final class EpgScheduler {
           return true;
         }
         final every = feed.refreshInterval;
-        return every != null && !now.isBefore(checked.add(every));
+        return every != null &&
+            !now.isBefore(
+              checked.add(NetworkOptions.interval(feed.location, every)),
+            );
     }
   }
 

@@ -60,6 +60,9 @@ void main() {
           one['$max'],
           reason: '$names up to $max',
         );
+        // A version put first by hand is not replaced.
+        final byHand = ChannelNode(node.key, variants, chosen: true);
+        expect(byHand.lightest(max), variants.first);
       }
     }
   });

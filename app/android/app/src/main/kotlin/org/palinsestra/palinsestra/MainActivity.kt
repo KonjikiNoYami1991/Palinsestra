@@ -10,6 +10,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -84,6 +87,7 @@ class MainActivity : FlutterActivity() {
                         window.attributes = window.attributes.apply { screenBrightness = value }
                         result.success(true)
                     }
+                    "getMetered" -> result.success(watchMetered())
                     "isTv" -> result.success(isTv())
                     "saveFile" -> saveFile(
                         File(call.argument<String>("path")!!),
@@ -194,6 +198,34 @@ class MainActivity : FlutterActivity() {
         val own = window.attributes.screenBrightness
         if (own >= 0) return own.toDouble()
         return Settings.System.getInt(contentResolver, Settings.System.SCREEN_BRIGHTNESS, 128) / 255.0
+    }
+
+    private var network: ConnectivityManager.NetworkCallback? = null
+
+    /** Whether the network in use is metered; every change is then told to the app. */
+    private fun watchMetered(): Boolean {
+        val manager = getSystemService(ConnectivityManager::class.java)
+        if (network == null) {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                private var last: Boolean? = null
+
+                override fun onCapabilitiesChanged(changed: Network, now: NetworkCapabilities) {
+                    val metered = !now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+                    if (metered == last) return
+                    last = metered
+                    runOnUiThread { channel?.invokeMethod("metered", metered) }
+                }
+            }
+            manager.registerDefaultNetworkCallback(callback)
+            network = callback
+        }
+        return manager.isActiveNetworkMetered
+    }
+
+    override fun onDestroy() {
+        network?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
+        network = null
+        super.onDestroy()
     }
 
     private companion object {

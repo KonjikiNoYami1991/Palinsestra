@@ -235,13 +235,16 @@ class ChannelVariant {
 
 /// A channel in the tree, with one or more variants.
 class ChannelNode {
-  ChannelNode(this.key, this.variants);
+  ChannelNode(this.key, this.variants, {this.chosen = false});
 
   final ChannelKey key;
 
   /// Variants in playlist order, with those blocked by country at the end; the
   /// preferred one, if chosen, comes first.
   final List<ChannelVariant> variants;
+
+  /// The first variant was chosen by the user: nothing else replaces it.
+  final bool chosen;
 
   /// Variant to play first.
   ChannelVariant get primary => variants.first;
@@ -282,6 +285,7 @@ class ChannelNode {
   /// easily. Without a mark in the name it is usually the SD one. [max] 0 = the
   /// lightest.
   ChannelVariant lightest(int max) {
+    if (chosen) return primary;
     int level(ChannelVariant v) => declaredHeight(v.name) ?? 600;
     final first = primary, top = level(first);
     final able = [
