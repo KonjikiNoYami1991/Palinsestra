@@ -644,6 +644,18 @@ async function begin() {
   await loadChannels(true);
 }
 
+/// At the first start the guides and the logos arrive after the channels.
+let logosAt, logosTimer;
+async function awaitLogos() {
+  clearTimeout(logosTimer);
+  let state;
+  try { state = await read('tv/guide-state'); } catch { return; }
+  if (!me) return;
+  const other = logosAt !== undefined && state.logos !== logosAt;
+  logosAt = state.logos;
+  if (other) loadChannels(); else if (state.loading) logosTimer = setTimeout(awaitLogos, 5000);
+}
+
 async function loadChannels(first) {
   clearTimeout(loadTimer);
   try {
@@ -658,6 +670,7 @@ async function loadChannels(first) {
     route();
     if (first) resume();
     loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
+    awaitLogos();
   } catch (e) {
     if (!me) return;
     if (first) { drawRows(T('Waiting for the server…', 'Aspetto il server…')); drawNav(); }

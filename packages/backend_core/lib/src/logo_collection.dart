@@ -62,7 +62,7 @@ class LogoCollection {
           ..renameSync(path);
       });
 
-  File get _file => File('$directory/logos.jsonl');
+  File get _file => File('$directory/logos-2.jsonl');
 
   /// Downloads the collection if it is missing or old. An old copy is better
   /// than nothing.
@@ -122,6 +122,12 @@ class LogoCollection {
     return p == null ? null : '${p.name}${p.country}';
   }
 
+  /// Among a channel's other names there are those it had before, which may now
+  /// be another channel's («RTL 102.5 News» became «RTL 102.5 Traffic»): only a
+  /// longer or shorter form of the same name counts.
+  static bool _akin(String other, String name) =>
+      name.contains(other) || other.contains(name);
+
   /// One line per channel with a logo: country, id, name of the id, name,
   /// other names, addresses.
   static List<String> digest(List<Object?> channels, List<Object?> logos) {
@@ -140,7 +146,11 @@ class LogoCollection {
           name,
           [
             for (final n in c['alt_names'] as List? ?? const [])
-              if (_nameOf(n as String) case final o? when o != name) o,
+              if (_nameOf(n as String) case final o?
+                  when o != name &&
+                      (_akin(o, parsed.name) ||
+                          (name != null && _akin(o, name))))
+                o,
           ],
         ],
         [],

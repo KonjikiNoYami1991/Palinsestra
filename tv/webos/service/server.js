@@ -177,6 +177,7 @@ class LocalServer {
     this.guidesRead = null;      // guides already read, and for which channels
     this.icons = new Map();      // tvg-id → logo from the guides, for the channels without their own
     this.spares = new Map();     // logoKey → addresses from the collection, for when the others are missing or gone
+    this.logosAt = 0;        // grows when other logos are found: the page draws them at once
     this.guideCount = 0;     // guides given by the lists
     this.lcn = new Lcn();
     // It grows at every edit made from outside: the TV's page, which has the storage, follows it
@@ -275,8 +276,9 @@ class LocalServer {
     }
     if (mine !== this.generation) return;
     this.compose();
-    await this.loadGuides(mine);
-    if (mine === this.generation) await this.loadLogos(mine);
+    // First the logos: the guides take much longer.
+    await this.loadLogos(mine);
+    if (mine === this.generation) await this.loadGuides(mine);
   }
 
   /** Keeps the channels just read from a list. */
@@ -317,6 +319,7 @@ class LocalServer {
     const same = found.size === this.spares.size && [...found].every(([k, v]) => String(this.spares.get(k)) === String(v));
     this.spares = found;
     if (same) return;
+    this.logosAt++;
     this.shown = null;
     this.compose();
   }
@@ -466,6 +469,7 @@ class LocalServer {
     this.guidesNow = false;
     if (JSON.stringify([...icons]) === JSON.stringify([...this.icons])) return;
     this.icons = icons;
+    this.logosAt++;
     this.shown = null;
     this.compose();
   }
@@ -1056,7 +1060,7 @@ class LocalServer {
         return;
       }
       case 'GET /tv/guide-state':
-        reply(res, 200, { sources: this.guideCount, loading: !!this.loading });
+        reply(res, 200, { sources: this.guideCount, loading: !!this.loading, logos: this.logosAt });
         return;
       case 'GET /tv/guide': {
         const out = {}, from = Date.parse(u.searchParams.get('from')), to = Date.parse(u.searchParams.get('to'));

@@ -121,13 +121,14 @@
       place(e, start + i * 30 * MINUTE, start + (i + 1) * 30 * MINUTE);
       return e;
     }));
-    const logos = new Map([...$('guide-rows').children].map((e) => [e.dataset.key, e.querySelector('.head')]));
+    const logos = new Map([...$('guide-rows').children].map((e) => [e.dataset.key + ' ' + e.dataset.logos, e.querySelector('.head')]));
     const now = Date.now(), top = topRow();
     $('guide-rows').replaceChildren(...shown.slice(top, top + ROWS).map((c, i) => {
       const r = top + i, e = element('div', 'line' + (r === row ? ' current' : ''));
       e.dataset.key = c.id;
+      e.dataset.logos = logosAt;
       e.dataset.row = r;
-      let head = logos.get(c.id);
+      let head = logos.get(c.id + ' ' + logosAt);
       if (!head) {
         head = element('div', 'head');
         head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name), drmMark(c), serviceMark(c));

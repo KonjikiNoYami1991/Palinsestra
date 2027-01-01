@@ -688,7 +688,7 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = [c.id, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
+    const key = [c.id, logosAt, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
@@ -771,11 +771,14 @@ function askProgrammes(list) {
 
 /// As soon as the lists open the guide may still be on its way: as long as it is, what is missing
 /// on screen is asked for again.
-let waitTimer;
+/// Which logos those on screen are: the rest of the page rebuilds its rows when this changes.
+let waitTimer, logosAt;
 async function awaitGuide() {
   clearTimeout(waitTimer);
-  let loading;
-  try { loading = (await get('guide-state')).loading; } catch (e) { return; }
+  let loading, logos;
+  try { ({ loading, logos } = await get('guide-state')); } catch (e) { return; }
+  // Others have been found: the channels are read again, without waiting for the next round.
+  if (logos !== logosAt) { const first = logosAt === undefined; logosAt = logos; if (!first) { start(); return; } }
   for (const [id, p] of programmes) if (!p.now && !p.next) programmes.delete(id);
   if (view === 'browse') render();
   else if (playing && !playing.item) askProgrammes([playing]);
@@ -1231,8 +1234,8 @@ function drawBar() {
   if ($('bar').hidden || !playing) return;
   const c = playing, video = $('stage').querySelector('video'), tags = [];
   const image = $('bar-image'), logo = pictureOf(c);
-  if (image.dataset.src !== logo) {
-    image.dataset.src = logo;
+  if (image.dataset.src !== logosAt + ' ' + logo) {
+    image.dataset.src = logosAt + ' ' + logo;
     barLogos = spareOf(c);
     image.hidden = true;
     $('bar-logo').classList.remove('light');
@@ -2559,13 +2562,14 @@ const tvGuideJs = r'''
       place(e, start + i * 30 * MINUTE, start + (i + 1) * 30 * MINUTE);
       return e;
     }));
-    const logos = new Map([...$('guide-rows').children].map((e) => [e.dataset.key, e.querySelector('.head')]));
+    const logos = new Map([...$('guide-rows').children].map((e) => [e.dataset.key + ' ' + e.dataset.logos, e.querySelector('.head')]));
     const now = Date.now(), top = topRow();
     $('guide-rows').replaceChildren(...shown.slice(top, top + ROWS).map((c, i) => {
       const r = top + i, e = element('div', 'line' + (r === row ? ' current' : ''));
       e.dataset.key = c.id;
+      e.dataset.logos = logosAt;
       e.dataset.row = r;
-      let head = logos.get(c.id);
+      let head = logos.get(c.id + ' ' + logosAt);
       if (!head) {
         head = element('div', 'head');
         head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name), drmMark(c), serviceMark(c));

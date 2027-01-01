@@ -172,7 +172,7 @@ Arriva da sola: non devi aggiungere niente. Una lista WorldLiveTV porta con sé 
 
 Anche questi arrivano da soli, per ogni lista. Palinsestra usa il logo scritto nella lista; se manca o non si apre più prova
 quello della guida TV, poi cerca l'indirizzo nella raccolta pubblica di [iptv-org](https://github.com/iptv-org/database). Se il
-canale non si riconosce con certezza restano le iniziali. Il 1° gennaio 2027, nella lista DTT, hanno un logo che si apre 142
+canale non si riconosce con certezza restano le iniziali. Il 1° gennaio 2027, nella lista DTT, hanno un logo che si apre 141
 canali su 157. Le immagini le carica il tuo dispositivo dai siti che le ospitano: dentro Palinsestra non ce n'è nessuna.
 
 Sul server, per non usare la raccolta: `PALINSESTRA_LOGOS=no`.

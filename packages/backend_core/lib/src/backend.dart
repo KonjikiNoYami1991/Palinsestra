@@ -385,6 +385,13 @@ final class Backend {
   /// others are for when it gives none, or it is gone.
   Future<Map<String, List<String>>> channelLogos() => _call((w) => w.logos());
 
+  /// Grows when [channelLogos] may have changed.
+  int get logosVersion => _logosVersion;
+  var _logosVersion = 0;
+
+  /// The collection is being searched: other logos may be on their way.
+  Future<bool> collectingLogos() => _call((w) => w._collecting > 0);
+
   /// Statistics of playlist [sourceId] (`null` if it is not loaded): on the
   /// original, with the entries left in the library and the last checks.
   Future<PlaylistStats?> sourceStats(String sourceId) => _call((w) {
@@ -994,6 +1001,7 @@ final class Backend {
         if (_latest == null || u.seq > _latest!.seq) _latest = u;
         _libraryUpdates.add(u);
       case EpgRefreshEvent():
+        if (m.updated.isNotEmpty || m.logos) _logosVersion++;
         _epgEvents.add(m);
       case final _VaultRequest r:
         unawaited(_answerVault(r));
@@ -1241,12 +1249,14 @@ final class _BackendWorker {
   }
 
   var _collected = const <String, List<String>>{};
+  var _collecting = 0;
 
   /// The collection is asked only if some channel has no logo of its own.
   Future<void> _collectLogos(ChannelLibrary lib) async {
     final collection = services.logos;
     if (collection == null) return;
     final channels = [for (final c in lib.allChannels) c.primary];
+    _collecting++;
     final found = channels.every((v) => v.entry.tvgLogo != null)
         ? const <String, List<String>>{}
         : await collection.find([
@@ -1261,6 +1271,7 @@ final class _BackendWorker {
                 list: v.source.id,
               ),
           ]);
+    _collecting--;
     // Meanwhile the library may have changed: its own search follows.
     if (!identical(lib, _library)) return;
     final same =

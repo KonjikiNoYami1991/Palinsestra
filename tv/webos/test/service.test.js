@@ -868,7 +868,7 @@ test('logos: from the collection, where the list and the guide have none', async
     await collection().find(all);
     assert.equal(asked, 2);
     // An old copy is better than nothing.
-    fs.utimesSync(path.join(dir, 'loghi.jsonl'), 1, 1);
+    fs.utimesSync(path.join(dir, 'loghi-2.jsonl'), 1, 1);
     off = true;
     assert.equal((await collection().find(all)).size, found.size);
     off = false;

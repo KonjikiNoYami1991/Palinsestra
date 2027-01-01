@@ -203,7 +203,7 @@ are studied, never their implementation.
       epg-guide.com's file
 - [x] Logos for every list (user's request of 01/01/2027): the list's, the guide's, then the iptv-org database, tried in order
       (`LogoCollection`, `tv/webos/service/logo_collection.js`, same cases). Only addresses, matched within the channel's
-      country; in doubt the initials. DTT list: 142 of 157 with a logo that opens (10 from the list alone)
+      country; in doubt the initials. DTT list: 141 of 157 with a logo that opens (10 from the list alone)
 - [x] Guides chosen by country from all the lists of EPGImport (`backend_core/guide_sources.dart`,
       `tv/webos/service/guide_sources.js`, same rules): lists read from their GitHub repository when the choice is opened (no
       licence there: never copy them here), check that each guide answers, spare servers kept with the guide

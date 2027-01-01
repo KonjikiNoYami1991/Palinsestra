@@ -25,6 +25,10 @@ function nameOf(text) {
   return p && (p.country ? p.name + p.country : p.name);
 }
 
+/// Among a channel's other names there are those it had before, which may now be another channel's
+/// (“RTL 102.5 News” became “RTL 102.5 Traffic”): only a longer or shorter form of the same name counts.
+const akin = (other, names) => names.some((n) => n && (n.includes(other) || other.includes(n)));
+
 /** The objects of a flat JSON array, one at a time: whole, it would weigh on the TV's memory. */
 class Objects {
   constructor(each) { this.each = each; this.rest = ''; }
@@ -50,7 +54,7 @@ class Digest {
     this.ofChannels = new Objects((c) => {
       if (c.closed || c.is_nsfw) return;
       const id = parsed(c.id.toLowerCase()), name = nameOf(c.name);
-      if (id) this.channels.set(c.id, [c.country.toLowerCase(), c.id, id.name, name, (c.alt_names || []).map(nameOf).filter((n) => n && n !== name), []]);
+      if (id) this.channels.set(c.id, [c.country.toLowerCase(), c.id, id.name, name, (c.alt_names || []).map(nameOf).filter((n) => n && n !== name && akin(n, [id.name, name])), []]);
     });
     this.ofLogos = new Objects((l) => {
       const c = this.channels.get(l.channel);
@@ -128,7 +132,7 @@ function matches(lines, channels) {
 class LogoCollection {
   /** `download(url, each)` reads an address in pieces of text. */
   constructor(dir, download, source) {
-    this.file = dir && path.join(dir, 'loghi.jsonl');
+    this.file = dir && path.join(dir, 'loghi-2.jsonl');
     this.download = download;
     this.source = source || SOURCE;
     this.retry = 0;

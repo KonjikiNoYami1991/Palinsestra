@@ -1,6 +1,6 @@
 {
   "channels": [
-    {"id": "Rai1.it", "name": "Rai 1", "alt_names": ["Rai Uno"], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "Rai1.it", "name": "Rai 1", "alt_names": ["Rai 1 Nazionale", "Programma Nazionale"], "country": "IT", "is_nsfw": false, "closed": null},
     {"id": "Rai3.it", "name": "Rai 3", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
     {"id": "Focus.it", "name": "Focus", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
     {"id": "Focus.br", "name": "Focus", "alt_names": [], "country": "BR", "is_nsfw": false, "closed": null},
@@ -26,11 +26,12 @@
   ],
   "asked": [
     {"id": "rai1", "name": "Rai 1", "country": "it", "logos": ["https://l/rai1.png", "https://l/rai1.svg", "https://l/old.png"]},
-    {"id": "", "name": "Rai Uno HD", "country": "it", "logos": ["https://l/rai1.png", "https://l/rai1.svg", "https://l/old.png"]},
+    {"id": "", "name": "Rai 1 Nazionale HD", "country": "it", "logos": ["https://l/rai1.png", "https://l/rai1.svg", "https://l/old.png"]},
     {"id": "rai3tgrlazio", "name": "Rai 3 TGR Lazio", "country": "it", "logos": ["https://l/rai3.png"]},
     {"id": "Focus.br", "name": "Focus", "country": "", "logos": ["https://l/focus-br.png"]},
     {"id": "focus", "name": "Focus", "country": "it", "logos": ["https://l/focus-it.png"]},
     {"id": "focus", "name": "Focus (1080p)", "country": "", "list": "alone", "logos": null},
+    {"id": "", "name": "Programma Nazionale", "country": "it", "logos": null},
     {"id": "turbo", "name": "Turbo", "country": "it", "logos": null},
     {"id": "old", "name": "Old", "country": "it", "logos": null},
     {"id": "", "name": "Twin", "country": "it", "logos": null},

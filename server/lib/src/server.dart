@@ -607,7 +607,9 @@ final class PalinsestraServer {
         return _json(req.response, {
           'sources': guides.length,
           'loading':
-              guides.isNotEmpty && guides.every((g) => g.importedAt == null),
+              guides.isNotEmpty && guides.every((g) => g.importedAt == null) ||
+              await backend.collectingLogos(),
+          'logos': backend.logosVersion,
         });
       case ['tv', 'guide']:
         final viewer = _viewer(req);

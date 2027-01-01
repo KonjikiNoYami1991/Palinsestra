@@ -46,7 +46,7 @@ void main() {
     }
     await collection().find(wanted);
     expect(requests, 2);
-    File('${dir.path}/logos.jsonl').setLastModifiedSync(DateTime(2020));
+    File('${dir.path}/logos-2.jsonl').setLastModifiedSync(DateTime(2020));
     off = true;
     expect(await collection().find(wanted), hasLength(found.length));
   });
