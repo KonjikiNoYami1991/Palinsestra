@@ -585,6 +585,7 @@ $b/page
       '/tv/qr.js',
       '/tv/info.js',
       '/tv/keys.js',
+      '/tv/playback.js',
       '/lists/remote.js',
     ]) {
       final js = File('${tmp.path}/pagina.js')

@@ -79,6 +79,7 @@ const tvHtml = r'''
   </div>
   <footer id="guide-hints"></footer>
 </section>
+<div id="asleep" role="status" hidden><p>Timer finito: premi un tasto per tornare ai canali</p></div>
 <section id="ask" role="dialog" aria-modal="true" aria-labelledby="ask-title" aria-describedby="ask-text" hidden>
   <h2 id="ask-title"></h2>
   <canvas id="ask-code" role="img" aria-label="Codice QR del link" hidden></canvas>
@@ -93,6 +94,7 @@ const tvHtml = r'''
 <script src="tv/guide.js"></script>
 <script src="tv/probe.js"></script>
 <script src="tv/info.js"></script>
+<script src="tv/playback.js"></script>
 <script src="tv/keys.js"></script>
 </body>
 </html>
@@ -198,12 +200,17 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #bar-now { flex: 1; font-size: 2rem; }
 #bar-left, #bar-next { color: var(--soft); white-space: nowrap; }
 #bar .progress { margin: .9rem 0; }
-#bar-foot { grid-column: 1 / 3; display: flex; align-items: center; justify-content: space-between; gap: 2rem; }
-#bar-buttons { flex: none; display: flex; gap: .7rem; }
+#bar-foot { grid-column: 1 / 3; min-width: 0; display: flex; flex-direction: column; gap: .8rem; }
+#bar-buttons { display: flex; gap: .7rem; overflow: hidden; }
+#bar-buttons button { flex: none; }
 #bar-buttons button { padding: .8rem 1.3rem; font: inherit; font-size: 1.6rem; color: inherit; background: rgba(255, 255, 255, .1); border: .25rem solid transparent; border-radius: 4rem; cursor: pointer; white-space: nowrap; }
 #bar-buttons.many { gap: .5rem; }
 #bar-buttons.many button { padding: .8rem 1rem; font-size: 1.45rem; }
 #bar-buttons .selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
+/* The letters disappear too: an OLED must have nothing to keep. */
+#asleep { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: #000; display: flex; align-items: center; justify-content: center; }
+#asleep p { color: #66736d; animation: fade 2s 8s forwards; }
+@keyframes fade { to { opacity: 0; } }
 #bar-hints { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--soft); font-size: 1.5rem; white-space: nowrap; }
 #info { position: absolute; top: 2.7rem; left: 4.8rem; width: 48rem; padding: 1.6rem 2rem; border-radius: 1.2rem; background: rgba(8, 13, 11, .88); font-size: 1.5rem; cursor: pointer; }
 #info h2 { font-size: 1.9rem; color: var(--accent); }
@@ -302,6 +309,7 @@ if (T(true, false)) {
     'Collega questa TV': 'Link this TV', 'Su un computer o un telefono apri': 'On a computer or a phone open',
     ', entra col token di amministrazione e scrivi questo codice in «Collega una TV».': ', sign in with the administration token and type this code in “Link a TV”.',
     'Gruppi': 'Groups', 'Canali': 'Channels', 'Info tecniche': 'Technical info', 'Indietro chiude': 'Back closes',
+    'Timer finito: premi un tasto per tornare ai canali': 'Timer over: press a key to go back to the channels',
     'Che cosa cerchi?': 'What are you looking for?', 'Canali, programmi, film e serie': 'Channels, programmes, films and series',
     'Codice QR del link': 'QR code of the link',
   };
@@ -366,6 +374,7 @@ let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.
 let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
+let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
@@ -421,6 +430,8 @@ const ICONS = {
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '♪': ['M9 18V5l11-2v12M9 18a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0zM20 15a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0z'],
+  '◷': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3.5 2'],
   '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
@@ -980,7 +991,11 @@ async function withShaka(video, where, kind, alive) {
   if (where.drm && !(navigator.requestMediaKeySystemAccess && window.isSecureContext)) throw refusal(T('It is protected (DRM), and here the DRM module of the TV is not available.', 'È protetto (DRM), e qui il modulo DRM della TV non è disponibile.'));
   const mine = new shaka.Player();
   // The DRM module must be let go before the next channel, but a close that never ends must not block it.
-  engine = { getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(), destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); } };
+  engine = {
+    getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(),
+    tracks: () => ({ audio: mine.getAudioTracks(), text: mine.getTextTracks(), selectAudio: (t) => mine.selectAudioTrack(t), selectText: (t) => mine.selectTextTrack(t) }),
+    destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); },
+  };
   // What it says stays as the reason if it does not start; a refusal is not worth trying again.
   const read = (e) => { const found = shakaReason(e, !!where.drm); if (found.text) note = found.text; return found.final; };
   mine.addEventListener('error', (e) => {
@@ -1099,6 +1114,7 @@ function open(channel, index) {
     endProbes();
     clearTimeout(startTimer);
     say('');
+    playback.restore();
   });
   if (channel.item) {
     // It resumes from where it was, after a drop too.
@@ -1199,12 +1215,17 @@ function hideBar() {
 function actions() {
   const c = playing, technical = [T('ⓘ Technical info', 'ⓘ Info tecniche'), () => { info.toggle(); showBar(); }];
   if (!c) return [];
-  if (c.item) return [technical];
+  const common = [
+    [T('♪ Audio and subtitles', '♪ Audio e sottotitoli'), () => playback.pick()],
+    ['◷ Timer', () => playback.timer()],
+  ];
+  if (c.item) return [technical, ...common];
   const all = c.variants;
   return [
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     [T('☰ Channels', '☰ Canali'), openList],
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    ...common,
     ...(extra ? extra.actions(c) : []),
     technical,
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
@@ -1268,8 +1289,9 @@ function drawBar() {
     if (p.now) left = T('', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + T(' min left', ' min');
     next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? remote.hints() : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
+    hints = action < 0 ? remote.hints() : T('OK confirm', 'OK conferma');
   }
+  if (playback.minutes()) tags.push([T('Stops in ', 'Si ferma tra ') + playback.minutes() + ' min', '']);
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
   $('bar-tags').replaceChildren(...tags.map(([text, kind]) => element('span', kind, text)));
@@ -1286,6 +1308,9 @@ function drawBar() {
     e.dataset.action = i;
     return e;
   }));
+  // Those that do not fit slide along with the chosen one.
+  const row = $('bar-buttons'), at = row.children[Math.max(0, action)];
+  if (at) row.scrollLeft = at.offsetLeft - row.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
   write($('bar-hints'), hints);
 }
 if (host) $('bar-image').crossOrigin = 'anonymous';
@@ -1475,7 +1500,8 @@ document.addEventListener('keydown', (e) => {
   const key = names[e.key] || keys[code];
   held = e.repeat ? held + 1 : 0;
   let used = false;
-  if (remote && remote.down(key, code, e.repeat)) used = true;
+  if (playback && !extra.modal() && playback.wake()) used = true;
+  else if (remote && remote.down(key, code, e.repeat)) used = true;
   else if (extra && extra.modal()) used = extra.choiceKey(key);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
@@ -3310,6 +3336,9 @@ const tvInfoJs = r'''
       draw();
     },
     isOpen: () => open,
+    speakers,
+    /// Name of a language, '' if the stream does not say it.
+    language: (code) => (known(code) ? language(code) : ''),
     draw,
   };
   $('info').addEventListener('click', () => info.toggle(false));
@@ -3343,6 +3372,8 @@ const tvKeysJs = r'''
     last: [T('Last channel watched', 'Ultimo canale visto'), () => { if (!goBack()) say(T('You have not watched another channel yet.', 'Non hai ancora guardato un altro canale.')); }],
     version: [T('Next version of the channel', 'Versione successiva del canale'), () => { if (playing.variants) nextVersion(playing); else say(T('This channel has only one version.', 'Questo canale ha una sola versione.')); }],
     info: [T('Technical info', 'Info tecniche'), () => info.toggle()],
+    tracks: [T('Audio and subtitles', 'Audio e sottotitoli'), () => playback.pick()],
+    timer: [T('Sleep timer', 'Timer di spegnimento'), () => playback.timer()],
     record: [T('Record or stop', 'Registra o ferma'), () => recordNow(playing, again), records, SERVER],
     favorite: [T('Add to or remove from the favourites', 'Metti o togli dai preferiti'), () => toggleFavorite(playing).then(again), withServer, SERVER],
     programmes: [T('Programmes of this channel', 'Programmi di questo canale'), () => openGuide(playing), withServer, SERVER],
@@ -3559,5 +3590,164 @@ const tvKeysJs = r'''
   }
 
   remote = { down, up, click, menu, page, hints, keyOf: (fn) => { const slot = keysOf(fn)[0]; return slot ? nameOf(slot) : ''; } };
+}
+''';
+
+const tvPlaybackJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Audio track, subtitles and sleep timer, for channels and films. Tracks are only those the player
+// really lists: the TV's own (`audioTracks`, the way LG documents, and `textTracks`) or the page's
+// for DASH and protected channels. The picture's format is not here: LG gives apps no way to
+// change it, only the TV's own settings can.
+'use strict';
+{
+  const KEPT = 'palinsestra-tv-tracks', MINUTE = 60000;
+
+  // -------------------------------------------------------------- tracks
+
+  const video = () => $('stage').querySelector('video');
+  const identity = (t) => (t.language || '') + '|' + (t.label || '');
+  /// { audio, text }: lists of { id, name, active, select }.
+  function tracks() {
+    const v = video(), own = engine && engine.tracks ? engine.tracks() : null;
+    if (!v || (engine && !own)) return { audio: [], text: [] };
+    const audio = own ? own.audio : [...(v.audioTracks || [])], text = own ? own.text : [...(v.textTracks || [])].filter((t) => ['subtitles', 'captions', 'forced'].includes(t.kind));
+    return {
+      audio: named(audio, T('Track ', 'Traccia '), (t) => (t.channelsCount > 2 ? info.speakers(t.channelsCount) : '')).map(({ t, name }) => ({
+        id: identity(t), name, language: t.language, active: own ? t.active : t.enabled, select: () => (own ? own.selectAudio(t) : audio.forEach((x) => { x.enabled = x === t; })),
+      })),
+      text: named(text, T('Subtitles ', 'Sottotitoli '), (t) => (/caption/.test(t.kind) ? T('for the hard of hearing', 'per non udenti') : '')).map(({ t, name }) => ({
+        id: identity(t), name, language: t.language, active: own ? t.active : t.mode === 'showing', select: () => (own ? own.selectText(t) : text.forEach((x) => { x.mode = x === t ? 'showing' : 'disabled'; })),
+      })),
+      noText: () => (own ? own.selectText(null) : text.forEach((x) => { x.mode = 'disabled'; })),
+    };
+  }
+  /// Names that can be told apart: language, the stream's label and, if they are still the same, a number.
+  function named(list, generic, more) {
+    const names = list.map((t, i) => {
+      const language = info.language(t.language), label = (t.label || '').trim();
+      return capital([language || (label ? '' : generic + (i + 1)), label && label.toLowerCase() !== language.toLowerCase() && label !== t.language ? label : '', more(t)].filter(Boolean).join(' · '));
+    });
+    return list.map((t, i) => ({ t, name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : names[i] + ' (' + (names.slice(0, i).filter((n) => n === names[i]).length + 1) + ')' }));
+  }
+
+  // The choice holds for that channel, and comes back when it is reopened.
+  const kept = () => { try { return JSON.parse(store.get(KEPT)) || {}; } catch (e) { return {}; } };
+  function remember(what, id) {
+    if (playing.item) { playing.tracks = Object.assign({}, playing.tracks, { [what]: id }); return; }
+    const all = kept(), mine = Object.assign({}, all[playing.id], { [what]: id });
+    delete all[playing.id];
+    store.set(KEPT, JSON.stringify(Object.fromEntries(Object.entries(all).slice(-199).concat([[playing.id, mine]]))));
+  }
+  let restored = -1;
+  /// The video has started: back to the tracks chosen last time, if they are still there.
+  function restore() {
+    if (restored === attempt || !playing) return;
+    restored = attempt;
+    const want = playing.item ? playing.tracks : kept()[playing.id];
+    if (!want) return;
+    const now = tracks();
+    for (const what of ['audio', 'text']) {
+      if (want[what] === undefined) continue;
+      if (want[what] === null) { if (now.text.some((t) => t.active)) now.noText(); continue; }
+      const found = now[what].find((t) => t.id === want[what]) || now[what].find((t) => t.language && t.language === want[what].split('|')[0]);
+      if (found && !found.active) found.select();
+    }
+  }
+
+  function pick() {
+    if (!playing) return;
+    const mine = attempt, now = tracks();
+    if (now.audio.length < 2 && !now.text.length) {
+      say(video() && !video().videoWidth ? T('The video has not started yet.', 'Il video non è ancora partito.') : T('The TV finds no other audio tracks or subtitles in this channel.', 'In questo canale la TV non trova altre tracce audio né sottotitoli.'));
+      return;
+    }
+    const rows = () => {
+      const t = tracks();
+      return [
+        ...t.audio.map((x) => ({ x, what: 'audio', name: '♪\u00a0' + x.name })),
+        ...(t.text.length ? [{ x: { id: null, active: !t.text.some((y) => y.active), select: t.noText }, what: 'text', name: T('Subtitles off', 'Sottotitoli spenti') }] : []),
+        ...t.text.map((x) => ({ x, what: 'text', name: T('Subtitles: ', 'Sottotitoli: ') + x.name })),
+      ];
+    };
+    const p = {
+      over: true,
+      title: T('Audio and subtitles', 'Audio e sottotitoli'),
+      note: playing.name,
+      empty: T('The channel has stopped: go back to the video.', 'Il canale si è fermato: torna al video.'),
+      count: () => (mine === attempt ? rows().length : 0),
+      row: (i) => { const r = rows()[i]; return r && { key: r.what + i, name: r.name, right: r.x.active ? '✓' : '' }; },
+      open(i) {
+        const r = rows()[i];
+        if (r.x.active) return;
+        r.x.select();
+        remember(r.what, r.x.id);
+        redraw(p);
+        // Some TVs accept the request and change nothing: better to say so.
+        setTimeout(() => {
+          if (mine !== attempt) return;
+          redraw(p);
+          const after = rows()[i];
+          if (after && after.x.id === r.x.id && !after.x.active) say(T('The TV did not change the track.', 'La TV non ha cambiato traccia.'), true);
+        }, 1500);
+      },
+      hints: () => T('OK choose · Back to the video', 'OK scegli · Indietro al video'),
+    };
+    openPanel(p);
+  }
+
+  // --------------------------------------------------------- sleep timer
+
+  let end = 0, warned = false, asking = null;
+  const minutes = () => (end ? Math.max(1, Math.ceil((end - Date.now()) / MINUTE)) : 0);
+  function set(n) {
+    end = n ? Date.now() + n * MINUTE : 0;
+    warned = false;
+    say(n ? T('The video stops at ', 'Il video si ferma alle ') + hour(end) + '.' : T('Timer cancelled.', 'Timer annullato.'));
+    drawBar();
+  }
+  function timer() {
+    const now = playing && !playing.item && (programmes.get(playing.id) || {}).now, left = now ? (Date.parse(now.stop) - Date.now()) / MINUTE : 0;
+    choose(T('Sleep timer', 'Timer di spegnimento'),
+      (end ? T('The video stops at ', 'Il video si ferma alle ') + hour(end) + '.\n' : '') + T('At the end the video stops and the screen goes black. The TV stays on: apps cannot turn it off. To turn it off too, use the timer in the TV\'s settings.', 'Alla fine il video si ferma e lo schermo diventa nero. La TV resta accesa: le app non possono spegnerla. Per spegnere anche lei c\'è il timer nelle impostazioni della TV.'), [
+        ...(end ? [[T('Cancel the timer', 'Annulla il timer'), () => set(0)]] : []),
+        ...(left > 1 ? [[T('At the end of the programme (', 'Alla fine del programma (') + hour(now.stop) + ')', () => set(left)]] : []),
+        ...[15, 30, 60, 90, 120].map((n) => [T('In ', 'Tra ') + n + T(' minutes', ' minuti'), () => set(n)]),
+      ], 0);
+  }
+  /// Over: nothing plays any more, and nothing is lit.
+  function sleep() {
+    end = 0;
+    if (asking && asking === choice) closeChoice();
+    asking = null;
+    if (!playing || document.hidden) return;
+    stop();
+    say('');
+    while (view === 'panel') closePanel();
+    show('browse');
+    $('asleep').hidden = false;
+  }
+  function wake() {
+    if ($('asleep').hidden) return false;
+    $('asleep').hidden = true;
+    render();
+    return true;
+  }
+  setInterval(() => {
+    if (!end) return;
+    const left = end - Date.now();
+    if (left <= 0) { sleep(); return; }
+    if (left > MINUTE || warned || document.hidden || !playing) return;
+    warned = true;
+    // Not on top of another question, nor of who is typing.
+    if (extra.modal() || $('type') || document.activeElement === $('panel-input')) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
+    choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Postpone by 30 minutes', 'Posticipa di 30 minuti'), () => set(30)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
+    asking = choice;
+  }, 1000);
+  $('asleep').addEventListener('click', wake);
+
+  playback = { pick, restore, timer, minutes, wake };
 }
 ''';

@@ -264,10 +264,25 @@ I tasti della colonna «Mentre guardi» li puoi cambiare, e la scelta resta su q
   indietro. LG [elenca](https://webostv.developer.lge.com/develop/guides/magic-remote) quelli che arrivano alle app: Home, volume e
   microfono no. Molti telecomandi non hanno i colorati o quelli di riproduzione.
 - **Funzioni**: barra dei comandi, gruppi e canali, guida TV, canale successivo e precedente, ultimo canale visto, versione, info
-  tecniche, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
+  tecniche, audio e sottotitoli, timer di spegnimento, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
 - **Tornare indietro**: in fondo alla pagina c'è **Ripristina i tasti di partenza**; se ci ripensi, **Rimetti i miei tasti**.
 - **Indietro** e i numeri non si cambiano, e uno tra OK e le frecce deve sempre aprire la barra o il menù: così non resti mai bloccato.
 - Nei film e nei replay i tasti restano quelli della tabella.
+
+### Audio, sottotitoli e timer
+
+Mentre guardi premi **→** (in un film **↑**) e scegli:
+
+- **Audio e sottotitoli**: le tracce del canale. Con **OK** cambi e senti subito la differenza; **Indietro** torna al video. Il canale
+  se lo ricorda. Compaiono solo le tracce che la TV riconosce: se ce n'è una sola te lo dice. Televideo e sottotitoli del digitale
+  terrestre non li legge. Con le dirette HLS, LG [dichiara](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
+  un supporto solo parziale ai sottotitoli, pensato per i film.
+- **Timer**: tra 15, 30, 60, 90 o 120 minuti, o alla fine del programma. Un minuto prima ti avvisa e puoi posticipare; poi il video si
+  ferma e lo schermo diventa nero. **La TV resta accesa**: LG [non permette](https://forum.webostv.developer.lge.com/t/how-turn-on-and-off-the-tv-in-a-external-js-aplication/4385)
+  alle app di spegnerla. Se vuoi che si spenga, usa il timer nelle impostazioni della TV.
+
+Il **formato immagine** (4:3, zoom, a tutto schermo) si cambia dalle impostazioni **della TV**, alla voce dell'immagine: LG
+[non lo lascia fare alle app](https://forum.webostv.developer.lge.com/t/video-playback-fullscreen-issue/9362).
 
 ### Gruppi e canali mentre guardi
 

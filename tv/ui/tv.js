@@ -14,6 +14,7 @@ if (T(true, false)) {
     'Collega questa TV': 'Link this TV', 'Su un computer o un telefono apri': 'On a computer or a phone open',
     ', entra col token di amministrazione e scrivi questo codice in «Collega una TV».': ', sign in with the administration token and type this code in “Link a TV”.',
     'Gruppi': 'Groups', 'Canali': 'Channels', 'Info tecniche': 'Technical info', 'Indietro chiude': 'Back closes',
+    'Timer finito: premi un tasto per tornare ai canali': 'Timer over: press a key to go back to the channels',
     'Che cosa cerchi?': 'What are you looking for?', 'Canali, programmi, film e serie': 'Channels, programmes, films and series',
     'Codice QR del link': 'QR code of the link',
   };
@@ -78,6 +79,7 @@ let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.
 let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
+let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
@@ -133,6 +135,8 @@ const ICONS = {
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '♪': ['M9 18V5l11-2v12M9 18a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0zM20 15a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0z'],
+  '◷': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3.5 2'],
   '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
@@ -692,7 +696,11 @@ async function withShaka(video, where, kind, alive) {
   if (where.drm && !(navigator.requestMediaKeySystemAccess && window.isSecureContext)) throw refusal(T('It is protected (DRM), and here the DRM module of the TV is not available.', 'È protetto (DRM), e qui il modulo DRM della TV non è disponibile.'));
   const mine = new shaka.Player();
   // The DRM module must be let go before the next channel, but a close that never ends must not block it.
-  engine = { getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(), destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); } };
+  engine = {
+    getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(),
+    tracks: () => ({ audio: mine.getAudioTracks(), text: mine.getTextTracks(), selectAudio: (t) => mine.selectAudioTrack(t), selectText: (t) => mine.selectTextTrack(t) }),
+    destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); },
+  };
   // What it says stays as the reason if it does not start; a refusal is not worth trying again.
   const read = (e) => { const found = shakaReason(e, !!where.drm); if (found.text) note = found.text; return found.final; };
   mine.addEventListener('error', (e) => {
@@ -811,6 +819,7 @@ function open(channel, index) {
     endProbes();
     clearTimeout(startTimer);
     say('');
+    playback.restore();
   });
   if (channel.item) {
     // It resumes from where it was, after a drop too.
@@ -911,12 +920,17 @@ function hideBar() {
 function actions() {
   const c = playing, technical = [T('ⓘ Technical info', 'ⓘ Info tecniche'), () => { info.toggle(); showBar(); }];
   if (!c) return [];
-  if (c.item) return [technical];
+  const common = [
+    [T('♪ Audio and subtitles', '♪ Audio e sottotitoli'), () => playback.pick()],
+    ['◷ Timer', () => playback.timer()],
+  ];
+  if (c.item) return [technical, ...common];
   const all = c.variants;
   return [
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     [T('☰ Channels', '☰ Canali'), openList],
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    ...common,
     ...(extra ? extra.actions(c) : []),
     technical,
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
@@ -980,8 +994,9 @@ function drawBar() {
     if (p.now) left = T('', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + T(' min left', ' min');
     next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? remote.hints() : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
+    hints = action < 0 ? remote.hints() : T('OK confirm', 'OK conferma');
   }
+  if (playback.minutes()) tags.push([T('Stops in ', 'Si ferma tra ') + playback.minutes() + ' min', '']);
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
   $('bar-tags').replaceChildren(...tags.map(([text, kind]) => element('span', kind, text)));
@@ -998,6 +1013,9 @@ function drawBar() {
     e.dataset.action = i;
     return e;
   }));
+  // Those that do not fit slide along with the chosen one.
+  const row = $('bar-buttons'), at = row.children[Math.max(0, action)];
+  if (at) row.scrollLeft = at.offsetLeft - row.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
   write($('bar-hints'), hints);
 }
 if (host) $('bar-image').crossOrigin = 'anonymous';
@@ -1187,7 +1205,8 @@ document.addEventListener('keydown', (e) => {
   const key = names[e.key] || keys[code];
   held = e.repeat ? held + 1 : 0;
   let used = false;
-  if (remote && remote.down(key, code, e.repeat)) used = true;
+  if (playback && !extra.modal() && playback.wake()) used = true;
+  else if (remote && remote.down(key, code, e.repeat)) used = true;
   else if (extra && extra.modal()) used = extra.choiceKey(key);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }

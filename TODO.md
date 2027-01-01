@@ -774,7 +774,9 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] OK held down opens the menu with the real remote control (user, 01/01/2027, 0.9.3)
 - [ ] Still to be tried there: ← and → held down, which coloured and playback keys arrive. On Android TV and Fire TV the coloured and
       playback keys can already be chosen in **Settings › Controls**; OK, arrows and "held down" cannot
-- [ ] Functions the LG TV does not have yet, and keys could then open: audio and subtitles, picture format, sleep timer
+- [x] LG TV: audio tracks, subtitles and sleep timer (user request, 01/01/2027), `tv/ui/playback.js`; the server's `/tv` page too. Only
+      what the player lists. Picture format impossible: LG says `object-fit` does not apply to video and there is no API
+- [ ] On the real LG TV: changing audio on an HLS channel with two languages and on a DASH one, subtitles, end of the timer
 - [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
 - [ ] LG TV, on the real one: protected channels through the server (`tunnel.js`, `activityManager`), multicast, FLV
 - [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never
