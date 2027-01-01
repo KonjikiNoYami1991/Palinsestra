@@ -35,6 +35,7 @@ final class EpgRefreshEvent {
     required this.updated,
     required this.errors,
     this.pruned = 0,
+    this.logos = false,
   });
 
   /// Sources with new data imported in this round.
@@ -46,8 +47,11 @@ final class EpgRefreshEvent {
   /// Old programmes deleted ([EpgScheduler.keepPast]).
   final int pruned;
 
+  /// Other channel logos have arrived.
+  final bool logos;
+
   /// The guide must be redrawn.
-  bool get guideChanged => updated.isNotEmpty || pruned > 0;
+  bool get guideChanged => updated.isNotEmpty || pruned > 0 || logos;
 
   @override
   String toString() =>

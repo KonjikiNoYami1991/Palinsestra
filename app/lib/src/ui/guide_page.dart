@@ -837,7 +837,7 @@ class _GuideRow extends StatelessWidget {
                           : MainAxisAlignment.start,
                       children: [
                         ChannelLogo(
-                          url: logoOf(channel.primary),
+                          urls: logosOf(channel.primary),
                           name: channel.name,
                         ),
                         if (narrow)

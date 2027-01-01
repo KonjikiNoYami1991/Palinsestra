@@ -19,9 +19,9 @@ class GuideCache {
     this.dir = writable(places || near.concat(path.join(os.tmpdir(), 'palinsestra-guide')));
   }
 
-  /** Addresses may hold passwords: only their hash is written. */
+  /** Addresses may hold passwords: only their hash is written. The number changes with what is kept. */
   file(url, wanted) {
-    return path.join(this.dir, crypto.createHash('sha256').update(JSON.stringify([url, [...wanted].sort()])).digest('hex') + '.json');
+    return path.join(this.dir, crypto.createHash('sha256').update(JSON.stringify([2, url, [...wanted].sort()])).digest('hex') + '.json');
   }
 
   /** `{ at, programmes, icons }`, or null. */

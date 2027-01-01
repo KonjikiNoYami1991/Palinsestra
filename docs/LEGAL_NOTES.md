@@ -24,6 +24,9 @@ Kodi, WorldLiveTV, Xtream Codes, LG and webOS, Android, Fire TV, Windows, macOS,
 of broadcasters and programmes belong to their respective owners. They are mentioned only to indicate compatibility or channels.
 Palinsestra is not affiliated with, sponsored or endorsed by them, and does not use their logos.
 
+Channel logos belong to their channels. None is included: for channels without one, the app looks up an address in the
+[iptv-org database](https://github.com/iptv-org/database) (public domain) and the user's device loads the picture from there.
+
 ## Third-party data
 
 The channel numbers in [`data/lcn/`](../data/lcn/README.md) are numbers and names taken from public sources that allow reuse:

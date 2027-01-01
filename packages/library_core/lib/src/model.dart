@@ -148,6 +148,10 @@ class ChannelVariant {
   /// two channels "the same" for failover.
   final String? epgId;
 
+  /// What the logos found outside the playlist are kept by: playlists repeat an
+  /// id on other channels.
+  String get logoKey => '${epgId ?? ''}\n$name';
+
   /// The user matched this entry to a guide channel by hand.
   final bool epgLinked;
   final bool excludedFromFailover;

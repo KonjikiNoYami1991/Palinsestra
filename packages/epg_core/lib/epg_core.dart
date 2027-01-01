@@ -6,6 +6,7 @@ library;
 
 export 'src/guide_id.dart';
 export 'src/model.dart';
+export 'src/placeholder.dart';
 export 'src/reader.dart';
 export 'src/scheduler.dart';
 export 'src/store.dart';

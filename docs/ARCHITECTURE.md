@@ -80,7 +80,7 @@ Every text for the user exists in English and Italian, side by side where it is 
   whoever starts it. **LCN data**: Italian, with the English next to it (`name_en`, `note_en`…).
 - The WorldLiveTV component's messages are only technical details, in English: the app says the rest from the error code.
 - No texts in constants evaluated only once where the language can change per request (server, TV service).
-- The checks run in Italian (`tools/check.sh` sets `PALINSESTRA_LANG=it`, and `PALINSESTRA_WLTV_GUIDE=no` to leave the real guides alone).
+- The checks run in Italian (`tools/check.sh` sets `PALINSESTRA_LANG=it`, and `PALINSESTRA_WLTV_GUIDE=no`, `PALINSESTRA_LOGOS=no` to leave the real guides and logos alone).
 
 ## Channel library
 

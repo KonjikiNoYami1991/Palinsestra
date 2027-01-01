@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 'use strict';
+process.env.PALINSESTRA_LOGOS = 'no'; // nothing is downloaded from the real site
 // The texts are checked in Italian, except where a test asks for the other language.
 process.env.PALINSESTRA_LANG = 'it';
 global.T = (en, it) => it;
@@ -13,7 +14,7 @@ const path = require('path');
 const zlib = require('zlib');
 const { M3uReader } = require('../service/m3u');
 const { ListReader, toM3u } = require('../service/foreign');
-const { GuideIds, GuideReader, nowNext, time } = require('../service/guide');
+const { GuideIds, GuideReader, nowNext, placeholder, time } = require('../service/guide');
 const xtream = require('../service/xtream');
 const { GuideSources, guidesOf, guidesText, parse, merged: mergedGuides } = require('../service/guide_sources');
 const { LocalServer, bestGuides, cleanList } = require('../service/server');
@@ -134,6 +135,16 @@ test('guide: time zones, entities, pieces and missing end', () => {
     assert.strictEqual(nowNext(found.get('uno.it'), 1.5, Date.now()).now, null);
   }
   assert.deepStrictEqual(nowNext(undefined, 0, Date.now()), { now: null, next: null });
+});
+
+test('guide: notices are not programmes', () => {
+  const cases = require('../../../packages/epg_core/test/placeholders.json');
+  for (const t of cases.notices) assert.ok(placeholder(t), t);
+  for (const t of cases.programmes) assert.ok(!placeholder(t), t);
+  const g = new GuideReader(new Set(['uno']), Date.now()), at = (h) => new Date(Date.now() + h * 3600000).toISOString().replace(/\D/g, '').slice(0, 14) + ' +0000';
+  const one = (id, title) => '<programme channel="' + id + '" start="' + at(-1) + '" stop="' + at(1) + '"><title>' + title + '</title></programme>';
+  g.write(Buffer.from('<tv>' + one('Uno.it', 'EPG non disponibile') + one('UNO.it', 'Film') + '</tv>'));
+  assert.equal(g.end().get('uno')[0].title, 'Film');
 });
 
 test('guide: ids spelled in another way, repeated channels and logos', () => {
@@ -833,6 +844,43 @@ test('VPN: https goes through its proxy too, and what is badly saved is ignored'
   proxy.close();
   const { cleanVpn } = require('../service/vpn');
   assert.deepStrictEqual(cleanVpn({ profiles: [{ id: 'x' }, null], rules: [{ target: 's:a', vpn: 'x' }, { target: 's:b', vpn: null }], everything: 'x' }), { on: true, auto: false, everything: null, profiles: [], rules: [{ target: 's:b', label: '', vpn: null }] });
+});
+
+test('logos: from the collection, where the list and the guide have none', async () => {
+  const { LogoCollection } = require('../service/logo_collection'), { Logos } = require('../service/logos');
+  const cases = require('../../../packages/backend_core/test/logos.json'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'loghi-'));
+  let asked = 0, off = false;
+  const site = http.createServer((req, res) => {
+    if (off) { res.statusCode = 500; res.end(); return; }
+    if (req.url.endsWith('.json')) { asked++; res.end(JSON.stringify(cases[req.url.slice(1, -5)])); return; }
+    if (req.url === '/good.png') { res.end(Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n', 'latin1'), Buffer.alloc(20)])); return; }
+    res.statusCode = 404;
+    res.end();
+  });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const base = 'http://127.0.0.1:' + site.address().port + '/', { read } = require('../service/http');
+  const collection = () => new LogoCollection(dir, (url, each) => read(url, { gzip: true }, (c) => { for (const b of String(c).match(/[^]{1,50}/g)) each(b); }), base);
+  const s = new LocalServer();
+  try {
+    const all = cases.asked.map((a, i) => Object.assign({ key: i, list: 'l' }, a)), found = await collection().find(all);
+    all.forEach((a) => assert.deepStrictEqual(found.get(a.key) || null, a.logos, a.id + ' ' + a.name));
+    // Kept: another start asks the site for nothing.
+    await collection().find(all);
+    assert.equal(asked, 2);
+    // An old copy is better than nothing.
+    fs.utimesSync(path.join(dir, 'loghi.jsonl'), 1, 1);
+    off = true;
+    assert.equal((await collection().find(all)).size, found.size);
+    off = false;
+    // The service tries the next address when one is gone.
+    s.logos = new Logos([dir]);
+    const { logos, token } = await s.listen(), e = { id: 'x', list: 'l', group: '', name: 'Uno', tvgId: 'Uno', logo: base + 'gone.png' };
+    s.byId.set('x', e);
+    const get = () => ask('http://127.0.0.1:' + logos + '/logo?id=x&token=' + token);
+    assert.equal((await get()).status, 502);
+    s.spares.set('uno\nUno', [base + 'good.png']);
+    assert.equal((await get()).status, 200);
+  } finally { s.close(); site.close(); fs.rmSync ? fs.rmSync(dir, { recursive: true, force: true }) : 0; }
 });
 
 test('logos: from the service, only once, with a pause if the site refuses', async () => {

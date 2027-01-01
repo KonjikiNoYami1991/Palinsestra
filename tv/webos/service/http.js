@@ -73,7 +73,7 @@ function remember(jar, host, res) {
  * response, with `finalUrl`.
  */
 function open(url, options, hops) {
-  const { headers = {}, timeout = 15000, via = null, method = 'GET', body = null, jar = null } = options || {};
+  const { headers = {}, timeout = 15000, via = null, method = 'GET', body = null, jar = null, gzip = false } = options || {};
   const left = hops === undefined ? 5 : hops;
   return new Promise(async (done, failed) => {
     let target;
@@ -82,7 +82,7 @@ function open(url, options, hops) {
     const sent = Object.assign({}, headers);
     // Some lists copy a browser's headers, which ask for compression: here nobody would undo it.
     for (const k of Object.keys(sent)) if (k.toLowerCase() === 'accept-encoding') delete sent[k];
-    sent['Accept-Encoding'] = 'identity';
+    sent['Accept-Encoding'] = gzip ? 'gzip' : 'identity'; // `read` undoes it
     if (!has(sent, 'user-agent')) sent['User-Agent'] = USER_AGENT;
     if (jar && jar.has(target.host)) {
       const given = Object.keys(sent).find((k) => k.toLowerCase() === 'cookie'), own = jar.get(target.host);

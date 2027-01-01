@@ -450,6 +450,8 @@ function write(e, text) {
 const initials = (name) => name.split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 /// Logo of a channel: in the app the internal service downloads it.
 const pictureOf = (c) => (!c.logo ? '' : host ? host.logo(c.logo) : c.logo);
+/// Where else to look if it is gone; the app's service does it by itself.
+const spareOf = (c) => (host || !c.logos ? [] : c.logos.slice());
 /// True if [image] gets lost on the dark background: transparent background and a good part of the
 /// drawing nearly black. A small copy is enough.
 const sample = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -478,6 +480,8 @@ function logoOf(c) {
     image.alt = '';
     if (host) image.crossOrigin = 'anonymous';
     image.onload = () => { e.classList.toggle('light', isDark(image)); e.replaceChildren(image); };
+    const others = spareOf(c);
+    image.onerror = () => { if (others.length) image.src = others.shift(); };
     image.src = src;
   }
   return e;
@@ -1222,12 +1226,14 @@ function quality(video) {
   return w >= 3200 || h >= 2000 ? '4K' : w >= 1800 || h >= 1000 ? 'Full HD' : w >= 1200 || h >= 700 ? 'HD' : 'SD';
 }
 
+let barLogos = [];
 function drawBar() {
   if ($('bar').hidden || !playing) return;
   const c = playing, video = $('stage').querySelector('video'), tags = [];
   const image = $('bar-image'), logo = pictureOf(c);
   if (image.dataset.src !== logo) {
     image.dataset.src = logo;
+    barLogos = spareOf(c);
     image.hidden = true;
     $('bar-logo').classList.remove('light');
     if (logo) image.src = logo; else image.removeAttribute('src');
@@ -1281,7 +1287,12 @@ function drawBar() {
 }
 if (host) $('bar-image').crossOrigin = 'anonymous';
 $('bar-image').onload = () => { $('bar-logo').classList.toggle('light', isDark($('bar-image'))); $('bar-image').hidden = false; $('bar-letters').hidden = true; };
-$('bar-image').onerror = () => { $('bar-logo').classList.remove('light'); $('bar-image').hidden = true; $('bar-letters').hidden = false; };
+$('bar-image').onerror = () => {
+  if (barLogos.length) { $('bar-image').src = barLogos.shift(); return; }
+  $('bar-logo').classList.remove('light');
+  $('bar-image').hidden = true;
+  $('bar-letters').hidden = false;
+};
 $('bar-buttons').addEventListener('click', (e) => { const i = e.target.dataset.action; if (i !== undefined) { action = Number(i); barKey('ok'); } });
 
 // ----------------------------------------------------------- remote control

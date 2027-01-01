@@ -196,8 +196,14 @@ are studied, never their implementation.
       page; never on a real TV, Android, Windows or Mac
 - [x] WorldLiveTV playlists bring their own guides (user's request of 01/01/2027; `wltvGuides`, `playlistGuides`, `GUIDES` in
       `tv/webos/service/wltv.js`): the add-on's own, by epg-guide.com (5 downloads an hour), then Rytec's for Italy for the
-      gaps. DTT list: 131 channels of 157 (59 with Rytec alone). On the LG TV what was read is kept (`guide_cache.js`): no
+      gaps. DTT list: 67 channels of 157 with real programmes (60 with Rytec alone). On the LG TV what was read is kept (`guide_cache.js`): no
       download at every start. Stale in the first guide on that day: K2, Frisbee, La7 Cinema, Sportitalia. Never on real devices
+- [x] Fake programmes («EPG non disponibile») discarded, in eight languages, before choosing which guide wins
+      (`isPlaceholderTitle`, `placeholder` in `guide.js`, same cases; EPG database v7): they were 384 channels of 514 in
+      epg-guide.com's file
+- [x] Logos for every list (user's request of 01/01/2027): the list's, the guide's, then the iptv-org database, tried in order
+      (`LogoCollection`, `tv/webos/service/logo_collection.js`, same cases). Only addresses, matched within the channel's
+      country; in doubt the initials. DTT list: 142 of 157 with a logo that opens (10 from the list alone)
 - [x] Guides chosen by country from all the lists of EPGImport (`backend_core/guide_sources.dart`,
       `tv/webos/service/guide_sources.js`, same rules): lists read from their GitHub repository when the choice is opened (no
       licence there: never copy them here), check that each guide answers, spare servers kept with the guide

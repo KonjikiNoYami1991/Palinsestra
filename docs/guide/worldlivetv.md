@@ -161,11 +161,21 @@ Arriva da sola: non devi aggiungere niente. Una lista WorldLiveTV porta con sé 
 
 - **Ne avevi già scelta una?** Resta la prima: queste riempiono solo i canali vuoti. Sulla TV LG senza server, invece, le
   guide che scegli tu valgono al posto di queste.
-- **Quanti canali copre**: il 1° gennaio 2027, sulla lista DTT, 131 canali su 157, con tutti i nazionali più visti. Restano
-  vuoti quelli che nessuna delle due guide conosce, come La7 Cinema, Bloomberg e i canali RaiPlay, e nelle altre liste quasi
-  tutte le radio e le TV locali. Meglio vuoto che sbagliato.
+- **Quanti canali copre**: il 1° gennaio 2027, sulla lista DTT, 67 canali su 157 hanno programmi veri, con i
+  nazionali più visti (60 con la sola Rytec); 51 su 129 di Pluto TV e 15 su 112 di Rakuten TV. Restano vuoti La7 Cinema, QVC, i
+  TGR regionali, Bloomberg, France 24, i canali RaiPlay, Samsung TV e quasi tutte le radio e le TV locali: per loro le guide non
+  hanno niente, o solo la scritta «EPG non disponibile», che Palinsestra scarta. Meglio vuoto che sbagliato.
 - epg-guide.com permette pochi scaricamenti all'ora: Palinsestra la riprende una o due volte al giorno.
 - Sul server, per farne a meno: `PALINSESTRA_WLTV_GUIDE=no`.
+
+## I loghi dei canali
+
+Anche questi arrivano da soli, per ogni lista. Palinsestra usa il logo scritto nella lista; se manca o non si apre più prova
+quello della guida TV, poi cerca l'indirizzo nella raccolta pubblica di [iptv-org](https://github.com/iptv-org/database). Se il
+canale non si riconosce con certezza restano le iniziali. Il 1° gennaio 2027, nella lista DTT, hanno un logo che si apre 142
+canali su 157. Le immagini le carica il tuo dispositivo dai siti che le ospitano: dentro Palinsestra non ce n'è nessuna.
+
+Sul server, per non usare la raccolta: `PALINSESTRA_LOGOS=no`.
 
 ## Con il server
 

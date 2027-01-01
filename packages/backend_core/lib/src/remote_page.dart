@@ -380,6 +380,8 @@ function several(tools, run, actions) {
     return b;
   });
   function count() {
+    // The page may have redrawn the rows while the action was still at work.
+    for (const [id, box] of boxes) box.checked = ticked.has(id);
     const ours = easy(), n = ours.filter((i) => ticked.has(i.id)).length;
     tools.hidden = items.length < 2;
     all.disabled = !ours.length;
@@ -394,7 +396,6 @@ function several(tools, run, actions) {
   }
   all.onchange = () => {
     if (all.checked) for (const i of easy()) ticked.add(i.id); else ticked.clear();
-    for (const [id, box] of boxes) box.checked = ticked.has(id);
     count();
   };
   label.append(all, ' ' + T('Select all', 'Seleziona tutto'));

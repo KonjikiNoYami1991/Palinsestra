@@ -41,7 +41,7 @@ final class GuideIds {
 
   /// Name and country of an id, or `null` if it has no letters: numbers only
   /// match when they are written the same.
-  static ({String name, String country})? _parse(String lower) {
+  static ({String name, String country})? parse(String lower) {
     final m = _country.firstMatch(lower);
     // `.tv` is part of the name far more often than it is Tuvalu.
     final country = m == null || m[2] == 'tv' ? '' : m[2]!;
@@ -62,7 +62,7 @@ final class GuideIds {
   void add(String id) {
     final lower = id.toLowerCase();
     if (!_exact.add(lower)) return;
-    final p = _parse(lower);
+    final p = parse(lower);
     if (p == null) return;
     _spelled.putIfAbsent('${p.name} ${p.country}', () => lower);
     if (p.country.isNotEmpty) {
@@ -75,7 +75,7 @@ final class GuideIds {
 
   /// Adds the name [name] shown for the channel [id].
   void addName(String id, String name) {
-    final p = _parse(name.toLowerCase());
+    final p = parse(name.toLowerCase());
     if (p == null) return;
     final lower = id.toLowerCase();
     // The same name on two channels says nothing.
@@ -90,7 +90,7 @@ final class GuideIds {
   String? find(String id) {
     final lower = id.toLowerCase();
     if (_exact.contains(lower)) return lower;
-    final p = _parse(lower);
+    final p = parse(lower);
     if (p == null) return null;
     if (_spelled['${p.name} ${p.country}'] case final same?) return same;
     final countries = p.country.isEmpty ? _countries[p.name] : null;

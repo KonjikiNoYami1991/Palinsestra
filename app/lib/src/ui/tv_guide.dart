@@ -587,7 +587,7 @@ class _TvGuideState extends State<TvGuide> {
                   ),
           ),
           const SizedBox(width: 6),
-          ChannelLogo(url: logoOf(c.primary), name: c.name),
+          ChannelLogo(urls: logosOf(c.primary), name: c.name),
           const SizedBox(width: 6),
           Expanded(
             child: Text(

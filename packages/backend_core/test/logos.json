@@ -1,0 +1,46 @@
+{
+  "channels": [
+    {"id": "Rai1.it", "name": "Rai 1", "alt_names": ["Rai Uno"], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "Rai3.it", "name": "Rai 3", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "Focus.it", "name": "Focus", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "Focus.br", "name": "Focus", "alt_names": [], "country": "BR", "is_nsfw": false, "closed": null},
+    {"id": "Turbo.de", "name": "Turbo", "alt_names": [], "country": "DE", "is_nsfw": false, "closed": null},
+    {"id": "Old.it", "name": "Old", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": "2017-01-01"},
+    {"id": "TwinA.it", "name": "Twin", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "TwinB.it", "name": "Twin", "alt_names": [], "country": "IT", "is_nsfw": false, "closed": null},
+    {"id": "AlJazeera.qa", "name": "Al Jazeera", "alt_names": [], "country": "QA", "is_nsfw": false, "closed": null}
+  ],
+  "logos": [
+    {"channel": "Rai1.it", "feed": "HD", "in_use": true, "format": "PNG", "url": "https://l/feed.png"},
+    {"channel": "Rai1.it", "feed": null, "in_use": false, "format": "PNG", "url": "https://l/old.png"},
+    {"channel": "Rai1.it", "feed": null, "in_use": true, "format": "SVG", "url": "https://l/rai1.svg"},
+    {"channel": "Rai1.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/rai1.png"},
+    {"channel": "Rai3.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/rai3.png"},
+    {"channel": "Focus.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/focus-it.png"},
+    {"channel": "Focus.br", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/focus-br.png"},
+    {"channel": "Turbo.de", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/turbo.png"},
+    {"channel": "Old.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/gone.png"},
+    {"channel": "TwinA.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/a.png"},
+    {"channel": "TwinB.it", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/b.png"},
+    {"channel": "AlJazeera.qa", "feed": null, "in_use": true, "format": "PNG", "url": "https://l/aj.png"}
+  ],
+  "asked": [
+    {"id": "rai1", "name": "Rai 1", "country": "it", "logos": ["https://l/rai1.png", "https://l/rai1.svg", "https://l/old.png"]},
+    {"id": "", "name": "Rai Uno HD", "country": "it", "logos": ["https://l/rai1.png", "https://l/rai1.svg", "https://l/old.png"]},
+    {"id": "rai3tgrlazio", "name": "Rai 3 TGR Lazio", "country": "it", "logos": ["https://l/rai3.png"]},
+    {"id": "Focus.br", "name": "Focus", "country": "", "logos": ["https://l/focus-br.png"]},
+    {"id": "focus", "name": "Focus", "country": "it", "logos": ["https://l/focus-it.png"]},
+    {"id": "focus", "name": "Focus (1080p)", "country": "", "list": "alone", "logos": null},
+    {"id": "turbo", "name": "Turbo", "country": "it", "logos": null},
+    {"id": "old", "name": "Old", "country": "it", "logos": null},
+    {"id": "", "name": "Twin", "country": "it", "logos": null},
+    {"id": "rai1", "name": "Rai 3", "country": "it", "logos": null},
+    {"id": "", "name": "Rai 1 +1", "country": "it", "logos": null},
+    {"id": "aljazeeraenglish", "name": "AlJazeera English", "country": "it", "logos": ["https://l/aj.png"]},
+    {"id": "", "name": "Focus", "country": "", "list": "italian", "logos": ["https://l/focus-it.png"]},
+    {"id": "a.it", "name": "Aa", "country": "", "list": "italian", "logos": null},
+    {"id": "b.it", "name": "Bb", "country": "", "list": "italian", "logos": null},
+    {"id": "c.it", "name": "Cc", "country": "", "list": "italian", "logos": null},
+    {"id": "d.it", "name": "Dd", "country": "", "list": "italian", "logos": null}
+  ]
+}
