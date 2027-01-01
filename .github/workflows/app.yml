@@ -87,8 +87,86 @@ jobs:
         working-directory: app
         shell: bash
         run: dart tool/notices.dart ${{ matrix.target }} "$GITHUB_WORKSPACE/${{ matrix.bundle }}"
+      # What install/app.sh and app.ps1 add after the build: without these the package would have
+      # neither the VPN nor WorldLiveTV. Go comes with the runner and fetches the version in go.mod.
+      - name: VPN and WorldLiveTV components (Linux, Windows)
+        if: matrix.target != 'macos'
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+          GOTOOLCHAIN: auto
+          GOFLAGS: -mod=readonly
+        run: |
+          out="$PWD/${{ matrix.bundle }}"
+          mkdir -p "$out/sidecar/wltv_resolver"
+          cp -R sidecar/wltv_resolver/wltv_resolver "$out/sidecar/wltv_resolver/"
+          cp LICENSE "$out/LICENSE.txt"
+          cd vpn
+          if [ "${{ matrix.target }}" = windows ]; then
+            go build -trimpath -ldflags '-s -w -H=windowsgui' -o "$(cygpath -w "$out/palinsestra-vpn.exe")" .
+          else
+            cp ../app/linux/palinsestra.png "$out/"
+            go build -trimpath -ldflags '-s -w' -o "$out/palinsestra-vpn" .
+          fi
+      - name: VPN and WorldLiveTV components, local signature (macOS)
+        if: matrix.target == 'macos'
+        env:
+          CGO_ENABLED: "0"
+          GOTOOLCHAIN: auto
+          GOFLAGS: -mod=readonly
+        run: |
+          app="$PWD/${{ matrix.bundle }}/Palinsestra.app"
+          mkdir -p "$app/Contents/Resources/sidecar/wltv_resolver"
+          cp -R sidecar/wltv_resolver/wltv_resolver "$app/Contents/Resources/sidecar/wltv_resolver/"
+          for arch in arm64 amd64; do
+            (cd vpn && GOARCH=$arch go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/vpn-$arch" .)
+          done
+          helper="$app/Contents/MacOS/palinsestra-vpn"
+          lipo -create -output "$helper" "$RUNNER_TEMP/vpn-arm64" "$RUNNER_TEMP/vpn-amd64"
+          codesign --force --sign - "$helper"
+          codesign --force --sign - --preserve-metadata=entitlements "$app"
+          codesign --verify --deep --strict "$app"
+      # An archive made here keeps permissions and links, which upload-artifact loses.
+      - name: Archive
+        shell: bash
+        run: |
+          mkdir -p dist stage/Palinsestra
+          case "${{ matrix.target }}" in
+            linux)
+              cp -a "${{ matrix.bundle }}/." stage/Palinsestra/
+              tar -C stage -czf dist/palinsestra-linux-x64.tar.gz Palinsestra ;;
+            windows)
+              cp -R "${{ matrix.bundle }}/." stage/Palinsestra/
+              (cd stage && 7z a -tzip -bso0 ../dist/palinsestra-windows-x64.zip Palinsestra) ;;
+            macos)
+              ditto "${{ matrix.bundle }}/Palinsestra.app" stage/Palinsestra/Palinsestra.app
+              cp "${{ matrix.bundle }}/THIRD_PARTY_NOTICES.txt" stage/Palinsestra/
+              cp LICENSE stage/Palinsestra/LICENSE.txt
+              ditto -c -k --keepParent stage/Palinsestra dist/palinsestra-macos.zip ;;
+          esac
+      # The archive, unpacked elsewhere, must start and still be open after 20 seconds.
+      - name: The archive starts
+        shell: bash
+        run: |
+          try="$RUNNER_TEMP/try"; mkdir -p "$try"
+          export PALINSESTRA_DATA_DIR="$RUNNER_TEMP/data"
+          case "${{ matrix.target }}" in
+            linux)
+              sudo apt-get install -y -qq xvfb
+              tar -C "$try" -xzf dist/palinsestra-linux-x64.tar.gz
+              xvfb-run -a "$try/Palinsestra/palinsestra" & ;;
+            windows)
+              7z x -bso0 -o"$try" dist/palinsestra-windows-x64.zip
+              "$try/Palinsestra/palinsestra.exe" & ;;
+            macos)
+              ditto -x -k dist/palinsestra-macos.zip "$try"
+              "$try/Palinsestra/Palinsestra.app/Contents/MacOS/Palinsestra" & ;;
+          esac
+          pid=$!; sleep 20
+          kill -0 "$pid" || { echo "the app closed by itself"; exit 1; }
+          kill "$pid" || true
       - uses: actions/upload-artifact@v7
         with:
           name: palinsestra-${{ matrix.target }}
-          path: ${{ matrix.bundle }}
+          path: dist/*
           retention-days: 7
