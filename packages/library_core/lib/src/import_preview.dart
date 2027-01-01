@@ -166,7 +166,7 @@ class ImportPreview {
   Set<String> get groupKeys => {for (final g in root.allGroups) g.pathKey};
 
   /// The entries already present in the library (to skip, if the user wants).
-  Set<VariantKey> get presentKeys => {
+  late final Set<VariantKey> presentKeys = {
     for (final i in allItems)
       if (i.status == ImportStatus.present) i.key,
   };

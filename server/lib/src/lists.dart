@@ -95,6 +95,9 @@ final class ServerLists implements ListLibrary {
   Map<String, String> get errors => _latest?.errors ?? const {};
   @override
   SourceStatus? statusOf(String sourceId) => _latest?.statuses[sourceId];
+  @override
+  bool isPending(String sourceId) =>
+      _latest?.pending.contains(sourceId) ?? false;
 
   @override
   Map<String, List<String>> get groupOrder => Map.unmodifiable(_groupOrder);
@@ -161,6 +164,7 @@ final class ServerLists implements ListLibrary {
   Future<String> addSource({
     required String name,
     required String location,
+    bool choose = false,
     String? id,
   }) async {
     id ??= 's${DateTime.now().microsecondsSinceEpoch}';
@@ -177,6 +181,9 @@ final class ServerLists implements ListLibrary {
         refreshInterval: const Duration(hours: 12),
       ),
     );
+    if (choose) {
+      apply(await backend.setSourceFilter(id, const SourceFilter.pending()));
+    }
     await refreshNow(sourceId: id);
     sourcesChanged();
     return id;

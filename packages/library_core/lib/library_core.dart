@@ -23,6 +23,7 @@ export 'src/filter.dart';
 export 'src/foreign_list.dart';
 export 'src/health.dart';
 export 'src/history.dart';
+export 'src/import_choice.dart';
 export 'src/import_preview.dart';
 export 'src/import_selection.dart';
 export 'src/marks.dart';

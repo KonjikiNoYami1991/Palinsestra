@@ -54,3 +54,17 @@ summary { padding: .8rem 0; cursor: pointer; }
 .vpn small { display: block; }
 .vpn .row { margin: .5rem 0 0; }
 .vpn .row button { flex: 1; }
+#imp-search { display: flex; gap: .6rem; margin: .8rem 0; }
+#imp-search select { width: auto; flex: none; }
+#imp-rows li { margin-bottom: .3rem; }
+#imp-rows .open { flex: none; width: 3rem; min-height: 3rem; padding: 0; border: 0; background: none; font-size: 1.2rem; }
+#imp-rows label { flex: 1; min-width: 0; min-height: 3rem; margin: 0; display: flex; align-items: center; gap: .7rem; cursor: pointer; }
+#imp-rows label > span { min-width: 0; padding: .4rem 0; }
+#imp-rows small { display: block; }
+#imp-rows .tick { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0 0 0 .7rem; accent-color: #7fdcc0; }
+#imp-rows .open + label .tick { margin-left: 0; }
+#imp-rows .many { flex: none; color: #b9c8c1; }
+#imp-rows .handle { cursor: pointer; touch-action: auto; min-height: 3rem; }
+#imp-bar { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .7rem 0; background: #0f1613; }
+#imp-bar .main { flex: 1; }
+.importing #message { bottom: 4.6rem; }

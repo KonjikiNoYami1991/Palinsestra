@@ -42,6 +42,8 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
   gruppi, ordine e numeri, nei due sensi. Si trovano da soli in rete e si associano col codice che mostrano. Se uno è
   spento, le modifiche gli arrivano quando riapre Palinsestra (il server prova al massimo ogni minuto). Ogni
   dispositivo si può escludere, o tenersi i suoi gruppi e il suo ordine. Le cancellazioni si chiedono sempre.
+- **Importazione su misura**, come nell'app: quando aggiungi una playlist, e quando vuoi dopo, scegli gruppi e singoli canali, con
+  ricerca, intervalli e confronto con ciò che hai già.
 - **Gruppi, ordine e numeri (LCN)** delle playlist del server, dalla pagina «Gruppi e ordine dei canali»: valgono anche nella
   playlist unificata, nella TV e nell'app.
 - **Si guarda dal browser**: `/` è un'applicazione completa (canali, guida, film, serie, registrazioni, ricerca) per computer, telefono e
@@ -142,7 +144,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET status` | stato, indirizzi per i player, stream in corso |
 | `GET channels` | canali con gruppo, logo, in onda e successivo |
 | `GET channels/<id>/guide?from=&to=` | programmi (date ISO 8601; predefinito: le prossime 24 ore) |
-| `GET sources` · `POST sources` | elenco · aggiungi (`location`, e volendo `name`, `id`, `refreshHours`, `userAgent`) |
+| `GET sources` · `POST sources` | elenco · aggiungi (`location`, oppure `server`, `username`, `password` per Xtream Codes; volendo `name`, `id`, `refreshHours`, `userAgent`; con `choose: true` resta in attesa, `pending`, finché non si sceglie che cosa importare) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
@@ -167,7 +169,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `PATCH vpn` | `enabled`, `auto` (cerca la VPN per i canali non disponibili da qui, `false` di partenza), `everything` (VPN di tutto il resto, `null` = nessuna) |
 | `GET vpn/targets` · `PUT vpn/rules` · `DELETE vpn/rules` | che cosa si può scegliere · scelta (`target` o `channel`, `vpn`; `null` = rete normale; più insieme con `items`) · toglila |
 | `PATCH vpn/<id>` · `DELETE vpn/<id>` · `POST vpn/<id>/test` · `POST vpn/<id>/disconnect` | modifica (`block`, `country`, `username`, `password`) · elimina · si collega davvero · si scollega subito |
-| `POST lists` | indirizzo temporaneo (12 ore) della pagina `/lists/`, con gruppi, ordine e numeri |
+| `POST lists` | indirizzo temporaneo (12 ore) della pagina `/lists/`, con importazione, gruppi, ordine e numeri |
 | `GET installer` | file, TV trovate e stato dell'installazione |
 | `POST installer/files` | aggiunge un `.apk` o `.ipk` di Palinsestra (il corpo è il file) |
 | `POST installer/search` · `installer/pair` · `installer/install` | cerca (`address` facoltativo) · abbina (`kind`, `address`, `port`, `code`) · installa (`kind`, `address`, `code`, `off`) |

@@ -9,6 +9,7 @@ import 'package:storage_core/language.dart';
 
 import 'backend.dart';
 import 'guide_sources.dart';
+import 'import_drafts.dart';
 import 'list_library.dart';
 import 'remote_view.dart';
 import 'services.dart';
@@ -41,6 +42,9 @@ class ListManager {
   /// The VPNs to manage from the same page; `null` if not possible here.
   final Map<String, Object?>? Function()? vpn;
   final void Function(String message)? log;
+
+  /// The choices of what to import under way.
+  late final _imports = ImportDrafts(library);
 
   bool _busy = false;
 
@@ -108,6 +112,8 @@ class ListManager {
       switch (path) {
         '/api/groups' => view.groups(_find(data).id, data),
         '/api/channels' => view.channels(_find(data).id, data),
+        // Choosing is not a change yet: that is `/api/choose`.
+        '/api/import' => _imports.step(_find(data).id, data),
         '/api/settings' => _settings(_find(data)),
         '/api/guideSources' => library.guides().then(guideSources.countries),
         '/api/guideCheck' => guideSources.check(data['ids']),
@@ -122,6 +128,7 @@ class ListManager {
   Future<void> Function(Map<String, Object?> data)? action(String path) =>
       switch (path) {
         '/api/add' => _add,
+        '/api/choose' => (data) => _imports.save(_find(data).id, data),
         '/api/edit' => _edit,
         '/api/move' => _move,
         '/api/remove' => _remove,
@@ -147,6 +154,8 @@ class ListManager {
     // Whoever manages from outside may be older, or newer: this tells them
     // whether `settings`, `number`, `rules` and `guides` are here too.
     'settings': true,
+    // `import` and `choose`: what to import, before or after adding.
+    'import': true,
     'loading': library.loading,
     'orders': view.lcn.options(),
     'unnumbered': view.lcn.unnumbered,
@@ -168,6 +177,7 @@ class ListManager {
             SourceKind.derived => tr('Derived playlist', 'Playlist derivata'),
           },
           'enabled': s.enabled,
+          if (library.isPending(s.id)) 'pending': true,
           'count': library.statusOf(s.id)?.entries,
           'error': library.errors[s.id],
           'sort': view.sortOf(s.id),
@@ -196,7 +206,7 @@ class ListManager {
     return url;
   }
 
-  static XtreamLogin _xtreamLogin(
+  static XtreamLogin xtreamLogin(
     String server,
     String username,
     String password,
@@ -383,8 +393,9 @@ class ListManager {
 
   Future<void> _add(Map<String, Object?> data) async {
     final name = _text(data, 'name', 60);
+    final choose = data['choose'] == true;
     if (data['type'] == 'xtream') {
-      final login = _xtreamLogin(
+      final login = xtreamLogin(
         _text(data, 'server'),
         _text(data, 'username', 200),
         _text(data, 'password', 200),
@@ -393,9 +404,14 @@ class ListManager {
       await library.addSource(
         name: name.isEmpty ? login.base.host : name,
         location: login.apiUrl,
+        choose: choose,
       );
     } else {
-      await library.addSource(name: name, location: _link(data));
+      await library.addSource(
+        name: name,
+        location: _link(data),
+        choose: choose,
+      );
     }
   }
 
@@ -420,7 +436,7 @@ class ListManager {
       }
       if (server.isNotEmpty || username.isNotEmpty || password.isNotEmpty) {
         final saved = await library.backend.credentials.read(old.id);
-        final login = _xtreamLogin(
+        final login = xtreamLogin(
           server.isEmpty ? old.location : server,
           username.isEmpty ? saved?.username ?? '' : username,
           password.isEmpty ? saved?.password ?? '' : password,

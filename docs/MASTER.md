@@ -69,6 +69,10 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - ✅ Huge lists: bulk choice of the groups to import (`import_selection.dart`), variants that open in the list, columns
   that can be hidden (B, C), channel numbers given by the user (`channelNumbers` in `settings.json`, per user, channel
   key → number; they win over `tvg-chno`, the playlist does not change).
+- ✅ Choice of what to import from the server's pages too (1/1/2027, user request), and from the Android app's page: same logic as the
+  app's window (`ImportChoice` in library_core). The choice under way stays with whoever answers (`import_drafts.dart`, requests
+  `/api/import` and `/api/choose`), the page `tv/remote/` only gets the rows on screen: tried in Chromium with Free-TV and with
+  100,000 channels. Not on the LG TV, nor the comparison with a similar playlist ("new version", "mix") that the app offers.
 - ✅ Right click: `ContextArea` (`ui/context_menu.dart`) around every new row or area, reusing the actions that exist.
 - ✅ Menus and title bar (`ui/app_menu.dart`, `ui/title_bar.dart`): entries described once, shown in the bar of
   macOS or at the top of the window. **Every new feature must be added there too** (`_menus` in `home_page.dart`). The title

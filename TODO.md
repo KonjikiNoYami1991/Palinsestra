@@ -292,6 +292,8 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       and on request later (icon in the playlist list) groups and channels are chosen, with a tree and counts.
       The choice is a rule (`SourceFilter`, database v3), not a copy: it is reapplied at every update;
       new groups that appear later: "Import" or "Ignore" per source. Until a choice is made nothing gets in
+- [x] The same choice from the server's pages, when adding and later, with the type of list (user request of 1/1/2027);
+      [ ] on the LG TV with its own playlists
 - [x] **Duplicates while importing**: the preview marks every entry as new, already present (same address
       or `tvg-id`) or similar (same normalised name, to be checked); "Skip the channels already present"
 - [x] **Duplicates already imported**: "Duplicate cleanup" page (same address; same `tvg-id` in several groups;

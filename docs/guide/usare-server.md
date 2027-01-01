@@ -65,7 +65,10 @@ nell'elenco, con scritto il motivo: guardali con [l'app](#️-collegare-lapp). I
 
 ![Le playlist sul server](immagini/server-playlist.png)
 
-1. In **Playlist** incolla il [link della tua lista](parole.md#-canali-e-liste) e aggiungilo.
+1. In **Playlist** scegli il tipo di lista (link, Xtream Codes, FTP o WebDAV, file), scrivi il
+   [link](parole.md#-canali-e-liste) o l'accesso e premi **Aggiungi playlist**.
+   Si apre l'elenco di gruppi e canali: [scegli che cosa importare](#scegliere-che-cosa-importare). Per prendere tutto senza
+   scegliere, togli prima la spunta a **Scegli gruppi e canali prima di importare**.
 2. Se la playlist non ha una guida, aggiungine una in **Guide EPG** (formato XMLTV, anche `.gz` e `.xz`).
    Senza un link, apri **Scegli una guida per Paese** ([come funziona](playlist.md#aggiungere-una-guida-tv)).
 3. **Non hai una lista, o vuoi anche i canali di WorldLiveTV?** Sotto c'è **Scegli o cambia le liste di WorldLiveTV**:
@@ -76,6 +79,19 @@ richiedere qualche minuto.
 
 Per usare un **file**, copialo prima nella cartella `playlists` dentro quella dei dati (`server/data/playlists`, oppure
 `/var/lib/palinsestra/playlists`): per sicurezza il server legge solo da lì.
+
+### Scegliere che cosa importare
+
+Come nell'app: finché non premi **Importa** non entra nessun canale.
+
+- Spunta gruppi interi, oppure apri un gruppo con **▸** e spunta i singoli canali.
+- **Cerca** tra i gruppi o tra i canali, poi **Solo questi**, **Aggiungi questi** o **Togli questi**.
+- **Salta i canali già presenti** lascia fuori quelli che hai già da un'altra playlist.
+- Per molti di fila: spunta il primo, poi Maiusc+clic sull'ultimo. Dal telefono, **⋯** accanto all'ultimo.
+- In fondo decidi se importare da soli i gruppi che la lista aggiungerà in futuro.
+
+**Non importare** toglie la playlist. Se chiudi la pagina a metà, la playlist resta **in attesa**: riprendi da **Scegli che cosa
+importare**. Per cambiare idea più avanti premi **Gruppi e canali** accanto alla playlist.
 
 Il server si collega alla sorgente **una volta sola** per canale: se tre TV guardano lo stesso, il fornitore vede una
 connessione. Se una variante cade passa a un'altra dello stesso canale, senza che il lettore se ne accorga.

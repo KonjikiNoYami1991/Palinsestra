@@ -33,6 +33,7 @@ const remoteHtml = r'''
   <p id="info" class="info"></p>
   <div id="list-buttons" class="row">
     <button id="change">Modifica</button>
+    <a id="import-link" class="button">Scegli che cosa importare</a>
     <button id="refresh-one">Aggiorna adesso</button>
     <a id="settings-link" class="button">Altre impostazioni</a>
     <button id="export">Esporta su file</button>
@@ -104,8 +105,40 @@ const remoteHtml = r'''
     <label for="guide">Link della guida XMLTV (facoltativo: di solito lo dice la lista)</label>
     <input id="guide" type="url" autocapitalize="none" autocomplete="off" spellcheck="false">
   </div>
+  <label id="choose-field" class="check"><input id="choose" type="checkbox" class="switch" role="switch" checked> Scegli gruppi e canali prima di importare</label>
   <button id="save" class="main">Salva</button>
 </form>
+
+<section id="import" hidden>
+  <div id="imp-failed" hidden>
+    <p class="info">La lista non si legge, quindi non c'è ancora niente da scegliere.</p>
+    <div class="row"><button id="imp-again">Riprova</button><a id="imp-edit" class="button">Modifica</a></div>
+  </div>
+  <div id="imp-choice">
+    <p id="imp-info" class="info"></p>
+    <label id="imp-skip-row" class="check"><input id="imp-skip" type="checkbox" class="switch" role="switch"> <span>Salta i canali già presenti <small>Stesso indirizzo o stesso tvg-id di un canale che hai già</small></span></label>
+    <div id="imp-search">
+      <label for="imp-in" class="hidden">Che cosa cercare</label>
+      <select id="imp-in"><option value="">Gruppi</option><option value="1">Canali</option></select>
+      <label for="imp-find" class="hidden">Cerca</label>
+      <input id="imp-find" type="search" maxlength="200" autocomplete="off" placeholder="Cerca… (es. italia sport)">
+    </div>
+    <div class="row">
+      <button id="imp-only"></button>
+      <button id="imp-all">Tutti</button>
+      <button id="imp-none">Nessuno</button>
+      <button id="imp-invert">Inverti</button>
+    </div>
+    <p id="imp-hint" class="info"></p>
+    <ul id="imp-rows"></ul>
+    <button id="imp-more" hidden>Mostra altri</button>
+    <label class="check"><input id="imp-new" type="checkbox" class="switch" role="switch"> Importa da soli i gruppi che la lista aggiungerà</label>
+  </div>
+  <div id="imp-bar" class="row">
+    <button id="imp-save" class="main"></button>
+    <button id="imp-cancel"></button>
+  </div>
+</section>
 
 <section id="settings" hidden>
   <p id="set-when" class="info"></p>
@@ -272,6 +305,20 @@ summary { padding: .8rem 0; cursor: pointer; }
 .vpn small { display: block; }
 .vpn .row { margin: .5rem 0 0; }
 .vpn .row button { flex: 1; }
+#imp-search { display: flex; gap: .6rem; margin: .8rem 0; }
+#imp-search select { width: auto; flex: none; }
+#imp-rows li { margin-bottom: .3rem; }
+#imp-rows .open { flex: none; width: 3rem; min-height: 3rem; padding: 0; border: 0; background: none; font-size: 1.2rem; }
+#imp-rows label { flex: 1; min-width: 0; min-height: 3rem; margin: 0; display: flex; align-items: center; gap: .7rem; cursor: pointer; }
+#imp-rows label > span { min-width: 0; padding: .4rem 0; }
+#imp-rows small { display: block; }
+#imp-rows .tick { flex: none; width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0 0 0 .7rem; accent-color: #7fdcc0; }
+#imp-rows .open + label .tick { margin-left: 0; }
+#imp-rows .many { flex: none; color: #b9c8c1; }
+#imp-rows .handle { cursor: pointer; touch-action: auto; min-height: 3rem; }
+#imp-bar { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .7rem 0; background: #0f1613; }
+#imp-bar .main { flex: 1; }
+.importing #message { bottom: 4.6rem; }
 ''';
 
 const remoteJs = r'''
@@ -285,7 +332,8 @@ const remoteJs = r'''
 // Three levels with the same rows (handle, name, switch): playlists, groups, channels. The address
 // says where you are, so "back" works:
 // #  ·  #list=ID  ·  #list=ID&in=SUBGROUPS_OF  ·  #list=ID&group=KEY  · #new  ·  #edit=ID  ·
-// #settings=ID  ·  #vpn  ·  #past[=ID[&of=content]]
+// #settings=ID  ·  #import=ID  ·  #vpn  ·  #past[=ID[&of=content]]
+// With `back` the choice of what to import returns to the server's administration, which opened it.
 'use strict';
 // Every text in English and Italian: the page follows the browser's language.
 window.T = (en, it) => (/^it\b/i.test(navigator.language || '') ? it : en);
@@ -335,6 +383,14 @@ if (T(true, false)) {
     'Utente (solo se il servizio lo chiede)': 'User (only if the service asks for it)', 'Aggiungi': 'Add',
     'Impostazioni': 'Settings', 'Canali modificati nell\'editor': 'Channels edited in the editor',
     'Solo quelle con un nome': 'Only those with a name',
+    'Scegli che cosa importare': 'Choose what to import',
+    'Scegli gruppi e canali prima di importare': 'Choose groups and channels before importing',
+    'La lista non si legge, quindi non c\'è ancora niente da scegliere.': 'The list cannot be read, so there is nothing to choose yet.',
+    'Riprova': 'Try again', 'Salta i canali già presenti': 'Skip the channels already present',
+    'Stesso indirizzo o stesso tvg-id di un canale che hai già': 'Same address or same tvg-id as a channel you already have',
+    'Che cosa cercare': 'What to search', 'Gruppi': 'Groups', 'Canali': 'Channels',
+    'Cerca… (es. italia sport)': 'Search… (e.g. italy sport)', 'Tutti': 'All', 'Nessuno': 'None', 'Inverti': 'Invert',
+    'Importa da soli i gruppi che la lista aggiungerà': 'Import by themselves the groups the list will add',
   };
   const inEnglish = (t) => { const k = t.replace(/\s+/g, ' ').trim(); return texts[k] ? t.replace(/\S[^]*\S|\S/, () => texts[k]) : t; };
   document.documentElement.lang = 'en';
@@ -410,7 +466,8 @@ const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIC
 function showLogin() {
   visit++;
   clearTimeout(timer);
-  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('past').hidden = $('back').hidden = true;
+  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('past').hidden = $('import').hidden = $('back').hidden = true;
+  document.body.className = '';
   $('login').hidden = false;
   $('title').textContent = 'Palinsestra';
   $('code').focus();
@@ -420,7 +477,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
+  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past') || p.get('import'), import: p.has('import'), admin: p.has('back'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
   $('search').value = '';
   $('export-choice').hidden = true;
   try {
@@ -432,19 +489,23 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.past && !state.history)) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.past && !state.history) || (place.import && !state.import)) { location.replace('#'); return; }
+  // Nothing of this list has come in yet: first you choose.
+  if (place.list && listNow().pending && state.import && !place.form && !place.settings && !place.past && !place.import) { location.replace(link({ import: place.list })); return; }
   $('login').hidden = true;
+  $('import').hidden = !place.import;
+  document.body.className = place.import ? 'importing' : '';
   $('edit').hidden = !place.form;
   $('settings').hidden = !place.settings;
-  $('view').hidden = place.form || place.vpn || place.settings || place.past;
+  $('view').hidden = place.form || place.vpn || place.settings || place.past || place.import;
   $('past').hidden = !place.past;
   $('vpn').hidden = !place.vpn;
   $('back').hidden = !(place.form || place.list || place.vpn || place.past);
-  $('back').href = (place.form || place.settings || place.past) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
+  $('back').href = place.import ? importBack() : (place.form || place.settings || place.past) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
+  if (place.import) await openImport(); else if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -481,6 +542,8 @@ function frame() {
   $('title').textContent = list ? list.name : T('Playlists on ', 'Playlist su ') + state.device;
   document.title = $('title').textContent + ' · Palinsestra';
   $('list-buttons').hidden = !inside;
+  $('import-link').hidden = !state.import || !list || !list.enabled;
+  if (inside) $('import-link').href = link({ import: list.id });
   $('refresh-one').hidden = $('settings-link').hidden = !state.settings;
   if (inside) { $('settings-link').href = link({ settings: list.id }); $('refresh-one').disabled = state.loading || !list.enabled; }
   $('export').hidden = !inside || !state.export || !list.enabled;
@@ -506,6 +569,7 @@ function frame() {
 function about(l) {
   if (!l.enabled) return T('Off', 'Spenta');
   if (l.error) return l.error;
+  if (l.pending) return T('Waiting: choose what to import', 'In attesa: scegli che cosa importare');
   if (l.count === null) return state.loading ? T('Loading…', 'Si sta caricando…') : T('Not loaded yet', 'Non ancora caricata');
   return l.count === 1 ? T('1 channel', '1 canale') : thousands(l.count) + T(' channels', ' canali');
 }
@@ -959,6 +1023,158 @@ $('leave').onclick = async () => {
   say(T('Device unlinked.', 'Dispositivo scollegato.'));
 };
 
+// --------------------------------------------------------------- what to import
+
+// The list stays with whoever answers, which also knows what has been ticked: here there are only
+// the rows on screen, because there can be a hundred thousand channels. Nothing changes until "Import".
+let imp = null, impLast = null, impFind = null, impShift = false, impQueue = Promise.resolve();
+const importBack = () => (place.admin ? '../admin#playlist' : listNow().pending ? '#' : link({ list: place.list }));
+
+/** Asks for the rows, first making the choice `data` if there is one. */
+function importStep(data) {
+  const mine = visit;
+  impQueue = impQueue.then(async () => {
+    if (mine !== visit) return;
+    const q = $('imp-find').value.trim(), channels = $('imp-in').value === '1';
+    // A new search starts again from the first rows.
+    const same = imp && imp.q === q && imp.channels === channels;
+    const more = data && data.more, body = Object.assign({ id: place.list, q, channels, count: same ? Math.max(200, imp.items.length + (more ? 200 : 0)) : 200 }, imp ? { draft: imp.draft } : {}, data);
+    delete body.more;
+    try {
+      const answer = await ask('api/import', body, 60000);
+      if (mine !== visit) return;
+      imp = Object.assign(answer, { q, channels });
+      if ($('message').className === 'bad') say('');
+    } catch (e) {
+      if (mine !== visit) return;
+      say(e.message, true);
+      if (!imp) { $('imp-failed').hidden = false; $('imp-hint').textContent = ''; }
+    }
+    drawImport();
+  });
+  return impQueue;
+}
+
+async function openImport() {
+  const list = listNow();
+  imp = impLast = null;
+  $('imp-find').value = $('imp-in').value = '';
+  $('title').textContent = (list.pending ? T('What to import from “', 'Cosa importare da «') : T('Groups and channels of “', 'Gruppi e canali di «')) + list.name + T('”', '»');
+  document.title = $('title').textContent + ' · Palinsestra';
+  $('imp-cancel').textContent = list.pending ? T('Do not import', 'Non importare') : T('Cancel', 'Annulla');
+  $('imp-edit').href = link({ edit: list.id });
+  $('imp-edit').hidden = list.type === 'other';
+  $('imp-failed').hidden = true;
+  $('imp-choice').hidden = $('imp-save').hidden = true;
+  $('imp-rows').replaceChildren();
+  say(T('Reading the list…', 'Leggo la lista…'), false, 60000);
+  await importStep();
+  if (imp) say('');
+}
+
+function drawImport() {
+  $('imp-choice').hidden = $('imp-save').hidden = !imp;
+  if (!imp) return;
+  $('imp-failed').hidden = true;
+  const n = thousands(imp.total), searching = !!imp.q;
+  $('imp-info').textContent = thousands(imp.fresh) + T(' new · ', ' nuovi · ') + thousands(imp.present) + T(' already present · ', ' già presenti · ') + thousands(imp.similar) + T(' similar (same name, to be checked)', ' simili (stesso nome, da verificare)');
+  $('imp-skip-row').hidden = !imp.present;
+  $('imp-skip').checked = imp.skip;
+  $('imp-new').checked = imp.new;
+  $('imp-only').hidden = !searching;
+  $('imp-only').textContent = T('Only these ', 'Solo questi ') + n;
+  $('imp-all').textContent = searching ? T('Add these', 'Aggiungi questi') : T('All', 'Tutti');
+  $('imp-none').textContent = searching ? T('Remove these', 'Togli questi') : T('None', 'Nessuno');
+  for (const id of ['imp-only', 'imp-all', 'imp-none', 'imp-invert']) $(id).disabled = !imp.total;
+  $('imp-hint').textContent = !imp.total ? T('Nothing with these words.', 'Niente con queste parole.')
+    : T('For a range: tick the first, then Shift+click on the last, or ⋯ next to its name.', 'Per un intervallo: spunta il primo, poi Maiusc+clic sull\'ultimo, oppure ⋯ accanto al nome.');
+  $('imp-more').hidden = imp.items.length >= imp.total;
+  $('imp-save').textContent = T('Import ', 'Importa ') + thousands(imp.selected) + T(' of ', ' su ') + thousands(imp.all);
+  const active = document.activeElement, at = active && active.closest && active.closest('#imp-rows li');
+  const focus = at ? [at.dataset.key, active.className] : null;
+  $('imp-rows').replaceChildren(...imp.items.map(importRow));
+  if (focus) {
+    const li = [...$('imp-rows').children].find((x) => x.dataset.key === focus[0]);
+    const target = li && ([...li.querySelectorAll('button, input')].find((x) => x.className === focus[1]) || li.querySelector('input'));
+    if (target) target.focus();
+  }
+}
+
+function importRow(r) {
+  const li = element('li', r.on === false ? 'off' : ''), group = r.count !== undefined;
+  li.dataset.key = r.row;
+  li.style.marginLeft = Math.min(r.depth, 6) * 1.5 + 'rem';
+  if (group && !imp.q) {
+    const open = element('button', 'open', r.open ? '▾' : '▸');
+    open.setAttribute('aria-expanded', r.open);
+    open.setAttribute('aria-label', (r.open ? T('Close ', 'Chiudi ') : T('Open ', 'Apri ')) + r.name);
+    open.onclick = () => importStep({ do: 'open', row: r.row, on: !r.open });
+    li.append(open);
+  }
+  const label = element('label'), tick = element('input', 'tick'), text = element('span', '', r.name);
+  tick.type = 'checkbox';
+  tick.checked = r.on !== false;
+  tick.indeterminate = r.on === null;
+  if (r.note) text.append(element('small', '', r.note));
+  // A click on the name does not say whether Shift was held, the press does.
+  label.onpointerdown = (e) => { impShift = e.shiftKey; };
+  label.onmousedown = (e) => { if (e.shiftKey) e.preventDefault(); };
+  tick.onclick = (e) => {
+    const on = r.on !== true, range = (e.shiftKey || impShift) && impLast;
+    impShift = false;
+    // Until the answer comes the box says what was asked for.
+    tick.indeterminate = false;
+    setTimeout(() => { tick.checked = range ? impLast.on : on; });
+    if (range) { importRange(r); return; }
+    impLast = { row: r.row, on };
+    importStep({ do: 'pick', row: r.row, on });
+  };
+  label.append(tick, text);
+  li.append(label);
+  if (group) li.append(element('span', 'many', r.picked === r.count || !r.picked ? thousands(r.count) : thousands(r.picked) + T(' of ', ' su ') + thousands(r.count)));
+  const menu = element('button', 'handle', '⋯');
+  menu.setAttribute('aria-label', T('Quick choices for ', 'Scelte rapide per ') + r.name);
+  menu.onclick = () => {
+    const open = li.querySelector('.moves');
+    for (const m of document.querySelectorAll('.moves')) m.remove();
+    if (open) return;
+    const bar = element('div', 'moves');
+    const choice = (name, act) => { const b = element('button', '', name); b.onclick = act; bar.append(b); };
+    choice(group ? T('Only this group', 'Solo questo gruppo') : T('Only this channel', 'Solo questo canale'), () => importStep({ do: 'only', row: r.row }));
+    if (impLast && impLast.row !== r.row) choice(impLast.on ? T('Add from the last ticked up to here', 'Aggiungi dall\'ultimo spuntato fino a qui') : T('Remove from the last removed up to here', 'Togli dall\'ultimo tolto fino a qui'), () => importRange(r));
+    if (r.branch) choice(T('Open the whole branch', 'Apri tutto il ramo'), () => { $('imp-find').value = ''; importStep({ do: 'branch', row: r.row }); });
+    li.append(bar);
+  };
+  li.append(menu);
+  return li;
+}
+
+const importRange = (r) => importStep({ do: 'range', from: impLast.row, row: r.row, on: impLast.on });
+$('imp-find').oninput = () => { clearTimeout(impFind); impFind = setTimeout(importStep, 250); };
+$('imp-in').onchange = () => importStep();
+$('imp-more').onclick = () => importStep({ more: true });
+$('imp-only').onclick = () => importStep({ do: 'only' });
+$('imp-all').onclick = () => importStep({ do: 'pick', on: true });
+$('imp-none').onclick = () => importStep({ do: 'pick', on: false });
+$('imp-invert').onclick = () => importStep({ do: 'invert' });
+$('imp-skip').onchange = () => importStep({ do: 'skip', on: $('imp-skip').checked });
+$('imp-new').onchange = () => importStep({ do: 'new', on: $('imp-new').checked });
+$('imp-again').onclick = async () => { await change('refresh', { id: place.list }); await openImport(); };
+/** Off this page, without "back" returning to a choice already made. */
+const leaveImport = (to) => location.replace(place.admin ? '../admin#playlist' : to);
+$('imp-save').onclick = async () => {
+  $('imp-save').disabled = true;
+  await impQueue;
+  const id = place.list, ok = imp && await change('choose', { id, draft: imp.draft }, T('Done: channels imported: ', 'Fatto, canali importati: ') + thousands(imp.selected) + '.');
+  $('imp-save').disabled = false;
+  if (ok) leaveImport(link({ list: id }));
+};
+$('imp-cancel').onclick = async () => {
+  const list = listNow();
+  if (!list.pending) { leaveImport(link({ list: list.id })); return; }
+  if (await change('remove', { id: list.id }, T('Not imported: the playlist has been removed.', 'Non importata: la playlist è stata tolta.'))) leaveImport('#');
+};
+
 // ------------------------------------------------------------- export to a file
 
 /** Name valid on Windows too, whatever this device is: like `safeFileName` in storage_core. */
@@ -1162,6 +1378,7 @@ function fields() {
   $('type-field').hidden = !!place.list;
   $('keep').hidden = !place.list || type === 'other';
   $('name-note').hidden = !!place.list;
+  $('choose-field').hidden = !!place.list || !state.import;
   $('m3u').hidden = type !== 'm3u';
   $('xtream').hidden = type !== 'xtream';
   // Where there is the settings page, after the guides it sits there.
@@ -1196,6 +1413,7 @@ $('edit').onsubmit = async (e) => {
   const names = ['name'].concat(type === 'm3u' ? ['url'] : type === 'xtream' ? ['server', 'username', 'password'] : [], state.guide && type !== 'other' ? ['guide'] : []);
   for (const f of names) if ($(f).value.trim()) data[f] = $(f).value.trim();
   if (data.url && !/^[a-z]+:\/\//i.test(data.url)) data.url = 'http://' + data.url;
+  if (!place.list && state.import && $('choose').checked) data.choose = true;
   const known = state.lists.map((l) => l.id);
   $('save').disabled = true;
   say(T('Checking the list…', 'Controllo la lista…'));
@@ -1206,6 +1424,7 @@ $('edit').onsubmit = async (e) => {
   $('edit').reset();
   // As soon as it is added you go to its groups: it is usually the next thing to do.
   const added = state.lists.find((l) => !known.includes(l.id)), fresh = place.list || (added || {}).id;
+  if (data.choose && added) { say(''); location.replace(link({ import: fresh })); return; }
   if (added) say(T('Added: ', 'Aggiunta: ') + about(added) + T('. Below choose the groups to see.', '. Qui sotto scegli i gruppi da vedere.'));
   location.replace(fresh ? link({ list: fresh }) : '#');
 };
@@ -1228,7 +1447,7 @@ function watch() {
   clearTimeout(timer);
   timer = setTimeout(async () => {
     const mine = visit;
-    if (token && !document.hidden && !pending && !place.form && !place.past && !document.querySelector('.moving, .moves')) {
+    if (token && !document.hidden && !pending && !place.form && !place.past && !place.import && !document.querySelector('.moving, .moves')) {
       try {
         const fresh = await ask('api/state');
         if (mine === visit && !pending) {

@@ -40,8 +40,17 @@
     <details class="add"><summary>Aggiungi una playlist</summary><form id="add-source">
       <label for="source-name">Nome</label>
       <input id="source-name" maxlength="200" autocomplete="off">
-      <label for="source-location">Indirizzo, o file nella cartella delle playlist</label>
-      <input id="source-location" required autocomplete="off">
+      <label for="source-type">Tipo di lista</label>
+      <select id="source-type"><option value="link">Link (M3U, JSON o XML)</option><option value="xtream">Xtream Codes (server, utente, password)</option><option value="network">FTP o WebDAV (per esempio un NAS)</option><option value="file">File nella cartella delle playlist</option></select>
+      <label for="source-location" id="source-location-label"></label>
+      <input id="source-location" required autocapitalize="none" autocomplete="off" spellcheck="false">
+      <div id="source-login">
+        <label for="source-username">Utente</label>
+        <input id="source-username" autocapitalize="none" autocomplete="off" spellcheck="false">
+        <label for="source-password">Password</label>
+        <input id="source-password" type="password" autocomplete="new-password">
+      </div>
+      <label class="check"><input type="checkbox" id="source-choose" checked> Scegli gruppi e canali prima di importare</label>
       <button>Aggiungi playlist</button>
     </form></details>
     <details class="add"><summary>Canali gratuiti di WorldLiveTV</summary>

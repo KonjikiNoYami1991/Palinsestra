@@ -628,6 +628,101 @@ $b/page
     expect(gone.statusCode, 401);
   });
 
+  test('choosing what to import, before and after adding', () async {
+    final token = (await api('POST', 'lists') as Map)['token'] as String;
+    Future<Map<String, Object?>> ask(
+      String path,
+      Map<String, Object?> body, [
+      int status = 200,
+    ]) async {
+      final r = await send(
+        'POST',
+        '/lists/api/$path',
+        token: token,
+        body: {'id': 'n', ...body},
+      );
+      final t = await text(r);
+      expect(r.statusCode, status, reason: t);
+      return jsonDecode(t) as Map<String, Object?>;
+    }
+
+    Future<Set<String>> names() async => {
+      for (final c in await api('GET', 'channels') as List)
+        (c as Map)['name']! as String,
+    };
+    List<Map<String, Object?>> items(Map<String, Object?> r) =>
+        (r['items']! as List).cast();
+
+    final added = await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {'id': 'n', 'location': '${up.base}/list.m3u', 'choose': true},
+    ) as Map;
+    expect(added['pending'], isTrue);
+    expect(await names(), isEmpty, reason: 'nothing until one chooses');
+
+    var now = await ask('import', {});
+    expect(now['selected'], now['all']);
+    final groups = items(now);
+    expect(groups.first, containsPair('on', true));
+    final draft = {'draft': now['draft']};
+    // The same request twice (network hiccup) counts once.
+    for (var i = 0; i < 2; i++) {
+      now = await ask('import', {...draft, 'do': 'invert', 'op': 'x'});
+      expect(now['selected'], 0);
+    }
+    now = await ask('import', {
+      ...draft,
+      'do': 'pick',
+      'on': true,
+      'q': 'uno',
+      'channels': true,
+    });
+    final one = items(now).first; // and "Uno HD"
+    expect(one['name'], 'Uno');
+    expect(now['selected'], 2);
+    now = await ask('import', {
+      ...draft,
+      'do': 'range',
+      'from': groups.first['row'],
+      'row': groups.last['row'],
+      'on': true,
+    });
+    expect(now['selected'], now['all']);
+    now = await ask('import', {...draft, 'do': 'only', 'row': one['row']});
+    now = await ask('import', {...draft, 'do': 'new', 'on': false});
+    expect(now['new'], isFalse);
+    expect(await names(), isEmpty, reason: 'not confirmed yet');
+    final state = await ask('choose', draft);
+    expect((state['lists']! as List).single, isNot(contains('pending')));
+    expect(await names(), {'Uno'});
+    await ask('choose', draft, 400); // already used
+
+    // Reopened, it starts from the saved choice; the same channels from another
+    // playlist are already present.
+    now = await ask('import', {});
+    expect(now['selected'], 1);
+    expect(now['new'], isFalse);
+    await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {'id': 'm', 'location': '${up.base}/list.m3u', 'choose': true},
+    );
+    now = await ask('import', {'id': 'm'});
+    expect(now['present'], 2); // same address, same tvg-id
+    now = await ask('import', {
+      'id': 'm',
+      'draft': now['draft'],
+      'do': 'skip',
+      'on': true,
+    });
+    expect(now['skip'], isTrue);
+    expect(now['selected'], (now['all']! as int) - 2);
+    await ask('import', {'id': 'm', 'draft': 'boh'}, 400);
+  });
+
   test('installs on a TV and lets phones download the app', () async {
     Future<(int, String)> upload(String content) async {
       final req = await client.openUrl(
@@ -1868,6 +1963,23 @@ $b/page
     final opened = await send('GET', await streamOf('Cinque'));
     expect(opened.statusCode, 502);
     expect((jsonDecode(await text(opened)) as Map)['official'], tube);
+  });
+
+  test('sources: an Xtream Codes login instead of an address', () async {
+    final login = {'server': up.base, 'username': 'u'};
+    await api('POST', 'sources', status: 400, body: login);
+    final added = await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {...login, 'id': 'x', 'password': 'segreta'},
+    ) as Map;
+    expect(added['name'], '127.0.0.1');
+    expect(jsonEncode(added), isNot(contains('segreta')));
+    expect(
+      File('${tmp.path}/secrets.json').readAsStringSync(),
+      contains('segreta'),
+    );
   });
 
   test('sources: credentials apart, editing and deletion', () async {

@@ -2666,6 +2666,7 @@ final class PalinsestraServer {
           'kind': s.kind.name,
           'location': redactUrl(s.location),
           'enabled': s.enabled,
+          'pending': lists.isPending(s.id),
           'priority': s.priority,
           'refreshHours': s.refreshInterval == null
               ? null
@@ -2761,7 +2762,19 @@ final class PalinsestraServer {
   }
 
   Future<String> _addSource(Map<String, Object?> body) async {
-    final location = _text(body, 'location', max: 4096);
+    // An Xtream Codes login, instead of an address.
+    final XtreamLogin? xtream;
+    if (_text(body, 'server', max: 4096) case final address?) {
+      xtream = ListManager.xtreamLogin(
+        address,
+        _text(body, 'username') ?? '',
+        _text(body, 'password') ?? '',
+      );
+      await xtream.check();
+    } else {
+      xtream = null;
+    }
+    final location = xtream?.apiUrl ?? _text(body, 'location', max: 4096);
     if (location == null) {
       throw ApiError(
         400,
@@ -2799,7 +2812,10 @@ final class PalinsestraServer {
     await backend.saveSource(
       PlaylistSource(
         id: id,
-        name: _text(body, 'name') ?? 'Playlist ${all.length + 1}',
+        name:
+            _text(body, 'name') ??
+            xtream?.base.host ??
+            'Playlist ${all.length + 1}',
         kind: kind,
         location: saved,
         priority: all.length,
@@ -2809,6 +2825,10 @@ final class PalinsestraServer {
             : null,
       ),
     );
+    if (_typed<bool>(body, 'choose') ?? false) {
+      // Nothing gets in until someone chooses what to import.
+      _apply(await backend.setSourceFilter(id, const SourceFilter.pending()));
+    }
     _apply(await backend.refreshNow(sourceId: id));
     return id;
   }
