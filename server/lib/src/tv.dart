@@ -92,5 +92,6 @@ String? tvKind(ServedChannel channel, PluginResolver? resolver) {
   if (path.endsWith('.m3u8') || path.endsWith('.m3u')) return 'hls';
   if (path.endsWith('.mpd')) return 'dash';
   if (path.endsWith('.ts')) return 'ts';
+  if (path.endsWith('.flv')) return 'flv';
   return null;
 }

@@ -1110,7 +1110,7 @@ class LocalServer {
     const query = 'id=' + e.id + '&token=' + this.token, relay = 'relay?' + query, out = { note, vpn: via ? via.id : null, kind: at.kind, relay };
     if (at.kind === 'dash' || (at.protection && at.kind === 'hls')) {
       e.jar = new Map();
-      return Object.assign(out, { url: at.url, fetch: 'fetch?' + query, license: at.protection ? 'license?' + query : undefined, drm: at.protection ? drm.forPage(at.protection) : undefined });
+      return Object.assign(out, { url: at.url, fetch: 'fetch?' + query, license: 'license?' + query, drm: at.protection ? drm.forPage(at.protection) : undefined });
     }
     if (at.kind === 'smooth') {
       if (this.vpn.data.on && this.vpn.chosen(this.wayOf(e))) return { refused: T('It is a Smooth Streaming channel, and on the TV it cannot go through the VPN', 'È un canale Smooth Streaming, e sulla TV non può passare dalla VPN') + '.' };
@@ -1153,7 +1153,8 @@ class LocalServer {
   /** `POST /license`: delivers the TV's DRM module's request to the licence server, and brings back the answer. */
   async license(req, res, e) {
     const data = await body(req, 2000000), via = await this.vpn.via(this.wayOf(e)), at = await this.located(e, via, true);
-    const config = at.protection && at.protection.configs.find((c) => c.system === drm.systemOf(data.system || ''));
+    // Nothing in the list: the address of the licence may be in the manifest.
+    const config = drm.configFor(at.protection, data.system);
     if (!config) throw new UserError(T('The licence address for the DRM used by this channel is missing', 'Manca l\'indirizzo della licenza per il DRM usato da questo canale'));
     const bytes = (k) => Buffer.from(String(data[k] || ''), 'base64');
     const ask = drm.licenseRequest(config, { bytes: bytes('challenge'), init: bytes('init'), session: String(data.session || ''), kid: String(data.kid || ''), headers: data.headers }, String(data.url || ''), at.headers);

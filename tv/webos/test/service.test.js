@@ -1226,7 +1226,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     assert.deepStrictEqual([closed.kind, closed.url, closed.drm.systems, closed.drm.servers], ['dash', at + '/x.mpd', ['com.widevine.alpha'], ['com.widevine.alpha']]);
     assert.ok(!JSON.stringify(closed).includes('secret'), 'the licence server stays in the service');
     const dash = (await source('Dash')).json;
-    assert.deepStrictEqual([dash.kind, dash.drm, dash.license], ['dash', undefined, undefined]);
+    assert.deepStrictEqual([dash.kind, dash.drm], ['dash', undefined]);
     assert.ok(dash.fetch.startsWith('fetch?'));
     assert.strictEqual((await source('Tubo')).json.official.video, 'M7lc1UVf-VE');
     assert.ok(/suo Paese/.test((await source('Estero')).json.message));
@@ -1376,6 +1376,25 @@ test('channels of the local network: RTP and plain UDP become a continuous strea
     const first = await new Promise((done) => http.get({ port: server.address().port, host: '127.0.0.1' }, (res) => res.once('data', (d) => { done([res.headers['content-type'], d[0]]); res.destroy(); })));
     assert.deepStrictEqual(first, ['video/mp2t', 0x47]);
   } finally { clearInterval(timer); from.close(); server.close(); }
+});
+
+test('server page from the address of the TV: everything passes, only towards that server', async () => {
+  const { Tunnel } = require('../service/tunnel'), seen = [];
+  const site = http.createServer((req, res) => { const parts = []; req.on('data', (c) => parts.push(c)); req.on('end', () => { seen.push([req.method, req.url, req.headers.host, req.headers.origin, req.headers.authorization, Buffer.concat(parts).toString()]); res.writeHead(201, { 'X-A': '1' }); res.end('OK'); }); });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const host = '127.0.0.1:' + site.address().port, t = new Tunnel(null, 0);
+  try {
+    await assert.rejects(t.lead('file:///etc'));
+    const near = await t.lead('http://' + host + '/casa/');
+    const r = await ask(near + '/tv/pair?a=1', { method: 'POST', headers: { Origin: near, Authorization: 'Bearer x' }, body: 'dati' });
+    assert.deepStrictEqual([r.status, r.text, r.headers['x-a']], [201, 'OK', '1']);
+    assert.deepStrictEqual(seen, [['POST', '/casa/tv/pair?a=1', host, 'http://' + host, 'Bearer x', 'dati']]);
+    assert.strictEqual((await ask(near + '/tv', { headers: { Host: 'altro.example' } })).status, 421);
+    assert.strictEqual(seen.length, 1);
+    site.close();
+    site.closeAllConnections && site.closeAllConnections();
+    assert.ok(/non risponde/.test((await ask(near + '/tv', { headers: { 'Accept-Language': 'it' } })).json.message));
+  } finally { t.close(); site.close(); }
 });
 
 (async () => {

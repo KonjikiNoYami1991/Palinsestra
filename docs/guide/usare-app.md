@@ -263,6 +263,7 @@ la dà il tuo servizio, e a decifrare è solo il modulo ufficiale del sistema.
 | Windows | dentro l'app; se lì manca il modulo giusto, si apre nel browser |
 | Linux, Mac | in una finestra a parte, senza schede né barra degli indirizzi, che si apre e si chiude da sola. Serve Chrome, Edge o Vivaldi installato; se non c'è, nel browser predefinito |
 | Android | dentro l'app |
+| TV LG | dentro l'app, da sola o [col server](tv-lg.md#-canali-protetti-drm-e-dash) |
 | iPhone, iPad | non si vede |
 
 **Come riconoscerli**: accanto al nome, nell'elenco e nella guida, c'è un segno. È lo stesso nell'app, nelle pagine del server e

@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.0_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.1_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -296,10 +296,23 @@ tra le sue versioni si parte da una libera.
   codice lo fa la TV, il link non va a nessun servizio. **Dove porta?** segue i rinvii del sito fino all'indirizzo finale.
 - Se la TV usa un server, si vede il link del server. Quello del fornitore si vede solo con un utente che ne ha il permesso.
 
+## 🔐 Canali protetti (DRM) e DASH
+
+Si aprono come gli altri. I canali col segno **DRM** (**DRM?** se si scopre solo aprendoli) li decifra il modulo ufficiale della TV,
+Widevine o PlayReady, con la licenza del tuo servizio: Palinsestra non aggira nulla e questi canali **non si registrano**.
+La7, Canale 5 e TwentySeven sono partiti su una TV vera (webOS, serie UT8000).
+
+- **VPN**: se il canale ne usa una, ci passano anche i pezzi del video e la licenza.
+- **Col server di casa**: servono l'app dalla versione 0.9.1 e il server aggiornato. I browser concedono il DRM solo a pagine
+  sicure, e un server di casa in HTTP non lo è: per questo la pagina passa dall'app sulla TV. Se apri la pagina del server
+  dal browser della TV, i canali protetti restano chiusi. Provato in un browser, mai su una TV vera.
+- **`udp` e `rtp` della rete di casa** (multicast): li riceve la TV, se è collegata alla rete dove arrivano. Mai provato su una TV vera.
+
 ## Che cosa non si vede
 
-- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono. Quelli di WorldLiveTV che risultano protetti, per esempio
-  La7, restano nell'elenco col segno **DRM** (**DRM?** se non si sa ancora), ma sulla TV non si vedono, neanche dal server.
+- Gli indirizzi `rtsp`, `rtmp`, `mms` e `srt`: la TV non li sa leggere. Restano nell'elenco e, se li apri, c'è scritto il motivo.
+- I canali protetti con FairPlay (Apple) o con sistemi che la TV non ha, quelli con chiavi che chi trasmette non ha pubblicato, e
+  quelli Smooth Streaming se sono protetti, hanno intestazioni proprie o passano da una VPN.
 - I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
   o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
 - Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.

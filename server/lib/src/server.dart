@@ -18,6 +18,7 @@ import 'convert.dart';
 import 'devices.dart';
 import 'films.dart';
 import 'hls_js.dart';
+import 'protected.dart';
 import 'shaka_js.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
@@ -280,6 +281,9 @@ final class PalinsestraServer {
   final _inside = newToken();
   final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
+  late final protected = ProtectedViewing(
+    throughVpn: (route) => vpn.enabled && vpn.profileOf(route) != null,
+  );
   final HttpServer _http;
   final void Function(String message) _log;
   final Future<int?> Function(String directory) _free;
@@ -384,6 +388,7 @@ final class PalinsestraServer {
     await converter.close();
     await auto.close();
     await recorder.close();
+    protected.close();
     await hub.close();
     await vpn.close();
     await _http.close(force: true);
@@ -583,7 +588,11 @@ final class PalinsestraServer {
         _allow(req, const {'GET'});
         return _json(
           req.response,
-          await _tvChannels(viewer, all: req.uri.queryParameters['all'] == '1'),
+          await _tvChannels(
+            viewer,
+            all: req.uri.queryParameters['all'] == '1',
+            drm: req.uri.queryParameters['drm'] == '1',
+          ),
         );
       case ['tv', 'now']:
         final viewer = _viewer(req);
@@ -617,6 +626,17 @@ final class PalinsestraServer {
         return _xmltv(req, _viewer(req), zipped: false);
       case ['epg.xml.gz']:
         return _xmltv(req, _viewer(req), zipped: true);
+      case ['tv', 'protected', final id]:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        final c = _library[id];
+        if (c == null || !viewer.sees(c)) throw _notFound;
+        return _json(
+          req.response,
+          await protected.open(c, hub.resolver, viewer: viewer.token),
+        );
+      case ['protected', final key, final what]:
+        return _protected(req, _viewer(req), key, what);
       case ['stream', final id]:
         return _stream(req, _viewer(req), id);
       case ['stream', final id, final part]:
@@ -986,6 +1006,75 @@ final class PalinsestraServer {
       if (why != null) throw StreamUnavailable(why);
       rethrow;
     }
+  }
+
+  /// A piece or the licence of a protected channel opened with
+  /// `/tv/protected/<id>`.
+  Future<void> _protected(
+    HttpRequest req,
+    _Viewer viewer,
+    String key,
+    String what,
+  ) async {
+    _allow(req, {
+      if (what == 'license') 'POST' else ...const ['GET', 'HEAD'],
+    });
+    final view = protected[(key: key, viewer: viewer.token)];
+    if (view == null || (what != 'fetch' && what != 'license')) {
+      throw _notFound;
+    }
+    final relay = view.relay;
+    // It comes from elsewhere: opened by itself it must not run as one of our
+    // pages.
+    req.response.headers
+      ..set('Content-Security-Policy', "default-src 'none'; sandbox")
+      ..set(HttpHeaders.cacheControlHeader, 'no-store');
+    try {
+      if (what == 'fetch') {
+        final q = req.uri.queryParameters;
+        await relay.fetch(
+          req,
+          Uri.tryParse(q['u'] ?? ''),
+          manifest: q['t'] == 'manifest',
+        );
+        if (view.refused) {
+          view.refused = false;
+          return await _json(req.response, {
+            'refused': tr(
+              'The playlist has decryption keys that the broadcaster did not '
+                  'publish: Palinsestra does not use them.',
+              'La playlist contiene chiavi che chi trasmette non ha '
+                  'pubblicato: Palinsestra non le usa.',
+            ),
+          });
+        }
+      } else {
+        final body = await _body(req, max: 2000000);
+        final about = body['headers'];
+        await relay.license(
+          req,
+          base64.decode('${body['challenge'] ?? ''}'),
+          system: '${body['system'] ?? ''}',
+          embedded: Uri.tryParse('${body['url'] ?? ''}'),
+          about: {
+            'session': body['session'],
+            'kid': body['kid'],
+            'init': body['init'],
+            if (about is Map) 'headers': about,
+          },
+        );
+      }
+    } on ApiError {
+      rethrow;
+    } on Object {
+      // Never the details: they may contain addresses with credentials.
+      try {
+        req.response.statusCode = HttpStatus.badGateway;
+      } on StateError {
+        // Already halfway.
+      }
+    }
+    await req.response.close().then<void>((_) {}, onError: (_) {});
   }
 
   // -------------------------------------------------------------------- VPN
@@ -2425,15 +2514,19 @@ final class PalinsestraServer {
   /// with `numbered` false the position in the list applies.
   ///
   /// With [all] there are also those that cannot be seen, with the reason:
-  /// whoever watches from the browser must not wonder where they went.
+  /// whoever watches from the browser must not wonder where they went. With
+  /// [drm] also the protected ones: the page has the official DRM module.
   Future<Map<String, Object?>> _tvChannels(
     _Viewer viewer, {
     bool all = false,
+    bool drm = false,
   }) async {
     final listed = _library.channels;
     final logos = await _guideLogos(_library);
     final numbers = _library.numbers;
     final several = severalOrigins(listed.where(viewer.sees));
+    List<ChannelVariant> playable(ServedChannel c) =>
+        drm ? c.openable(hub.resolver) : c.relayable(hub.resolver);
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
     // For each playlist's "All": positions in the list being sent.
@@ -2442,7 +2535,7 @@ final class PalinsestraServer {
     for (final c in listed) {
       if (!viewer.sees(c)) continue;
       final official = c.official;
-      if (c.relayable(hub.resolver).isEmpty && official == null) {
+      if (playable(c).isEmpty && official == null) {
         skipped++;
         if (!all) continue;
       }
@@ -2451,7 +2544,7 @@ final class PalinsestraServer {
           ? const <ServedChannel>[]
           : [
               for (final v in c.versions)
-                if (v.relayable(hub.resolver).firstOrNull == v.chosen) v,
+                if (playable(v).firstOrNull == v.chosen) v,
             ];
       final variants = [
         for (final v in versions)
@@ -2484,7 +2577,7 @@ final class PalinsestraServer {
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
         // page.
-        if (c.relayable(hub.resolver).isEmpty) 'official': ?official?.toLink(),
+        if (playable(c).isEmpty) 'official': ?official?.toLink(),
         // Already shown in another group.
         if (!seen.add(c.node.key)) 'again': true,
         // The first is the channel itself: the server changes it by itself if

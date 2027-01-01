@@ -56,7 +56,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - ⚠️ `app/ios`: project written but **never compiled**. macOS
   27.3: compiled with `install/app.sh`, starts, real channels ok (not yet VPN, DRM, recordings). Windows:
   compiled and installed with `install/app.ps1` on a real PC, works (same missing tests as the Mac).
-- ✅ DRM channels: tested with a ClearKey-encrypted stream, app on Linux + Chrome. Never tested: real Widevine and PlayReady,
+- ✅ DRM channels: tested with a ClearKey-encrypted stream, app on Linux + Chrome. Real Widevine: Linux and LG TV. Never tested: real PlayReady,
   WebView2 on Windows, WebView on Android. See `docs/ARCHITECTURE.md`, "Protected channels (DRM)".
 - ✅ The app's VPN, OpenVPN and WireGuard (`vpn/`, Go, user space), on request and only for chosen playlists, groups or channels:
   tested on Linux on screen with an OpenVPN 2.6 server. Automatic search of the VPN for channels not available
@@ -101,7 +101,8 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   always by UUID, never formatted, in `/etc/fstab` with `nofail` and before the containers; with the disk missing the folder is empty and immutable.
 - ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide, WorldLiveTV with its own Python) with an internal Node
   service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
-  service with Node 12, 16 and 20; 0.3.0 starts on a real TV, 0.4.0 is to be tested. See `docs/guide/tv-lg.md`.
+  service with Node 12, 16 and 20. On the real TV 0.9.0 plays protected channels with its own Widevine (La7, Canale 5,
+  TwentySeven); protected channels through the server (0.9.1) only tested in Edge. See `docs/guide/tv-lg.md`.
 - ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, behind the `ListLibrary` interface), used
   by app and server (`server/lib/src/devices.dart`, `lists.dart`). Several managers on the same device: it rereads before creating.
   In the app: `device_manager.dart` (discovery on the /24 with `GET /hello`, token in the keychain), `ui/devices_page.dart`,

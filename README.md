@@ -174,7 +174,7 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
   gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
   è facoltativo. Se vuoi, cerca da sola la VPN giusta per i canali che hai il diritto di vedere anche quando sei all'estero: è spenta di partenza ([guida](docs/guide/usare-app.md))
 - **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
-  l'app su Windows e Android, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
+  l'app su Windows, Android e TV LG, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
 - **Canali su YouTube e Twitch** solo col loro lettore ufficiale, pubblicità compresa, o nella loro app sulle TV. Il flusso non
   viene mai estratto ([guida](docs/guide/usare-app.md))
 
@@ -217,7 +217,7 @@ sistemano da soli (le app per Android e TV LG hanno il loro). [Guida passo per p
 | App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova e su uno di casa | Un NAS vero, ARM |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
-| Canali DRM | ClearKey su Linux con Chrome | Widevine e PlayReady con una licenza vera, Windows |
+| Canali DRM | Widevine con licenza vera su una TV LG (La7, Canale 5, TwentySeven) e su Linux (La7) | PlayReady con una licenza vera, Windows, Android, TV LG col server |
 | WorldLiveTV | Test automatici; da una rete di casa in Italia (29/12/2026) elenco vero delle liste, uguale a quello di Kodi 21, e 13 canali su 17 che rispondono | Il video a schermo; Mac, Android, un server di casa |
 | YouTube e Twitch | Su Linux | Windows, macOS, Android, TV LG |
 | Gesti, proxy, preferiti in comune | Test automatici | Uso reale |

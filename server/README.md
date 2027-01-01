@@ -208,6 +208,11 @@ utente. Senza `channel` elenca i canali che passano da una VPN.
 `GET /viewing` e `POST /viewing` fanno lo stesso con film visti e «La mia lista»: `{entries, list}`; per ogni voce vale la più
 recente (`at`), e `removed` la toglie ovunque.
 
+`GET /tv/channels?drm=1` elenca anche i canali protetti, solo per l'app della TV LG. `GET /tv/protected/<id>` apre uno di quei canali e dà
+l'indirizzo del manifest, i sistemi DRM e due rotte a tempo, legate al token: `/protected/<chiave>/fetch` per i pezzi, ancora cifrati, e
+`/protected/<chiave>/license` per la licenza, con intestazioni e VPN della sorgente. L'indirizzo della licenza non esce dal server, e un
+manifest pubblico non può farlo puntare alla rete di casa.
+
 ## Dispositivi associati: la ricerca in rete
 Il server prova la porta 8755 di ogni indirizzo della rete di casa (reti /24). In un container con la rete normale di Docker le
 sue schede mostrano solo la rete interna: quella di casa la ricava dall'indirizzo con cui apri la pagina, da
@@ -221,8 +226,8 @@ A server fermo: copia il file `library-….db` scelto al posto di `<dati>/db/lib
 file di `PALINSESTRA_SECRETS_FILE`.
 
 ## Limiti attuali
-- DASH: manifest e segmenti passano dal server come per l'HLS. Quelli cifrati (DRM) no: un browser li sbloccherebbe solo in HTTPS.
-- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non passano dal server.
+- DASH: manifest e segmenti passano dal server come per l'HLS. Quelli cifrati (DRM) solo verso l'app della TV LG: un browser li sblocca solo nelle pagine HTTPS.
+- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non stanno nella playlist unificata.
 - Dal browser: niente DRM, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.

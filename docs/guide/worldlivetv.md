@@ -48,7 +48,7 @@ la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
 **Sulla TV LG** vale lo stesso: Python è nell'app, il componente si scarica la prima volta. Si parte da **Gestisci › Aggiungi una
 playlist › WorldLiveTV**, col telecomando, oppure dalla pagina che si apre dal telefono, alla voce **Tipo di lista**. I canali
-protetti da DRM, per esempio La7, sulla TV non si aprono. Python e componente sono partiti su una TV vera; l'app completa è
+protetti da DRM, per esempio La7, si aprono col [modulo ufficiale della TV](tv-lg.md#-canali-protetti-drm-e-dash). Python e componente sono partiti su una TV vera; l'app completa è
 stata provata solo in un browser.
 
 ## 2. Controlla che sia tutto pronto
@@ -223,7 +223,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 | Il sito del canale non ha risposto in tempo | riprova più tardi |
 | Il canale WorldLiveTV non è disponibile in questo momento | prova un'altra variante, o più tardi |
 | Il sito del canale ha dato una risposta che il componente WorldLiveTV non capisce | riprova tra poco; se continua, il sito è forse cambiato: riprova tra qualche giorno |
-| Canale protetto da DRM | si vede solo nell'app (su Mac e Linux in una finestra a parte), non passando dal server: Canale 5 e La7, per esempio |
+| Canale protetto da DRM | si vede nell'app (su Mac e Linux in una finestra a parte) e nell'app per TV LG, non nel browser dalla pagina del server: Canale 5 e La7, per esempio |
 | Link WorldLiveTV non riconosciuto | aggiorna la playlist |
 | Questo canale in Kodi si apre con un altro componente | Palinsestra sa aprire quelli di YouTube e Twitch, non gli altri |
 

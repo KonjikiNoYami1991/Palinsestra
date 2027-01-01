@@ -42,8 +42,15 @@ final class ServedChannel {
   /// is of the **same** channel. Never those protected by DRM: they are neither
   /// relayed nor recorded.
   List<ChannelVariant> relayable(PluginResolver? resolver) => [
+    for (final v in openable(resolver))
+      if (v.drm == null) v,
+  ];
+
+  /// Like [relayable], with the protected ones too: for whoever has the
+  /// official DRM module.
+  List<ChannelVariant> openable(PluginResolver? resolver) => [
     for (final v in [_first, ...node.failoverCandidates(_first)])
-      if (v.drm == null && _canOpen(v.entry.streamUrl, resolver)) v,
+      if (_canOpen(v.entry.streamUrl, resolver)) v,
   ];
 
   ChannelVariant get _first => chosen ?? node.primary;
