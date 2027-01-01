@@ -33,6 +33,11 @@ restart `Recording.position` says from which segment to go on, so what the sourc
 reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
 another one is open.
 
+A recording is taken from `ChannelIndex.forRecording`: the channel and the same one in other playlists and groups (`sameChannel`),
+first those without protection, then those for which it is only known by opening them, never the protected ones. `Recording.channelId`
+stays the channel asked for, `via` is the one in use. If one cannot be recorded or does not open, the next is tried, in the same
+file if the container is the same. Only channels visible to whoever asked are used (`Recording.owner`, parental control in the app).
+
 HLS with plain AES-128 is decrypted while recording (`aes_cbc.dart`, in an isolate) only if the playlist gives the address of
 the key and the source hands over those 16 bytes as to any player. Everything that needs a licence (other methods, other
 `KEYFORMAT`, `encv`/`enca` tracks) is refused.

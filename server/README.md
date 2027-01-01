@@ -147,7 +147,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `POST refresh[?source=<id>]` | aggiorna subito |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
-| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch |
+| `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch e non c'è una sua versione libera in un'altra playlist; `playlist` nella risposta dice da quale viene |
 | `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
 | `GET rules` · `POST rules` | regole automatiche: elenco (con `planned`, `made`, `skipped`, `blocked`) · aggiungi. Serve `text`; il resto è facoltativo: `label`, `match` (`contains`, `startsWith`, `exact`, `regex`), `caseSensitive`, `everywhere`, `channelIds`, `groups` (percorsi, es. `[["Italia","Rai"]]`), `days` da 1 a 7, `fromMinute`, `toMinute`, `fromDate`, `toDate` (`AAAA-MM-GG`), `minMinutes`, `maxMinutes`, `include` ed `exclude` (`[{"where": "any"/"title"/"subtitle"/"description", "text": …}]`), `repeats` (`skip`, `perChannel`, `all`), `before`, `after` (minuti), `folder`, `fileName` (`{title}`, `{channel}`, `{date}`, `{time}`), `keep`, `limit`, `priority` (0-2), `enabled`. Il vecchio `channelId` vale ancora |
@@ -185,7 +185,7 @@ Per la TV: `GET /tv` (pagina), `POST /tv/pair` e `GET /tv/pair/<chiave>` (senza 
 /tv/channels`, `GET /tv/now?ids=`, `GET /tv/guide?ids=&from=&to=`, `GET /tv/recordings` e `GET /tv/films/…` (token dei player).
 
 Per il browser: `GET /` e `GET /admin` (pagine), `GET /web/me` (chi sono e che cosa posso), `GET /tv/channels?all=1` (anche i canali che il
-browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). Nei canali `drm` vale `yes` (protetto) o `maybe` (si scopre aprendolo). `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
+browser non può aprire, col motivo in `blocked`: `drm`, `dash`, `protocol`, `plugin`). Nei canali `drm` vale `yes` (protetto) o `maybe` (si scopre aprendolo); `recordFrom` è la playlist con la versione libera che si registra al suo posto. `POST /web/play` (`kind`: `channel`, `replay`, `movie`, `series`,
 `recording`; `id`, e volendo `start`, `end`, `format`, `at`, `audio`, `caps`) prepara una conversione e risponde con `key` e `url` (HLS); la chiave è
 casuale e fa da permesso, `DELETE /web/play/<chiave>` la chiude, 40 secondi senza richieste pure.
 

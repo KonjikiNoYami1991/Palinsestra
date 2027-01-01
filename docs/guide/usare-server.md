@@ -224,7 +224,7 @@ registrerebbe; con **Da conservare** elimina da solo le più vecchie. Con **Modi
 
 In **Opzioni avanzate** ci sono più canali e gruppi, espressioni regolari, filtri, cartella e nome dei file per regola,
 la scelta quando il fornitore dà un solo collegamento, e l'esportazione su file: tutto spiegato in
-[Registrazioni automatiche](registrazioni-automatiche.md). I canali protetti (DRM) non si registrano: lo leggi subito.
+[Registrazioni automatiche](registrazioni-automatiche.md). I canali protetti (DRM) si registrano solo se ce n'è una versione libera: altrimenti lo leggi subito.
 
 ### Minuti in più prima e dopo
 
@@ -256,6 +256,11 @@ Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La
 
 I canali con **audio e video separati** (i principali, di solito) finiscono in un file solo, con dentro tutte le lingue e
 l'audiodescrizione: l'audio si sceglie nel lettore.
+
+**Il canale c'è in più playlist?** Si registra sempre dalla versione non protetta, anche se hai premuto «Registra» su quella protetta o
+se è una regola a sceglierla. Una versione «DRM?» si usa solo se non ce n'è una libera, oppure se quella libera non si apre. Nell'elenco
+leggi da quale playlist viene. Contano come lo stesso canale quelli con lo stesso nome (Rai 1, RAI 1 HD) e `tvg-id` e Paese che non si
+contraddicono: edizioni regionali e +1 restano separati. Chi ha gruppi nascosti usa solo le versioni che vede.
 
 **Non si possono registrare** i canali protetti (DRM) o DASH. Quelli cifrati in modo semplice (AES-128), con la chiave data a
 qualunque lettore insieme al flusso, si registrano come gli altri. Il server dà un'occhiata al canale quando programmi e di

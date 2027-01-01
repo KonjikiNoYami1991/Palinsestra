@@ -75,6 +75,10 @@ class LocalRecorder extends ChangeNotifier {
   /// Parental control: `false` = neither recorded nor watched.
   Future<bool> Function(ChannelNode channel)? allowed;
 
+  /// Parental control: a copy of a channel in a locked place is not used in the
+  /// place of the one asked for.
+  bool Function(ChannelNode channel)? locked;
+
   /// True while something is playing: the channels to record are not looked at
   /// in the meantime, because many subscriptions give a single connection.
   bool Function()? watching;
@@ -111,6 +115,11 @@ class LocalRecorder extends ChangeNotifier {
       directory: settings.recordingsDir,
       indexFile: '$_root${Platform.pathSeparator}recordings.json',
       streamUrl: (id) => Uri.parse(_urlOf(id)),
+      versions: (id, _) => [
+        if (index[id] case final c?)
+          for (final v in _recordFrom(c))
+            (id: v.id, playlist: (v.chosen ?? v.node.primary).source.name),
+      ],
       log: debugPrint,
       titleFor: _titleFor,
       free: _free,
@@ -121,7 +130,9 @@ class LocalRecorder extends ChangeNotifier {
       mayCheck: (id) =>
           library.library != null &&
           !(watching?.call() ?? false) &&
-          _hub.active.every((s) => s.channelId == id),
+          _hub.active.every(
+            (s) => s.channelId.split('~').first == id.split('~').first,
+          ),
     );
     _auto = AutoRecorder(
       backend: library.backend,
@@ -129,9 +140,8 @@ class LocalRecorder extends ChangeNotifier {
       index: () => library.library == null ? null : index,
       file: File('$_root${Platform.pathSeparator}record-rules.json'),
       log: debugPrint,
-      problemOf: (c) => StreamHub.isFile(c.node.primary)
-          ? ServedChannel.notRecordedLink
-          : c.recordingProblem(_hub.resolver),
+      problemOf: (c, _) => _problemOf(c),
+      sourceOf: (c, _) => _recordFrom(c).firstOrNull ?? c,
     );
     _applySettings();
     settings.addListener(_applySettings);
@@ -198,15 +208,25 @@ class LocalRecorder extends ChangeNotifier {
   }
 
   /// True if the app can record this channel (http, WorldLiveTV).
-  bool canRecord(ChannelNode node) =>
-      !StreamHub.isFile(node.primary) &&
-      (channelOf(node)?.relayable(_hub.resolver).isNotEmpty ?? false);
+  bool canRecord(ChannelNode node) => recordingProblem(node) == null;
+
+  /// The channel and its other versions, the open ones first.
+  List<ServedChannel> _recordFrom(ServedChannel c) =>
+      StreamHub.isFile(c.node.primary)
+      ? const []
+      : index.forRecording(c, _hub.resolver, sees: _unlocked);
+
+  bool _unlocked(ServedChannel c) => !(locked?.call(c.node) ?? false);
+
+  String? _problemOf(ServedChannel c) => StreamHub.isFile(c.node.primary)
+      ? ServedChannel.notRecordedLink
+      : index.recordingProblem(c, _hub.resolver, sees: _unlocked);
 
   /// Where to watch [node] from while it is being recorded (`null` = as
-  /// always).
+  /// always, also if the recording is taken from another playlist).
   String? relayUrl(ChannelNode node) {
     final r = recordingOf(node);
-    return r == null ? null : _urlOf(r.channelId);
+    return r == null || r.via != null ? null : _urlOf(r.channelId);
   }
 
   String _urlOf(String id) =>
@@ -320,10 +340,10 @@ class LocalRecorder extends ChangeNotifier {
   Map<String, String> blockedBy(String rule) => _auto.blockedBy(rule);
 
   /// Why the app cannot record this channel (`null` = it can).
-  String? recordingProblem(ChannelNode node) => canRecord(node)
-      ? null
-      : channelOf(node)?.recordingProblem(_hub.resolver) ??
-            ServedChannel.notRecordedLink;
+  String? recordingProblem(ChannelNode node) => switch (channelOf(node)) {
+    final c? => _problemOf(c),
+    null => ServedChannel.notRecordedLink,
+  };
 
   /// The rules as the text of a file, the same the server writes and reads.
   String exportRules() =>

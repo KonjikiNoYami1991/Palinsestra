@@ -86,6 +86,9 @@ class Upstream {
 
   /// Other programmes in the guide.
   String hlsExtra = '';
+
+  /// Another playlist, with the same channels without protection.
+  String openList = '';
   String moreGuide = '';
 
   Future<void> start() async {
@@ -119,6 +122,8 @@ class Upstream {
         res.write('ARCHIVIO');
       case '/list.m3u':
         res.write(playlist);
+      case '/libera.m3u':
+        res.write(openList);
       case '/epg.xml':
         String t(int h) => xmltvTime(DateTime.now().add(Duration(hours: h)));
         res.write(
@@ -181,6 +186,10 @@ class FakeResolver implements PluginResolver, WltvCatalog {
   FakeResolver(this.url);
   String url;
 
+  /// Protection found by opening a channel.
+  DrmInfo? drm;
+  int opened = 0;
+
   /// Where the composed list leads (in the tests, a file served by the fake
   /// provider).
   String listBase = '';
@@ -204,8 +213,14 @@ class FakeResolver implements PluginResolver, WltvCatalog {
   bool handles(String url) => isWltvUrl(url);
 
   @override
-  Future<ResolvedStream> resolve(String _) async =>
-      ResolvedStream(url: url, headers: {'User-Agent': 'da-sidecar'});
+  Future<ResolvedStream> resolve(String _) async {
+    opened++;
+    return ResolvedStream(
+      url: url,
+      headers: {'User-Agent': 'da-sidecar'},
+      drm: drm,
+    );
+  }
 }
 
 /// A device with Palinsestra: the sync requests and nothing else.
@@ -2606,6 +2621,120 @@ $b/page
     expect(shown['state'], 'scheduled');
     expect(shown['error'], contains('non si apre'));
   });
+
+  test('the same channel in two playlists: the open one is recorded', () async {
+    up
+      ..playlist =
+          '#EXTM3U url-tvg="${up.base}/epg.xml"\n'
+          '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+          '#KODIPROP:inputstream.adaptive.license_key=https://l.invalid/k\n'
+          '#EXTINF:-1 tvg-id="Uno.it" group-title="Italia",Uno\n'
+          '${up.base}/b.mpd\n'
+          '#EXTINF:-1 group-title="Italia",Due\n'
+          'plugin://plugin.video.wltvhelper/?play/rai/Due\n'
+      ..openList =
+          '#EXTM3U\n'
+          '#EXTINF:-1 tvg-id="uno" group-title="Libere",Uno HD\n'
+          '${up.base}/live/u\n'
+          '#EXTINF:-1 tvg-id="uno" group-title="Libere",Uno +1\n'
+          '${up.base}/live/x\n'
+          '#EXTINF:-1 group-title="Libere",Due\n${up.base}/live/d\n'
+      ..moreGuide =
+          '<programme start="${xmltvTime(DateTime.now().add(const Duration(hours: 2)))}" '
+          'stop="${xmltvTime(DateTime.now().add(const Duration(hours: 3)))}" '
+          'channel="Uno.it"><title>Film</title></programme>';
+    await addList();
+    await api(
+      'POST',
+      'sources',
+      status: 201,
+      body: {'name': 'Libera', 'location': '${up.base}/libera.m3u', 'id': 'q'},
+    );
+    final all = (await api('GET', 'channels') as List)
+        .cast<Map<String, Object?>>();
+    Map<String, Object?> channel(String name, String group) => all.firstWhere(
+      (c) => c['name'] == name && (c['group']! as List).contains(group),
+    );
+    final uno = channel('Uno', 'Italia'), due = channel('Due', 'Italia');
+    expect((uno['drm'], uno['recordFrom']), ('yes', 'Libera'));
+    expect((due['drm'], due['recordFrom']), ('maybe', 'Libera'));
+    expect(channel('Uno HD', 'Libere')['recordFrom'], isNull);
+
+    Future<HttpClientResponse> record(Object? id, [String? token]) => send(
+      'POST',
+      '/v1/recordings',
+      token: token ?? admin,
+      body: {
+        'channel': id,
+        'stop': DateTime.now()
+            .add(const Duration(hours: 1))
+            .toUtc()
+            .toIso8601String(),
+      },
+    );
+    Future<Recording> made(Object? id) async {
+      final old = server.recorder.all.toSet();
+      final r = await record(id);
+      expect(r.statusCode, 201, reason: await text(r));
+      final x = server.recorder.all.firstWhere((r) => !old.contains(r));
+      await until(() => server.recorder.sizeOf(x) > 1000);
+      return x;
+    }
+
+    // Asked on the protected copy, taken from the open one.
+    final first = await made(uno['id']);
+    expect((first.channel, first.playlist), ('Uno', 'Libera'));
+    expect(up.hits['/b.mpd'], isNull);
+    expect(up.hits['/live/x'], isNull, reason: '+1 is another channel');
+    final shown = (await api('GET', 'recordings') as List).single as Map;
+    expect((shown['playlist'], shown['error']), ('Libera', null));
+    expect(shown.keys, isNot(contains('via')));
+    await server.recorder.stop(first);
+
+    // Unknown protection: the one known to be open comes first…
+    final second = await made(due['id']);
+    expect((second.playlist, resolver.opened), ('Libera', 0));
+    await server.recorder.stop(second);
+    // …and if that one is off, the other is tried.
+    await until(() => server.hub.active.isEmpty);
+    up.down.add('/live/d');
+    final third = await made(due['id']);
+    expect((third.playlist, third.error), (null, null));
+    expect(resolver.opened, greaterThan(0));
+    await server.recorder.stop(third);
+
+    // Rules too, which start from the guide of the protected copy.
+    await api('POST', 'rules', status: 201, body: {'text': 'Film'});
+    // Both copies have the same guide: it is the same recording.
+    final planned = server.recorder.all.where((r) => r.rule != null).single;
+    expect((planned.channelId, planned.title), (uno['id'], 'Film'));
+
+    // Whoever does not see the group of the open copy does not use it.
+    final anna = server.users.add('Anna');
+    server.users.save(
+      anna.copyWith(
+        hiddenGroups: {
+          (channel('Uno HD', 'Libere')['group']! as List).join(' | '),
+        },
+      ),
+    );
+    final control = server.tokens.controlOf(anna.token);
+    final no = await record(uno['id'], control);
+    expect(no.statusCode, 422, reason: await text(no));
+    // Found protected once opened: nothing is left for her.
+    resolver.drm = const DrmInfo([DrmConfig(DrmSystem.widevine)]);
+    server.recorder.all
+        .where((r) => r.state == RecordingState.scheduled)
+        .forEach(server.recorder.remove);
+    ProtectionMemory.current.learn(
+      'plugin://plugin.video.wltvhelper/?play/rai/Due',
+      protected: true,
+    );
+    final neither = await record(due['id'], control);
+    expect(neither.statusCode, 422, reason: await text(neither));
+    up.down.clear();
+    expect((await made(due['id'])).playlist, 'Libera');
+  }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('disk space: checked before and during', () async {
     await addList();

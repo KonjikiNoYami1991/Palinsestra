@@ -105,6 +105,7 @@ final class RecordRule {
     this.limit = 0,
     this.priority = 1,
     this.enabled = true,
+    this.owner,
   });
 
   /// Reads a rule; throws [FormatException] with a message to show.
@@ -248,6 +249,7 @@ final class RecordRule {
       limit: within('limit', 0, 10000) ?? 0,
       priority: within('priority', 0, 2) ?? 1,
       enabled: of<bool>('enabled') ?? true,
+      owner: of<String>('owner'),
     );
   }
 
@@ -314,6 +316,10 @@ final class RecordRule {
   /// 2 high.
   final int priority;
   final bool enabled;
+
+  /// User of the server who made it (`null` = who sees everything), see
+  /// [Recording.owner]. Decided by the server, never by who writes the rule.
+  final String? owner;
 
   String get name => label ?? text;
 
@@ -413,6 +419,7 @@ final class RecordRule {
     if (limit > 0) 'limit': limit,
     if (priority != 1) 'priority': priority,
     'enabled': enabled,
+    'owner': ?owner,
   };
 }
 
@@ -512,6 +519,7 @@ final class AutoRecorder {
     this.every = const Duration(hours: 1),
     Future<ProviderLimit?> Function(ServedChannel channel)? connections,
     this.problemOf,
+    this.sourceOf,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now,
        connections = connections ?? XtreamLimits().call;
@@ -535,7 +543,18 @@ final class AutoRecorder {
 
   /// Why a channel cannot be recorded (`null` = it can): protected by DRM,
   /// on YouTube… Its programmes are left out, and the rule says so.
-  final String? Function(ServedChannel channel)? problemOf;
+  /// For the user of the rule ([RecordRule.owner]).
+  final String? Function(ServedChannel channel, String? owner)? problemOf;
+
+  /// Channel a recording is really taken from: the same one in another playlist
+  /// has another provider (`null` = always itself).
+  final ServedChannel Function(ServedChannel channel, String? owner)? sourceOf;
+
+  String _sourceId(ServedChannel c, String? owner) =>
+      (sourceOf?.call(c, owner) ?? c).id;
+
+  Future<ProviderLimit?> _limitOf(ServedChannel c, String? owner) =>
+      connections(sourceOf?.call(c, owner) ?? c);
 
   /// Programmes left out at the last round because of the connections.
   final _skipped = <String, int>{};
@@ -671,7 +690,7 @@ final class AutoRecorder {
       to: now.add(horizon),
       where: rule.everyChannel ? null : rule.wants,
     );
-    final episodes = <String>{};
+    final episodes = <String>{}, taken = <String>{};
     final out = <FoundProgramme>[];
     for (final f in found) {
       if (!f.start.isAfter(now) ||
@@ -679,11 +698,19 @@ final class AutoRecorder {
         continue;
       }
       // Never scheduled to fail at its hour: left out now, with the reason.
-      if (problemOf?.call(f.channel) case final problem?) {
+      if (problemOf?.call(f.channel, rule.owner) case final problem?) {
         blocked?[f.channel.node.name] = problem;
         continue;
       }
-      if (episodes.add(episodeKey(f, rule.repeats))) out.add(f);
+      if (!episodes.add(episodeKey(f, rule.repeats))) continue;
+      // Copies of a channel recorded from the same place: once is enough.
+      if (sourceOf == null ||
+          taken.add(
+            '${_sourceId(f.channel, rule.owner)}\n'
+            '${f.start.millisecondsSinceEpoch ~/ 60000}',
+          )) {
+        out.add(f);
+      }
     }
     return out;
   }
@@ -729,7 +756,7 @@ final class AutoRecorder {
       for (final r in recorder.all) {
         if (r.rule != rule.id || r.state != RecordingState.scheduled) continue;
         final c = channels?[r.channelId];
-        if (c == null || problemOf?.call(c) == null) continue;
+        if (c == null || problemOf?.call(c, rule.owner) == null) continue;
         await recorder.remove(r);
         _seen.removeWhere((_, s) => s.recording == r.id);
         changed = true;
@@ -762,7 +789,7 @@ final class AutoRecorder {
                       !r.stop.isAtSameMomentAs(f.stop)));
           if (!moved) continue;
           await recorder.remove(r);
-        } else if (_alreadyPlanned(f)) {
+        } else if (_alreadyPlanned(f, rule.owner)) {
           continue;
         } else if (rule.limit > 0 && madeBy(rule.id) >= rule.limit) {
           break;
@@ -784,6 +811,7 @@ final class AutoRecorder {
           after: minutes(rule.after),
           subfolder: rule.folder,
           nameAs: rule.fileName,
+          owner: rule.owner,
         );
         _seen[key] = (recording: r.id, at: f.start);
         changed = true;
@@ -814,17 +842,23 @@ final class AutoRecorder {
   }
 
   /// Already in the list, by hand or through another rule.
-  bool _alreadyPlanned(FoundProgramme f) => recorder.all.any(
-    (r) =>
-        r.channelId == f.channel.id &&
-        r.start.difference(f.start).abs() < const Duration(minutes: 1),
-  );
+  bool _alreadyPlanned(FoundProgramme f, String? owner) {
+    final source = _sourceId(f.channel, owner);
+    return recorder.all.any((r) {
+      if (r.start.difference(f.start).abs() >= const Duration(minutes: 1)) {
+        return false;
+      }
+      if (r.channelId == f.channel.id) return true;
+      final c = index()?[r.channelId];
+      return c != null && _sourceId(c, r.owner) == source;
+    });
+  }
 
   /// Whether [f] can be recorded with the connections its provider allows.
   /// Recordings chosen by hand always stay; scheduled ones of rules with a
   /// lower priority give way.
   Future<bool> _makeRoom(RecordRule rule, FoundProgramme f) async {
-    final limit = await connections(f.channel);
+    final limit = await _limitOf(f.channel, rule.owner);
     if (limit == null) return true;
     final channels = index();
     final lead = Duration(minutes: rule.before ?? recorder.before.inMinutes);
@@ -838,7 +872,7 @@ final class AutoRecorder {
       if (r.channelId == f.channel.id) return true;
       final c = channels?[r.channelId];
       if (c == null) continue;
-      if ((await connections(c))?.provider == limit.provider) busy.add(r);
+      if ((await _limitOf(c, r.owner))?.provider == limit.provider) busy.add(r);
     }
     int used() => {for (final r in busy) r.channelId}.length;
     if (used() < limit.max) return true;

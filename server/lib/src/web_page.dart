@@ -613,7 +613,9 @@ const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): n
 
 // Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
-const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
+const openFrom = (c) => T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”', '»');
+const drmWhy = (c) => (c.recordFrom ? (c.drm === 'yes' ? T('Protected (DRM). ', 'Protetto (DRM). ') : T('Perhaps protected (DRM). ', 'Forse protetto (DRM). ')) + openFrom(c) : DRM[c.drm][1]);
+const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': drmWhy(c), title: drmWhy(c) }, DRM[c.drm][0]) : '');
 
 const vpnMark = (c) => (c.vpn ? make('span', { class: 'drm vpn', role: 'img', 'aria-label': T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn, title: T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn }, 'VPN') : '');
 
@@ -1454,6 +1456,7 @@ const library = (() => {
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
     openCard(T('Record ', 'Registra ') + c.name,
+      c.recordFrom && make('p', { class: 'note' }, openFrom(c) + '.'),
       p && make('p', null, T('On air: ', 'In onda: ') + p.title + T(', until ', ', fino alle ') + hour(p.stop) + '.'),
       p && make('div', { class: 'actions' }, button(T('Until the end of the programme', 'Fino alla fine del programma'), () => go(p.stop, p.title), 'main'), button(T('All episodes', 'Tutte le puntate'), () => always(c, p.title))),
       make('label', { for: 'rec-minutes' }, T('Or for how many minutes', 'Oppure per quanti minuti')), minutes,
@@ -1596,7 +1599,7 @@ const library = (() => {
     await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
-    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel, span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
     const lists = [
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
@@ -2558,7 +2561,7 @@ function showRecordings(all) {
   list('recordings', all.map((r) => ({
     title: r.title,
     lines: [
-      [states[r.state] + ' · ' + r.channel + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
+      [states[r.state] + ' · ' + r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : '') + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
       ...(margins(Math.round(r.before / 60), Math.round(r.after / 60)) ? [[margins(Math.round(r.before / 60), Math.round(r.after / 60))]] : []),
       ...health(r),
       ...(r.error ? [[r.error, true]] : []),
@@ -2574,7 +2577,7 @@ function showRecordings(all) {
 
 // Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, recordFrom: c.recordFrom, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
   // For the rules: the groups too, with their subgroups.
   groupPlaces = new Map();
@@ -2607,7 +2610,7 @@ function plainButton(text, label, action) {
 
 function channelRow(c) {
   const li = document.createElement('li'), box = document.createElement('div'), group = document.createElement('small');
-  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + T(' versions', ' versioni') : '') + (c.drm === 'yes' ? T(' · DRM: protected, the server neither passes nor records it', ' · DRM: protetto, il server non lo passa né lo registra') : c.drm ? T(' · DRM? Perhaps protected: you find out by opening it', ' · DRM? Forse protetto: si scopre aprendolo') : '');
+  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + T(' versions', ' versioni') : '') + (c.recordFrom ? T(' · DRM: it is recorded from the unprotected version of “', ' · DRM: si registra dalla versione non protetta di «') + c.recordFrom + T('”', '»') : c.drm === 'yes' ? T(' · DRM: protected, the server neither passes nor records it', ' · DRM: protetto, il server non lo passa né lo registra') : c.drm ? T(' · DRM? Perhaps protected: you find out by opening it', ' · DRM? Forse protetto: si scopre aprendolo') : '');
   box.append(c.name, group);
   const links = document.createElement('div');
   links.className = 'links';

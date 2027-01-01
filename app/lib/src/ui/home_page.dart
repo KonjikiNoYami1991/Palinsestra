@@ -169,6 +169,7 @@ class _HomePageState extends State<HomePage> {
     });
     if (recorder case final r?) {
       r.allowed = _mayRecord;
+      r.locked = _isLocked;
       r.confirmExit = _confirmExit;
       r.watching = _isWatching;
       r.addListener(_onRecorder);
@@ -305,6 +306,7 @@ class _HomePageState extends State<HomePage> {
     if (recorder case final r?) {
       r.removeListener(_onRecorder);
       if (r.allowed == _mayRecord) r.allowed = null;
+      if (r.locked == _isLocked) r.locked = null;
       if (r.confirmExit == _confirmExit) r.confirmExit = null;
       if (r.watching == _isWatching) r.watching = null;
       if (player.relay == _relay) player.relay = null;
@@ -450,9 +452,10 @@ class _HomePageState extends State<HomePage> {
   /// with a single connection to the source.
   String? _relay(ChannelNode channel) {
     final r = recorder?.recordingOf(channel);
-    if (r == null) return null;
+    final url = recorder?.relayUrl(channel);
+    if (r == null || url == null) return null;
     _relayed = r.id;
-    return recorder!.relayUrl(channel);
+    return url;
   }
 
   void _onRecorder() {
@@ -462,12 +465,21 @@ class _HomePageState extends State<HomePage> {
     // While paused nothing is touched: the part in memory would be lost.
     if (channel == null || player.paused) return;
     final running = r.recordingOf(channel);
-    if (running != null && running.id != _relayed) unawaited(player.reopen());
+    if (running != null &&
+        running.id != _relayed &&
+        r.relayUrl(channel) != null) {
+      unawaited(player.reopen());
+    }
   }
 
   /// The channel being watched has already passed the PIN.
   Future<bool> _mayRecord(ChannelNode channel) async =>
       player.channel?.key == channel.key || await _allowed(channel);
+
+  bool _isLocked(ChannelNode channel) => switch (lib.library) {
+    final library? => parental.requiresPin(channel, library),
+    null => false,
+  };
 
   bool _isWatching() => player.channel != null;
 

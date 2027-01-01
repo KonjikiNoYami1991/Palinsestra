@@ -172,6 +172,9 @@ class _RecordingsPageState extends State<RecordingsPage> {
     final size = _recorder.sizeOf(r);
     final exists = file != null && file.existsSync();
     final running = r.state == RecordingState.recording;
+    final from = r.playlist == null
+        ? ''
+        : tr(' (from “${r.playlist}”)', ' (da "${r.playlist}")');
     return ContextArea(
       longPress: true,
       items: () => [
@@ -226,7 +229,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
                 children: [
                   TextSpan(
                     text: [
-                      '${r.channel} · ${formatDay(r.start)}, '
+                      '${r.channel}$from · ${formatDay(r.start)}, '
                           '${formatSpan(r.start, r.stop)}',
                       if (running)
                         tr(

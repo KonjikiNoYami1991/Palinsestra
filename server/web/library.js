@@ -44,6 +44,7 @@ const library = (() => {
     const minutes = make('input', { type: 'number', id: 'rec-minutes', min: '1', max: '1440', value: '60' });
     const go = (stop, title) => record({ channel: c.id, title, stop: new Date(stop).toISOString() }, closeCard);
     openCard(T('Record ', 'Registra ') + c.name,
+      c.recordFrom && make('p', { class: 'note' }, openFrom(c) + '.'),
       p && make('p', null, T('On air: ', 'In onda: ') + p.title + T(', until ', ', fino alle ') + hour(p.stop) + '.'),
       p && make('div', { class: 'actions' }, button(T('Until the end of the programme', 'Fino alla fine del programma'), () => go(p.stop, p.title), 'main'), button(T('All episodes', 'Tutte le puntate'), () => always(c, p.title))),
       make('label', { for: 'rec-minutes' }, T('Or for how many minutes', 'Oppure per quanti minuti')), minutes,
@@ -186,7 +187,7 @@ const library = (() => {
     await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
-    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel, span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
     const lists = [
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],

@@ -2,11 +2,14 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
+
+import 'stream_hub.dart';
 
 /// A channel of the library with the identifier used in the addresses.
 final class ServedChannel {
@@ -52,12 +55,10 @@ final class ServedChannel {
   /// can). Known before trying: nothing is scheduled to fail at its hour.
   String? recordingProblem(PluginResolver? resolver) {
     final open = relayable(resolver);
-    // A WorldLiveTV channel found protected the last time it was opened,
-    // with no other variant to fall back on: it would fail at its hour.
-    if (open.length == 1 && protection == Protection.protected) {
-      return notRecordedDrm;
-    }
-    if (open.isNotEmpty) return null;
+    // WorldLiveTV channels found protected the last time they were opened, with
+    // no other variant to fall back on: they would fail at their hour.
+    if (open.any((v) => v.protection != Protection.protected)) return null;
+    if (open.isNotEmpty) return notRecordedDrm;
     if (official != null) return notRecordedOfficial;
     final all = [_first, ...node.failoverCandidates(_first)];
     return all.every((v) => v.drm != null) ? notRecordedDrm : notRecordedLink;
@@ -143,6 +144,85 @@ final class ChannelIndex {
 
     return ChannelIndex._(inOrder(library.root).toList(), numbers);
   }
+
+  /// Where to record [c] from, best first: itself and the **same** channel in
+  /// other playlists and groups (see [sameChannel]), those without protection
+  /// before those for which it is only known by opening them. Never the
+  /// protected ones. Empty = it cannot be recorded, see [recordingProblem].
+  ///
+  /// [sees]: channels whoever records is allowed to use, besides [c].
+  List<ServedChannel> forRecording(
+    ServedChannel c,
+    PluginResolver? resolver, {
+    bool Function(ServedChannel c)? sees,
+  }) {
+    final out = <(int, int, int, ServedChannel)>[];
+    void consider(ServedChannel x) {
+      if (x.recordingProblem(resolver) != null) return;
+      final open = x.relayable(resolver);
+      final own = identical(x, c);
+      if (!own && StreamHub.isFile(open.first)) return;
+      final best = open.map((v) => v.protection.index).reduce(min);
+      final blocked = open.every((v) => v.geoBlocked);
+      out.add((best, own ? 0 : (blocked ? 2 : 1), out.length, x));
+    }
+
+    consider(c);
+    final wanted = c._first;
+    for (final x
+        in _named[_names.identityKey(wanted.title)] ??
+            const <ServedChannel>[]) {
+      if (x.id != c.id.split('~').first && !(sees?.call(x) ?? true)) continue;
+      // Within a node the server only changes by itself among versions that are
+      // certainly the same: each of these sets is an address of its own.
+      final done = <int>{if (identical(x.node, c.node)) wanted.failoverClass};
+      for (final v in x.versions) {
+        final chosen = v.chosen!;
+        if (chosen.excludedFromFailover ||
+            done.contains(chosen.failoverClass) ||
+            !sameChannel(wanted, chosen, _names)) {
+          continue;
+        }
+        done.add(chosen.failoverClass);
+        consider(chosen.failoverClass == x.node.primary.failoverClass ? x : v);
+      }
+    }
+    out.sort((a, b) {
+      for (final d in [a.$1 - b.$1, a.$2 - b.$2]) {
+        if (d != 0) return d;
+      }
+      return a.$3 - b.$3;
+    });
+    return [for (final (_, _, _, x) in out) x];
+  }
+
+  /// Why [c] cannot be recorded, not even from another playlist (`null` = it
+  /// can).
+  String? recordingProblem(
+    ServedChannel c,
+    PluginResolver? resolver, {
+    bool Function(ServedChannel c)? sees,
+  }) {
+    final problem = c.recordingProblem(resolver);
+    return problem == null || forRecording(c, resolver, sees: sees).isNotEmpty
+        ? null
+        : problem;
+  }
+
+  static const _names = NameNormalizer();
+
+  /// Channels by name, to find the same one elsewhere.
+  late final Map<String, List<ServedChannel>> _named = () {
+    final out = <String, List<ServedChannel>>{};
+    for (final c in channels) {
+      for (final k in {
+        for (final v in c.node.variants) _names.identityKey(v.title),
+      }) {
+        (out[k] ??= []).add(c);
+      }
+    }
+    return out;
+  }();
 
   /// Only the channels [test] accepts, with the same identifiers.
   ChannelIndex where(bool Function(ServedChannel c) test) =>

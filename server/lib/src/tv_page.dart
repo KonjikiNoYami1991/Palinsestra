@@ -1885,7 +1885,7 @@ function recordNow(c, done) {
   const now = (programmes.get(c.id) || {}).now, minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
   const go = (stop, title) => () => record({ channel: c.id, title, stop }).then(() => { if (done) done(); });
   const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
-  choose(T('Record ', 'Registra ') + c.name, c.drm === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : c.drm ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
+  choose(T('Record ', 'Registra ') + c.name, c.recordFrom ? T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”.', '».') : c.drm === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : c.drm ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
     ...(mine ? [[T('Stop “', 'Ferma «') + mine.title + T('”', '»'), () => endRecording(mine).then(() => { if (done) done(); })]] : []),
     ...(now && Date.parse(now.stop) > Date.now() ? [[T('Until the end of “', 'Fino alla fine di «') + now.title + T('” (', '» (') + hour(now.stop) + ')', go(now.stop, now.title)]] : []),
     [T('30 minutes', '30 minuti'), go(minutes(30))], [T('One hour', 'Un\'ora'), go(minutes(60))], [T('2 hours', '2 ore'), go(minutes(120))], [T('3 hours', '3 ore'), go(minutes(180))], [T('Cancel', 'Annulla'), null],
@@ -2206,7 +2206,7 @@ const tvGuideJs = r'''
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
     $('guide-name').textContent = p ? p.title || T('(untitled)', '(senza titolo)') : c ? T('No information', 'Nessuna informazione') : T('No channels in this group', 'Nessun canale in questo gruppo');
-    $('guide-facts').textContent = c ? c.name + ' · ' + (c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-facts').textContent = c ? c.name + ' · ' + (c.recordFrom ? T('protected (DRM), recorded from “', 'protetto (DRM), si registra da «') + c.recordFrom + T('” · ', '» · ') : c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
     write($('guide-hints'), button >= 0
       ? T('← → choose · OK confirm · ↓ back to the channels · Back closes', '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude')

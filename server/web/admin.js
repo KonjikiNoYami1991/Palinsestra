@@ -369,7 +369,7 @@ function showRecordings(all) {
   list('recordings', all.map((r) => ({
     title: r.title,
     lines: [
-      [states[r.state] + ' · ' + r.channel + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
+      [states[r.state] + ' · ' + r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : '') + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
       ...(margins(Math.round(r.before / 60), Math.round(r.after / 60)) ? [[margins(Math.round(r.before / 60), Math.round(r.after / 60))]] : []),
       ...health(r),
       ...(r.error ? [[r.error, true]] : []),
@@ -385,7 +385,7 @@ function showRecordings(all) {
 
 // Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, recordFrom: c.recordFrom, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
   // For the rules: the groups too, with their subgroups.
   groupPlaces = new Map();
@@ -418,7 +418,7 @@ function plainButton(text, label, action) {
 
 function channelRow(c) {
   const li = document.createElement('li'), box = document.createElement('div'), group = document.createElement('small');
-  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + T(' versions', ' versioni') : '') + (c.drm === 'yes' ? T(' · DRM: protected, the server neither passes nor records it', ' · DRM: protetto, il server non lo passa né lo registra') : c.drm ? T(' · DRM? Perhaps protected: you find out by opening it', ' · DRM? Forse protetto: si scopre aprendolo') : '');
+  group.textContent = c.group + (c.variants > 1 ? ' · ' + c.variants + T(' versions', ' versioni') : '') + (c.recordFrom ? T(' · DRM: it is recorded from the unprotected version of “', ' · DRM: si registra dalla versione non protetta di «') + c.recordFrom + T('”', '»') : c.drm === 'yes' ? T(' · DRM: protected, the server neither passes nor records it', ' · DRM: protetto, il server non lo passa né lo registra') : c.drm ? T(' · DRM? Perhaps protected: you find out by opening it', ' · DRM? Forse protetto: si scopre aprendolo') : '');
   box.append(c.name, group);
   const links = document.createElement('div');
   links.className = 'links';

@@ -156,7 +156,7 @@
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
     $('guide-name').textContent = p ? p.title || T('(untitled)', '(senza titolo)') : c ? T('No information', 'Nessuna informazione') : T('No channels in this group', 'Nessun canale in questo gruppo');
-    $('guide-facts').textContent = c ? c.name + ' · ' + (c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-facts').textContent = c ? c.name + ' · ' + (c.recordFrom ? T('protected (DRM), recorded from “', 'protetto (DRM), si registra da «') + c.recordFrom + T('” · ', '» · ') : c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
     write($('guide-hints'), button >= 0
       ? T('← → choose · OK confirm · ↓ back to the channels · Back closes', '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude')

@@ -31,6 +31,40 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 void main() {
   setUp(() => HttpOverrides.global = null);
 
+  test('a protected channel is recorded from the open copy, if there is one', () async {
+    final t = await testBackend();
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n'
+      '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+      '#KODIPROP:inputstream.adaptive.license_key=https://l.invalid/k\n'
+      '#EXTINF:-1 tvg-id="uno.it" group-title="A",Uno\nhttp://x.invalid/u.mpd\n'
+      '#EXTINF:-1 tvg-id="uno.it" group-title="B",Uno HD\n'
+      'http://x.invalid/u.ts\n',
+    );
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'Prova', location: t.playlistFile.path);
+    final recorder = await LocalRecorder.start(
+      library: lib,
+      settings: AppSettings(),
+      root: t.dir.path,
+      directory: '${t.dir.path}/video',
+      free: (_) async => 1 << 50,
+    );
+    addTearDown(() async {
+      await recorder.close();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final all = recorder.index.channels;
+    final uno = all.firstWhere((c) => c.node.name == 'Uno').node;
+    expect(recorder.canRecord(uno), isTrue);
+    // The copy is behind the PIN: it is not used in its place.
+    recorder.locked = (c) => c.name == 'Uno HD';
+    expect(recorder.canRecord(uno), isFalse);
+    expect(recorder.recordingProblem(uno), ServedChannel.notRecordedDrm);
+  });
+
   testWidgets('records without a server, with a single connection, and replays', (
     tester,
   ) async {

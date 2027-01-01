@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'country.dart';
 import 'model.dart';
+import 'normalize.dart';
 
 /// Why a set of entries is considered a duplicate.
 enum DuplicateReason {
@@ -132,6 +134,32 @@ List<DuplicateSet> findDuplicates(
     },
   );
   return result;
+}
+
+/// Whether two entries, of different playlists or groups too, are the same
+/// channel. Same rule as `LibraryBuilder` within a group: the name must say the
+/// same thing, and the `tvg-id`s, where there are both, must agree; the same id
+/// alone is not enough. Each playlist writes the ids in its own way (`Rai1.it`,
+/// `rai 1`), so here they are compared as names. Regional editions, `+1` and
+/// channels of different countries stay separate.
+bool sameChannel(
+  ChannelVariant a,
+  ChannelVariant b, [
+  NameNormalizer names = const NameNormalizer(),
+]) {
+  if (names.identityKey(a.title) != names.identityKey(b.title)) return false;
+  final x = countriesOf(a), y = countriesOf(b);
+  if (x.isNotEmpty && y.isNotEmpty && x.intersection(y).isEmpty) return false;
+  final i = a.tvgId ?? '', j = b.tvgId ?? '';
+  if (i.isEmpty || j.isEmpty) return a.nameKey == b.nameKey;
+  String bare(String id) => names.identityKey(
+    id
+        .split('@')
+        .first
+        .replaceFirst(RegExp(r'\.[a-z]{2}$'), '')
+        .replaceAll('.', ' '),
+  );
+  return i == j || bare(i) == bare(j);
 }
 
 /// Comparable address: without spaces and fragment, scheme and host in lower

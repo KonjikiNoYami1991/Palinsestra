@@ -245,6 +245,12 @@ permettere. Non si registrano i canali protetti (DRM) o DASH: se non stai guarda
 prima dell'ora e ti avvisa accanto alla registrazione. Registra solo quello che la legge e
 il tuo contratto ti permettono.
 
+**Il canale c'è in più playlist?** Si registra sempre dalla versione non protetta, anche se hai premuto «Registra» su quella protetta o
+se è una regola a sceglierla. Una versione «DRM?» si usa solo se non ce n'è una libera, oppure se quella libera non si apre. Nell'elenco
+leggi da quale playlist viene. Contano come lo stesso canale quelli con lo stesso nome (Rai 1, RAI 1 HD) e `tvg-id` e Paese che non si
+contraddicono: edizioni regionali e +1 restano separati. Con il controllo parentale attivo
+non si usa la copia che chiede il PIN.
+
 ## 🔐 Canali protetti (DRM)
 
 Se la playlist dice che un canale è protetto, Palinsestra cambia lettore da sola. Serve un accesso regolare: la licenza
@@ -262,7 +268,7 @@ sulla TV.
 
 | Segno | Che cosa vuol dire |
 |---|---|
-| **DRM**, pieno | protetto: si guarda solo dove c'è il modulo ufficiale e non si registra |
+| **DRM**, pieno | protetto: si guarda solo dove c'è il modulo ufficiale e si registra solo da una versione libera dello stesso canale |
 | **DRM?**, solo il contorno | forse protetto: succede con alcuni canali di WorldLiveTV, che lo dicono solo quando si aprono |
 | nessuno | nessuna protezione dichiarata |
 

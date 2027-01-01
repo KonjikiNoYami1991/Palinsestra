@@ -808,6 +808,54 @@ void main() {
     expect(sealed, (problem: ServedChannel.notRecordedDrm, lasting: true));
   });
 
+  test(
+    'the same channel elsewhere: when one cannot, the other records',
+    () async {
+      final sealed = _Source(false)..extra = '#EXT-X-KEY:METHOD=SAMPLE-AES';
+      final one = _Source(false), two = _Source(false);
+      for (final s in [sealed, one, two]) {
+        await s.start();
+      }
+      final all = {'s': sealed, '1': one, '2': two};
+      final r = Recorder(
+        defaultDirectory: tmp.path,
+        indexFile: '${tmp.path}/index.json',
+        streamUrl: (id) => all[id]!.url(id),
+        versions: (_, _) => [
+          for (final id in all.keys) (id: id, playlist: 'Lista $id'),
+        ],
+        log: (_) {},
+        free: (_) async => 1 << 50,
+        retryAfter: const Duration(milliseconds: 50),
+        checkEvery: const Duration(milliseconds: 50),
+      )..start();
+      addTearDown(r.close);
+      expect(await r.check('c'), (problem: null, lasting: false));
+      final x = await add(r);
+      await until(() => r.sizeOf(x) > 0);
+      expect((x.via, x.playlist, x.error), ('1', 'Lista 1', null));
+      expect(two.asked, isEmpty, reason: 'one connection');
+      // The source falls halfway through: the file goes on from the other one,
+      // whose segments have other numbers.
+      await until(() => one.asked.contains('b2.ts'));
+      one.refusal = (502, '{"message":"spento"}');
+      one.missing.addAll(['v.m3u8', 'a.m3u8', 'b.m3u8']);
+      two
+        ..window = 6
+        ..ready = 6;
+      await until(() => two.asked.contains('b5.ts'), 'the other one');
+      two.ended = true;
+      await until(() => x.state == RecordingState.done);
+      expect((x.channelId, x.via), ('c', '2'));
+      expect(
+        two.asked,
+        isNot(contains('v0.ts')),
+        reason: 'not the whole window',
+      );
+      if (tools) expect(packets(r.fileOf(x)!.path, 'v:0').length, 120);
+    },
+  );
+
   test('a scheduled recording says in advance that it would fail', () async {
     final s = _Source(true)..refusal = (502, '{"message":"spento"}');
     await s.start();

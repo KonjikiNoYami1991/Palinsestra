@@ -56,9 +56,9 @@ enum Protection {
     ),
     protected => tr(
       'Protected (DRM): it plays only where the official module is present, '
-          'it is not recorded',
+          'it is recorded only from an unprotected version, if there is one',
       'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, '
-          'non si registra',
+          'non si registra, se non da una versione libera',
     ),
   };
 }

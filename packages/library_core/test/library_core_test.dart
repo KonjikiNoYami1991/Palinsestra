@@ -316,6 +316,39 @@ void main() {
       expect(ch.last.key, ChannelKey.tvgId('rai3tgrlazio.it'));
     });
 
+    test('the same channel in different playlists', () {
+      ChannelVariant one(String title, String? id, [String? group]) => build([
+        pl('a', [(title, group, id)]),
+      ]).allChannels.single.primary;
+      bool same(ChannelVariant a, ChannelVariant b) {
+        expect(sameChannel(a, b), sameChannel(b, a));
+        return sameChannel(a, b);
+      }
+
+      final rai = one('Rai 1', 'Rai1.it');
+      expect(same(rai, one('RAI 1 HD Ⓖ', 'rai 1')), isTrue);
+      expect(same(rai, one('IT: Rai Uno', 'Rai1.HD.it@SD')), isTrue);
+      expect(same(rai, one('Rai 1', null, 'DTT')), isTrue);
+      expect(
+        same(one('Canale 5', 'Canale.5.it'), one('Canale 5', 'canale5')),
+        isTrue,
+      );
+      // The id alone, or the name alone with another id, are not enough.
+      expect(same(rai, one('Rai 2', 'Rai1.it')), isFalse);
+      expect(same(rai, one('Rai 1 +1', 'Rai1.it')), isFalse);
+      expect(
+        same(one('Rai 3', 'Rai3.it'), one('Rai 3', 'Rai3TGRLazio.it')),
+        isFalse,
+      );
+      expect(same(one('Rai 3', null), one('Rai 3 TGR Lazio', null)), isFalse);
+      // The same name in two countries.
+      expect(same(one('La 1', 'La1.es'), one('La 1', 'La1.ch')), isFalse);
+      expect(
+        same(one('La 1', null, 'Spagna'), one('La 1', null, 'Svizzera')),
+        isFalse,
+      );
+    });
+
     test('+1 and regional ones do not end up in the same node', () {
       final lib = build([
         pl('a', [

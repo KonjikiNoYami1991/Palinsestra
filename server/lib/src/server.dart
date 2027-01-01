@@ -167,13 +167,42 @@ final class PalinsestraServer {
     streamUrl: (id) =>
         _self.replace(path: '/stream/$id', query: 'token=${tokens.player}'),
     mayCheck: _mayCheck,
+    versions: (id, owner) => [
+      if (_index?[id] case final c?)
+        for (final v in _recordFrom(c, owner))
+          (id: v.id, playlist: (v.chosen ?? v.node.primary).source.name),
+    ],
     ready: () => _index != null,
   );
 
   /// A channel is looked at only if nothing else is open: many subscriptions
   /// give a single connection.
   bool _mayCheck(String id) =>
-      _index != null && hub.active.every((s) => s.channelId == id);
+      _index != null &&
+      hub.active.every(
+        (s) => s.channelId.split('~').first == id.split('~').first,
+      );
+
+  /// Where [c] can be recorded from, among what the user [owner] sees (`null` =
+  /// everything).
+  List<ServedChannel> _recordFrom(ServedChannel c, String? owner) =>
+      _index!.forRecording(c, hub.resolver, sees: _seenBy(owner));
+
+  bool Function(ServedChannel c)? _seenBy(String? owner) {
+    if (owner == null) return null;
+    final user = users.all.where((u) => u.id == owner).firstOrNull;
+    return user?.sees ?? (_) => false;
+  }
+
+  /// Name of the playlist a protected channel is recorded from, for the pages.
+  String? _openVersion(ServedChannel c, String? owner) {
+    if (c.protection == Protection.free) return null;
+    final v = _recordFrom(c, owner).firstOrNull;
+    return v == null || v.id == c.id || v.protection != Protection.free
+        ? null
+        : (v.chosen ?? v.node.primary).source.name;
+  }
+
   late final SharedStates shared = SharedStates(
     Directory('${config.dataDir.root}/sync'),
     _log,
@@ -184,7 +213,9 @@ final class PalinsestraServer {
     index: () => _index,
     file: File('${config.dataDir.root}/record-rules.json'),
     log: _log,
-    problemOf: (c) => c.recordingProblem(hub.resolver),
+    problemOf: (c, owner) =>
+        _index!.recordingProblem(c, hub.resolver, sees: _seenBy(owner)),
+    sourceOf: (c, owner) => _recordFrom(c, owner).firstOrNull ?? c,
   );
   late final ViewingStates viewing = ViewingStates(
     Directory('${config.dataDir.root}/sync'),
@@ -2101,7 +2132,10 @@ final class PalinsestraServer {
     for (final r in recorder.all)
       if (_seesRecording(viewer, r))
         {
-          ...r.toJson()..remove('position'),
+          ...r.toJson()
+            ..remove('position')
+            ..remove('owner')
+            ..remove('via'),
           'error': r.notice,
           'bytes': recorder.sizeOf(r),
           'paused': r.paused,
@@ -2129,7 +2163,9 @@ final class PalinsestraServer {
       );
     }
     // Refused now with its reason, not at the hour of the recording.
-    if (channel.recordingProblem(hub.resolver) case final problem?) {
+    final owner = viewer.user?.id;
+    if (_index!.recordingProblem(channel, hub.resolver, sees: _seenBy(owner))
+        case final problem?) {
       throw ApiError(HttpStatus.unprocessableEntity, 'not_recordable', problem);
     }
     DateTime? time(String key) {
@@ -2175,7 +2211,7 @@ final class PalinsestraServer {
     if (wait >= Recorder.checkMargin && _mayCheck(channel.id)) {
       try {
         check = await recorder
-            .check(channel.id)
+            .check(channel.id, owner: owner)
             .timeout(const Duration(seconds: 12));
       } on TimeoutException {
         // It is looked at again later, without making anyone wait.
@@ -2186,6 +2222,7 @@ final class PalinsestraServer {
     }
     await recorder.add(
       check: check,
+      owner: owner,
       channelId: channel.id,
       channel: channel.node.name,
       title: _text(body, 'title'),
@@ -2198,7 +2235,7 @@ final class PalinsestraServer {
     for (final r in auto.rules)
       if (_seesRule(viewer, r))
         {
-          ...r.toJson(),
+          ...r.toJson()..remove('owner'),
           'made': auto.madeBy(r.id),
           if (auto.blockedBy(r.id).isNotEmpty)
             'blocked': [
@@ -2251,7 +2288,11 @@ final class PalinsestraServer {
       }
       names.add(c.node.name);
     }
-    return RecordRule.fromJson({...rule.toJson(), 'channelNames': names});
+    return RecordRule.fromJson({
+      ...rule.toJson(),
+      'channelNames': names,
+      'owner': viewer.user?.id,
+    });
   }
 
   static List<Object?> _found(List<FoundProgramme> all) => [
@@ -2341,6 +2382,7 @@ final class PalinsestraServer {
           'variants': c.node.variants.length,
           'drm': ?c.protection.code,
           'relayed': c.relayable(hub.resolver).isNotEmpty,
+          'recordFrom': ?_openVersion(c, null),
           'now': _programme(now[_guideKey(c)]?.now),
           'next': _programme(now[_guideKey(c)]?.next),
         },
@@ -2402,6 +2444,7 @@ final class PalinsestraServer {
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,
+        'recordFrom': ?_openVersion(c, viewer.user?.id),
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
         // page.

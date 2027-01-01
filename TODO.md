@@ -951,7 +951,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       time, resuming after drops and restarts, space check before and during, web page and API. From the app's guide too, with margins before and
       after. With rules for series. HLS with separate audio too (tested on
       Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
-      user's choice of 01/01/2027, never DRM). Missing: DASH, health of the recorded stream
+      user's choice of 01/01/2027, never DRM). The same channel in several playlists: always from the unprotected
+      version (user's request of 01/01/2027; never tried with real lists). Missing: DASH, health of the recorded stream
 - [~] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server (done); the health of the stream is missing
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 

@@ -43,6 +43,9 @@ final class Recording {
     this.doubt,
     this.checked,
     this.position,
+    this.owner,
+    this.via,
+    this.playlist,
     RecordingHealth? health,
   }) : health = health ?? RecordingHealth();
 
@@ -66,6 +69,9 @@ final class Recording {
     doubt: j['doubt'] as String?,
     checked: DateTime.tryParse(j['checked'] as String? ?? ''),
     position: j['position'] as Map<String, Object?>?,
+    owner: j['owner'] as String?,
+    via: j['via'] as String?,
+    playlist: j['playlist'] as String?,
     health: RecordingHealth.fromJson(j['health']),
   );
 
@@ -116,6 +122,16 @@ final class Recording {
   /// the source still has after a restart (see [TrackMerger.position]).
   Map<String, Object?>? position;
 
+  /// User of the server it is made for (`null` = who sees everything): only
+  /// the channels they see are used.
+  final String? owner;
+
+  /// Channel it is really recorded from, if it is not [channelId]: the same one
+  /// in another playlist, because there it is not protected. [playlist] is its
+  /// name.
+  String? via;
+  String? playlist;
+
   /// What to tell the user: the problem met, or the one expected.
   String? get notice => error ?? doubt;
 
@@ -155,9 +171,15 @@ final class Recording {
     'doubt': ?doubt,
     'checked': ?checked?.toUtc().toIso8601String(),
     if (state == RecordingState.recording) 'position': ?position,
+    'owner': ?owner,
+    'via': ?via,
+    'playlist': ?playlist,
     if (health.bytes > 0) 'health': health.toJson(),
   };
 }
+
+/// A channel to record from, with the name of its playlist.
+typedef RecordingVersion = ({String id, String playlist});
 
 /// Outcome of a look at a channel before recording it. [problem] is in words
 /// for the user (`null` = nothing against it); [lasting]: it would be the same
@@ -193,6 +215,7 @@ final class Recorder {
     required this.defaultDirectory,
     required this.indexFile,
     required this.streamUrl,
+    this.versions,
     required this.log,
     this.titleFor,
     this.retryAfter = const Duration(seconds: 3),
@@ -218,6 +241,17 @@ final class Recorder {
 
   /// Local address of a channel's stream, token included.
   final Uri Function(String channelId) streamUrl;
+
+  /// Where a channel can be recorded from, best first, for [Recording.owner]
+  /// (see [ChannelIndex.forRecording]). `null` or empty = only from itself.
+  final List<RecordingVersion> Function(String channelId, String? owner)?
+  versions;
+
+  List<RecordingVersion> _versionsOf(String channelId, String? owner) {
+    final all = versions?.call(channelId, owner) ?? const [];
+    return all.isEmpty ? [(id: channelId, playlist: '')] : all;
+  }
+
   final void Function(String message) log;
 
   /// Programme in the guide on a channel in an interval (`null` = there is
@@ -366,6 +400,7 @@ final class Recorder {
     Duration? after,
     String? subfolder,
     String? nameAs,
+    String? owner,
     RecordingCheck? check,
   }) async {
     final lead = before ?? this.before;
@@ -387,6 +422,7 @@ final class Recorder {
       rule: rule,
       subfolder: subfolder,
       nameAs: nameAs,
+      owner: owner,
     );
     if (check != null) _learn(r, check);
     _save();
@@ -396,8 +432,20 @@ final class Recorder {
 
   /// Opens the channel for a moment, as a recording would, and says if it can
   /// be recorded. Only the playlists are read, or the first bytes of a
-  /// continuous stream.
-  Future<RecordingCheck> check(String channelId) async {
+  /// continuous stream. One version of the channel that can is enough.
+  Future<RecordingCheck> check(String channelId, {String? owner}) async {
+    RecordingCheck? worst;
+    for (final v in _versionsOf(channelId, owner)) {
+      if (_closed) break;
+      final found = await _checkOne(v.id);
+      if (found.problem == null) return found;
+      // One that may still open counts more than one that never will.
+      if (worst == null || worst.lasting && !found.lasting) worst = found;
+    }
+    return worst ?? (problem: unavailable, lasting: false);
+  }
+
+  Future<RecordingCheck> _checkOne(String channelId) async {
     final source = _Source(stall);
     _checks.add(source);
     try {
@@ -462,11 +510,13 @@ final class Recorder {
     if (next == null) return;
     _looking = true;
     try {
-      final found = await check(next.channelId);
+      final found = await check(next.channelId, owner: next.owner);
       if (_closed) return;
       for (final r in _all.values.toList()) {
         // The other episodes of the same channel have the same answer.
-        if (r.channelId != next.channelId || !due(r)) continue;
+        if (r.channelId != next.channelId || r.owner != next.owner || !due(r)) {
+          continue;
+        }
         _learn(r, found);
         if (r.doubt != null) log('${r.title}: ${r.doubt}');
       }
@@ -723,15 +773,66 @@ final class _Job {
     _source.close();
   }
 
+  /// Version being recorded, and how many attempts in a row gave nothing.
+  late String? _version = r.file == null ? null : r.via ?? r.channelId;
+  int _failures = 0;
+
+  /// Versions that cannot be recorded, with the reason.
+  final _refused = <String, String>{};
+
+  /// The version to record from now (`null` = none is left). It stays on the
+  /// same one while it works; it takes more to leave it once the file exists,
+  /// because another source may have another format.
+  String? _choose() {
+    final all = owner
+        ._versionsOf(r.channelId, r.owner)
+        .where((v) => !_refused.containsKey(v.id))
+        .toList();
+    if (all.isEmpty) return null;
+    final now = all.indexWhere((v) => v.id == _version);
+    final stay = now >= 0 && _failures < (r.file == null ? 1 : 3);
+    final next = all[stay ? now : (now + 1) % all.length];
+    if (next.id != _version) {
+      // Its segments have numbers and a clock of their own.
+      if (_version != null) {
+        _sequence.last = null;
+        _map = null;
+        for (final x in _renditions.values) {
+          x
+            ..last = null
+            ..map = null
+            ..jump = true;
+        }
+        _switched = true;
+      }
+      _version = next.id;
+      _failures = 0;
+    }
+    final own = next.id == r.channelId;
+    r
+      ..via = own ? null : next.id
+      ..playlist = own ? null : next.playlist;
+    return next.id;
+  }
+
+  bool _switched = false;
+
   Future<void> run() async {
     while (!_end.isCompleted) {
-      try {
-        await _capture(owner.streamUrl(r.channelId));
-      } on _Fatal catch (e) {
-        if (_end.isCompleted) break;
-        r.error = e.message;
+      final version = _choose();
+      if (version == null) {
+        r.error = _refused.values.firstOrNull ?? Recorder.unavailable;
         fatal = true;
         break;
+      }
+      final before = r.health.bytes;
+      try {
+        await _capture(owner.streamUrl(version));
+      } on _Fatal catch (e) {
+        if (_end.isCompleted) break;
+        // Perhaps the same channel can be recorded from another playlist.
+        _refused[version] = e.message;
+        continue;
       } on FileSystemException {
         r.error = tr(
           'Disk full or folder not writable',
@@ -745,6 +846,7 @@ final class _Job {
             ? e.message
             : tr('Stream interrupted', 'Stream interrotto');
       }
+      _failures = r.health.bytes > before ? 0 : _failures + 1;
       _broken = true;
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
     }
@@ -768,6 +870,8 @@ final class _Job {
       // Created right away: two recordings that start together cannot take the
       // same name.
       if (r.file == null) {
+        // What went wrong with another version no longer matters.
+        if (_switched) r.error = null;
         final folder = r.subfolder == null
             ? owner.directory
             : '${owner.directory}${Platform.pathSeparator}${r.subfolder}';
@@ -805,6 +909,7 @@ final class _Job {
       return _hls(url, await utf8.decodeStream(res).timeout(owner.stall));
     }
     if (res.contentLength >= 0) throw _Source.complete;
+    _sameFormat('ts');
     _continuity.reset();
     _steady = true;
     await for (final chunk in res.timeout(owner.stall)) {
@@ -812,6 +917,11 @@ final class _Job {
       await _write(chunk, 'ts');
       if (!r.paused) r.health.errors += _continuity.scan(chunk);
     }
+  }
+
+  /// A file cannot go on in another container.
+  void _sameFormat(String extension) {
+    if (r.file?.endsWith('.$extension') == false) throw _otherFormat;
   }
 
   Future<void> _hls(Uri url, String text) async {
@@ -833,6 +943,9 @@ final class _Job {
     while (!_end.isCompleted) {
       final p = MediaPlaylist.parse(playlist);
       if (p.unsupported case final why?) throw _Fatal(why);
+      if (p.segments.isNotEmpty) {
+        _sameFormat(p.segments.last.map == null ? 'ts' : 'mp4');
+      }
       final last = _sequence.last;
       final (:from, :restarted) = _sequence.next(p);
       // The source's window has moved on: those segments no longer exist. After
@@ -1002,9 +1115,7 @@ final class _Job {
 
   TrackMerger _mergerFor({required bool mp4}) {
     final merger = mp4 ? Mp4Merger() : TsMerger();
-    if (r.file?.endsWith('.${merger.extension}') == false) {
-      throw _otherFormat;
-    }
+    _sameFormat(merger.extension);
     if (owner.fileOf(r) case final file?
         when merger is Mp4Merger && file.existsSync()) {
       merger.resume(file);

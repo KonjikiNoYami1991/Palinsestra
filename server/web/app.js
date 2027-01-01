@@ -301,7 +301,9 @@ const SHORT = { drm: T('Protected (DRM): not in the browser', 'Protetto (DRM): n
 
 // Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 const DRM = { yes: ['DRM', T('Protected (DRM): it plays only where the official module is present, it is not recorded', 'Protetto (DRM): si guarda solo dove c\'è il modulo ufficiale, non si registra')], maybe: ['DRM?', T('Perhaps protected (DRM): it is found out the first time you open it', 'Forse protetto (DRM): si scopre la prima volta che si apre')] };
-const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': DRM[c.drm][1], title: DRM[c.drm][1] }, DRM[c.drm][0]) : '');
+const openFrom = (c) => T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”', '»');
+const drmWhy = (c) => (c.recordFrom ? (c.drm === 'yes' ? T('Protected (DRM). ', 'Protetto (DRM). ') : T('Perhaps protected (DRM). ', 'Forse protetto (DRM). ')) + openFrom(c) : DRM[c.drm][1]);
+const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': drmWhy(c), title: drmWhy(c) }, DRM[c.drm][0]) : '');
 
 const vpnMark = (c) => (c.vpn ? make('span', { class: 'drm vpn', role: 'img', 'aria-label': T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn, title: T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn }, 'VPN') : '');
 

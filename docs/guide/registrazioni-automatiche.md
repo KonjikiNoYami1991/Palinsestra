@@ -92,7 +92,8 @@ dichiarato da nessuna parte: lì resta l'avviso di sempre.
 I canali protetti (DRM) si possono solo guardare: Palinsestra non aggira la protezione, quindi non li registra. Lo stesso
 vale per i canali di YouTube e Twitch, che si aprono col loro lettore ufficiale. Se provi a registrarli leggi subito il
 motivo, e una regola li salta dicendo su quali canali non registra, invece di fallire all'ora della trasmissione. Se lo
-stesso canale ha anche una versione non protetta, si registra quella.
+stesso canale ha anche una versione non protetta, si registra quella, [anche se sta in un'altra
+playlist](usare-server.md#️-registrare).
 
 ## Portare le regole altrove
 
