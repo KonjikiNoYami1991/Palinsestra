@@ -40,7 +40,7 @@ void showPalinsestraAbout(BuildContext context) {
               ),
             ),
             const SizedBox(height: 8),
-            const Text(nativeSourcesNote),
+            Text(nativeSourcesNote),
             const SizedBox(height: 8),
             Text(
               tr(

@@ -15,7 +15,7 @@ import '../local_recorder.dart';
 import '../playback.dart';
 import 'alert_tile.dart';
 import 'context_menu.dart';
-import 'guide_page.dart' show formatDay, formatSpan, formatTime;
+import 'guide_page.dart' show formatDay, formatSpan, formatTime, shortDays;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 import 'server_recordings.dart';
@@ -414,7 +414,6 @@ class _RecordingsPageState extends State<RecordingsPage> {
   }
 
   Widget _ruleTile(RecordRule rule) {
-    const days = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
     String hm(int? m, String none) => m == null
         ? none
         : '${(m ~/ 60).toString().padLeft(2, '0')}:'
@@ -443,7 +442,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
           [
             rule.channel ?? tr('All channels', 'Tutti i canali'),
             if (rule.days.isNotEmpty)
-              [for (final d in rule.days.toList()..sort()) days[d - 1]]
+              [for (final d in rule.days.toList()..sort()) shortDays[d - 1]]
                   .join(' '),
             if (rule.fromMinute != null || rule.toMinute != null)
               tr(

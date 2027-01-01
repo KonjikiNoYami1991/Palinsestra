@@ -312,7 +312,7 @@ class _DetachedPageState extends State<DetachedPage> {
     return [
       const MenuGroup('Palinsestra', macAppEntries),
       macEditMenu,
-      MenuGroup('Canali', [
+      MenuGroup(tr('Channels', 'Canali'), [
         act(AppAction.channelUp, tr('Next channel', 'Canale successivo')),
         act(AppAction.channelDown, tr('Previous channel', 'Canale precedente')),
         act(
@@ -483,12 +483,12 @@ class _DetachedPageState extends State<DetachedPage> {
       menu: (at) => contextEntries(context, at, [
         for (final g in _menus())
           if ({
-            'Canali',
+            tr('Channels', 'Canali'),
             tr('Playback', 'Riproduzione'),
             tr('View', 'Vista'),
           }.contains(g.label)) ...[
             const MenuLine(),
-            if (g.label == 'Canali') ...g.entries else g,
+            if (g.label == tr('Channels', 'Canali')) ...g.entries else g,
           ],
       ]),
       extra: [

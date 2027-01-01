@@ -1809,7 +1809,12 @@ class _HomePageState extends State<HomePage> {
   List<Widget> _tvButtons() => [
     for (final (key, icon, label, action) in [
       ('osd-guide', Icons.grid_on, tr('TV guide', 'Guida TV'), _openGuide),
-      ('osd-channels', Icons.list, 'Canali', () => _showBrowser(true)),
+      (
+        'osd-channels',
+        Icons.list,
+        tr('Channels', 'Canali'),
+        () => _showBrowser(true),
+      ),
       (
         'osd-stats',
         Icons.analytics_outlined,

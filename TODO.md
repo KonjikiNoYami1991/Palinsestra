@@ -106,6 +106,8 @@ are studied, never their implementation.
       network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
 - [x] All guides and READMEs in English (main version) and Italian, command page and scripts that link the guide in the chosen
       language (user request of 01/01/2027); links checked by `tools/check_links.py`. Missing: screenshots of the program in English
+- [x] Texts of the English interface that had stayed in Italian: dates of the guide, languages of the tracks, Xtream Codes window, main user,
+      a few labels, licence notices, "User name" in the server's page
 - [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)
 - [x] No confirmations in the scripts, except to uninstall (user request)
 - [x] Bilingual scripts, Italian and English (user request): system language, `--lang` to force it, parameters in English

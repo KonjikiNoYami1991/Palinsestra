@@ -27,7 +27,7 @@ if (T(true, false)) {
     'Segue le madri': 'Follow the parents', 'Spegni le madri': 'Turn off the parents',
     'Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.': 'On: the changes of the parents arrive here by themselves. Off: it is a frozen copy, which updates only when you ask.',
     'Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.': 'With parent and child both on every channel would appear twice. Even when off, the parents keep updating the child.',
-    'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name',
+    'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name', 'Utente': 'User name',
     'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
     'FTP o WebDAV (per esempio un NAS)': 'FTP or WebDAV (for example a NAS)',

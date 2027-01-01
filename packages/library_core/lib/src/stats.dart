@@ -16,10 +16,11 @@ enum StreamQuality {
   fhd('Full HD'),
   hd('HD'),
   sd('SD'),
-  unknown('Non indicata');
+  unknown(null);
 
-  const StreamQuality(this.label);
-  final String label;
+  const StreamQuality(this._label);
+  final String? _label;
+  String get label => _label ?? tr('Not stated', 'Non indicata');
 
   /// Quality given in the name (`Rai 1 FHD`, `Film (2160p)`, `ᴴᴰ`…). The
   /// highest marker wins: `HD 4K` is 4K.

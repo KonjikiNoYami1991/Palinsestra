@@ -1067,26 +1067,21 @@ String formatSpan(DateTime start, DateTime? stop) => stop == null
     ? formatTime(start)
     : '${formatTime(start)}–${formatTime(stop)}';
 
-const _days = ['lun', 'mar', 'mer', 'gio', 'ven', 'sab', 'dom'];
-const _months = [
-  'gen',
-  'feb',
-  'mar',
-  'apr',
-  'mag',
-  'giu',
-  'lug',
-  'ago',
-  'set',
-  'ott',
-  'nov',
-  'dic',
-];
+final _months = tr(
+  'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec',
+  'gen feb mar apr mag giu lug ago set ott nov dic',
+).split(' ');
 
-/// "ven 19 dic" (local time).
+/// Short names of the days, from Monday.
+final shortDays = tr(
+  'Mon Tue Wed Thu Fri Sat Sun',
+  'lun mar mer gio ven sab dom',
+).split(' ');
+
+/// "Fri 19 Dec" (local time).
 String formatDay(DateTime t) {
   final l = t.toLocal();
-  return '${_days[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
+  return '${shortDays[l.weekday - 1]} ${l.day} ${_months[l.month - 1]}';
 }
 
 /// Frame with the channel being watched above the guide: the video goes on

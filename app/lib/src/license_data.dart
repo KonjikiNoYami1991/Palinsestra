@@ -4,6 +4,8 @@
 // License data in pure Dart (without Flutter): used both by the app and by
 // tool/notices.dart, which writes the notices file into the release packages.
 
+import 'package:storage_core/language.dart';
+
 /// Version shown in "About" and in the notices (equal to `version` in
 /// pubspec.yaml: a test checks it).
 const appVersion = '0.10.1';
@@ -13,13 +15,13 @@ const appVersion = '0.10.1';
 const sourceCodeUrl = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 
 /// Where the sources of the native libraries distributed precompiled are.
-const nativeSourcesNote =
-    'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze): '
+final nativeSourcesNote =
+    '${tr('Sources of the prebuilt native libraries (libmpv, FFmpeg and dependencies)', 'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze)')}: '
     'https://github.com/shinchiro/mpv-winbuild-cmake (bda10a28, 2026-11-08), '
     'https://github.com/media-kit/libmpv-darwin-build (v0.6.0), '
     'https://github.com/media-kit/libmpv-android-video-build (v1.1.7), '
     'https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES (v1.0.1). '
-    'Elenco e verifica in third_party/README.md nel repository di Palinsestra.';
+    '${tr('List and check in third_party/README.md, in the Palinsestra repository.', 'Elenco e verifica in third_party/README.md nel repository di Palinsestra.')}';
 
 /// A native component included in the app's packages, with its license texts
 /// (files in `assets/licenses/`, shown one after the other).
@@ -51,9 +53,7 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('Palinsestra', 'GPL-3.0-or-later', 'tutti', [
     'GPL-3.0',
   ]),
-  const NativeComponent('SQLite', 'Pubblico dominio', 'tutti', [
-    'sqlite.NOTICE',
-  ]),
+  const NativeComponent('SQLite', 'Public domain', 'tutti', ['sqlite.NOTICE']),
   const NativeComponent(
     'mpv (libmpv)',
     'GPL-2.0-or-later su Windows, LGPL-2.1-or-later altrove',
@@ -246,7 +246,7 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('libopenmpt', 'BSD-3-Clause', _win, [
     'openmpt.LICENSE',
   ]),
-  const NativeComponent('libmodplug', 'Pubblico dominio', _win, [
+  const NativeComponent('libmodplug', 'Public domain', _win, [
     'modplug.COPYING',
   ]),
   const NativeComponent('libaribcaption', 'MIT', _win, [
@@ -321,28 +321,49 @@ String buildNotices({
       if (includedIn(c, platform)) c,
   ];
   final out = StringBuffer()
-    ..writeln('Palinsestra $appVersion – avvisi di licenza ($platform)')
+    ..writeln(
+      'Palinsestra $appVersion – ${tr('licence notices', 'avvisi di licenza')} ($platform)',
+    )
     ..writeln()
     ..writeln('Copyright (C) 2026 Palinsestra contributors')
     ..writeln(
-      'Palinsestra è software libero: GNU General Public License versione 3 '
-      'o successiva, SENZA ALCUNA GARANZIA. Testo completo più sotto.',
+      tr(
+        'Palinsestra is free software: GNU General Public License version 3 '
+            'or later, WITHOUT ANY WARRANTY. Full text below.',
+        'Palinsestra è software libero: GNU General Public License versione 3 '
+            'o successiva, SENZA ALCUNA GARANZIA. Testo completo più sotto.',
+      ),
     )
-    ..writeln('Codice sorgente: $sourceCodeUrl')
+    ..writeln('${tr('Source code', 'Codice sorgente')}: $sourceCodeUrl')
     ..writeln()
     ..writeln(nativeSourcesNote)
     ..writeln();
   if (platform == 'Linux') {
     out
-      ..writeln('Su Linux libmpv non è inclusa: si usa quella del sistema.')
+      ..writeln(
+        tr(
+          'On Linux libmpv is not included: the system one is used.',
+          'Su Linux libmpv non è inclusa: si usa quella del sistema.',
+        ),
+      )
       ..writeln();
   }
-  out.writeln('Componenti inclusi in questo pacchetto:');
+  out.writeln(
+    tr(
+      'Components included in this package:',
+      'Componenti inclusi in questo pacchetto:',
+    ),
+  );
   for (final c in components) {
     out.writeln('  - ${c.name} (${c.license})');
   }
   if (dartNotices != null) {
-    out.writeln('  - librerie Dart e Flutter (in fondo, sezione per sezione)');
+    out.writeln(
+      tr(
+        '  - Dart and Flutter libraries (at the end, section by section)',
+        '  - librerie Dart e Flutter (in fondo, sezione per sezione)',
+      ),
+    );
   }
   for (final c in components) {
     out

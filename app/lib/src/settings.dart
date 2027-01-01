@@ -299,7 +299,7 @@ class AppSettings extends ChangeNotifier {
   };
 
   static const mainUserId = 'main';
-  static const _mainUserName = 'Principale';
+  static String get _mainUserName => tr('Main', 'Principale');
 
   final List<AppUser> _users = [(id: mainUserId, name: _mainUserName)];
   String _active = mainUserId;

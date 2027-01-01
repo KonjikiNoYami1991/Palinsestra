@@ -181,7 +181,7 @@ class TvBrowserState extends State<TvBrowser> {
     }
 
     _groups = [
-      const _Entry(_Kind.menu, 'Menù', icon: Icons.menu),
+      _Entry(_Kind.menu, tr('Menu', 'Menù'), icon: Icons.menu),
       if (widget.onManage != null)
         _Entry(_Kind.manage, tr('Manage', 'Gestisci'), icon: Icons.tune),
       _Entry(

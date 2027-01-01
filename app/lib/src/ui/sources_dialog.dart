@@ -1023,8 +1023,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         if (type != _SourceType.file)
           Text(
             tr(
-              '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '
-                            'TV, film e serie. ' : ''}User, '
+              '${type == _SourceType.xtream ? 'You get live channels, TV guide, '
+                            'films and series. ' : ''}User, '
                   'password and token go into the system keychain: only the address '
                   'without secrets stays with the playlist.',
               '${type == _SourceType.xtream ? 'Arrivano canali in diretta, guida '

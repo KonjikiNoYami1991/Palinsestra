@@ -369,7 +369,10 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
                     value: false,
                     label: Text(tr('Settings', 'Impostazioni')),
                   ),
-                  const ButtonSegment(value: true, label: Text('Canali')),
+                  ButtonSegment(
+                    value: true,
+                    label: Text(tr('Channels', 'Canali')),
+                  ),
                 ],
                 selected: {_content},
                 onSelectionChanged: (v) {
