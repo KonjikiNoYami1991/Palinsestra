@@ -126,7 +126,8 @@ Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs
 
 ### 🎬 Guardare
 - **Lettore basato su libmpv**: decodifica hardware o software, header della playlist (`#EXTVLCOPT`, suffisso `|`), scelta
-  della qualità, buffer regolabile, risparmio dati e **info tecniche** in un pannello a parte (I)
+  della qualità, buffer regolabile, **risparmio dati** (fino a 720p o 480p, anche
+  solo con i dati mobili; pure sulle TV LG) e **info tecniche** in un pannello a parte (I)
 - **Failover sicuro**: se un flusso cade passa a un'altra variante **dello stesso canale**. Se cadono tutte resta lì e
   riprova da solo, mai zapping automatico
 - **Pausa della diretta**, con 10 secondi indietro o avanti e ritorno in diretta
@@ -242,7 +243,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 
 - **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
 - **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico
-- **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
+- **Player**: teletext e sottotitoli DVB su canali veri
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
 - **Server**: controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini

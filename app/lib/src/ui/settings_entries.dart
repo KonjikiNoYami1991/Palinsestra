@@ -774,10 +774,7 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
                 key: const Key('settings-data-saver-metered'),
                 contentPadding: EdgeInsets.zero,
                 title: Text(
-                  tr(
-                    'Only on metered networks',
-                    'Solo sulle reti a consumo',
-                  ),
+                  tr('Only on metered networks', 'Solo sulle reti a consumo'),
                 ),
                 subtitle: Text(switch (s.metered) {
                   null => tr(

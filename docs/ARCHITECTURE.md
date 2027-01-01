@@ -148,6 +148,12 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
 
 - **Network:** every HTTP client is born from `NetworkOptions.client` (storage_core), which reads the preferences at every request;
   `Backend.setNetwork` takes them to the databases' isolate too, `MediaKitEngine.open` to mpv. Never a direct `HttpClient()`.
+- **Data saving:** a limit in lines (`null` off, 720, 480, 0 = the lightest). HLS main playlists lose the qualities above it before the
+  player sees them: `limitHls`/`pickHls` (stream_core) and `tv/webos/service/limit.js`, same cases in `test/hls_limits.json`. This
+  matters most with libmpv, which at opening downloads a piece of **every** quality listed: `lightMaster` (app) hands it only the one
+  due. DASH and protected channels: `abr.restrictions` of Shaka. The version to open first: `ChannelNode.lightest` and `tv/ui/saver.js`
+  (`declared_heights.json`); one chosen by hand (`ChannelNode.chosen`) always wins. Automatic updates: `NetworkOptions.interval`.
+  Recordings ask the source without a limit. With a server the limit belongs to the TV (`/stream/<id>?max=`).
 - **FTP:** `ftpGet` (storage_core) for playlists and guides; date and size act as `ETag`.
 - **Detached windows:** second process of the app, without databases, which asks the first for everything on 127.0.0.1 with a
   one-time key (`detached.dart`).

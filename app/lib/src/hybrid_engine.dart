@@ -129,8 +129,7 @@ final class HybridEngine
   @override
   Future<void> setBuffer(Duration ahead) => _all((e) => e.setBuffer(ahead));
   @override
-  Future<void> setQualityLimit(int? max) =>
-      _all((e) => e.setQualityLimit(max));
+  Future<void> setQualityLimit(int? max) => _all((e) => e.setQualityLimit(max));
   @override
   Future<void> setTimeshift(int megabytes) =>
       _all((e) => e.setTimeshift(megabytes));

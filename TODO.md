@@ -731,12 +731,16 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
       Android PiP with the mini player's button, never tested; the rest is missing
 
 ## Multi-quality streams (HLS/DASH)
-- [ ] Modes: automatic (ABR), maximum quality, fixed quality, resolution or bitrate limit
-- [ ] Preferences by type of network (Wi-Fi/Ethernet vs mobile) and by single channel
+- [x] Data saving (user request, 01/01/2027: slow lines, Android and webOS): off, up to 720p, up to 480p, the lightest; on LG TV, in
+      the app and from the phone's page. Lighter version of the channel first, playlists and guides once a day at most, recordings
+      untouched. On Android also only on metered networks. Never tried on a real TV or Android device
+- [ ] Data saving: the server's browser page (`server/web/player.js`), the app's "Manage the devices" page
+- [ ] Modes: automatic (ABR) in the app, fixed quality or bitrate limit
+- [ ] Preferences by single channel
 - [x] Quality selector in the player, with the real variants of the manifest (resolution, fps, bitrate, codec)
       In the tracks menu (T)
 - [ ] Codec preference (e.g. H.264 vs HEVC/AV1 depending on the hardware) and preferred audio language
-- [ ] Same logic for the channel variants grouped in the tree
+- [~] Same logic for the channel variants grouped in the tree: with data saving the lighter one (`ChannelNode.lightest`)
 
 ## Recordings (separate menu, without disturbing the viewing)
 - [x] Separate "Recordings" menu: in progress, scheduled, completed, errors

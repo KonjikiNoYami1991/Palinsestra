@@ -266,7 +266,7 @@ I tasti della colonna «Mentre guardi» li puoi cambiare, e la scelta resta su q
   indietro. LG [elenca](https://webostv.developer.lge.com/develop/guides/magic-remote) quelli che arrivano alle app: Home, volume e
   microfono no. Molti telecomandi non hanno i colorati o quelli di riproduzione.
 - **Funzioni**: barra dei comandi, gruppi e canali, guida TV, canale successivo e precedente, ultimo canale visto, versione, info
-  tecniche, audio e sottotitoli, timer di spegnimento, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
+  tecniche, audio e sottotitoli, timer di spegnimento, risparmio dati, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
 - **Tornare indietro**: in fondo alla pagina c'è **Ripristina i tasti di partenza**; se ci ripensi, **Rimetti i miei tasti**.
 - **Indietro** e i numeri non si cambiano, e uno tra OK e le frecce deve sempre aprire la barra o il menù: così non resti mai bloccato.
 - Nei film e nei replay i tasti restano quelli della tabella.
@@ -285,6 +285,24 @@ Mentre guardi premi **→** (in un film **↑**) e scegli:
 
 Il **formato immagine** (4:3, zoom, a tutto schermo) si cambia dalle impostazioni **della TV**, alla voce dell'immagine: LG
 [non lo lascia fare alle app](https://forum.webostv.developer.lge.com/t/video-playback-fullscreen-issue/9362).
+
+### Risparmio dati: linee lente o a consumo
+
+Se il video si blocca perché la linea non ce la fa, o paghi a consumo, scegli quanto può pesare l'immagine. Di partenza è spento.
+
+- **Dove**: **Gestisci** → **Risparmio dati**; mentre guardi, **OK tenuto premuto** → **Risparmio dati**; dal telefono, in fondo alla
+  pagina delle liste. Il canale in onda riparte subito con la scelta nuova.
+- **Che cosa scegli**: fino a **720p**, fino a **480p**, oppure **la qualità più leggera**. Se il canale non ha niente entro quel limite,
+  prende la più leggera che c'è.
+- **Canali in più versioni** (HD, FHD, 4K…): si apre da sola la più leggera, ma se una versione l'hai scelta tu resta quella.
+- **Liste e guide** si aggiornano da sole al massimo una volta al giorno. **Aggiorna adesso** funziona sempre.
+- **Quando non può aiutare**: un canale che trasmette in una sola qualità pesa sempre uguale. Te lo dicono le **info tecniche**. Anche un
+  server in casa non cambia le cose: quello che guardi lo scarica comunque dalla stessa linea.
+- **Le registrazioni** restano alla qualità migliore.
+- Se la TV usa un server, la scelta vale per quella TV.
+
+Un esempio misurato su un filmato di prova con cinque qualità: un minuto pesa circa 54 MB in 1080p, 18 in 720p, 7 in 480p e 2 nella più
+leggera.
 
 ### Gruppi e canali mentre guardi
 

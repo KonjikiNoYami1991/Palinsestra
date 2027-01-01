@@ -497,12 +497,26 @@ Le più utili quando qualcosa non ti convince:
 |---|---|
 | il video è nero o va a scatti | spegni **Decodifica hardware** |
 | il canale si interrompe spesso | aumenta il **Buffer** |
-| la connessione è lenta o a consumo | accendi **Risparmio dati** |
+| la connessione è lenta o a consumo | accendi **Risparmio dati** e scegli fino a che qualità arrivare ([come funziona](#risparmio-dati)) |
 | vedi righe "a pettine" nelle scene veloci | accendi **Deinterlacciamento** |
 | la pubblicità urla | accendi **Volume livellato** |
 | vuoi ripartire da dov'eri | accendi **Riprendi l'ultimo canale guardato** |
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
 | sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |
+
+### Risparmio dati
+
+È in **Impostazioni** (cerca «dati») e nel menù **Riproduzione**. Su Android TV: **OK tenuto premuto** → **Tutte le funzioni**.
+
+- Scegli fino a dove può arrivare l'immagine: **720p**, **480p** o **la qualità più leggera**. Se un canale ha più versioni (HD, FHD, 4K…) si
+  apre la più leggera adatta. Una versione o una qualità scelta da te resta quella.
+- **Solo sulle reti a consumo** (telefoni, tablet e TV Android): si accende da solo con i dati mobili o con l'hotspot di un telefono, e si
+  spegne col Wi-Fi di casa. Sono le reti che Android segna come «a consumo».
+- Playlist e guide si aggiornano da sole al massimo una volta al giorno; a mano, quando vuoi.
+- Le registrazioni restano alla qualità migliore.
+- Un canale con una sola qualità non si può alleggerire: le **info tecniche** (I) te lo dicono.
+
+Su un filmato di prova con cinque qualità, il primo minuto pesa 64 MB senza risparmio, 18 con 720p, 7 con 480p e 2 con la più leggera.
 
 Video, rete, registrazioni, VPN e uscita audio riguardano tutto il programma; aspetto, comandi, tasti e lingue solo te.
 

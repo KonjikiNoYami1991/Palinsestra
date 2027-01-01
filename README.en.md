@@ -125,7 +125,8 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 
 ### 🎬 Watching
 - **libmpv-based player**: hardware or software decoding, the playlist's headers (`#EXTVLCOPT`, `|` suffix), quality choice,
-  adjustable buffer, data saver and a separate **technical info** panel (I)
+  adjustable buffer, **data saving** (up to 720p or 480p, on
+  mobile data only if you like; on LG TVs too) and a separate **technical info** panel (I)
 - **Safe failover**: if a stream drops it switches to another variant **of the same channel**. If they all fail it stays there
   and retries by itself, never zapping on its own
 - **Live pause**, with 10 seconds back or forward and back to live
@@ -243,7 +244,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 
 - **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
 - **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz
-- **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
+- **Player**: teletext and DVB subtitles on real channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
 - **Server**: parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children

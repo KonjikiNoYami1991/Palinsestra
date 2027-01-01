@@ -10,6 +10,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/remote_lists.dart';
+import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/remote_section.dart';
 
 import 'helpers.dart';
@@ -43,7 +44,13 @@ void main() {
     });
     final file = File('${t.dir.path}/remote.json');
     // Port 0: a free one, the tests can run together.
-    var remote = RemoteLists(library: lib, file: file, port: 0);
+    final settings = AppSettings();
+    var remote = RemoteLists(
+      library: lib,
+      file: file,
+      port: 0,
+      settings: settings,
+    );
     final client = HttpClient();
     addTearDown(() async {
       client.close(force: true);
@@ -152,6 +159,19 @@ void main() {
     expect(lib.sources.first.enabled, isFalse);
     expect(lib.sources.first.name, 'Nuova');
     expect(XtreamLogin.isSource(lib.sources.first.location), isTrue);
+    // Data saving from outside; the networks only where the system tells them.
+    Object? saver(String answer) => (jsonDecode(answer) as Map)['saver'];
+    expect(saver((await ask('api/state')).$2), {'max': null});
+    expect(saver((await ask('api/saver', {'max': 480})).$2), {'max': 480});
+    expect(settings.saving, 480);
+    settings.metered = false;
+    expect(saver((await ask('api/saver', {'max': 0, 'mobile': true})).$2), {
+      'max': 0,
+      'mobile': true,
+    });
+    expect((settings.qualityLimit, settings.saving), (0, null));
+    expect((await ask('api/saver', {'max': 7})).$1, 400);
+
     expect((await ask('api/refresh', {})).$1, 200);
     await ask('api/remove', {'id': x});
     expect(lib.sources.single.id, mia);

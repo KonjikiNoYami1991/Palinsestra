@@ -165,6 +165,8 @@ Se il box non viene riconosciuto come TV e vedi l'interfaccia da telefono: **Imp
 TV › Sempre**. Un tasto fa altro? Si riassegna in **Impostazioni › Tastiera e telecomando**. Tutti i dettagli sono in
 [Dal divano, col telecomando](usare-app.md#-dal-divano-col-telecomando).
 
+**La linea è lenta?** In **Impostazioni** cerca **Risparmio dati**: [come funziona](usare-app.md#risparmio-dati).
+
 ### Gruppi e canali mentre guardi
 
 Mentre guardi un canale premi **OK** (o **←**): sulla sinistra si apre l'elenco, e il video continua accanto.

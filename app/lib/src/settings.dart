@@ -612,8 +612,7 @@ class AppSettings extends ChangeNotifier {
   /// Data saving as chosen (see [DataSaver]): highest quality in lines, 0 = the
   /// lightest, `null` = off.
   int? get qualityLimit => _qualityLimit;
-  set qualityLimit(int? v) =>
-      _set(() => _qualityLimit = v, _qualityLimit != v);
+  set qualityLimit(int? v) => _set(() => _qualityLimit = v, _qualityLimit != v);
 
   /// Data saving only on metered networks: mobile data, a phone's hotspot.
   bool get saverOnMetered => _saverOnMetered;
@@ -630,8 +629,7 @@ class AppSettings extends ChangeNotifier {
   }
 
   /// Data saving in force right now.
-  int? get saving =>
-      _saverOnMetered && _metered != true ? null : _qualityLimit;
+  int? get saving => _saverOnMetered && _metered != true ? null : _qualityLimit;
 
   /// The user knows that the channels of [service] are watched with the
   /// official player, under its terms: this is asked only once.

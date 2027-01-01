@@ -11,12 +11,8 @@ import 'package:palinsestra/src/tracks.dart';
 
 import 'helpers.dart';
 
-MediaTrack _video(String id, int? height, int bitrate) => MediaTrack(
-  kind: TrackKind.video,
-  id: id,
-  height: height,
-  bitrate: bitrate,
-);
+MediaTrack _video(String id, int? height, int bitrate) =>
+    MediaTrack(kind: TrackKind.video, id: id, height: height, bitrate: bitrate);
 
 void main() {
   test('the best quality within the limit, or else the lightest', () {
