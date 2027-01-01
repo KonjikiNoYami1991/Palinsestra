@@ -235,7 +235,7 @@ Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
     for (final v in c.variants)
       {
         'title': v.title,
-        'url': v.entry.streamUrl,
+        'url': ServerLocks.shared.urlFor(v.entry.streamUrl),
         'headers': v.streamHeaders,
         'source': v.source.name,
         'class': v.failoverClass,

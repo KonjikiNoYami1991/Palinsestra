@@ -5,10 +5,12 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:m3u_core/m3u_core.dart' show M3uEntry;
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'official.dart';
+import 'parental.dart';
 import 'sync.dart';
 
 /// Failed link to a Palinsestra server, with a message already suitable for the
@@ -361,7 +363,12 @@ Future<(int, Object?)> _send(
 /// Why the server does not pass a channel on. A player only sees that the
 /// address does not open; the reason is in the body of the answer.
 final class ServerRefusal {
-  const ServerRefusal({this.official, this.message, this.protected = false});
+  const ServerRefusal({
+    this.official,
+    this.message,
+    this.protected = false,
+    this.locked = false,
+  });
 
   /// The channel plays only on YouTube or Twitch, with their player.
   final OfficialVideo? official;
@@ -370,13 +377,18 @@ final class ServerRefusal {
   /// Protected by DRM: trying again is pointless.
   final bool protected;
 
+  /// Blocked by the server's parental control: it takes the PIN.
+  final bool locked;
+
   /// Asks about [url], an address given by the server; `null` for all others,
   /// if the channel opens after all or if the server does not answer.
   static Future<ServerRefusal?> of(String url) async {
     if (ServerAdmin.parseStream(url) == null) return null;
     try {
       return await _talk(const Duration(seconds: 10), (client) async {
-        final req = await client.getUrl(Uri.parse(url.trim()));
+        final req = await client.getUrl(
+          Uri.parse(ServerLocks.shared.urlFor(url.trim())),
+        );
         // A redirect would take the token elsewhere.
         req.followRedirects = false;
         req.headers.set(HttpHeaders.acceptLanguageHeader, language);
@@ -390,6 +402,7 @@ final class ServerRefusal {
           official: link is Map ? OfficialVideo.of('${link['url']}') : null,
           message: data['message'] is String ? '${data['message']}' : null,
           protected: data['protected'] == true,
+          locked: data['error'] == 'locked',
         );
       });
     } on ServerLinkException {
@@ -693,6 +706,21 @@ final class ServerAdmin {
   Future<List<ServerRule>> deleteRule(String id) async =>
       ServerRule._all(await _ask('DELETE', 'rules/$id'));
 
+  /// The server's parental control; with [change], what to change. It takes the
+  /// administration token and, if there is a PIN, having unlocked it
+  /// ([ServerLocks]).
+  Future<Map<String, Object?>> parental([Map<String, Object?>? change]) async {
+    final data = await _request(
+      change == null ? 'GET' : 'PATCH',
+      'v1/parental',
+      change,
+    );
+    if (data is Map<String, Object?>) return data;
+    throw ServerLinkException(
+      tr('Invalid answer from the server', 'Risposta del server non valida'),
+    );
+  }
+
   Future<List<ServerRecording>> _call(
     String method,
     String path, [
@@ -724,7 +752,7 @@ final class ServerAdmin {
     final (code, data) = await _send(
       client,
       base.resolve(path),
-      token: token,
+      token: ServerLocks.shared.tokenFor(base, token),
       method: method,
       body: body,
     );
@@ -1065,4 +1093,143 @@ final class ServerVpn {
       });
     },
   );
+}
+
+/// A server or a TV did not accept the PIN.
+final class PinNotAccepted implements Exception {
+  const PinNotAccepted({this.wait});
+
+  /// Too many wrong ones: how long before trying again.
+  final Duration? wait;
+}
+
+/// The linked servers that have been unlocked with the PIN. The server gives a
+/// temporary token that takes the place of the usual one, in the addresses and
+/// in the requests, until it expires: here it is never saved.
+final class ServerLocks {
+  ServerLocks({DateTime Function()? now}) : _now = now ?? DateTime.now;
+
+  /// Those of this copy of the app.
+  static final shared = ServerLocks();
+
+  final DateTime Function() _now;
+
+  /// By the token it takes the place of.
+  final _open = <String, ({Uri base, String token, DateTime until})>{};
+
+  /// Is some server unlocked?
+  bool get any {
+    _clean();
+    return _open.isNotEmpty;
+  }
+
+  void _clean() {
+    final now = _now();
+    _open.removeWhere((_, g) => !now.isBefore(g.until));
+  }
+
+  /// [url] with the temporary token, if its server is unlocked.
+  String urlFor(String url) {
+    _clean();
+    for (final MapEntry(key: token, value: g) in _open.entries) {
+      if (url.startsWith('${g.base}')) return url.replaceAll(token, g.token);
+    }
+    return url;
+  }
+
+  String tokenFor(Uri base, String token) {
+    _clean();
+    final g = _open[token];
+    return g != null && g.base == base ? g.token : token;
+  }
+
+  /// Is [url] a channel that its server marked as blocked, and not unlocked?
+  bool closes(M3uEntry entry) =>
+      entry.attribute(ParentalView.attribute) != null &&
+      ServerAdmin.parseStream(entry.streamUrl) != null &&
+      urlFor(entry.streamUrl) == entry.streamUrl;
+
+  /// The parental control of [base] for whoever has [token]: `null` = off, or
+  /// it does not concern them. Throws [ServerLinkException].
+  Future<({bool locked})?> state(Uri base, String token) =>
+      _talk(const Duration(seconds: 5), (client) async {
+        final (code, data) = await _send(
+          client,
+          base.resolve('parental'),
+          token: tokenFor(base, token),
+        );
+        return switch (data) {
+          {'state': {'locked': final bool locked}} when code == HttpStatus.ok =>
+            (locked: locked),
+          // An older server has no parental control.
+          _ => null,
+        };
+      });
+
+  /// Unlocks [base] for [length] (`null` = as long as possible, 12 hours).
+  /// Throws [PinNotAccepted] and [ServerLinkException].
+  Future<void> unlock(Uri base, String token, String pin, {Duration? length}) =>
+      _talk(const Duration(seconds: 10), (client) async {
+        final (code, data) = await _send(
+          client,
+          base.resolve('parental/unlock'),
+          token: tokenFor(base, token),
+          method: 'POST',
+          body: {
+            'pin': pin,
+            'minutes': (length?.inMinutes ?? 720).clamp(1, 720),
+          },
+        );
+        switch (data) {
+          case {'token': final String given, 'until': final String until}
+              when code == HttpStatus.ok:
+            // Its length counts, not the time: the two clocks may differ.
+            final end = _now().add(length ?? const Duration(hours: 12));
+            final said = DateTime.tryParse(until);
+            _open[token] = (
+              base: base,
+              token: given,
+              until: said != null && said.isBefore(end) && said.isAfter(_now())
+                  ? said
+                  : end,
+            );
+          case {'state': _} when code == HttpStatus.ok:
+            return; // Off, or already unlocked.
+          case {'error': 'pin_wait', 'wait': final num seconds}:
+            throw PinNotAccepted(wait: Duration(seconds: seconds.ceil()));
+          case {'error': 'pin' || 'pin_wait'}:
+            throw const PinNotAccepted();
+          default:
+            throw ServerLinkException(
+              data is Map && data['message'] is String
+                  ? '${data['message']}'
+                  : tr(
+                      'Invalid answer from the server',
+                      'Risposta del server non valida',
+                    ),
+            );
+        }
+      });
+
+  /// Locks everything again, telling the servers too.
+  Future<void> lock() async {
+    _clean();
+    final all = [..._open.values];
+    _open.clear();
+    for (final g in all) {
+      try {
+        await _talk(
+          const Duration(seconds: 5),
+          (client) => _send(
+            client,
+            g.base.resolve('parental/lock'),
+            token: g.token,
+            method: 'POST',
+          ),
+        );
+      } on ServerLinkException {
+        // It expires by itself; here the token is already forgotten.
+      }
+    }
+  }
 }

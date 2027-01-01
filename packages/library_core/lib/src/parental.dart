@@ -166,6 +166,9 @@ final class ParentalView {
   /// Does it take the PIN to watch it?
   bool locks(ChannelKey c) => _blocked.contains(c) || _adult.contains(c);
 
+  /// Blocked by choice, and not (only) because it is in an adult group.
+  bool blocks(ChannelKey c) => _blocked.contains(c);
+
   /// Must it not even appear?
   bool hides(ChannelKey c) => rules.hideAdult && _adult.contains(c);
 }

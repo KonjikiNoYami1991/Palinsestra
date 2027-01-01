@@ -750,9 +750,11 @@ test('parental control: PIN, blocks, phone and attempt limit', async () => {
 
     // The phone has its own unlock, and manages the blocks.
     const pair = await tv('POST', 'pair');
+    let app = null;
     if (pair.status === 200) {
       const home = 'http://127.0.0.1:' + new URL(pair.json.urls[0]).port + '/', key = (await ask(home + 'login', { method: 'POST', body: JSON.stringify({ code: pair.json.code }) })).json.token;
       const phone = (p, data) => ask(home + 'api/' + p, { method: data ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key }, body: data && JSON.stringify(data) });
+      app = phone;
       assert.strictEqual((await phone('channels', { id: list.id, group: 'News' })).status, 423);
       assert.strictEqual((await phone('parental', {})).status, 423);
       assert.strictEqual((await phone('unlock', { pin: '2468' })).status, 200);
@@ -782,6 +784,8 @@ test('parental control: PIN, blocks, phone and attempt limit', async () => {
     assert.strictEqual((await tv('PATCH', 'v1/parental', { off: true, current: '2468' })).status, 200);
     assert.strictEqual(saved.parental, null);
     assert.deepStrictEqual(names(await channels()), ['Uno', 'Due', 'Tre', 'Notte', 'Uno']);
+    // The apps number their requests: asking without changing anything stays only a question.
+    if (app) assert.strictEqual((await app('parental', { op: '1' })).json.enabled, false);
   } finally { following = false; s.close(); up.close(); up.closeAllConnections && up.closeAllConnections(); await follow; }
 });
 

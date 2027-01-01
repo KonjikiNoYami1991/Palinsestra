@@ -239,6 +239,7 @@ class Remote {
   /** PIN and blocks: each device unlocks only itself. `parental` without data to change only reads. */
   async parental(action, req, res, device) {
     const data = await body(req, 4000000), who = device.hash;
+    delete data.op; // it says which request this is, not what to change
     if (action === 'unlock') reply(res, 200, await this.library.unlock(who, data));
     else if (action === 'lock') { this.library.parental.lock(who); reply(res, 200, {}); } else reply(res, 200, await this.library.parentalRules(who, Object.keys(data).length ? data : undefined));
   }

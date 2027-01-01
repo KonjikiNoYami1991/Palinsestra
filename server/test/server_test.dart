@@ -2563,7 +2563,6 @@ $b/page
     for (final (path, file) in [
       ('/', 'index.html'),
       ('/admin', 'admin.html'),
-      ('/web/library.js', 'library.js'),
     ]) {
       expect(
         await text(await send('GET', path)),
@@ -2571,6 +2570,11 @@ $b/page
         reason: 'to be regenerated with tools/embed_tv.dart',
       );
     }
+    expect(
+      await text(await send('GET', '/web/library.js')),
+      endsWith(File('web/library.js').readAsStringSync()),
+      reason: 'to be regenerated with tools/embed_tv.dart',
+    );
     // app.js has the checkboxes of the lists in front, like admin.js.
     expect(
       await text(await send('GET', '/web/app.js')),

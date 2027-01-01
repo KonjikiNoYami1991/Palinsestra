@@ -186,6 +186,7 @@ class _HomePageState extends State<HomePage> {
     _applyParental();
     parental.addListener(_applyParental);
     player.gate = _allowed;
+    player.askServerPin = _askServerPin;
     player.askOfficial = _askOfficial;
     _unbind = widget.settings.bind(lib, player);
     _awake = KeepAwake(widget.window, player);
@@ -370,6 +371,7 @@ class _HomePageState extends State<HomePage> {
     widget.tools?.vpn?.found.removeListener(_onVpnFound);
     widget.toOpen?.removeListener(_openPlaylist);
     if (player.gate == _allowed) player.gate = null;
+    if (player.askServerPin == _askServerPin) player.askServerPin = null;
     if (player.askOfficial == _askOfficial) player.askOfficial = null;
     super.dispose();
   }
@@ -453,18 +455,80 @@ class _HomePageState extends State<HomePage> {
 
   Future<bool> _allowed(ChannelNode channel) async {
     final library = lib.library;
-    if (library == null || !parental.requiresPin(channel, library)) {
+    (String, Duration?)? typed;
+    if (library != null && parental.requiresPin(channel, library)) {
+      if (!mounted) return false;
+      final ok = await askUnlock(
+        context,
+        parental,
+        reason: tr(
+          '“${channel.name}” is blocked. Type the PIN to watch it.',
+          '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
+        ),
+        accepted: (pin, length) => typed = (pin, length),
+      );
+      if (!ok) return false;
+    }
+    final entry = channel.primary.entry;
+    return !ServerLocks.shared.closes(entry) ||
+        await _unlockServer(channel, entry.streamUrl, typed: typed);
+  }
+
+  /// The server of [url] has its own parental control: it takes the PIN there
+  /// too. [typed]: the one just given to the app, which is often the same.
+  Future<bool> _unlockServer(
+    ChannelNode channel,
+    String url, {
+    (String, Duration?)? typed,
+  }) async {
+    final base = ServerAdmin.parseStream(url)?.base;
+    final token = Uri.parse(url.trim()).queryParameters['token'];
+    if (base == null || token == null) return true;
+    final locks = ServerLocks.shared;
+    try {
+      // The playlist may be older than the server's choices.
+      final state = await locks.state(base, token);
+      if (state == null || !state.locked) return true;
+      if (typed case (final pin, final length)?) {
+        try {
+          await locks.unlock(base, token, pin, length: length);
+          if (mounted) setState(() {});
+          return true;
+        } on PinNotAccepted {
+          // The server has another one.
+        }
+      }
+    } on ServerLinkException {
+      // It does not answer: opening the channel will say why.
       return true;
     }
     if (!mounted) return false;
-    return askUnlock(
+    final ok = await askServerUnlock(
       context,
-      parental,
+      base: base,
+      token: token,
       reason: tr(
-        '“${channel.name}” is blocked. Type the PIN to watch it.',
-        '"${channel.name}" è bloccato. Scrivi il PIN per guardarlo.',
+        'The server ${base.host} blocks “${channel.name}”. Type the PIN set on '
+            'the server.',
+        'Il server ${base.host} blocca "${channel.name}". Scrivi il PIN '
+            'impostato sul server.',
       ),
     );
+    if (ok && mounted) setState(() {});
+    return ok;
+  }
+
+  Future<bool> _askServerPin(ChannelNode channel, String url) =>
+      _unlockServer(channel, url);
+
+  void _lockNow() {
+    parental.lockNow();
+    unawaited(ServerLocks.shared.lock());
+    final watched = player.variant?.entry;
+    if (watched != null && ServerLocks.shared.closes(watched)) {
+      unawaited(player.stop());
+    }
+    setState(() {});
   }
 
   /// A channel blocked by country now goes through a VPN: the user is told, and
@@ -1021,7 +1085,8 @@ class _HomePageState extends State<HomePage> {
       library: lib,
       playback: player,
       locked: (c) =>
-          lib.library != null && parental.requiresPin(c, lib.library!),
+          lib.library != null && parental.requiresPin(c, lib.library!) ||
+          ServerLocks.shared.closes(c.primary.entry),
       onWatch: (c) {
         if (c.key != player.channel?.key) player.play(c);
         _showBrowser(false);
@@ -2520,7 +2585,9 @@ class _HomePageState extends State<HomePage> {
         ),
         MenuCommand(
           tr('Block right away with the PIN', 'Blocca subito con il PIN'),
-          parental.enabled && parental.unlocked ? parental.lockNow : null,
+          parental.enabled && parental.unlocked || ServerLocks.shared.any
+              ? _lockNow
+              : null,
         ),
         line,
         MenuGroup(tr('User', 'Utente'), [
@@ -3701,7 +3768,8 @@ class _ChannelPanel extends StatelessWidget {
 
   bool _locked(ChannelNode c) {
     final lib = library.library;
-    return lib != null && parental.requiresPin(c, lib);
+    return lib != null && parental.requiresPin(c, lib) ||
+        ServerLocks.shared.closes(c.primary.entry);
   }
 
   @override

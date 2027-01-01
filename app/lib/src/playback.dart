@@ -230,6 +230,10 @@ class PlaybackController extends ChangeNotifier {
   /// Why the server this channel comes from does not pass it on.
   Future<ServerRefusal?> Function(String url) askServer = ServerRefusal.of;
 
+  /// The server wants its parental control PIN for [url]: asks for it; `true` =
+  /// unlocked. Without it (tiles, detached windows) the channel stays closed.
+  Future<bool> Function(ChannelNode channel, String url)? askServerPin;
+
   /// Opening the server was already asked about: once is enough.
   int _asked = -1;
 
@@ -420,11 +424,12 @@ class PlaybackController extends ChangeNotifier {
     _openSeq++;
     _paused = false;
     notifyListeners();
+    final open = ServerLocks.shared.urlFor(url);
     await NetworkOptions.via(
       v.route,
       () => switch (v.drm) {
-        final drm? => _openProtected(url, headersOf(v), drm),
-        _ => _openClear(url, headersOf(v)),
+        final drm? => _openProtected(open, headersOf(v), drm),
+        _ => _openClear(open, headersOf(v)),
       },
     );
     return true;
@@ -716,7 +721,7 @@ class PlaybackController extends ChangeNotifier {
       return;
     }
     _resolvedUrl = null;
-    var url = v.entry.streamUrl;
+    var url = ServerLocks.shared.urlFor(v.entry.streamUrl);
     var headers = headersOf(v);
     var drm = v.drm;
     if (OfficialVideo.of(url) case final video?) {
@@ -978,6 +983,14 @@ class PlaybackController extends ChangeNotifier {
       if (why?.official case final video?) {
         _resolvedUrl = '${video.page}';
         return _openOfficial(video, seq);
+      }
+      if (why != null && why.locked) {
+        final channel = _channel!, ask = askServerPin;
+        final ok = ask != null && await ask(channel, v.entry.streamUrl);
+        if (seq != _openSeq || _channel == null) return;
+        if (ok) return _open(v);
+        _onError(error, reason: why.message, retry: false);
+        return;
       }
       _onError(error, reason: why?.message, retry: !(why?.protected ?? false));
     },

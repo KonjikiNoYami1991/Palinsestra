@@ -6,9 +6,11 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../device_manager.dart';
 import '../library_controller.dart';
 import '../parental.dart';
 import 'number_pad.dart';
+import 'parental_share_dialog.dart';
 import 'touch_scope.dart';
 
 /// Unlock durations offered (`null`: until the app closes).
@@ -20,8 +22,9 @@ List<(String, Duration?)> get _unlockChoices => <(String, Duration?)>[
 ];
 
 /// PIN field: digits only, hidden, 4 to 8.
-class _PinField extends StatefulWidget {
-  const _PinField({
+class PinField extends StatefulWidget {
+  const PinField({
+    super.key,
     required this.controller,
     required this.label,
     this.fieldKey,
@@ -38,10 +41,10 @@ class _PinField extends StatefulWidget {
   final ValueChanged<String>? onSubmitted;
 
   @override
-  State<_PinField> createState() => _PinFieldState();
+  State<PinField> createState() => _PinFieldState();
 }
 
-class _PinFieldState extends State<_PinField> {
+class _PinFieldState extends State<PinField> {
   final _focus = FocusNode();
 
   @override
@@ -100,22 +103,56 @@ String tooManyPins(Duration left) {
   );
 }
 
-/// Asks for the PIN to unlock; `true` if right. [reason] explains why.
+/// Asks for the PIN to unlock; `true` if right. [reason] explains why; the PIN
+/// and the chosen length also go to [accepted].
 Future<bool> askUnlock(
   BuildContext context,
   ParentalControl parental, {
   required String reason,
-}) async =>
+  void Function(String pin, Duration? length)? accepted,
+}) => _ask(context, reason, (pin, length) async {
+  if (!await parental.unlock(pin, duration: length)) return wrongPin(parental);
+  accepted?.call(pin, length);
+  return null;
+});
+
+/// Asks for the PIN of the server at [base]; `true` = unlocked there.
+Future<bool> askServerUnlock(
+  BuildContext context, {
+  required Uri base,
+  required String token,
+  required String reason,
+}) => _ask(context, reason, (pin, length) async {
+  try {
+    await ServerLocks.shared.unlock(base, token, pin, length: length);
+    return null;
+  } on PinNotAccepted catch (e) {
+    return e.wait == null
+        ? tr('Wrong PIN', 'PIN sbagliato')
+        : tooManyPins(e.wait!);
+  } on ServerLinkException catch (e) {
+    return e.message;
+  }
+});
+
+/// What is wrong with the PIN, or `null` if it unlocked.
+typedef _Attempt = Future<String?> Function(String pin, Duration? length);
+
+Future<bool> _ask(
+  BuildContext context,
+  String reason,
+  _Attempt attempt,
+) async =>
     await showDialog<bool>(
       context: context,
-      builder: (_) => _UnlockDialog(parental, reason),
+      builder: (_) => _UnlockDialog(attempt, reason),
     ) ??
     false;
 
 class _UnlockDialog extends StatefulWidget {
-  const _UnlockDialog(this.parental, this.reason);
+  const _UnlockDialog(this.attempt, this.reason);
 
-  final ParentalControl parental;
+  final _Attempt attempt;
   final String reason;
 
   @override
@@ -137,17 +174,14 @@ class _UnlockDialogState extends State<_UnlockDialog> {
   Future<void> _submit() async {
     if (_busy) return;
     setState(() => _busy = true);
-    final ok = await widget.parental.unlock(
-      _pin.text,
-      duration: _unlockChoices[_choice].$2,
-    );
+    final error = await widget.attempt(_pin.text, _unlockChoices[_choice].$2);
     if (!mounted) return;
-    if (ok) {
+    if (error == null) {
       Navigator.pop(context, true);
     } else {
       setState(() {
         _busy = false;
-        _error = wrongPin(widget.parental);
+        _error = error;
         _pin.clear();
       });
     }
@@ -165,7 +199,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
         children: [
           Text(widget.reason),
           const SizedBox(height: 12),
-          _PinField(
+          PinField(
             controller: _pin,
             fieldKey: const Key('parental-pin'),
             label: 'PIN',
@@ -209,10 +243,12 @@ class ParentalSection extends StatelessWidget {
     super.key,
     required this.parental,
     required this.library,
+    this.devices,
   });
 
   final ParentalControl parental;
   final LibraryController library;
+  final DeviceManager? devices;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -243,15 +279,16 @@ class ParentalSection extends StatelessWidget {
               ),
             ],
           )
-        : _ParentalForm(parental, library),
+        : _ParentalForm(parental, library, devices),
   );
 }
 
 class _ParentalForm extends StatefulWidget {
-  const _ParentalForm(this.parental, this.library);
+  const _ParentalForm(this.parental, this.library, this.devices);
 
   final ParentalControl parental;
   final LibraryController library;
+  final DeviceManager? devices;
 
   @override
   State<_ParentalForm> createState() => _ParentalFormState();
@@ -393,16 +430,16 @@ class _ParentalFormState extends State<_ParentalForm> {
               : tr('Set a PIN', 'Imposta un PIN'),
         ),
         if (p.enabled)
-          _PinField(
+          PinField(
             controller: _current,
             label: tr('Current PIN', 'PIN attuale'),
           ),
-        _PinField(
+        PinField(
           controller: _newPin,
           fieldKey: const Key('parental-new-pin'),
           label: p.enabled ? tr('New PIN', 'Nuovo PIN') : 'PIN',
         ),
-        _PinField(
+        PinField(
           controller: _confirm,
           fieldKey: const Key('parental-confirm-pin'),
           label: tr('Repeat the PIN', 'Ripeti il PIN'),
@@ -441,6 +478,30 @@ class _ParentalFormState extends State<_ParentalForm> {
           ),
         ),
         if (p.enabled) ...[
+          heading(tr('Server and TVs', 'Server e TV')),
+          Text(
+            tr(
+              'These blocks hold in this app. A linked server or LG TV can have '
+                  'the same PIN and the same blocks, and apply them by itself.',
+              'Questi blocchi valgono in questa app. Un server o una TV LG '
+                  'collegati possono avere lo stesso PIN e gli stessi blocchi, e '
+                  'farli rispettare da soli.',
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              key: const Key('parental-share'),
+              onPressed: () => showParentalShare(
+                context,
+                parental: p,
+                library: widget.library,
+                devices: widget.devices,
+              ),
+              icon: const Icon(Icons.send_to_mobile_outlined),
+              label: Text(tr('Block there too…', 'Blocca anche lì…')),
+            ),
+          ),
           heading(tr('Adult groups', 'Gruppi per adulti')),
           SwitchListTile(
             key: const Key('parental-hide-adult'),

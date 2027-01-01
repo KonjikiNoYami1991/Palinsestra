@@ -783,7 +783,8 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         ),
         heading: true,
         shared: true,
-        build: (context) => ParentalSection(parental: p, library: l),
+        build: (context) =>
+            ParentalSection(parental: p, library: l, devices: scope.devices),
       ),
     if (scope.devices case final d?)
       SettingEntry(
