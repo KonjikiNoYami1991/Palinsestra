@@ -40,13 +40,14 @@ TOOLS = {
             ".github/workflows/app.yml",
             "docs/MASTER.md",
             "docs/guide/installare-app.md",
+            "docs/guide/en/install-app.md",
         ],
     ),
     "Dart": ("install/server-linux.sh", r"^DART_VERSION=(\S+)", ["install/server-linux.sh"]),
     "Go": (
         "install/app.sh",
         r"^GO_VERSION=(\S+)",
-        ["install/app.sh", "install/app.ps1", "docs/guide/installare-app.md"],
+        ["install/app.sh", "install/app.ps1", "docs/guide/installare-app.md", "docs/guide/en/install-app.md"],
     ),
 }
 

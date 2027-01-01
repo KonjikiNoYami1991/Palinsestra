@@ -1,75 +1,44 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # epg_core
 
-Guida dei programmi XMLTV per Palinsestra: lettura **in streaming** e archivio
-**SQLite** indicizzato.
+XMLTV programme guide for Palinsestra: **streaming** reader and indexed **SQLite** database.
 
-## Lettura (`XmltvReader`)
+## Reading (`XmltvReader`)
 
-- `.xml` e `.xml.gz`: il gzip si riconosce dai **magic byte** (`1F 8B`), non
-  dall'estensione né dal `Content-Type`.
-- **Memoria limitata:** in memoria c'è un solo `<channel>`/`<programme>` alla
-  volta. Un XMLTV sintetico da ~250 MB (1,2 milioni di programmi) si importa con
-  una crescita della RSS intorno ai 50-100 MB.
-- BOM e dichiarazione `encoding` (es. ISO-8859-1) gestiti; entità e CDATA
-  decodificati correttamente anche se spezzati tra due blocchi di rete.
-- Orari convertiti in **UTC** (`20261217200000 +0100`, forme troncate,
-  `Z`/`UTC`). Senza fuso esplicito si usa `defaultOffset` (lo standard dice UTC).
-- **Niente si perde:** i figli non interpretati (`<credits>`, `<date>`, ...)
-  restano in `extra` come XML grezzo.
-- Elementi non validi (senza `id`/`channel`/`start`) scartati e segnalati con
-  `onSkip`. Un documento troncato fa terminare il flusso con `FormatException`.
+- `.xml` and `.xml.gz`: gzip is recognised by its **magic bytes** (`1F 8B`), not by the extension nor by the `Content-Type`.
+- **Limited memory:** only one `<channel>`/`<programme>` at a time is in memory. A synthetic XMLTV of ~250 MB (1.2 million programmes) is imported with the RSS growing by about 50-100 MB.
+- BOM and `encoding` declaration (e.g. ISO-8859-1) handled; entities and CDATA decoded correctly even when split between two network chunks.
+- Times converted to **UTC** (`20261217200000 +0100`, truncated forms, `Z`/`UTC`). Without an explicit zone `defaultOffset` is used (the standard says UTC).
+- **Nothing is lost:** children that are not interpreted (`<credits>`, `<date>`, ...) stay in `extra` as raw XML.
+- Invalid elements (without `id`/`channel`/`start`) are discarded and reported with `onSkip`. A truncated document ends the stream with a `FormatException`.
 
-## Archivio (`EpgStore`)
+## Database (`EpgStore`)
 
-- Una **sorgente** per nome. `import` la sostituisce **in una sola
-  transazione**: se il download si interrompe resta la versione precedente.
-- Indice unico `(channel_id, start, source)`: query veloci e programmi duplicati
-  scartati.
-- `stop` mancante → si ricava dall'inizio del programma successivo. L'ultimo del
-  canale senza fine vale `fallbackDuration` (1 ora) solo nelle query.
-- `programmes(canale, from:, to:)`, `nowNext(canale, istante)`,
-  `pruneBefore(data)`, `channels()`, `sources()`, `removeSource()`.
-- **Priorità tra sorgenti** (valore più basso = vince): una sorgente nuova va in
-  fondo, `setPriorities([...])` riordina. Senza `source:` le query **fondono**:
-  per ogni canale contano i programmi della sorgente migliore, quelli delle
-  altre riempiono solo le fasce libere (mai sovrapposizioni). `channels()`
-  restituisce un canale per `id`, con i dati della sorgente migliore.
-- `sourceInfos()` / `sourceInfo(nome)`: priorità, URL, `ETag`, `Last-Modified`,
-  ultimo controllo e ultima importazione. Schema v2 (migrazione automatica
-  dalla v1).
-- `tvg-shift`: `parseTvgShift('+1')` → `Duration`, da passare come `shift`
-  alle query (gli orari restituiti sono già spostati).
-- L'API di `sqlite3` è **sincrona**: nell'app va usata in un isolate separato.
+- One **source** per name. `import` replaces it **in a single transaction**: if the download is interrupted the previous version stays.
+- Unique index `(channel_id, start, source)`: fast queries and duplicate programmes discarded.
+- Missing `stop` → worked out from the start of the next programme. The last one of a channel without an end counts as `fallbackDuration` (1 hour) only in queries.
+- `programmes(channel, from:, to:)`, `nowNext(channel, instant)`, `pruneBefore(date)`, `channels()`, `sources()`, `removeSource()`.
+- **Priority among sources** (lowest value wins): a new source goes last, `setPriorities([...])` reorders. Without `source:` the queries **merge**: for each channel the programmes of the best source count, those of the others fill only the free slots (never overlapping). `channels()` returns one channel per `id`, with the data of the best source.
+- `sourceInfos()` / `sourceInfo(name)`: priority, URL, `ETag`, `Last-Modified`, last check and last import. Schema v2 (automatic migration from v1).
+- `tvg-shift`: `parseTvgShift('+1')` → `Duration`, to be passed as `shift` to the queries (the times returned are already shifted).
+- The `sqlite3` API is **synchronous**: in the app it has to be used in a separate isolate.
 
 ## Download (`EpgUpdater`)
 
-- `update(sorgente, url)`: GET **condizionale** con `If-None-Match` /
-  `If-Modified-Since` (validatori salvati con l'ultima importazione dallo stesso
-  URL). `304` → nessun download, si aggiorna solo l'ora del controllo.
-  `force: true` riscarica comunque.
-- Il file si scarica in una cartella temporanea e poi si importa in una sola
-  transazione: con errori HTTP (`EpgHttpException`), timeout o XMLTV troncato
-  resta la copia precedente, validatori compresi.
-- Gzip sia come `Content-Encoding` sia come file `.xml.gz`.
-- `savedUrl`/`headers`: con credenziali nell'indirizzo si salva la versione con i
-  segnaposto (`{{password}}`), mai quella vera.
-- `importFile(sorgente, percorso)`: reimporta solo se data o dimensione del file sono
-  cambiate (va bene anche su NAS e bind mount).
+- `update(source, url)`: **conditional** GET with `If-None-Match` / `If-Modified-Since` (validators saved with the last import from the same URL). `304` → no download, only the time of the check is updated. `force: true` downloads anyway.
+- The file is downloaded into a temporary folder and then imported in a single transaction: with HTTP errors (`EpgHttpException`), timeouts or a truncated XMLTV the previous copy stays, validators included.
+- Gzip both as `Content-Encoding` and as an `.xml.gz` file.
+- `savedUrl`/`headers`: with credentials in the address the version with the placeholders (`{{password}}`) is saved, never the real one.
+- `importFile(source, path)`: imports again only if the file's date or size has changed (fine on NAS and bind mounts too).
 
-## Pianificazione (`EpgScheduler`)
+## Scheduling (`EpgScheduler`)
 
-- Sorgenti configurate nell'archivio: `store.saveFeed(EpgFeed(...))` (URL o file,
-  intervallo; predefinito 12 h, `null` = solo a mano). Schema v3.
-- A ogni giro (`tick`, predefinito 1 min) aggiorna solo ciò che serve: URL mai
-  scaricati, cambiati o con intervallo scaduto (richiesta condizionale); file cambiati.
-- Errori: restano i dati di prima, il messaggio (senza credenziali) va in
-  `sourceInfo(...).error`, nuovo tentativo con attesa crescente (`RetryBackoff` di
-  storage_core, da 5 min a 1 h). `refreshNow()` ignora intervalli e attese.
-- `resolve`: prepara la richiesta vera (credenziali dal portachiavi, header, valori da
-  mascherare). Importazioni una alla volta, giri mai sovrapposti.
-- `keepPast` (predefinito 1 giorno): elimina i programmi finiti da più tempo.
+- Sources configured in the database: `store.saveFeed(EpgFeed(...))` (URL or file, interval; default 12 h, `null` = by hand only). Schema v3.
+- At every round (`tick`, default 1 min) it updates only what is needed: URLs never downloaded, changed or with an expired interval (conditional request); changed files.
+- Errors: the previous data stays, the message (without credentials) goes into `sourceInfo(...).error`, new attempt with a growing wait (`RetryBackoff` of storage_core, from 5 min to 1 h). `refreshNow()` ignores intervals and waits.
+- `resolve`: prepares the real request (credentials from the keychain, headers, values to mask). Imports one at a time, rounds never overlapping.
+- `keepPast` (default 1 day): deletes programmes that ended longer ago than that.
 
-## Test
+## Tests
 
-`tools/check.sh epg_core`. Il test da ~250 MB è escluso di default:
-`dart test -t pesante --run-skipped`.
+`tools/check.sh epg_core`. The ~250 MB test is excluded by default: `dart test -t pesante --run-skipped`.

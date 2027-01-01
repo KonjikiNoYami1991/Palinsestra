@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Palinsestra contributors
 #
 # Compiles and installs the Palinsestra app on Linux or macOS, only for your user. Step-by-step
-# guide, also without the script: docs/guide/installare-app.md
+# guide, also without the script: docs/guide/en/install-app.md
 #
 # Options: install/app.sh --help
 #
@@ -36,7 +36,7 @@ Può chiedere la password di amministratore. Su Mac accetta a nome tuo la licenz
 EOF
   else cat <<'EOF'
 Builds and installs the Palinsestra app on Linux or macOS, for your user only.
-Step-by-step guide, also without the script (in Italian): docs/guide/installare-app.md
+Step-by-step guide, also without the script: docs/guide/en/install-app.md
 
   install/app.sh               installs everything that is missing, without asking for confirmation
   install/app.sh --update      downloads the new version of Palinsestra and installs it
@@ -573,4 +573,4 @@ else
     "It is in Applications, inside your home folder: $DEST"
 fi
 info "Per aggiornarla: install/app.sh --update" "To update it: install/app.sh --update"
-info "Primi passi: docs/guide/primi-passi.md" "Getting started: docs/guide/primi-passi.md (in Italian)"
+info "Primi passi: docs/guide/primi-passi.md" "Getting started: docs/guide/en/first-steps.md"

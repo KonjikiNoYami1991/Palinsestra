@@ -8,7 +8,8 @@ WorldLiveTV/Kodi compatibility through a sidecar. Reply to the user in **Italian
   Copyright: `Palinsestra contributors`. Commit author: `Claude <noreply@anthropic.com>`.
 - Every source file starts with `SPDX-License-Identifier: GPL-3.0-or-later` (the project's licence).
 - **Everything in English** (user request, 31/12/2026): comments, technical documentation, TODO, test names, tool output
-  and commit messages. Only the READMEs and `docs/guide/` stay in the languages they are in.
+  and commit messages. READMEs and guides: English first
+  (`README.md`, `docs/guide/en/`), Italian beside (`README.it.md`, `docs/guide/*.md`); change both together, then `tools/check_links.py`.
 - Texts the user reads: always both languages together, `tr('Open', 'Apri')` in Dart and Go, `T('Open', 'Apri')` in JavaScript;
   in HTML the text is Italian and its English goes in the dictionary of the page's first script. Details: `docs/ARCHITECTURE.md`, "Languages".
 - Original program: from other players only UX ideas, never copied code, artwork, names or layouts.

@@ -46,7 +46,7 @@ Windows 10 or 11, 64-bit.
 
    - **Git** and **Microsoft's C++ tools**, with the Windows SDK (several GB). If you already have Visual Studio, it adds them there;
    - Windows' **Developer Mode**, which you can turn off after the installation;
-   - **Flutter** and **Go** (for the [app's VPN](using-the-app.md#-vpn)), in a separate folder, used only for building;
+   - **Flutter** and **Go** (for the [app's VPN](using-the-app.md#️-vpn)), in a separate folder, used only for building;
    - **Python**, if missing, for the [WorldLiveTV channels](worldlivetv.md).
 
 3. **How long it takes:** the first time even more than half an hour, depending on the connection and the computer. While it works,
@@ -239,7 +239,7 @@ The `bundle` folder is the complete app: you can move it wherever you like, as l
 
 ## 🛡️ The VPN component, by hand
 
-The scripts prepare it by themselves. If you build by hand and want the [app's VPN](using-the-app.md#-vpn), install
+The scripts prepare it by themselves. If you build by hand and want the [app's VPN](using-the-app.md#️-vpn), install
 [Go 1.27.5](https://go.dev/dl/) or later, then from the `Palinsestra` folder:
 
 | System | Commands |
@@ -270,7 +270,7 @@ USB sticks. There are two versions of the app, with the same functions:
 Android 7 and earlier are not supported. If the device is updated to Android 10, install the other version over the first: lists and
 preferences stay.
 
-The [app's VPN](using-the-app.md#-vpn) is there on Android (phones, TVs, boxes, Fire TV). On Android you record **only with the app
+The [app's VPN](using-the-app.md#️-vpn) is there on Android (phones, TVs, boxes, Fire TV). On Android you record **only with the app
 open and in the foreground**. The [WorldLiveTV](worldlivetv.md) channels work inside the app, without a server: it carries its own
 Python, which is why each `.apk` weighs about 64 MB.
 

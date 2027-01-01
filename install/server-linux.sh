@@ -4,7 +4,7 @@
 #
 # Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
 # Proxmox LXC container, virtual machine, mini PC. To be run as root. Step-by-step guide, also
-# without the script: docs/guide/installare-server.md
+# without the script: docs/guide/en/install-server.md
 #
 # Options: install/server-linux.sh --help
 #
@@ -63,7 +63,7 @@ EOF
   else cat <<'EOF'
 Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
 Proxmox LXC container, virtual machine, mini PC. Run it as root.
-Step-by-step guide, also without the script (in Italian): docs/guide/installare-server.md
+Step-by-step guide, also without the script: docs/guide/en/install-server.md
 
   install/server-linux.sh               installs, without asking for confirmation
   install/server-linux.sh --wizard      guided installation: choose one step at a time
@@ -162,7 +162,7 @@ step_recordings() {
     set -- inside "$(txt "Insieme ai dati del server (la più semplice)" "With the server data (the simplest)")"
     ui_menu "$(txt "Dove salvare le registrazioni" "Where to save the recordings")" \
       "$(txt "Per usare un NAS o un altro disco, prima va collegato a questo sistema: docs/guide/mount-point.md" \
-        "To use a NAS or another disk, connect it to this system first: docs/guide/mount-point.md (in Italian)")" "$now" \
+        "To use a NAS or another disk, connect it to this system first: docs/guide/en/mount-points.md")" "$now" \
       "$@" other "$(txt "In un'altra cartella…" "In another folder…")" || return 1
     now="$VALUE"
     if [ "$now" = inside ]; then RECORDINGS=default; return 0; fi
@@ -239,7 +239,7 @@ if [ "$UPDATE" = 1 ]; then
   step download
   [ -e "$ROOT/.git" ] ||
     die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»." \
-      "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
+      "This folder comes from a ZIP, which cannot be updated: see docs/guide/en/install-server.md, “Updating”."
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
@@ -352,11 +352,11 @@ check_folder() {
   number="$(id -u palinsestra)"
   if [ "${4:-}" = read ]; then
     can_use read || die "Il server non può leggere $dir (è l'utente palinsestra, numero $number). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
-      "The server cannot read $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+      "The server cannot read $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/en/mount-points.md, “The permissions”"
     info "✓ Il server la può leggere" "✓ The server can read it"
   else
     can_use write || die "Il server non può scrivere in $dir (è l'utente palinsestra, numero $number). Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
-      "The server cannot write to $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+      "The server cannot write to $dir (it is user palinsestra, number $number). How to fix it, on a disk or on a NAS: docs/guide/en/mount-points.md, “The permissions”"
     info "✓ Il server ci può scrivere" "✓ The server can write there"
   fi
 }
@@ -573,7 +573,7 @@ if ! answers; then
     fi
   fi
   die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
-    "The server is not responding: its last lines are shown above. See docs/guide/problemi.md (in Italian)"
+    "The server is not responding: its last lines are shown above. See docs/guide/en/troubleshooting.md"
 fi
 rm -rf "$PREVIOUS"
 drop_archives "$DATA"
@@ -589,4 +589,4 @@ if [ -z "$STATUS" ] && [ -r "$DATA/server-token" ]; then info "Token per entrare
     "! The WorldLiveTV component did not start: journalctl -u palinsestra-wltv tells why. The rest works."
 info "Il token è una password: non condividerlo, e non aprire la porta $port sul router." \
   "The token is a password: do not share it, and do not open port $port on your router."
-info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/usare-server.md (in Italian)"
+info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/en/using-the-server.md"

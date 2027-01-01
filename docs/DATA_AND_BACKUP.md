@@ -28,7 +28,7 @@ unreachable source no longer has its "last valid copy" until it answers again.
 The ready-made file is [`server/docker-compose.yml`](../server/docker-compose.yml): the data are in `./data`, the
 credentials in `./secrets`. Instructions in [`server/README.md`](../server/README.md).
 
-Step-by-step guide, with and without Proxmox: [`guide/backup.md`](guide/backup.md).
+Step-by-step guide, with and without Proxmox: [`guide/en/backup.md`](guide/en/backup.md).
 
 With `./data:/data` everything ends up next to the compose file: that folder is all the backup needs. If the container runs as a non-root user,
 the host folder must belong to that user (`chown`); otherwise

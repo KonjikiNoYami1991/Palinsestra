@@ -97,7 +97,7 @@ Two programmes on the same channel use a single connection. With other lists the
 Protected channels (DRM) can only be watched: Palinsestra does not get around the protection, so it does not record them. The same goes for YouTube and Twitch channels,
 which open with their official player. If you try to record them you read the reason right away, and a rule skips them saying which channels it does not record, instead of
 failing when the programme is on. If the same channel also has an unprotected version, that one is recorded,
-[even if it is in another playlist](using-the-server.md#-recording).
+[even if it is in another playlist](using-the-server.md#️-recording).
 
 ## Taking the rules elsewhere
 

@@ -1,127 +1,86 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Dipendenze native
+# Native dependencies
 
-I **sorgenti** (SQLite, mimalloc) e tre componenti con licenza permissiva (WebView2, mpegts.js, hls.js) sono nel repository. I programmi
-**già compilati da altri** (`media_kit/`, `libmpv/`, `webos/`) no: la compilazione li scarica dai siti di origine, controlla lo sha256 e li
-tiene qui, dove git li ignora. Così non ridistribuiamo binari di altri. Serve la rete solo la prima volta.
-L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tools/deps.sh`](../tools/deps.sh).
+The **sources** (SQLite, mimalloc) and three components with a permissive licence (WebView2, mpegts.js, hls.js) are in the repository. The programs **already built by others** (`media_kit/`, `libmpv/`, `webos/`) are not: the build downloads them from their original sites, checks the sha256 and keeps them here, where git ignores them. That way we do not redistribute other people's binaries. The network is needed only
+the first time. The list with hashes and original URLs is [`deps.tsv`](deps.tsv); the script is [`tools/deps.sh`](../tools/deps.sh).
 
-| Cartella | Cosa | Versione | Licenza | Usato da |
+| Folder | What | Version | Licence | Used by |
 |---|---|---|---|---|
-| `sqlite/` | SQLite, sorgente "amalgamation" | 3.55.0 | pubblico dominio | `package:sqlite3` (`source: source` nei `pubspec.yaml`): tutti i pacchetti, l'app e il server |
-| `mimalloc/` | allocatore di memoria, sorgente | 2.1.2 | MIT | build Linux dell'app (`media_kit_libs_linux` 1.2.1) |
-| `media_kit/windows/` | libmpv + ANGLE precompilati | 2023-09-24 / 1.0.1 | vedi sotto | build Windows (`media_kit_libs_windows_video` 1.0.11) |
-| `libmpv/windows/` | libmpv completa, quella che va nel pacchetto | 2026-11-08 (mpv 0.42.0-5-g55d3feb45c) | GPL-3.0, vedi sotto | build Windows (`app/windows/CMakeLists.txt`) |
-| `media_kit/macos/` | libmpv xcframework completa (universale, versione "encodersgpl") | 0.6.0 | vedi sotto | build macOS (`media_kit_libs_macos_video` 1.1.4) |
-| `media_kit/ios/` | libmpv xcframework (dispositivo + simulatore) | 0.6.0 | vedi sotto | build iOS (`media_kit_libs_ios_video` 1.1.4) |
-| `media_kit/android/` | libmpv per arm64, armv7, x86_64, x86 | 1.1.7 | vedi sotto | build Android (`media_kit_libs_android_video` 1.3.8) |
-| `webview2/` | intestazioni e caricatore di WebView2 (il motore è quello di Windows) | 1.0.4443.33 | BSD-3-Clause | build Windows, canali protetti (`app/windows/runner/drm_view.cpp`) |
-| `mpegts/` | mpegts.js, lettore di MPEG-TS per il browser | 1.8.2 | Apache-2.0 (dentro ha es6-promise, MIT) | pagina `/tv` del server; dopo un aggiornamento `dart tools/embed_tv.dart` |
-| `hls/` | hls.js, lettore HLS per il browser | 1.7.5 | Apache-2.0 | pagina per guardare del server; tolta solo la riga `sourceMappingURL`; dopo un aggiornamento `dart tools/embed_tv.dart` |
-| (in `app/assets/drm/`) | Shaka Player, lettore DASH e canali protetti | quella della cartella | Apache-2.0 | app (canali protetti) e pagine del server (DASH): una copia sola, dopo un aggiornamento `dart tools/embed_tv.dart` |
-| `webos/` | Python per la TV LG (python-build-standalone, armv7 gnueabi) più `requests`, `urllib3`, `idna`, `charset-normalizer` e `certifi`; `tv/webos/python.js` ne mette nell'ipk solo ciò che serve | 3.12.16 (15/12/2026), requests 2.34.2 | Python PSF-2.0, con OpenSSL Apache-2.0, SQLite pubblico dominio, expat e libffi MIT, bzip2, xz 0BSD, zlib; requests Apache-2.0, urllib3 e charset-normalizer MIT, idna BSD-3-Clause, certifi MPL-2.0: testi in `service/licenses` nell'ipk | ipk della TV LG, componente WorldLiveTV |
-| (non in cartella) | Python per Android con Chaquopy, più `requests` e le sue dipendenze: li scarica Gradle da Maven Central e PyPI compilando | Chaquopy 17.2.0, Python 3.11 | Chaquopy MIT, Python PSF-2.0, requests Apache-2.0 | APK Android, componente WorldLiveTV (`app/android/app/build.gradle.kts`) |
+| `sqlite/` | SQLite, "amalgamation" source | 3.55.0 | public domain | `package:sqlite3` (`source: source` in the `pubspec.yaml`s): all the packages, the app and the server |
+| `mimalloc/` | memory allocator, source | 2.1.2 | MIT | Linux build of the app (`media_kit_libs_linux` 1.2.1) |
+| `media_kit/windows/` | prebuilt libmpv + ANGLE | 2023-09-24 / 1.0.1 | see below | Windows build (`media_kit_libs_windows_video` 1.0.11) |
+| `libmpv/windows/` | complete libmpv, the one that goes in the package | 2026-11-08 (mpv 0.42.0-5-g55d3feb45c) | GPL-3.0, see below | Windows build (`app/windows/CMakeLists.txt`) |
+| `media_kit/macos/` | complete libmpv xcframework (universal, "encodersgpl" version) | 0.6.0 | see below | macOS build (`media_kit_libs_macos_video` 1.1.4) |
+| `media_kit/ios/` | libmpv xcframework (device + simulator) | 0.6.0 | see below | iOS build (`media_kit_libs_ios_video` 1.1.4) |
+| `media_kit/android/` | libmpv for arm64, armv7, x86_64, x86 | 1.1.7 | see below | Android build (`media_kit_libs_android_video` 1.3.8) |
+| `webview2/` | WebView2 headers and loader (the engine is Windows' own) | 1.0.4443.33 | BSD-3-Clause | Windows build, protected channels (`app/windows/runner/drm_view.cpp`) |
+| `mpegts/` | mpegts.js, MPEG-TS player for the browser | 1.8.2 | Apache-2.0 (it has es6-promise inside, MIT) | the server's `/tv` page; after an update `dart tools/embed_tv.dart` |
+| `hls/` | hls.js, HLS player for the browser | 1.7.5 | Apache-2.0 | the server's page for watching; only the `sourceMappingURL` line removed; after an update `dart tools/embed_tv.dart` |
+| (in `app/assets/drm/`) | Shaka Player, player for DASH and protected channels | that of the folder | Apache-2.0 | app (protected channels) and the server's pages (DASH): a single copy, after an update `dart tools/embed_tv.dart` |
+| `webos/` | Python for the LG TV (python-build-standalone, armv7 gnueabi) plus `requests`, `urllib3`, `idna`, `charset-normalizer` and `certifi`; `tv/webos/python.js` puts only what is needed in the ipk | 3.12.16 (15/12/2026), requests 2.34.2 | Python PSF-2.0, with OpenSSL Apache-2.0, SQLite public domain, expat and libffi MIT, bzip2, xz 0BSD, zlib; requests Apache-2.0, urllib3 and charset-normalizer MIT, idna BSD-3-Clause, certifi MPL-2.0: texts in `service/licenses` in the ipk | LG TV ipk, WorldLiveTV component |
+| (not in a folder) | Python for Android with Chaquopy, plus `requests` and its dependencies: Gradle downloads them from Maven Central and PyPI while building | Chaquopy 17.2.0, Python 3.11 | Chaquopy MIT, Python PSF-2.0, requests Apache-2.0 | Android APK, WorldLiveTV component (`app/android/app/build.gradle.kts`) |
 
-Su Linux libmpv non è incluso: si usa quello di sistema (`libmpv-dev`).
+On Linux libmpv is not included: the system's is used (`libmpv-dev`).
 
-## Perché libmpv diverse da quelle di media_kit
-Le libmpv scelte da media_kit per Windows e macOS hanno solo i filtri `overlay` ed `equalizer` e nessun muxer: niente
-volume livellato (`dynaudnorm`), niente upmix (`pan`), niente Dolby/DTS diretti (`spdif`; su Windows chiederli bloccava
-la riproduzione). Al loro posto:
-- **macOS**: stessa versione (0.6.0, mpv 0.36, FFmpeg 6.0) e stesso autore, nella variante "encodersgpl", con tutti i
-  filtri e i muxer. `tools/deps.sh install macos` la mette dove il Makefile di media_kit cerca la sua.
-- **Windows**: build di shinchiro (la base di quelle di media_kit). Dal 31/12/2026 quella dell'8/11/2026 (FFmpeg
-  N-128607): con quella di prima (`mpv-dev-x86_64-20240114-git-bd35dc8`, sha256
-  `e410207abf4f0d67acf871952fb2090a01714f639358e396864d06705834c13e`) i canali Pluto non partivano. Se quella nuova dà
-  problemi si torna a questa, mai a una precedente al 9/1/2024: FFmpeg era compilato con `--enable-nonfree`, e quelle non si
-  possono distribuire. Vuole `vulkan-1.dll` accanto (c'è, con ANGLE). Scarica con un suo modulo
-  libcurl, che fa partire Rai 4 anche se 4 dei suoi 6 server non rispondono; con un proxy o la VPN l'app lo spegne
-  (`curl-enabled=no`), perché chiede comunque al DNS di casa il record HTTPS del sito (letto nei sorgenti di curl,
-  `lib/cf-https-connect.c`). I plugin si compilano con la libmpv di media_kit e nel pacchetto si sostituisce solo la dll.
-  Quella del 2024 era stata provata con Wine: filtri, upmix, AC-3 compresso, immagine via ANGLE e via software.
+## Why libmpv builds other than media_kit's
+The libmpv builds chosen by media_kit for Windows and macOS have only the `overlay` and `equalizer` filters and no muxer: no levelled volume (`dynaudnorm`), no upmix (`pan`), no direct Dolby/DTS (`spdif`; on Windows asking for it blocked playback). In their place:
+- **macOS**: same version (0.6.0, mpv 0.36, FFmpeg 6.0) and same author, in the "encodersgpl" variant, with all the filters and muxers. `tools/deps.sh install macos` puts it where media_kit's Makefile looks for its own.
+- **Windows**: shinchiro's build (the base of media_kit's). Since 31/12/2026 the one of 8/11/2026 (FFmpeg N-128607): with the earlier one (`mpv-dev-x86_64-20240114-git-bd35dc8`, sha256 `e410207abf4f0d67acf871952fb2090a01714f639358e396864d06705834c13e`) the Pluto channels did not start. If the new one gives problems we go back to this one, never to one earlier than 9/1/2024: FFmpeg was built with
+  `--enable-nonfree`, and those cannot be distributed. It needs `vulkan-1.dll` beside it (it is there, with ANGLE). It downloads with a libcurl module of its own, which makes Rai 4 start even if 4 of its 6 servers do not answer; with a proxy or the VPN the app turns it off (`curl-enabled=no`), because it still asks the home DNS for the site's HTTPS record (read in curl's sources,
+  `lib/cf-https-connect.c`). The plugins are built with media_kit's libmpv and in the package only the dll is replaced. The 2024 one had been tried with Wine: filters, upmix, compressed AC-3, picture via ANGLE and via software.
 
-## Come vengono usati
-- **SQLite**: il build hook di `package:sqlite3` compila `sqlite/sqlite3.c` con le stesse opzioni dei suoi
-  binari ufficiali (serve un compilatore C, già richiesto dalle build Flutter). Niente download.
-- **Linux, Windows**: `app/linux/CMakeLists.txt` e `app/windows/CMakeLists.txt` mettono gli archivi nella
-  cartella di build (su Windows li scarica se mancano); media_kit controlla l'MD5 e non scarica altro.
-- **macOS, iOS**: dopo `flutter pub get`, `tools/deps.sh install macos` (o `ios`) scarica l'archivio, se manca, e lo mette nella
-  cache del Makefile di media_kit (dentro la cartella del pacchetto nella pub cache).
-- **Android**: `tools/deps.sh install android` scarica, se mancano, e copia i `.jar` in `app/build/media_kit_libs_android_video/`
-  (da ripetere dopo `flutter clean`). Da collegare a Gradle quando nascerà `app/android/`.
+## How they are used
+- **SQLite**: the build hook of `package:sqlite3` compiles `sqlite/sqlite3.c` with the same options as its official binaries (a C compiler is needed, already required by the Flutter builds). No download.
+- **Linux, Windows**: `app/linux/CMakeLists.txt` and `app/windows/CMakeLists.txt` put the archives in the build folder (on Windows they download them if missing); media_kit checks the MD5 and downloads nothing else.
+- **macOS, iOS**: after `flutter pub get`, `tools/deps.sh install macos` (or `ios`) downloads the archive, if missing, and puts it in the cache of media_kit's Makefile (inside the package's folder in the pub cache).
+- **Android**: `tools/deps.sh install android` downloads, if missing, and copies the `.jar`s into `app/build/media_kit_libs_android_video/` (to be repeated after `flutter clean`).
 
-## Comandi
+## Commands
 ```bash
-tools/deps.sh verify            # sha256 dei file presenti + versioni in app/pubspec.lock
-tools/deps.sh fetch             # riscarica dagli URL originali i file mancanti o alterati
-tools/deps.sh install macos     # oppure ios, android
+tools/deps.sh verify            # sha256 of the files present + versions in app/pubspec.lock
+tools/deps.sh fetch             # downloads missing or altered files again from the original URLs
+tools/deps.sh install macos     # or ios, android
 ```
 
-## Dimensioni delle app (Android e iOS)
-- Android: i quattro `.jar` pesano ~23 MB compressi. Un APK "universale" li contiene tutti: pubblicare
-  con `flutter build appbundle` (lo store consegna solo l'architettura del dispositivo) o con
-  `flutter build apk --split-per-abi`. x86/x86_64 servono solo per emulatori e rari box x86.
-- iOS: l'xcframework contiene anche le parti per il simulatore, ma nell'app finisce solo quella per il
-  dispositivo. Le librerie ffmpeg/libmpv restano comunque la parte più pesante dell'app.
+## Size of the apps (Android and iOS)
+- Android: the four `.jar`s weigh ~23 MB compressed. A "universal" APK contains them all: publish with `flutter build appbundle` (the store delivers only the device's architecture) or with `flutter build apk --split-per-abi`. x86/x86_64 are only for emulators and rare x86 boxes.
+- iOS: the xcframework also contains the parts for the simulator, but only the one for the device ends up in the app. The ffmpeg/libmpv libraries are still the heaviest part of the app.
 
-## Licenze dei binari libmpv (verificate il 17/12/2026)
-Verifica fatta sui **binari usati**, non solo sulla documentazione: FFmpeg e mpv incorporano licenza,
-opzioni di configure e funzioni attive (`strings` sulle librerie).
+## Licences of the libmpv binaries (checked on 17/12/2026)
+Checked on the **binaries used**, not only on the documentation: FFmpeg and mpv embed licence, configure options and active features (`strings` on the libraries).
 
-| Piattaforma | mpv | FFmpeg | Funzione `gpl` di mpv |
+| Platform | mpv | FFmpeg | mpv's `gpl` feature |
 |---|---|---|---|
-| Windows, nel pacchetto (shinchiro) | GPL-2.0-or-later | `--enable-gpl --enable-version3`, senza `nonfree` (dallo script di build al commit `bda10a28`: la dll non contiene più queste scritte) | presente |
-| Windows, solo per compilare (media_kit) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
-| macOS (xcframework "video-encodersgpl") | `-Dgpl=false` | `--enable-gpl --enable-version3` → "GPL version 3 or later" | assente |
-| iOS (xcframework "video-default") | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | assente |
-| Android, 4 architetture (flavor "default") | `-Dgpl=false` | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | assente |
+| Windows, in the package (shinchiro) | GPL-2.0-or-later | `--enable-gpl --enable-version3`, without `nonfree` (from the build script at commit `bda10a28`: the dll no longer contains these strings) | present |
+| Windows, only for building (media_kit) | `-Dgpl=false` → LGPL-2.1-or-later | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | absent |
+| macOS ("video-encodersgpl" xcframework) | `-Dgpl=false` | `--enable-gpl --enable-version3` → "GPL version 3 or later" | absent |
+| iOS ("video-default" xcframework) | `-Dgpl=false` | `--enable-version3` → "LGPL version 3 or later" | absent |
+| Android, 4 architectures ("default" flavor) | `-Dgpl=false` | `--disable-gpl --disable-nonfree --enable-version3` → "LGPL version 3 or later" | absent |
 
-Su Windows e macOS i pacchetti contengono quindi componenti **GPL** (x264, x265, Rubber Band, ...), tutti "2 o successiva"
-e compatibili con la GPL-3.0-or-later di Palinsestra, e **niente "nonfree"**. OpenSSL (Windows) è la 3, Apache-2.0.
-Nelle versioni ridotte (iOS, Android, Windows per compilare) niente componenti GPL né "nonfree": rubberband, libdvdnav ecc., pur presenti negli script di
-build Windows, non risultano attivi. `--enable-version3` deriva da mbedtls (Apache-2.0) e porta FFmpeg a
-LGPLv3+ (il README di libmpv-darwin-build dice LGPL-2.1, ma il binario dichiara v3: vale il binario).
+On Windows and macOS the packages therefore contain **GPL** components (x264, x265, Rubber Band, ...), all "2 or later" and compatible with Palinsestra's GPL-3.0-or-later, and **nothing "nonfree"**. OpenSSL (Windows) is version 3, Apache-2.0. In the reduced versions (iOS, Android, Windows for building) there are no GPL nor "nonfree" components: rubberband, libdvdnav etc., although present in the Windows
+build scripts, do not turn out to be active. `--enable-version3` comes from mbedtls (Apache-2.0) and takes FFmpeg to LGPLv3+ (the README of libmpv-darwin-build says LGPL-2.1, but the binary declares v3: the binary counts).
 
-Librerie collegate dentro libmpv (dagli script di build e dall'elenco delle funzioni attive): libass (ISC),
-FreeType (FTL, con obbligo di citazione), HarfBuzz (MIT), FriBidi (LGPL-2.1+), mbedtls (Apache-2.0),
-dav1d (BSD-2), libxml2 (MIT), uchardet (MPL-1.1/GPL-2/LGPL-2.1, si sceglie LGPL), libpng; solo su Windows
-anche lcms2 (MIT), mujs (ISC), libjpeg-turbo (BSD/IJG), libjxl (BSD-3), libarchive (BSD-2), shaderc e
-SPIRV-Cross (Apache-2.0), zimg (WTFPL), libiconv (LGPL-2.1+), zlib. ANGLE (Windows): libEGL/libGLESv2
-(BSD-3, Google), SwiftShader e loader Vulkan (Apache-2.0), zlib.
+Libraries linked inside libmpv (from the build scripts and the list of active features): libass (ISC), FreeType (FTL, with obligation to credit), HarfBuzz (MIT), FriBidi (LGPL-2.1+), mbedtls (Apache-2.0), dav1d (BSD-2), libxml2 (MIT), uchardet (MPL-1.1/GPL-2/LGPL-2.1, LGPL is chosen), libpng; on Windows only also lcms2 (MIT), mujs (ISC), libjpeg-turbo (BSD/IJG), libjxl (BSD-3), libarchive (BSD-2),
+shaderc and SPIRV-Cross (Apache-2.0), zimg (WTFPL), libiconv (LGPL-2.1+), zlib. ANGLE (Windows): libEGL/libGLESv2 (BSD-3, Google), SwiftShader and Vulkan loader (Apache-2.0), zlib.
 
-**Compatibilità con la GPL-3.0-or-later di Palinsestra: sì** (LGPL v2.1+/v3+, Apache-2.0, BSD, MIT, ISC,
-FTL sono compatibili con la GPLv3; la FTL non lo sarebbe con la sola GPLv2).
+**Compatibility with Palinsestra's GPL-3.0-or-later: yes** (LGPL v2.1+/v3+, Apache-2.0, BSD, MIT, ISC, FTL are compatible with the GPLv3; the FTL would not be with the GPLv2 alone).
 
-`d3dcompiler_47.dll` (ANGLE) è un binario **proprietario Microsoft**: **escluso dal pacchetto Windows**
-(`app/windows/CMakeLists.txt` lo toglie da `PLUGIN_BUNDLED_LIBRARIES`; la CI controlla che manchi). ANGLE lo
-carica dal sistema, dove c'è da Windows 8.1 (Flutter richiede comunque Windows 10+). Resta solo dentro
-`ANGLE.7z`, che media_kit vuole intero e che si scarica dal suo autore: non è nel repository.
+`d3dcompiler_47.dll` (ANGLE) is a **proprietary Microsoft** binary: **excluded from the Windows package** (`app/windows/CMakeLists.txt` removes it from `PLUGIN_BUNDLED_LIBRARIES`; CI checks that it is missing). ANGLE loads it from the system, where it has been since Windows 8.1 (Flutter requires Windows 10+ anyway). It remains only inside `ANGLE.7z`, which media_kit wants whole and which is downloaded from its
+author: it is not in the repository.
 
-Windows, libarchive: lo script di build passa `--with-lzo2` (liblzo2 è GPL-2.0), ma liblzo2 **non è nel
-binario**: nella dll mancano tutte le stringhe del filtro lzop (l'unico che lo usa) e la firma `liblzo2/`;
-il linker (`--gc-sections`, LTO) l'ha scartato. Ricontrollato il 31/12/2026 sulla versione nuova; da rifare a ogni aggiornamento.
-Con quella versione sono entrati SVT-AV1, subrandr (e le sue librerie Rust), libsixel, curl con c-ares, libpsl, nghttp2, nghttp3
-e ngtcp2; sono usciti rav1e ed Expat. Il commit dello script è l'ultimo prima della data del file: la dll non lo dichiara.
+Windows, libarchive: the build script passes `--with-lzo2` (liblzo2 is GPL-2.0), but liblzo2 **is not in the binary**: the dll lacks all the strings of the lzop filter (the only one that uses it) and the `liblzo2/` signature; the linker (`--gc-sections`, LTO) discarded it. Checked again on 31/12/2026 on the new version; to be redone at every update. With that version SVT-AV1, subrandr (and its Rust libraries),
+libsixel, curl with c-ares, libpsl, nghttp2, nghttp3 and ngtcp2 came in; rav1e and Expat went out. The commit of the script is the last before the date of the file: the dll does not declare it.
 
-Avvisi nell'app: "Informazioni" → licenze. I testi originali stanno in `app/assets/licenses/` (presi dai
-repository ufficiali a dicembre 2026) e l'elenco dei componenti in `app/lib/src/license_data.dart`; un test
-controlla che ogni testo citato esista e che nessuno resti inutilizzato. Nei pacchetti di release c'è anche
-`THIRD_PARTY_NOTICES.txt` accanto all'eseguibile: lo scrive `dart tool/notices.dart <sistema> <cartella>`
-(da `app/`, dopo `flutter build`; in CI è già un passo del workflow `app`). Se cambia una libreria nativa,
-aggiornare elenco e testi.
+Notices in the app: "About" → licences. The original texts are in `app/assets/licenses/` (taken from the official repositories in December 2026) and the list of the components in `app/lib/src/license_data.dart`; a test checks that every text mentioned exists and that none is left unused. In the release packages there is also `THIRD_PARTY_NOTICES.txt` next to the executable: `dart tool/notices.dart <system> <folder>`
+writes it (from `app/`, after `flutter build`; in CI it is already a step of the `app` workflow). If a native library changes, update list and texts.
 
-Obblighi quando si distribuiscono le release (vedi `TODO.md`): testi delle licenze e avvisi (LGPL, Apache-2.0,
-citazione FreeType) nell'app e nei pacchetti; indicazione delle sorgenti corrispondenti, cioè i repository di
-build alle versioni usate (Windows: shinchiro/mpv-winbuild-cmake al commit `bda10a28`;
-macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); librerie lasciate sostituibili (collegamento dinamico: già così).
+Obligations when distributing the releases (see `TODO.md`): licence texts and notices (LGPL, Apache-2.0, FreeType credit) in the app and in the packages; indication of the corresponding sources, that is the build repositories at the versions used (Windows: shinchiro/mpv-winbuild-cmake at commit `bda10a28`; macOS/iOS: tag `v0.6.0`; Android: tag `v1.1.7`); libraries left replaceable (dynamic linking: already so).
 - https://github.com/shinchiro/mpv-winbuild-cmake
 - https://github.com/media-kit/libmpv-darwin-build
 - https://github.com/media-kit/libmpv-android-video-build
 - https://github.com/alexmercerind/flutter-windows-ANGLE-OpenGL-ES
 
-## Aggiornare
-1. Aggiornare il pacchetto (`sqlite3` o `media_kit_libs_*`) e leggere nel suo sorgente i nuovi URL e hash.
-2. Sostituire i sorgenti qui (i binari no: solo l'URL), aggiornare `deps.tsv` (sha256) e le versioni attese in `tools/deps.sh`.
-3. `tools/deps.sh verify`. L'archivio di mimalloc è quello generato da GitHub (`archive/refs/tags`); se
-   quell'URL non è raggiungibile si ricrea identico con
-   `git archive --format=tar.gz --prefix=mimalloc-2.1.2/ v2.1.2` (con `tar.tar.gz.command="gzip -cn"`).
+## Updating
+1. Update the package (`sqlite3` or `media_kit_libs_*`) and read the new URLs and hashes in its source.
+2. Replace the sources here (not the binaries: only the URL), update `deps.tsv` (sha256) and the expected versions in `tools/deps.sh`.
+3. `tools/deps.sh verify`. The mimalloc archive is the one generated by GitHub (`archive/refs/tags`); if that URL cannot be reached it is recreated identical with `git archive --format=tar.gz --prefix=mimalloc-2.1.2/ v2.1.2` (with `tar.tar.gz.command="gzip -cn"`).

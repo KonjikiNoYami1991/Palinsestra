@@ -104,12 +104,12 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes with films and series, guide, favourites, reminders, catch-up, WorldLiveTV with its own Python) with an internal Node
   service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
   service with Node 12, 16 and 20. On the real TV 0.9.0 plays protected channels with its own Widevine (La7, Canale 5,
-  TwentySeven); protected channels through the server (0.9.1) only tested in Edge. See `docs/guide/tv-lg.md`.
+  TwentySeven); protected channels through the server (0.9.1) only tested in Edge. See `docs/guide/en/lg-tv.md`.
 - ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, behind the `ListLibrary` interface), used
   by app and server (`server/lib/src/devices.dart`, `lists.dart`). Several managers on the same device: it rereads before creating.
   In the app: `device_manager.dart` (discovery on the /24 with `GET /hello`, token in the keychain), `ui/devices_page.dart`,
   `ui/device_lists_page.dart` and `ui/list_settings_page.dart` (the same pages are "Manage" for the playlists of this
-  device, with `RemoteLists.call`). Comparison of the settings by platform: `docs/guide/gestire-da-un-altro-dispositivo.md`.
+  device, with `RemoteLists.call`). Comparison of the settings by platform: `docs/guide/en/manage-from-another-device.md`.
   Never tested with a real TV.
 - ⚠️ Playlist synchronisation: three-way comparison in `library_core/lib/src/list_sync.dart` (pure), round and
   questions in `backend_core/lib/src/list_sync.dart`, playlists in `list_records.dart`, TV side `service/sync.js`. It is driven by whoever
@@ -151,9 +151,10 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - Commit author: `Claude <noreply@anthropic.com>`; messages in English; co-author trailer.
 - Every source file: `SPDX-License-Identifier: GPL-3.0-or-later`.
 - **English** for comments, documentation, TODO, test names, tool output, identifiers and commits (user request of 31/12/2026).
-  The READMEs and `docs/guide/` stay in the languages they are in.
+  READMEs and guides are in **English first, with Italian beside** (user request of 1/1/2027): `README.md`, `docs/guide/en/` and `docs/guide/README.md`
+  in English; `README.it.md`, `docs/guide/*.md` and `docs/guide/README.it.md` in Italian. Italian guide addresses do not move.
 - **Texts the user reads: always in English and Italian**, written together where they are used; how: `docs/ARCHITECTURE.md`, "Languages".
-- **README always up to date** (user request): at every completed feature `README.md` (Italian) and `README.en.md` (English)
+- **README always up to date** (user request): at every completed feature `README.md` (English) and `README.it.md` (Italian)
   are updated together, state included, in the same commit as the feature.
 - **Excellent, accessible interface** (user request): every screen must be polished and good-looking
   and follow the accessibility rules (WCAG 2.2 AA: contrast, labels for screen readers, scalable
@@ -200,7 +201,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 | File | What it is for |
 |---|---|
 | `CLAUDE.md` | Short rules loaded automatically at every turn |
-| `docs/guide/` | (Proxmox, containers and VMs: `proxmox.md`, `server-da-zero.md`, `mount-point.md`, `backup.md`) Guides, in Italian, for those who use app and server (to be updated together with the features), with screenshots. Start from `percorso.md`; one guide per TV (`tv-lg.md`, `android-tv.md`, `fire-tv.md`) and `collegare-tutto.md` |
+| `docs/guide/` | Guides, in English (`en/`) and Italian, for those who use app and server (to be updated together with the features), with screenshots. Start from `en/roadmap.md`; one guide per TV (`en/lg-tv.md`, `en/android-tv.md`, `en/fire-tv.md`), `en/connect-everything.md`. Both languages change in the same commit; then `python3 tools/check_links.py` |
 | `install/` | Optional install scripts: app (Linux, macOS, Windows), server (Docker, systemd, LXC container on Proxmox). Messages in Italian and English (user request): `info "italiano" "english"`, see `comune.sh`. Folders and files created: always English names (user request). Server scripts: automatic by default, guided with `--wizard` (`wizard.sh`, and `proxmox-wizard.sh` for Proxmox) |
 | `site/` | Page that composes the server's command or `docker-compose.yml`; `tools/test_site.js` compares it with the scripts |
 | `docs/MASTER.md` | This document: context and decisions |

@@ -96,10 +96,10 @@ flowchart TD
 |---|---|---|
 | 1 | You install the [server](words.md#-the-pieces-of-palinsestra) on a computer that stays always on (a NAS, a mini PC…): one command, which the [command page](https://konjikinoyami1991.github.io/Palinsestra/?lang=en) writes for you with your choices. At the end it writes its **address** and the **token**: note them down | [Installing the server](install-server.md) |
 | 2 | On another computer you open the browser and type that address, for example `http://192.168.1.10:8750`. You sign in with the token and add playlists and guides **there** (the [WorldLiveTV](worldlivetv.md#with-the-server) lists too, by ticking them) | [Using the server](using-the-server.md#-playlists-and-guides) |
-| 3 | On the computer: **Add playlist › Palinsestra server**, with the token or with a code | [Connecting the app](using-the-server.md#-connecting-the-app) |
+| 3 | On the computer: **Add playlist › Palinsestra server**, with the token or with a code | [Connecting the app](using-the-server.md#️-connecting-the-app) |
 | 4 | You put Palinsestra on the TVs: the server itself does it, from its page. Then you link them with a code | [Connecting everything](connect-everything.md#-connecting-each-device) |
 | 5 | You send the app to the phones with a QR code; Kodi and the other players get the server's link | [Connecting everything](connect-everything.md#-connecting-each-device) |
-| 6 | You choose where to record, who sees what and which way the channels go | [Using the server](using-the-server.md#-recording), and for a NAS the [mount points](mount-points.md) |
+| 6 | You choose where to record, who sees what and which way the channels go | [Using the server](using-the-server.md#️-recording), and for a NAS the [mount points](mount-points.md) |
 | 7 | You turn on the **backup**, before you need it | [Backup and restore](backup.md) |
 
 **Step 2 is the one that makes the difference:** the lists are typed only once, in the server's page, with the computer's keyboard.

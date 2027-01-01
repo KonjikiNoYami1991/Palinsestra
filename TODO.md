@@ -84,7 +84,7 @@ are studied, never their implementation.
 - [ ] Visual identity of its own: logo, palette, typography and animations of Palinsestra
 
 ## Infrastructure
-- [x] **Fixed rule**: update the README as we go, both `README.md` (ita) and `README.en.md` (eng), at every
+- [x] **Fixed rule**: update the README as we go, both `README.md` (eng) and `README.it.md` (ita), at every
       completed feature (user request). Catch-up done (state, manager Phases 1–2, EPG coverage,
       full disclaimer in English too, DRM note)
 - [x] Repo, README (Italian and English), GPL-3.0-or-later licence
@@ -104,6 +104,8 @@ are studied, never their implementation.
       server with systemd likewise; server with Docker built, updated and rolled back on x64 (1/1/2027)
 - [x] Robustness round before the first release (1/1/2027): damaged databases repaired, full disk, abrupt stops during a recording,
       network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
+- [x] All guides and READMEs in English (main version) and Italian, command page and scripts that link the guide in the chosen
+      language (user request of 01/01/2027); links checked by `tools/check_links.py`. Missing: screenshots of the program in English
 - [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)
 - [x] No confirmations in the scripts, except to uninstall (user request)
 - [x] Bilingual scripts, Italian and English (user request): system language, `--lang` to force it, parameters in English

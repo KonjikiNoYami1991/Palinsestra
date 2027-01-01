@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Palinsestra contributors
 #
 # Creates on Proxmox VE an LXC container with Palinsestra Server already installed and
-# running. Run it on the Proxmox host, as root. Guide: docs/guide/proxmox.md
+# running. Run it on the Proxmox host, as root. Guide: docs/guide/en/proxmox.md
 #
 #   bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh)
 #
@@ -569,15 +569,15 @@ check_access() {
   if [ -n "$2" ] || [ "$3" = playlists ]; then
     if as_server test -r "$1" -a -x "$1"; then info "✓ Il server la potrà leggere" "✓ The server will be able to read it"
     else info "! Il server non potrebbe leggere $1: per Proxmox è l'utente numero $HOST_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
-      "! The server could not read $1: for Proxmox it is user number $HOST_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"; fi
+      "! The server could not read $1: for Proxmox it is user number $HOST_UID. How to fix it: docs/guide/en/mount-points.md, “The permissions”"; fi
     return 0
   fi
   if ! can_write "$1" && is_empty_dir "$1"; then chown "$HOST_UID:$HOST_UID" "$1" 2>/dev/null || true; fi
   if can_write "$1"; then info "✓ Il server ci potrà scrivere" "✓ The server will be able to write there"; return 0; fi
   [ -n "$3" ] || { info "! Il server la vedrà ma non potrà scriverci (per Proxmox è l'utente numero $HOST_UID). Come rimediare: docs/guide/mount-point.md, «I permessi»" \
-    "! The server will see it but cannot write there (for Proxmox it is user number $HOST_UID). How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"; return 0; }
+    "! The server will see it but cannot write there (for Proxmox it is user number $HOST_UID). How to fix it: docs/guide/en/mount-points.md, “The permissions”"; return 0; }
   die "Il server non potrebbe scrivere in $1: per Proxmox è l'utente numero $HOST_UID e quella cartella non glielo permette. Come rimediare, su un disco o su un NAS: docs/guide/mount-point.md, «I permessi»" \
-    "The server could not write to $1: for Proxmox it is user number $HOST_UID and that folder does not allow it. How to fix it, on a disk or on a NAS: docs/guide/mount-point.md, «I permessi» (in Italian)"
+    "The server could not write to $1: for Proxmox it is user number $HOST_UID and that folder does not allow it. How to fix it, on a disk or on a NAS: docs/guide/en/mount-points.md, “The permissions”"
 }
 undo_mounts() {
   local i
@@ -985,4 +985,4 @@ info "Backup: in Datacenter › Backup comprendi anche il container $CTID." \
 [ "${#MOUNTS[@]}" = 0 ] || info "! Il backup di Proxmox NON contiene le cartelle e i dischi collegati: salvali a parte." \
   "! The Proxmox backup does NOT contain the linked folders and disks: save them separately."
 info "Guida: https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/usare-server.md" \
-  "Guide (in Italian): https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/usare-server.md"
+  "Guide: https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/en/using-the-server.md"
