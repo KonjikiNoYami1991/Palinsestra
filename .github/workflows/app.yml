@@ -180,9 +180,24 @@ jobs:
               "$try/Palinsestra/Palinsestra.app/Contents/MacOS/Palinsestra" & ;;
           esac
           pid=$!; sleep 20
-          kill -0 "$pid" || { echo "the app closed by itself"; exit 1; }
-          kill "$pid" || true
+          if kill -0 "$pid"; then kill "$pid" || true; exit 0; fi
+          echo "the app closed by itself"
+          if [ "${{ matrix.target }}" = macos ]; then
+            # GitHub's Macs are virtual and have no graphics card: media_kit asks for accelerated
+            # OpenGL and stops there. Only that point, read in the crash report, is accepted.
+            sleep 15
+            report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/Palinsestra*.ips 2>/dev/null | head -1)
+            if [ -n "$report" ]; then
+              grep -oE '"(type|signal|symbol)" ?: ?"[^"]*"' "$report" | head -40
+              if grep -q 'createPixelFormat' "$report"; then
+                echo "::warning::macOS: started as far as the video, which needs a graphics card. To be opened on a real Mac."
+                exit 0
+              fi
+            fi
+          fi
+          exit 1
       - uses: actions/upload-artifact@v7
+        if: success() || failure()
         with:
           name: palinsestra-${{ matrix.target }}
           path: dist/*
