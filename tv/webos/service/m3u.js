@@ -6,6 +6,7 @@ const { officialOf } = require('./official');
 const { isWltv, available } = require('./wltv');
 const { propertiesOf, mergeHeaders } = require('./drm');
 const { isMulticast } = require('./multicast');
+const { catchupOf } = require('./catchup');
 const { StringDecoder } = require('string_decoder');
 
 // A TV has little memory: beyond this it is ignored, and it says so.
@@ -62,6 +63,7 @@ class M3uReader {
     this.guides = [];
     this.skipped = 0;
     this.header = false;
+    this.defaults = {};   // what `#EXTM3U` says for all the channels
     this.clear();
   }
 
@@ -88,7 +90,7 @@ class M3uReader {
     const upper = l.slice(0, 12).toUpperCase();
     if (upper.startsWith('#EXTM3U')) {
       this.header = true;
-      const a = attributes(l);
+      const a = this.defaults = attributes(l);
       for (const k of ['url-tvg', 'x-tvg-url']) {
         for (const u of (a[k] || '').split(',')) if (/^https?:\/\//i.test(u.trim()) && !this.guides.includes(u.trim())) this.guides.push(u.trim());
       }
@@ -97,7 +99,7 @@ class M3uReader {
       const head = i < 0 ? l : l.slice(0, i);
       const a = attributes(head);
       this.info = {
-        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', drm: a['x-palinsestra-drm'], logo: a['tvg-logo'] || '', country: a['tvg-country'],
+        name: i < 0 ? '' : l.slice(i + 1).trim(), tvgId: a['tvg-id'] || '', tvgName: a['tvg-name'] || '', drm: a['x-palinsestra-drm'], logo: a['tvg-logo'] || '', country: a['tvg-country'], archive: catchupOf(a, this.defaults),
         chno: a['tvg-chno'] || '', shift: Number(a['tvg-shift']) || 0, group: a['group-title'], duration: parseFloat(l.slice(8)) || -1,
       };
     } else if (upper.startsWith('#EXTGRP:')) this.group = l.slice(8).trim();
@@ -152,6 +154,7 @@ class M3uReader {
       if (official) Object.assign(this.entries[this.entries.length - 1], { official, kind: null });
       // From the Palinsestra server's playlist.
       if (i.drm === 'yes' || i.drm === 'maybe') this.entries[this.entries.length - 1].drm = i.drm;
+      if (i.archive && !official && !world && !local && !closed) entry.archive = i.archive;
       if (i.country) this.entries[this.entries.length - 1].country = i.country;
     }
     this.clear();

@@ -3,8 +3,8 @@
 
 // Everything a Palinsestra server can do besides giving the channels:
 // favourites, a channel's guide, catch-up, recordings and rules, films and series, search,
-// reminders. It hooks into tv.js with `extra`; in the standalone app (`host`) there is no server,
-// and these entries do not appear.
+// reminders. It hooks into tv.js with `extra`. In the standalone app (`host`) the same requests are
+// answered by the internal service (tv/webos/service), which does everything but recording.
 'use strict';
 const CONTROL = 'palinsestra-tv-control';
 const ME = T('This TV is not allowed to record. Whoever manages the server must let its user record, then link the TV again with the code, from “Link a TV”.', 'Questa TV non ha il permesso di registrare. Chi amministra il server deve darlo al suo utente e poi ricollegare la TV con il codice, da «Collega una TV».');
@@ -14,7 +14,12 @@ let features = null;
 
 /// Request to the server. With [control] the recording permission applies.
 async function ask(method, path, body, control) {
-  if (host) return { status: 200, data: await host.ask(method, path, body) };
+  if (host) {
+    try { return { status: 200, data: await host.ask(method, path, body) }; } catch (e) {
+      if (e.status === 409 && e.data && e.data.state) return { status: 409, data: e.data };
+      throw e.status ? Object.assign(new Error(e.message + '.'), { locked: e.status === 423 }) : e;
+    }
+  }
   const r = await fetch(path, {
     method,
     headers: { Authorization: 'Bearer ' + (control && !parental.opened() ? store.get(CONTROL) : token) },
@@ -31,7 +36,7 @@ const read = async (path, control) => (await ask('GET', path, undefined, control
 
 /// Does [action] and, if it fails, says why.
 async function attempted(action) {
-  try { return await action(); } catch (e) { if (e.locked) { parental.unlock(e.message, () => attempted(action)); return undefined; } say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
+  try { return await action(); } catch (e) { if (e.locked) { parental.unlock(e.message, () => attempted(action)); return undefined; } say(e instanceof TypeError ? (host ? T('The TV\'s internal service does not answer: try again.', 'Il servizio interno della TV non risponde: riprova.') : T('The server does not answer.', 'Il server non risponde.')) : e.message, true); return undefined; }
 }
 
 const day = (t) => new Date(t).toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -222,7 +227,7 @@ let shared = { rev: 0, state: { favorites: {}, reminders: {}, series: {} } };
 async function loadShared() {
   const before = JSON.stringify(shared.state.favorites);
   shared = await read('sync');
-  if (JSON.stringify(shared.state.favorites) !== before && channels.length) setChannels(channels);
+  if (JSON.stringify(shared.state.favorites) !== before && channels.length) setChannels(channels, playlists);
 }
 
 /// Changes the shared state; if another device has changed it in the meantime it starts again from
@@ -233,7 +238,7 @@ async function changeShared(change) {
     change(now.state);
     const r = await ask('PUT', 'sync', now);
     now = r.data;
-    if (r.status !== 409) { shared = now; if (channels.length) setChannels(channels); return; }
+    if (r.status !== 409) { shared = now; if (channels.length) setChannels(channels, playlists); return; }
   }
   throw new Error(T('The server is busy: try again.', 'Il server è occupato: riprova.'));
 }
@@ -380,23 +385,13 @@ function showLink(c, done) {
   });
 }
 
-/// What can be done with a channel of the list when there is no server.
-function channelMenu(c) {
-  choose(c.name, c.groupName, [
-    [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
-    ...(extra.vpn ? [['⇄ VPN…', () => chooseVpn(c)]] : []),
-    [T('∞ Show link', '∞ Mostra link'), () => showLink(c)],
-    ...(parental.can ? [[T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), () => parental.menu(c)]] : []),
-  ]);
-}
-
 // ---------------------------------------------- a channel's guide, catch-up
 
 const canReplay = (c, p) => c.replayDays && Date.parse(p.start) < Date.now() && Date.parse(p.start) > Date.now() - c.replayDays * 86400000;
 const isLive = (p) => Date.parse(p.start) <= Date.now() && Date.parse(p.stop) > Date.now();
 
 let recordings = [];
-async function loadRecordings() { recordings = await read('tv/recordings', !!store.get(CONTROL)); }
+async function loadRecordings() { if (!host) recordings = await read('tv/recordings', !!store.get(CONTROL)); }
 /// Keeps "● REC" true over the video: recordings start and end by themselves, or from elsewhere.
 const followRecordings = (shown) => { if (features && features.recordings && store.get(CONTROL) && !document.hidden) loadRecordings().then(() => { render(); if (shown === true && view === 'watch' && !choice) showBar(); else drawBar(); }).catch(() => {}); };
 /// What went wrong is said once, over the video too; the rest is in the recordings.
@@ -408,18 +403,21 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const lock = parental.can ? 3 + (features.vpn ? 1 : 0) : -1, top = Math.max(features.vpn ? 4 : 3, lock + 1);
+  const again = () => redraw(p);
+  const commands = () => [
+    { key: 'preferito', name: isFavorite(c) ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti'), act: () => toggleFavorite(c).then(again) },
+    ...(host ? [] : [{ key: 'registra', name: T('● Record now…', '● Registra adesso…'), act: () => recordNow(c, again) }]),
+    { key: 'link', name: T('∞ Show link', '∞ Mostra link'), act: () => showLink(c) },
+    ...(features.vpn ? [{ key: 'vpn', name: '⇄ VPN…', right: c.vpn || T('normal network', 'rete normale'), act: () => chooseVpn(c, again) }] : []),
+    ...(parental.can ? [{ key: 'pin', name: T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), right: c.pin === undefined ? '' : T('Blocked', 'Bloccato'), act: () => parental.menu(c, again) }] : []),
+  ], top = commands().length;
   const p = {
     title: c.name,
     note: c.groupName,
     empty: '',
     count: () => top + list.length,
     row(i) {
-      if (i === 0) return { key: 'preferito', name: isFavorite(c) ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti') };
-      if (i === 1) return { key: 'registra', name: T('● Record now…', '● Registra adesso…') };
-      if (i === 2) return { key: 'link', name: T('∞ Show link', '∞ Mostra link') };
-      if (i === lock) return { key: 'pin', name: T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), right: c.pin === undefined ? '' : T('Blocked', 'Bloccato') };
-      if (i < top) return { key: 'vpn', name: '⇄ VPN…', right: c.vpn || T('normal network', 'rete normale') };
+      if (i < top) return commands()[i];
       const x = list[i - top];
       const right = recordingOf(c, x) ? T('● To be recorded', '● Si registra') : shared.state.reminders[reminderKey(c, x)] ? T('Reminder', 'Promemoria') : isLive(x) ? T('On air', 'In onda') : canReplay(c, x) ? T('Watch again', 'Da rivedere') : '';
       return { key: x.start, name: x.title || T('(untitled)', '(senza titolo)'), text: moment(x.start) + '–' + hour(x.stop), right, progress: isLive(x) ? parseFloat(percent(x)) / 100 : 0 };
@@ -429,11 +427,7 @@ function openGuide(c) {
       return x ? { title: x.title, facts: moment(x.start) + '–' + hour(x.stop), text: x.description } : { image: pictureOf(c), title: c.name, text: list.length ? '' : p.about };
     },
     open(i) {
-      if (i === 0) toggleFavorite(c).then(() => redraw(p));
-      else if (i === 1) recordNow(c, () => redraw(p));
-      else if (i === 2) showLink(c);
-      else if (i === lock) parental.menu(c, () => redraw(p));
-      else if (i < top) chooseVpn(c, () => redraw(p));
+      if (i < top) commands()[i].act();
       else openProgramme(c, list[i - top], () => redraw(p));
     },
     about: T('Loading the guide…', 'Carico la guida…'),
@@ -456,7 +450,7 @@ function openProgramme(c, p, done) {
   const live = isLive(p), over = Date.parse(p.stop) <= Date.now(), r = recordingOf(c, p), options = [];
   if (live) options.push([T('Watch', 'Guarda'), () => play(c)]);
   if (canReplay(c, p)) options.push([live ? T('Watch from the start', 'Guarda dall\'inizio') : T('Watch again', 'Rivedi'), () => playReplay(c, p)]);
-  if (!over) {
+  if (!over && !host) {
     if (r) options.push([r.state === 'recording' ? T('Stop the recording', 'Ferma la registrazione') : T('Cancel the recording', 'Annulla la registrazione'), after(() => endRecording(r))]);
     else options.push([T('Record', 'Registra'), after(() => record({ channel: c.id, title: p.title, start: live ? undefined : p.start, stop: p.stop }))]);
     options.push([T('Record all episodes', 'Registra tutte le puntate'), after(() => recordAlways(c, p.title))]);
@@ -472,7 +466,7 @@ function playReplay(c, p) {
   playItem({
     pin: c.pin, id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
     // Not all archives allow seeking: then it is reopened further on.
-    where: (skip) => ({ url: 'replay/' + c.id + '?token=' + encodeURIComponent(token) + '&start=' + (start + skip) + '&end=' + end, skip }),
+    where: (skip) => (host ? { ask: 'tv/replay?channel=' + encodeURIComponent(c.id) + '&start=' + (start + skip) + '&end=' + end, skip } : { url: 'replay/' + c.id + '?token=' + encodeURIComponent(token) + '&start=' + (start + skip) + '&end=' + end, skip }),
   });
 }
 
@@ -530,6 +524,9 @@ function remember(items, part) {
   return ask('POST', 'viewing', body).then((r) => takeSeen(r.data)).catch(() => {});
 }
 
+/// The poster of a title: on the TV alone the service downloads it, like the logos.
+const posterOf = (id, url) => (!url ? undefined : host ? host.logo('poster?list=' + String(id).split('.')[0] + '&u=' + encodeURIComponent(url)) : url);
+
 const kinds = { movie: { name: T('Films', 'Film'), one: T('film', 'film') }, series: { name: T('TV series', 'Serie TV'), one: T('series', 'serie') } };
 
 function openCatalogue(kind) {
@@ -586,7 +583,7 @@ function openTitles(kind, title, query, ready) {
       const s = seen.entries.get('movie/' + t.id);
       return { key: t.id, name: t.name, text: t.note || t.category, right: (kind === 'movie' && s && s.watched ? '✓ ' : '') + (t.year || ''), progress: kind === 'movie' && s && !s.watched && s.duration ? s.position / s.duration : 0 };
     },
-    side(i) { const t = at(i); return t && { image: t.poster, title: t.name, facts: factsOf(t) }; },
+    side(i) { const t = at(i); return t && { image: posterOf(t.id, t.poster), title: t.name, facts: factsOf(t) }; },
     open(i) { openTitle(kind, at(i)); },
   };
   openPanel(p);
@@ -607,7 +604,7 @@ function openTitle(kind, t) {
     playItem({
       id: keyOf(entry), entry, next: next && entryOf(next), name: e ? t.name + ' · S' + e.season + ' E' + e.number : t.name, about: e ? e.title : factsOf(d),
       kind: format === 'm3u8' ? 'hls' : format === 'ts' ? 'ts' : 'file', total: (e ? e.duration : d.duration) || 0, at: !over && old && !old.watched ? old.position || 0 : 0,
-      where: () => ({ url: entry.kind + '/tv/' + encodeURIComponent(token) + '/' + entry.id + '.' + format }),
+      where: () => (host ? { ask: 'tv/film?kind=' + kind + '&id=' + entry.id + '&format=' + format + (e ? '&series=' + t.id : '') } : { url: entry.kind + '/tv/' + encodeURIComponent(token) + '/' + entry.id + '.' + format }),
     });
   }
   function last() {
@@ -641,7 +638,7 @@ function openTitle(kind, t) {
   const p = {
     title: t.name, count: () => rows().length,
     row(i) { return { key: i + '', ...rows()[i] }; },
-    side(i) { const e = rows()[i].episode; return { image: poster(), title: e ? e.title : t.name, facts: e ? '' : factsOf(d), text: (e && e.plot) || d.plot }; },
+    side(i) { const e = rows()[i].episode; return { image: posterOf(t.id, poster()), title: e ? e.title : t.name, facts: e ? '' : factsOf(d), text: (e && e.plot) || d.plot }; },
     open(i) { rows()[i].act(); },
   };
   openPanel(p);
@@ -943,27 +940,21 @@ extra = {
   ready(found) { features = found || null; if (features) { loadShared().catch(() => {}); followRecordings(); setTimeout(followAlerts, 8000); } },
   paired(control) { store.set(CONTROL, control || null); },
   active: () => !!features,
-  /// In the standalone app, of all this there is only the choice of the VPN.
-  vpn: false,
   /// The way of channels and groups can be chosen from here.
-  vpnHere: () => (features ? !!features.vpn : extra.vpn),
-  channel: (c) => (features ? openGuide(c) : channelMenu(c)),
+  vpnHere: () => !!features && !!features.vpn,
+  channel: openGuide,
   key(name) {
     // On a group, yellow is its VPN.
     if (name === 'yellow' && view === 'browse' && column === 'groups' && extra.vpnHere() && isGroup(groups[group])) { chooseVpn(shown[0], null, groups[group]); return true; }
     const c = view === 'watch' ? playing : view === 'browse' ? shown[selected] : view === 'guide' ? guide.channel() : null;
-    if (!features) {
-      if (name !== 'yellow' || !extra.vpn || !c) return false;
-      chooseVpn(c);
-      return true;
-    }
+    if (!features) return false;
     if (name === 'blue') { openSearch(); return true; }
     if (!c || c.item) return false;
-    if (name === 'red') recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
+    if (name === 'red' && !host) recordNow(c); else if (name === 'yellow') toggleFavorite(c).then(render); else return false;
     return true;
   },
   /// Buttons and labels for the bar over the video.
-  actions: (c) => (!features ? extra.vpn ? [['⇄ VPN', () => chooseVpn(c, showBar)], link(c)] : [link(c)] : [
+  actions: (c) => (!features ? [link(c)] : [
     ...(features.recordings ? [[T('● Record', '● Registra'), () => recordNow(c)]] : []),
     [isFavorite(c) ? T('★ Favourite', '★ Preferito') : T('☆ Favourite', '☆ Preferito'), () => toggleFavorite(c).then(showBar)],
     [T('Programmes', 'Programmi'), () => openGuide(c)],
@@ -982,6 +973,7 @@ extra = {
   redraw: drawPanel,
   /// End of a film or a catch-up: back to where you started from.
   closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show(item.back === 'guide' ? 'guide' : 'browse'); },
+  refresh: () => (features ? loadShared().catch(() => {}) : undefined),
   progress,
   finished(item) { if (item.entry && !item.entry.watched) finished(item, 0); },
   seek: seekItem,

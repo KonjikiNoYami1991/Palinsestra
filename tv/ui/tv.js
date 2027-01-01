@@ -71,12 +71,12 @@ const store = {
 };
 
 let token = host ? null : store.get(TOKEN);
-let channels = [], groups = [], shown = [], numbered = false;
+let channels = [], playlists = [], groups = [], shown = [], numbered = false;
 let group = 0, selected = 0, column = 'channels';
 let home = null;         // group the channel being watched was chosen from: the list goes back there
 let playing = null;      // chosen channel, even if it still has to start
 let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.js)
-let extra = null;        // the extra functions of a server: tv/ui/extra.js
+let extra = null;        // favourites, catch-up, films and the rest: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
@@ -287,8 +287,8 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
-    parental.update(data.parental, data.features ? data.features.parental && store.get(CONTROL) : host);
-    if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
+    parental.update(data.parental, host || (data.features && data.features.parental && store.get(CONTROL)));
+    if (extra) extra.ready(data.features);
     setChannels(data.channels, data.playlists);
     awaitGuide();
     if (view === 'pair') show('browse');
@@ -314,7 +314,8 @@ async function start() {
 /// for a channel that is in more than one.
 const listOfAll = (p, all) => p.channels.map((x) => (typeof x === 'number' ? all[x] : Object.assign({}, all[x.at], { variants: x.variants })));
 
-function setChannels(all, playlists) {
+function setChannels(all, each) {
+  playlists = each || [];
   const oldGroup = groups[group] ? entryKey(groups[group]) : null;
   const oldId = shown[selected] ? shown[selected].id : store.get(LAST);
   channels = all;
@@ -328,7 +329,7 @@ function setChannels(all, playlists) {
   }
   // The playlist's groups have a key of their own: one may be called "All".
   groups = [...byName].map(([name, list]) => ({ key: 'g:' + name, name, list }));
-  const lists = (playlists || []).filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
+  const lists = playlists.filter((p) => p.channels.length), one = lists.length === 1 ? lists[0] : null;
   if (!one) groups.unshift(...lists.map((p) => ({ key: 'all:' + p.id, name: T('All · ', 'Tutti · ') + p.name, list: listOfAll(p, all), order: p.order })));
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
@@ -452,7 +453,7 @@ function render() {
     : T('OK watch · ← groups · → options · digits go to the channel · Back to the video', 'OK guarda · ← gruppi · → opzioni · numeri vai al canale · Indietro al video')) : column === 'groups'
     ? (groups[group].order && groups[group].order !== 'lcn' ? T('TV order (LCN): ', 'Ordine della TV (LCN): ') + (host ? T('“Manage”, the playlist, then the country', '«Gestisci», la playlist, poi il Paese') : T('choose the country from the server\'s page', 'scegli il Paese dalla pagina del server')) + ' · ' : '')
       + T('↑ ↓ group · OK or → channels · ', '↑ ↓ gruppo · OK o → canali · ') + (extra && extra.vpnHere() && isGroup(groups[group]) ? T('yellow its VPN · ', 'giallo la sua VPN · ') : '') + T('Back ', 'Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce'))
-    : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (extra && extra.active() ? T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV') : T('TV guide, link', 'guida TV, link')) + (extra && extra.vpn ? T(' · yellow VPN', ' · giallo VPN') : '') + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
+    : T('OK watch · ← groups · digits go to the channel · → ', 'OK guarda · ← gruppi · numeri vai al canale · → ') + (host ? T('what is on, favourites, link · yellow favourite · green TV guide', 'che cosa c\'è, preferiti, link · giallo preferito · verde guida TV') : T('what is on, record, favourites, link · green TV guide', 'che cosa c\'è, registra, preferiti, link · verde guida TV')) + T(' · Back ', ' · Indietro ') + (playing ? T('returns to the video', 'torna al video') : T('leaves', 'esce')));
   $(column).focus();
   askProgrammes(shown.slice(from, to));
 }
@@ -624,6 +625,15 @@ async function locate(channel, alive) {
   if (channel.item) {
     const found = channel.where(Math.floor(channel.at));
     channel.skip = found.skip || 0;
+    if (found.ask) {
+      let got;
+      try { got = await host.ask('GET', found.ask + (failures ? '&failed=1' : '')); } catch (e) { if (e.status) note = e.message + '.'; if (e.status === 423) throw refusal(note); throw e; }
+      if (got.note) note = got.note;
+      if (got.refused) throw refusal(got.refused);
+      channel.via = got.vpn;
+      channel.kind = got.kind;
+      return { url: got.url, relay: at(got.relay), fetch: got.fetch && at(got.fetch), license: got.license && at(got.license), drm: got.drm };
+    }
     if (!channel.kind) await sniff(channel, alive, found.url);
     return { url: found.url, relay: found.url };
   }
@@ -1272,7 +1282,7 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 // Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
-  if (change.lists || change.vpn || change.parental) await start();
+  if (change.lists || change.vpn || change.parental) await start(); else if (change.sync) await extra.refresh();
   // Just blocked, while it was being watched.
   const on = playing && channels.find((c) => c.id === playing.id);
   if (change.parental && on && on.pin === true) { stop(); show('browse'); say(T('Blocked: the PIN is needed.', 'Bloccato: serve il PIN.')); return; }

@@ -20,24 +20,24 @@ class GuideCache {
   }
 
   /** Addresses may hold passwords: only their hash is written. The number changes with what is kept. */
-  file(url, wanted) {
-    return path.join(this.dir, crypto.createHash('sha256').update(JSON.stringify([2, url, [...wanted].sort()])).digest('hex') + '.json');
+  file(url, wanted, archive) {
+    return path.join(this.dir, crypto.createHash('sha256').update(JSON.stringify([3, url, [...wanted].sort(), [...(archive || [])].sort()])).digest('hex') + '.json');
   }
 
   /** `{ at, programmes, icons }`, or null. */
-  async read(url, wanted) {
+  async read(url, wanted, archive) {
     if (!this.dir) return null;
     try {
-      const { at, programmes, icons } = JSON.parse(await fs.promises.readFile(this.file(url, wanted), 'utf8'));
+      const { at, programmes, icons } = JSON.parse(await fs.promises.readFile(this.file(url, wanted, archive), 'utf8'));
       // A clock set back must not keep a guide forever.
       return at <= Date.now() ? { at, programmes: new Map(programmes), icons: new Map(icons) } : null;
     } catch (e) { return null; }
   }
 
-  async write(url, wanted, { programmes, icons }) {
+  async write(url, wanted, archive, { programmes, icons }) {
     if (!this.dir) return;
     try {
-      const text = JSON.stringify({ at: Date.now(), programmes: [...programmes], icons: [...icons] }), name = this.file(url, wanted);
+      const text = JSON.stringify({ at: Date.now(), programmes: [...programmes], icons: [...icons] }), name = this.file(url, wanted, archive);
       if (text.length > MAX) return;
       await fs.promises.writeFile(name + '.parte', text);
       await fs.promises.rename(name + '.parte', name);

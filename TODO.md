@@ -913,7 +913,10 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       rules, favourites, reminders, films and series with resume, catch-up, channel versions (`films.dart`, `viewing.dart`,
       `tv/ui/extra.js`, `server_recordings.dart`). Tested in the browser and in the tests, never on a TV nor with a real Xtream
 - [ ] Test on a real TV (65UT80006LA, born with webOS 24): MPEG-TS with the TV's player, numbers, CH+/CH−, start from `file://`
-- [ ] Without a server: favourites, catch-up, films and series. Choice of audio and subtitles; pausing recordings and rules by hand from the TV
+- [x] Without a server (user request, 01/01/2027: "everything"): favourites (from the phone too), reminders, catch-up, search, Xtream films and
+      series with resume. Tried in Chromium and with the tests (Node 12 and 22), only with fake sources. Recording impossible in practice:
+      LG gives apps no USB, and the service ends with the app; reminders only while the app is open (LG keeps notifications for system apps)
+- [ ] On the real LG TV alone: favourites after switching off, a reminder, catch-up and films of a real Xtream subscription, memory with a large catalogue
 - [x] DRM through the server: pieces and licences relayed only to the LG TV app, never recorded (`protected.dart`)
 
 ## Android TV and Google TV
