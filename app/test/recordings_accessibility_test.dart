@@ -163,14 +163,25 @@ void main() {
 
       await tester.tap(find.byKey(const Key('open-recordings')));
       await _wait(tester);
+      // The failed one is told at the top, until it has been seen.
+      const lost = '«Trasmissione 3» non è stata registrata';
+      expect(find.text(lost), findsOneWidget);
+      await check('avvisi');
+      await tester.tap(find.byTooltip('Ho visto: $lost'));
+      await _wait(tester, 4);
+      expect(find.text(lost), findsNothing);
       expect(find.text('Trasmissione 2'), findsOneWidget);
       expect(find.text('Telefilm'), findsOneWidget);
       await check('registrazioni');
+      await tester.ensureVisible(find.byTooltip('Elimina Trasmissione 2'));
+      await _wait(tester, 2);
       await tester.tap(find.byTooltip('Elimina Trasmissione 2'));
       await _wait(tester, 4);
       await check('conferma');
       await tester.tap(find.text('Annulla'));
       await _wait(tester, 4);
+      await tester.ensureVisible(find.text('Telefilm'));
+      await _wait(tester, 2);
       await tester.tap(find.text('Telefilm'));
       await _wait(tester, 4);
       await check('regola');

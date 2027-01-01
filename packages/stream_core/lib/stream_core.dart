@@ -6,6 +6,7 @@
 library;
 
 export 'src/aes_cbc.dart';
+export 'src/alerts.dart';
 export 'src/auto_recorder.dart';
 export 'src/dash.dart';
 export 'src/drm_gateway.dart';
