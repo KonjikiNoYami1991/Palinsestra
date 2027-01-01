@@ -17,6 +17,7 @@ import 'package:library_core/library_core.dart'
         CredentialVault,
         PluginResolver,
         ProtectionMemory,
+        WltvAddon,
         WltvCatalog,
         WltvSidecar,
         WltvSidecarConfig;
@@ -284,7 +285,9 @@ Future<void> main(List<String> args) async {
       toOpen: toOpen,
       // On phones and TVs the chosen folders are not writable as files.
       tools: AppFolders.mobile
-          ? (vpn == null ? null : AppTools.mobile(vpn: vpn))
+          ? (vpn == null && wltv == null
+                ? null
+                : AppTools.mobile(vpn: vpn, addon: wltv as WltvAddon?))
           : AppTools(
               backup: (folder) async {
                 await settings.flush();
@@ -308,6 +311,7 @@ Future<void> main(List<String> args) async {
                   : await worldLive.check(),
               vpn: vpn,
               updater: updater,
+              addon: sidecar,
             ),
       settings: settings,
       parental: parental,

@@ -19,6 +19,7 @@ import '../audio_output.dart';
 import '../settings.dart';
 import '../sleep_timer.dart';
 import '../tracks.dart';
+import 'addon_section.dart';
 import 'devices_page.dart';
 import 'install_page.dart';
 import 'key_bindings_section.dart';
@@ -934,6 +935,17 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         ),
         shared: true,
         build: (context) => const MobileUpdateInfo(),
+      ),
+    if (scope.tools?.addon case final a?)
+      SettingEntry(
+        SettingsSection.updates,
+        tr('WorldLiveTV add-on', 'Addon WorldLiveTV'),
+        keywords: tr(
+          'version update previous hotfix world live channels',
+          'versione aggiorna precedente hotfix world live canali',
+        ),
+        shared: true,
+        build: (context) => AddonSection(addon: a),
       ),
   ];
 }

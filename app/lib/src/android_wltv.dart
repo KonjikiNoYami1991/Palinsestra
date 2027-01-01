@@ -13,7 +13,7 @@ import 'package:storage_core/language.dart';
 /// embedded Python (on a computer it is a separate program, see `WltvSidecar`).
 /// It starts at the first request; the addon is downloaded from its authors on
 /// first use.
-class AndroidWltv implements PluginResolver, WltvCatalog {
+class AndroidWltv implements PluginResolver, WltvCatalog, WltvAddon {
   AndroidWltv({required this.dataDir, required this.cacheDir});
 
   final String dataDir;
@@ -114,4 +114,16 @@ class AndroidWltv implements PluginResolver, WltvCatalog {
   @override
   Future<String> listUrl(Map<String, Set<String>> picks) async =>
       (await _client()).listUrl(picks);
+
+  @override
+  Future<WltvAddonStatus> addonStatus() async =>
+      (await _client()).addonStatus();
+
+  @override
+  Future<WltvAddonStatus> updateAddon() async =>
+      (await _client()).updateAddon();
+
+  @override
+  Future<WltvAddonStatus> rollbackAddon() async =>
+      (await _client()).rollbackAddon();
 }

@@ -50,6 +50,82 @@ abstract interface class WltvCatalog {
   Future<String> listUrl(Map<String, Set<String>> picks);
 }
 
+/// Whoever can say which version of the WorldLiveTV add-on is in use, update it
+/// and go back to the previous one (the sidecar, or a fake in tests).
+abstract interface class WltvAddon {
+  Future<WltvAddonStatus> addonStatus();
+
+  /// Installs the latest version right away, even the one set aside by
+  /// [rollbackAddon].
+  Future<WltvAddonStatus> updateAddon();
+
+  /// Goes back to the previous version. The present one is set aside: the
+  /// automatic check skips it until something newer comes out.
+  Future<WltvAddonStatus> rollbackAddon();
+}
+
+/// Version and updates of the WorldLiveTV add-on (`GET /v1/addon`).
+class WltvAddonStatus {
+  const WltvAddonStatus({
+    this.installed,
+    this.installedAt,
+    this.previous,
+    this.skipped,
+    this.checkedAt,
+    this.error,
+    this.updating = false,
+  });
+
+  factory WltvAddonStatus.fromJson(Map<String, Object?> json) {
+    final installed = json['installed'];
+    return WltvAddonStatus(
+      installed: _release(installed),
+      installedAt: installed is Map ? _time(installed['installed_at']) : null,
+      previous: _release(json['previous']),
+      skipped: _release(json['skipped']),
+      checkedAt: _time(json['checked_at']),
+      error: json['error'] as String?,
+      updating: json['updating'] == true,
+    );
+  }
+
+  /// For the server's pages.
+  Map<String, Object?> toJson() => {
+    'installed': installed,
+    'installedAt': installedAt?.toUtc().toIso8601String(),
+    'previous': previous,
+    'skipped': skipped,
+    'checkedAt': checkedAt?.toUtc().toIso8601String(),
+    'error': error,
+    'updating': updating,
+  };
+
+  /// `1.2.14, hotfix 121419`.
+  static String? _release(Object? json) => switch (json) {
+    {'version': final String version, 'hotfix': final int hotfix} =>
+      hotfix == 0 ? version : '$version, hotfix $hotfix',
+    _ => null,
+  };
+
+  static DateTime? _time(Object? seconds) => seconds is num
+      ? DateTime.fromMillisecondsSinceEpoch((seconds * 1000).round())
+      : null;
+
+  final String? installed;
+  final DateTime? installedAt;
+
+  /// The one [WltvAddon.rollbackAddon] goes back to.
+  final String? previous;
+
+  /// The one gone back from.
+  final String? skipped;
+  final DateTime? checkedAt;
+
+  /// Why the last check failed (technical text), `null` if it succeeded.
+  final String? error;
+  final bool updating;
+}
+
 /// A list offered by WorldLiveTV.
 class WltvList {
   const WltvList(this.id, this.name, this.groups);
@@ -241,7 +317,7 @@ const wltvGuides = [
 ];
 
 /// Client of the sidecar's HTTP API.
-class WltvClient implements PluginResolver, WltvCatalog {
+class WltvClient implements PluginResolver, WltvCatalog, WltvAddon {
   WltvClient(
     this.base,
     this.token, {
@@ -356,6 +432,39 @@ class WltvClient implements PluginResolver, WltvCatalog {
     return url;
   }
 
+  @override
+  Future<WltvAddonStatus> addonStatus() => _addon('GET', '/v1/addon');
+
+  @override
+  Future<WltvAddonStatus> updateAddon() => _addon('POST', '/v1/update');
+
+  @override
+  Future<WltvAddonStatus> rollbackAddon() => _addon('POST', '/v1/rollback');
+
+  Future<WltvAddonStatus> _addon(String method, String path) async {
+    final post = method == 'POST';
+    final (status, body) = await _send(
+      method,
+      base.replace(path: path),
+      // It downloads the add-on, perhaps on a slow line.
+      post ? timeout * 4 : timeout,
+    );
+    if (status == 404 || status == 200 && !body.containsKey('installed')) {
+      throw WltvException(
+        'unavailable',
+        tr(
+          'The WorldLiveTV component is older than Palinsestra and cannot do '
+              'this: update Palinsestra where the component is',
+          'Il componente WorldLiveTV è più vecchio di Palinsestra e non sa '
+              'farlo: aggiorna Palinsestra dove sta il componente',
+        ),
+      );
+    }
+    if (status != 200) throw WltvException.fromJson(body);
+    if (post) _asked = null;
+    return WltvAddonStatus.fromJson(body);
+  }
+
   /// State of the sidecar: `null` if everything is fine, otherwise what is
   /// missing.
   Future<String?> problem() async {
@@ -413,9 +522,16 @@ class WltvClient implements PluginResolver, WltvCatalog {
     }
   }
 
-  Future<(int, Map<String, Object?>)> _get(Uri uri) async {
+  Future<(int, Map<String, Object?>)> _get(Uri uri) =>
+      _send('GET', uri, timeout);
+
+  Future<(int, Map<String, Object?>)> _send(
+    String method,
+    Uri uri,
+    Duration timeout,
+  ) async {
     try {
-      final req = await _client.getUrl(uri).timeout(timeout);
+      final req = await _client.openUrl(method, uri).timeout(timeout);
       req.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
       final resp = await req.close().timeout(timeout);
       final text = await utf8.decodeStream(resp).timeout(timeout);
@@ -562,7 +678,7 @@ typedef SidecarSpawn = Future<Process> Function(
 );
 
 /// Starts and supervises the sidecar; resolves links through [WltvClient].
-class WltvSidecar implements PluginResolver, WltvCatalog {
+class WltvSidecar implements PluginResolver, WltvCatalog, WltvAddon {
   WltvSidecar(this.config, {SidecarSpawn? spawn})
     : _spawn = spawn ?? _defaultSpawn(config);
 
@@ -601,6 +717,18 @@ class WltvSidecar implements PluginResolver, WltvCatalog {
   @override
   Future<String> listUrl(Map<String, Set<String>> picks) async =>
       (await _ensureStarted()).listUrl(picks);
+
+  @override
+  Future<WltvAddonStatus> addonStatus() async =>
+      (await _ensureStarted()).addonStatus();
+
+  @override
+  Future<WltvAddonStatus> updateAddon() async =>
+      (await _ensureStarted()).updateAddon();
+
+  @override
+  Future<WltvAddonStatus> rollbackAddon() async =>
+      (await _ensureStarted()).rollbackAddon();
 
   /// Starts the sidecar and says what is missing (`null` = ready). On the first
   /// start it waits a little for the add-on to be downloaded.

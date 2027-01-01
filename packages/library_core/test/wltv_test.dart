@@ -28,6 +28,25 @@ Future<HttpServer> _fakeSidecar(String token) async {
           'broadcasters': ['sky'],
         }),
       );
+    } else if (req.uri.path == '/v1/addon' && req.method == 'GET' ||
+        req.uri.path == '/v1/update' && req.method == 'POST') {
+      resp.write(
+        jsonEncode({
+          'installed': {
+            'version': '1.2.14',
+            'hotfix': 8,
+            'installed_at': 1798000000.5,
+          },
+          'previous': {'version': '1.2.13', 'hotfix': 0},
+          'skipped': null,
+          'checked_at': 1798000100,
+          'error': null,
+          'updating': false,
+        }),
+      );
+    } else if (req.uri.path == '/v1/rollback') {
+      resp.statusCode = 404; // like a component from before
+      resp.write(jsonEncode({'error': 'not_found'}));
     } else if (req.uri.path == '/v1/lists') {
       resp.write(
         jsonEncode({
@@ -137,6 +156,27 @@ void main() {
         'https://liste.example/tv:g1,g2+radio',
       );
       await expectLater(client.listUrl({}), throwsA(isA<WltvException>()));
+    });
+
+    test('version and updates of the add-on', () async {
+      for (final s in [
+        await client.addonStatus(),
+        await client.updateAddon(),
+      ]) {
+        expect((s.installed, s.previous), ('1.2.14, hotfix 8', '1.2.13'));
+        expect((s.skipped, s.error, s.updating), (null, null, false));
+        expect(s.checkedAt!.millisecondsSinceEpoch, 1798000100000);
+      }
+      await expectLater(
+        client.rollbackAddon(),
+        throwsA(
+          isA<WltvException>().having(
+            (e) => e.message,
+            'message',
+            contains('più vecchio'),
+          ),
+        ),
+      );
     });
 
     test('DRM reported, with the data for the licence', () async {

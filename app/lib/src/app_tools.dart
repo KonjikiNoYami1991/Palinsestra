@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:library_core/library_core.dart' show WltvAddon;
+
 import 'updater.dart';
 import 'vpn.dart';
 
@@ -13,10 +15,11 @@ final class AppTools {
     required this.checkWorldLive,
     this.vpn,
     this.updater,
+    this.addon,
   }) : computer = true;
 
   /// On phones and TVs there is only the VPN: no folders, exit or updates.
-  const AppTools.mobile({required this.vpn})
+  const AppTools.mobile({required this.vpn, this.addon})
     : computer = false,
       backup = _none,
       restore = _none,
@@ -47,4 +50,7 @@ final class AppTools {
 
   /// Updates (without it: this copy does not come from the install script).
   final AppUpdater? updater;
+
+  /// The WorldLiveTV add-on, where its component is (without it: no entry).
+  final WltvAddon? addon;
 }

@@ -299,6 +299,15 @@
       <div class="row" id="update-command-row"><input id="update-command" readonly aria-label="Comando per aggiornare"><button type="button" data-copy="update-command">Copia comando</button></div>
     </div>
     <p>Ogni quanto controllare si sceglie in <a href="#impostazioni">Impostazioni</a>. Per sapere se c'è una versione nuova il server chiede a GitHub, dove sta Palinsestra, e nient'altro.</p>
+    <div id="addon" hidden>
+      <h3>Addon WorldLiveTV</h3>
+      <p id="addon-version"></p>
+      <p id="addon-checked"></p>
+      <p id="addon-skipped" hidden></p>
+      <p>È la parte che apre i canali WorldLiveTV, fatta dagli autori di WorldLiveTV. Si aggiorna da solo, all'avvio e ogni 6 ore.</p>
+      <button type="button" id="addon-update">Aggiorna adesso</button>
+      <button type="button" id="addon-rollback" class="plain" hidden>Torna alla versione precedente</button>
+    </div>
   </section>
   <section id="impostazioni" aria-labelledby="h-settings" hidden>
     <h2 id="h-settings">Impostazioni</h2>

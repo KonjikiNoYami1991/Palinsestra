@@ -1826,7 +1826,7 @@ class _HomePageState extends State<HomePage> {
         'Aggiornamenti… (pronta: riavvia)',
       ),
       _ => tr('Updates…', 'Aggiornamenti…'),
-    }, () => openUpdates(context, tools?.updater));
+    }, () => openUpdates(context, tools?.updater, addon: tools?.addon));
     final preferences = withKey(
       tr('Settings…', 'Impostazioni…'),
       LogicalKeyboardKey.comma,
@@ -3781,7 +3781,7 @@ class _ChannelPanel extends StatelessWidget {
                   icon: const Icon(Icons.settings_outlined),
                 ),
                 if (tools?.computer ?? false)
-                  UpdateButton(updater: tools?.updater),
+                  UpdateButton(updater: tools?.updater, addon: tools?.addon),
                 IconButton(
                   tooltip: tr('Information', 'Informazioni'),
                   onPressed: () => showPalinsestraAbout(context),

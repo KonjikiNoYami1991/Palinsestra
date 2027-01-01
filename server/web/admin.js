@@ -117,6 +117,8 @@ if (T(true, false)) {
     'Porta accanto al codice (vuota: la trovo io)': 'Port next to the code (empty: it is found for you)',
     'Alla fine spegni il debug sulla TV': 'At the end turn debugging off on the TV', 'Installa': 'Install',
     'Aggiornamenti': 'Updates', 'Aggiornamento in corso': 'Update in progress', 'Aggiorna adesso': 'Update now',
+    'Addon WorldLiveTV': 'WorldLiveTV add-on', 'Torna alla versione precedente': 'Go back to the previous version',
+    'È la parte che apre i canali WorldLiveTV, fatta dagli autori di WorldLiveTV. Si aggiorna da solo, all\'avvio e ogni 6 ore.': 'It is the part that opens the WorldLiveTV channels, made by the WorldLiveTV authors. It updates by itself, on start and every 6 hours.',
     'Controlla adesso': 'Check now', 'Aggiornare a mano': 'Update by hand', 'Comando per aggiornare': 'Command to update',
     'Copia comando': 'Copy command', 'Ogni quanto controllare si sceglie in': 'How often to check is chosen in',
     'Impostazioni': 'Settings',
@@ -346,6 +348,41 @@ $('update-run').onclick = (e) => run(e.target, async () => {
   if (!confirm(T('Update the server now?\n\nIt takes a few minutes. At the end the server restarts: whoever is watching sees a pause of a few seconds. Playlists, settings and recordings stay.', 'Aggiornare il server adesso?\n\nCi vogliono alcuni minuti. Alla fine il server si riavvia: chi sta guardando vede una pausa di qualche secondo. Playlist, impostazioni e registrazioni restano.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
   await api('POST', 'update/run');
   return T('Update started: you can leave this page open.', 'Aggiornamento avviato: puoi lasciare aperta questa pagina.');
+});
+
+// The WorldLiveTV add-on: same texts as app/lib/src/ui/addon_section.dart. Asked for only when the
+// section is opened, because the component may be on another machine.
+let addon = null;
+async function loadAddon() {
+  try { showAddon(await api('GET', 'worldlive/addon')); } catch (e) {
+    // Without the component there is nothing to update; otherwise the reason is worth showing.
+    if (!addon && /--worldlivetv/.test(e.message)) return;
+    $('addon').hidden = false;
+    $('addon-checked').textContent = e.message;
+    $('addon-checked').className = 'bad';
+  }
+}
+function showAddon(a) {
+  addon = a;
+  $('addon').hidden = false;
+  $('addon-version').textContent = a.installed ? T('Installed version: ', 'Versione installata: ') + a.installed : T('Not downloaded yet', 'Non ancora scaricato');
+  $('addon-checked').className = a.error ? 'bad' : '';
+  $('addon-checked').textContent = !a.checkedAt ? T('Not checked yet', 'Non ho ancora controllato')
+    : T('Last check: ', 'Ultimo controllo: ') + when(a.checkedAt) + (a.error ? T(', failed (', ', non riuscito (') + a.error + T('). It tries again by itself.', '). Riprova da solo.') : T(', succeeded', ', riuscito'));
+  $('addon-skipped').hidden = !a.skipped;
+  $('addon-skipped').textContent = a.skipped ? T('You went back from version ', 'Sei tornato indietro dalla versione ') + a.skipped + T(': the automatic check skips it until a newer one comes out. “Update now” installs it again.', ': il controllo automatico la salta finché non ne esce una più nuova. «Aggiorna adesso» la rimette.') : '';
+  $('addon-rollback').hidden = !a.previous;
+  $('addon-rollback').textContent = T('Go back to the previous version', 'Torna alla versione precedente') + (a.previous ? ' (' + a.previous + ')' : '');
+}
+$('addon-update').onclick = (e) => run(e.target, async () => {
+  const before = addon && addon.installed;
+  try { showAddon(await api('POST', 'worldlive/addon/update')); } catch (x) { await loadAddon(); throw x; }
+  return addon.installed === before ? T('✓ You already have the latest version.', '✓ Hai già l\'ultima versione.') : T('✓ Updated: ', '✓ Aggiornato: ') + addon.installed + '.';
+});
+$('addon-rollback').onclick = (e) => run(e.target, async () => {
+  if (!confirm(T('Go back to ', 'Tornare alla versione ') + addon.previous + '?\n\n' + T('Version ', 'La versione ') + addon.installed + T(' is set aside: the automatic check does not install it again until a newer one comes out. To have it back press “Update now”.', ' viene messa da parte: il controllo automatico non la rimette finché non ne esce una più nuova. Per riaverla premi «Aggiorna adesso».'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+  showAddon(await api('POST', 'worldlive/addon/rollback'));
+  return T('✓ You are back to version ', '✓ Sei tornato alla versione ') + addon.installed + '.';
 });
 
 const states = { scheduled: T('Scheduled', 'In programma'), recording: T('Recording', 'In registrazione'), done: T('Finished', 'Finita'), failed: T('Failed', 'Non riuscita') };
@@ -1416,6 +1453,7 @@ function showSection() {
   for (const s of pages) s.hidden = s !== now;
   for (const a of $('menu').querySelectorAll('a')) if (a.hash === '#' + now.id) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   if (now.id === 'vpn' && !$('panel').hidden) loadVpnTargets().catch(() => {});
+  if (now.id === 'aggiornamenti' && !$('panel').hidden) loadAddon();
   scrollTo(0, 0);
 }
 $('menu').replaceChildren(...pages.flatMap((s) => {

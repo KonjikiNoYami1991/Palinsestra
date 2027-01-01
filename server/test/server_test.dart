@@ -205,7 +205,7 @@ class Upstream {
   }
 }
 
-class FakeResolver implements PluginResolver, WltvCatalog {
+class FakeResolver implements PluginResolver, WltvCatalog, WltvAddon {
   FakeResolver(this.url);
   String url;
 
@@ -217,6 +217,24 @@ class FakeResolver implements PluginResolver, WltvCatalog {
   /// provider).
   String listBase = '';
   Map<String, Set<String>>? asked;
+
+  WltvAddonStatus addon = const WltvAddonStatus(
+    installed: '1.0, hotfix 8',
+    previous: '1.0, hotfix 7',
+  );
+
+  @override
+  Future<WltvAddonStatus> addonStatus() async => addon;
+
+  @override
+  Future<WltvAddonStatus> updateAddon() async =>
+      throw const WltvException('update_failed', 'Non si è scaricato');
+
+  @override
+  Future<WltvAddonStatus> rollbackAddon() async => addon = WltvAddonStatus(
+    installed: addon.previous,
+    skipped: addon.installed,
+  );
 
   @override
   Future<String?> check() async => null;
@@ -1673,6 +1691,16 @@ $b/page
         'picks': {'tv': []},
       },
     );
+    // Version and updates of the add-on, only for the administrators.
+    final addon = await api('GET', 'worldlive/addon') as Map;
+    expect(
+      (addon['installed'], addon['previous']),
+      ('1.0, hotfix 8', '1.0, hotfix 7'),
+    );
+    final failed = await api('POST', 'worldlive/addon/update', status: 502);
+    expect('$failed', contains('Non si è scaricato'));
+    final back = await api('POST', 'worldlive/addon/rollback') as Map;
+    expect(back['skipped'], '1.0, hotfix 8');
   });
 
   test('linking from the app with the code, without a token', () async {

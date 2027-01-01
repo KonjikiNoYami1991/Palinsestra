@@ -1890,6 +1890,12 @@ final class PalinsestraServer {
         _runUpdate();
         res.statusCode = HttpStatus.accepted;
         return _json(res, updates.toJson());
+      case ('GET', ['worldlive', 'addon']):
+        return _addon(res, (a) => a.addonStatus());
+      case ('POST', ['worldlive', 'addon', 'update']):
+        return _addon(res, (a) => a.updateAddon());
+      case ('POST', ['worldlive', 'addon', 'rollback']):
+        return _addon(res, (a) => a.rollbackAddon());
       case ('GET', ['backups']):
         return _json(res, _backups());
       case ('POST', ['backups']):
@@ -2810,6 +2816,20 @@ final class PalinsestraServer {
   Future<Map<String, Object?>> _source(String id) async =>
       (await _sources()).where((s) => s['id'] == id).firstOrNull ??
       (throw _notFound);
+
+  /// Version and updates of the WorldLiveTV add-on, for the administrators.
+  Future<void> _addon(
+    HttpResponse res,
+    Future<WltvAddonStatus> Function(WltvAddon addon) action,
+  ) async {
+    final addon = _worldLive();
+    if (addon is! WltvAddon) throw _notFound;
+    try {
+      await _json(res, (await action(addon as WltvAddon)).toJson());
+    } on WltvException catch (e) {
+      throw ApiError(502, 'worldlive', e.message);
+    }
+  }
 
   /// The WorldLiveTV component, if the server has one: it is the one that gives
   /// the list of the lists and puts together their address.

@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'package:library_core/library_core.dart' show WltvAddon;
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../license_data.dart' show appVersion, sourceCodeUrl;
 import '../updater.dart';
+import 'addon_section.dart';
 
 String get _building => tr(
   'Preparing the new version: it may take a few minutes. Meanwhile '
@@ -45,10 +47,11 @@ String _date(DateTime t) {
 /// Updates button in the toolbar: always visible, with a dot when there is
 /// something to do and a wheel while it works.
 class UpdateButton extends StatelessWidget {
-  const UpdateButton({super.key, required this.updater});
+  const UpdateButton({super.key, required this.updater, this.addon});
 
   /// `null` if the copy does not come from the install script.
   final AppUpdater? updater;
+  final WltvAddon? addon;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +60,7 @@ class UpdateButton extends StatelessWidget {
       return IconButton(
         key: const Key('update-button'),
         tooltip: tr('Updates', 'Aggiornamenti'),
-        onPressed: () => showUpdateDialog(context, null),
+        onPressed: () => showUpdateDialog(context, null, addon: addon),
         icon: const Icon(Icons.system_update_alt),
       );
     }
@@ -84,7 +87,7 @@ class UpdateButton extends StatelessWidget {
           ),
           _ => tr('Updates', 'Aggiornamenti'),
         },
-        onPressed: () => openUpdates(context, u),
+        onPressed: () => openUpdates(context, u, addon: addon),
         icon: u.stage == UpdateStage.building
             ? const SizedBox.square(
                 dimension: 18,
@@ -101,7 +104,11 @@ class UpdateButton extends StatelessWidget {
 
 /// Opens the updates window; if nothing is under way, it checks in the
 /// meantime.
-void openUpdates(BuildContext context, AppUpdater? updater) {
+void openUpdates(
+  BuildContext context,
+  AppUpdater? updater, {
+  WltvAddon? addon,
+}) {
   if (updater != null &&
       const {
         UpdateStage.unknown,
@@ -110,7 +117,7 @@ void openUpdates(BuildContext context, AppUpdater? updater) {
       }.contains(updater.stage)) {
     updater.check();
   }
-  showUpdateDialog(context, updater);
+  showUpdateDialog(context, updater, addon: addon);
 }
 
 /// Notice of a new version, above the channel list.
@@ -208,21 +215,41 @@ class UpdateNotice extends StatelessWidget {
 }
 
 /// Updates in a window of their own (from the menus).
-Future<void> showUpdateDialog(BuildContext context, AppUpdater? updater) =>
-    showDialog<void>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(tr('Updates', 'Aggiornamenti')),
-        scrollable: true,
-        content: SizedBox(width: 480, child: UpdateSection(updater: updater)),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(context),
-            child: Text(tr('Close', 'Chiudi')),
-          ),
+Future<void> showUpdateDialog(
+  BuildContext context,
+  AppUpdater? updater, {
+  WltvAddon? addon,
+}) => showDialog<void>(
+  context: context,
+  builder: (context) => AlertDialog(
+    title: Text(tr('Updates', 'Aggiornamenti')),
+    scrollable: true,
+    content: SizedBox(
+      width: 480,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UpdateSection(updater: updater),
+          if (addon != null) ...[
+            const Divider(height: 32),
+            Text(
+              tr('WorldLiveTV add-on', 'Addon WorldLiveTV'),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            AddonSection(addon: addon),
+          ],
         ],
       ),
-    );
+    ),
+    actions: [
+      FilledButton(
+        onPressed: () => Navigator.pop(context),
+        child: Text(tr('Close', 'Chiudi')),
+      ),
+    ],
+  ),
+);
 
 /// App updates, inside Settings.
 class UpdateSection extends StatelessWidget {
