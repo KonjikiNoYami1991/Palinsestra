@@ -14,7 +14,7 @@ from urllib.parse import quote
 from tests.support import write_repo
 from wltv_resolver.resolver import Resolver
 from wltv_resolver.server import Updater, make_server
-from wltv_resolver.updater import AddonStore
+from wltv_resolver.updater import AddonStore, UpdateError
 
 TOKEN = "segreto"
 P = "plugin://plugin.video.wltvhelper/play/"
@@ -29,7 +29,8 @@ class ServerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         tmp = Path(tempfile.mkdtemp())
-        store = AddonStore(tmp / "store", repo=write_repo(tmp / "repo"))
+        cls.repo_dir = tmp / "repo"
+        store = AddonStore(tmp / "store", repo=write_repo(cls.repo_dir))
         resolver = Resolver(store, tmp / "profile", timeout=10, deny=set())
         cls.updater = Updater(store, resolver, interval=0)
         cls.httpd = make_server(resolver, cls.updater, TOKEN)
@@ -100,6 +101,47 @@ class ServerTest(unittest.TestCase):
             "https://liste.example/tv/all/groups/merge.m3u8?tv=g1,g2&radio=*",
         )
         self.assertEqual(self.call("/v1/lists/url")[0], 400)
+
+
+class AddonTest(ServerTest):
+    """Version, update and going back, from the API."""
+
+    def test_flow(self):
+        for method, path in [("GET", "/v1/addon"), ("POST", "/v1/rollback")]:
+            self.assertEqual(self.call(path, method, auth=False)[0], 401)
+        self.assertIsNone(self.call("/v1/addon")[1]["installed"])
+        self.assertEqual(self.call("/v1/rollback", "POST")[0], 502)
+        self.call("/v1/update", "POST")
+        write_repo(self.repo_dir, hotfix=8)
+        status, body, _ = self.call("/v1/update", "POST")
+        self.assertEqual((status, body["status"]), (200, "updated"))
+        self.assertEqual(body["installed"]["hotfix"], 8)
+        self.assertEqual(body["previous"], {"version": "1.0.0", "hotfix": 7})
+        self.assertNotIn("path", body["installed"])
+
+        link = "/v1/resolve?url=" + quote(P + "count/x")
+        self.assertEqual(self.call(link)[1]["url"], self.call(link)[1]["url"])  # cached
+        before = self.call(link)[1]["url"]
+        status, body, _ = self.call("/v1/rollback", "POST")
+        self.assertEqual((status, body["installed"]["hotfix"]), (200, 7))
+        self.assertEqual(body["skipped"], {"version": "1.0.0", "hotfix": 8})
+        self.assertNotEqual(self.call(link)[1]["url"], before)
+        self.assertEqual(self.updater.run_once()["status"], "skipped")
+        self.assertEqual(self.call("/v1/update", "POST")[1]["installed"]["hotfix"], 8)
+        self.assertFalse(self.call("/v1/addon")[1]["updating"])
+
+    def test_tries_again_sooner_after_a_failure(self):
+        store = AddonStore(Path(tempfile.mkdtemp()), repo="file:///missing")
+        updater = Updater(store, Resolver(store, store.root / "p"), interval=3600)
+        self.assertEqual(updater.wait_time(), 3600)
+        waits = []
+        for _ in range(5):
+            with self.assertRaises(UpdateError):
+                updater.run_once()
+            waits.append(updater.wait_time() / 60)
+        self.assertEqual(waits, [5, 10, 20, 40, 60])
+        updater.interval = 0  # never, but without an add-on no channel opens
+        self.assertEqual(updater.wait_time() / 60, 80)
 
 
 class ParentTest(unittest.TestCase):

@@ -4,6 +4,9 @@
 Structure of the folder (`<cache>/wltv`):
     runtime/<version>+<hotfix>/    ready copy (add-on + hotfix on top)
     current.json                   which copy to use (written atomically)
+    state.json                     previous copy, version set aside, outcome of the last check
+Going back to the previous copy sets the newer one aside: the automatic check skips it until
+something newer comes out, or until the person asks for the update.
 If an update fails, `current.json` does not change: the last valid copy stays. Checks: MD5 of
 `addons.xml` and of the zip (published by the repository), zip without absolute paths, `..` or
 links, size limits.
@@ -89,6 +92,16 @@ def _md5_ok(data: bytes, md5_text: bytes) -> bool:
     return bool(expected) and hashlib.md5(data).hexdigest() == expected[0].lower()
 
 
+def _newer(a: tuple[str, int], b: tuple[str, int]) -> bool:
+    """Whether (version, hotfix) `a` comes after `b`: 1.10 > 1.9, 1.2~beta < 1.2."""
+
+    def key(release: tuple[str, int]):
+        parts = re.findall(r"\d+|[^\d.+-]+", release[0])
+        return [(2, int(p), "") if p.isdigit() else (0, 0, p) for p in parts] + [(1, 0, "")]
+
+    return (key(a), a[1]) > (key(b), b[1])
+
+
 class AddonStore:
     def __init__(self, root: Path, repo: str | None = None):
         self.root = Path(root)
@@ -114,6 +127,89 @@ class AddonStore:
             return None
         return installed
 
+    # --- State: previous copy, version set aside, last check --------------
+
+    @property
+    def _state_file(self) -> Path:
+        return self.root / "state.json"
+
+    def _state(self) -> dict:
+        try:
+            data = json.loads(self._state_file.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _write(self, path: Path, data: dict) -> None:
+        self.root.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, path)
+
+    def _remember(self, **changes) -> None:
+        self._write(self._state_file, {**self._state(), **changes})
+
+    def previous(self) -> Installed | None:
+        """The copy `rollback` would go back to, or `None`."""
+        current, state = self.current(), self._state()
+        if current is None:
+            return None
+        found = None
+        if "previous" in state:
+            try:
+                found = Installed(**state["previous"])
+            except TypeError:
+                return None
+        else:  # installed before the state existed: it is the other folder, if older
+            for path in (self.root / "runtime").iterdir():
+                version, _, hotfix = path.name.rpartition("+")
+                if not _VERSION.match(version) or not hotfix.isdigit():
+                    continue
+                release = (version, int(hotfix))
+                if _newer((current.version, current.hotfix), release):
+                    found = Installed(*release, str(path), path.stat().st_mtime)
+        if found is None or Path(found.path) == Path(current.path):
+            return None
+        return found if (Path(found.path) / "broadcaster").is_dir() else None
+
+    def skipped(self) -> tuple[str, int] | None:
+        """Version the person went back from: the automatic check does not install it again."""
+        try:
+            version, hotfix = self._state()["skipped"]
+            return str(version), int(hotfix)
+        except (KeyError, TypeError, ValueError):
+            return None
+
+    def status(self) -> dict:
+        """What the interfaces show (no paths)."""
+
+        def release(version: str, hotfix: int) -> dict:
+            return {"version": version, "hotfix": hotfix}
+
+        current, previous, skipped = self.current(), self.previous(), self.skipped()
+        state = self._state()
+        return {
+            "installed": current
+            and {**release(current.version, current.hotfix), "installed_at": current.installed_at},
+            "previous": previous and release(previous.version, previous.hotfix),
+            "skipped": skipped and release(*skipped),
+            "checked_at": state.get("checked_at"),
+            "error": state.get("error"),
+        }
+
+    def rollback(self) -> Installed:
+        """Goes back to the previous copy and sets the present one aside."""
+        current, previous = self.current(), self.previous()
+        if current is None or previous is None:
+            raise UpdateError("there is no previous version to go back to")
+        try:
+            # First the state: if it stopped here, nothing would have changed yet.
+            self._remember(previous=asdict(previous), skipped=[current.version, current.hotfix])
+            self._write(self._current_file, asdict(previous))
+        except OSError as exc:
+            raise UpdateError(f"cannot write: {exc}") from exc
+        return previous
+
     # --- Update -------------------------------------------------------
 
     def latest(self) -> tuple[str, dict | None]:
@@ -134,7 +230,11 @@ class AddonStore:
         hotfix = None
         try:
             entries = json.loads(fetch(f"{self.repo}/{HOTFIX_DIR}/hotfix.json", limit=1024 * 1024))
-        except (UpdateError, ValueError):
+        except (UpdateError, ValueError) as exc:
+            current = self.current()
+            if current and current.version == version and current.hotfix:
+                # Otherwise a passing network fault would take the installed hotfix away.
+                raise UpdateError(f"hotfix list not readable: {exc}") from exc
             entries = []  # no hotfix published (or unreadable): the add-on is used as it is
         for entry in entries if isinstance(entries, list) else []:
             if not isinstance(entry, dict) or str(entry.get("destination")) != version:
@@ -150,13 +250,35 @@ class AddonStore:
                 hotfix = {"hotfix": number, "filename": filename}
         return version, hotfix
 
-    def update(self, force: bool = False) -> dict:
-        """Installs the latest version. Returns `{"status": ..., "installed": ...}`."""
+    def update(self, force: bool = False, manual: bool = False) -> dict:
+        """Installs the latest version. Returns `{"status": ..., "installed": ...}`.
+
+        `manual`: the person asked for it, so the version they had gone back from counts too.
+        `force` installs again the version already there.
+        """
+        try:
+            result = self._update(force, manual or force)
+            self._remember(checked_at=time.time(), error=None)
+        except (UpdateError, OSError) as exc:
+            try:
+                self._remember(checked_at=time.time(), error=str(exc))
+            except OSError:
+                pass  # disk full or read-only: the reason is in the exception anyway
+            if isinstance(exc, UpdateError):
+                raise
+            raise UpdateError(f"cannot write: {exc}") from exc
+        return result
+
+    def _update(self, force: bool, manual: bool) -> dict:
         version, hotfix = self.latest()
         number = hotfix["hotfix"] if hotfix else 0
         current = self.current()
         if not force and current and (current.version, current.hotfix) == (version, number):
             return {"status": "up_to_date", "installed": asdict(current)}
+        skipped = self.skipped()
+        if not manual and current and skipped and not _newer((version, number), skipped):
+            return {"status": "skipped", "installed": asdict(current)}
+        previous = self.previous()
 
         zip_url = f"{self.repo}/{ADDON_ID}/{ADDON_ID}-{version}.zip"
         addon_zip = fetch(zip_url)
@@ -183,14 +305,16 @@ class AddonStore:
             shutil.rmtree(work, ignore_errors=True)
 
         installed = Installed(version, number, str(target), time.time())
-        tmp = self._current_file.with_suffix(".tmp")
-        tmp.write_text(json.dumps(asdict(installed)), encoding="utf-8")
-        os.replace(tmp, self._current_file)
-        self._prune(keep={target, Path(current.path) if current else target})
+        if current and Path(current.path) != target:
+            previous = current
+        # First the state, as in `rollback`: previous == current counts as "none".
+        self._remember(previous=previous and asdict(previous), skipped=None)
+        self._write(self._current_file, asdict(installed))
+        self._prune(keep={target} | ({Path(previous.path)} if previous else set()))
         return {"status": "updated", "installed": asdict(installed)}
 
     def _prune(self, keep: set[Path]) -> None:
-        """Keeps the new copy and the previous one (for a possible rollback)."""
+        """Keeps the new copy and the previous one (for `rollback`)."""
         for path in (self.root / "runtime").iterdir():
             if path.is_dir() and path not in keep and not path.name.startswith(".install-"):
                 shutil.rmtree(path, ignore_errors=True)
