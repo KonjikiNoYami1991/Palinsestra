@@ -80,6 +80,7 @@ let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
+let parental = null;     // PIN and blocks: tv/ui/parental.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
@@ -120,6 +121,7 @@ function playsFreely(channel, stream) {
 function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
 function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
 function fromMark(c) { const s = sourceOf(c).from, e = s ? element('span', 'drm from', s) : ''; if (e) e.setAttribute('aria-label', T('from the playlist ', 'dalla playlist ') + s); return e; }
+function pinMark(c) { const e = c.pin === undefined ? '' : element('span', 'drm pin', '⚿'); if (e) e.setAttribute('aria-label', c.pin ? T('blocked: the PIN is needed', 'bloccato: serve il PIN') : T('blocked, now open', 'bloccato, adesso aperto')); return e; }
 function vpnMark(c) { const e = c && c.vpn ? element('span', 'drm vpn', 'VPN') : ''; if (e) e.setAttribute('aria-label', T('goes through the VPN ', 'passa dalla VPN ') + c.vpn); return e; }
 
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
@@ -140,6 +142,7 @@ const ICONS = {
   '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
+  '⚿': ['M5.5 11h13v9.5h-13zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11M12 14.5v2.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
@@ -223,6 +226,8 @@ async function get(path) {
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
     r = await ask();
+    // The temporary token of an unlock is gone: back to the TV's own.
+    if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
   if (!r.ok) throw new Error('http ' + r.status);
@@ -274,6 +279,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
+    parental.update(data.parental, data.features ? data.features.parental && store.get(CONTROL) : host);
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels, data.playlists);
     awaitGuide();
@@ -319,6 +325,7 @@ function setChannels(all, playlists) {
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
+  groups = parental.groups().concat(groups);
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
@@ -404,14 +411,14 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = [c.id, logosAt, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
+    const key = [c.id, logosAt, c.pin, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      const marks = [drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
+      const marks = [pinMark(c), drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
       name.append(element('span', '', c.name));
       below.append(element('div', 'now'));
       // Beside the video there is little room: the name has the line to itself, because what tells
@@ -561,6 +568,7 @@ function nextVersion(channel) {
 /// Switches to a channel. The video starts a moment later: whoever scrolls fast does not open a
 /// connection for every skipped channel.
 function play(channel) {
+  if (parental.stops(channel, () => play(channels.find((c) => c.id === channel.id) || channel))) return;
   if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
   playing = channel;
@@ -652,6 +660,7 @@ async function sniff(channel, alive, url) {
   if (!r.ok) {
     // WorldLiveTV: only by opening it does the server find out that it is on YouTube or Twitch.
     const answer = await r.json().catch(() => ({}));
+    if (r.status === 423) throw refusal(answer.message + '.');
     if (answer.protected && !channel.item) { channel.locked = true; endProbes(); return; }
     const e = new Error('http ' + r.status);
     e.official = answer.official;
@@ -897,7 +906,11 @@ function zap(step) {
   if (playing && playing.item) { showBar(); return; }
   if (!shown.length) return;
   const i = shown.findIndex((c) => playing && c.id === playing.id);
-  play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
+  // Blocked channels are skipped: they are chosen from the list, where the PIN is asked for.
+  for (let n = 0, to = i < 0 ? selected : i + step; n < shown.length; n++, to += step) {
+    const c = shown[(to % shown.length + shown.length) % shown.length];
+    if (c.pin !== true) { play(c); return; }
+  }
 }
 
 let barTimer, action = -1;   // action: button chosen in the bar, -1 = none
@@ -1207,7 +1220,7 @@ document.addEventListener('keydown', (e) => {
   let used = false;
   if (playback && !extra.modal() && playback.wake()) used = true;
   else if (remote && remote.down(key, code, e.repeat)) used = true;
-  else if (extra && extra.modal()) used = extra.choiceKey(key);
+  else if (extra && extra.modal()) used = extra.choiceKey(key, d);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
   else if (d >= 0) { if (channels.length) digit(d); used = true; }

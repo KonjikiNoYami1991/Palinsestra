@@ -91,6 +91,7 @@ const tvHtml = r'''
 <script src="tv/tv.js"></script>
 <script src="tv/qr.js"></script>
 <script src="tv/extra.js"></script>
+<script src="tv/parental.js"></script>
 <script src="tv/guide.js"></script>
 <script src="tv/probe.js"></script>
 <script src="tv/info.js"></script>
@@ -275,6 +276,18 @@ span.logo img { width: 100%; height: 100%; object-fit: contain; }
 #ask-text { margin: 1rem 0 0; color: var(--soft); white-space: pre-line; max-height: 24rem; overflow: hidden; }
 #ask.link { width: 84rem; }
 #ask.link #ask-text { max-height: 60rem; color: inherit; overflow-wrap: anywhere; user-select: text; }
+#pin { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46rem; max-height: 96vh; padding: 2.2rem 2.5rem; border-radius: 1.2rem; background: var(--bg); border: .15rem solid var(--soft); box-shadow: 0 0 0 100vw rgba(0, 0, 0, .55); text-align: center; }
+#pin h2 { margin: 0; }
+#pin p { margin: .8rem 0 0; color: var(--soft); }
+#pin .dots { height: 3.6rem; line-height: 3.6rem; color: inherit; font-size: 3rem; letter-spacing: .8rem; }
+#pin .dots.empty { color: var(--soft); font-size: 1.5rem; letter-spacing: 0; }
+#pin .error { min-height: 2.2rem; margin: 0 0 .8rem; color: var(--bad); }
+#pin .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+#pin .below { display: flex; gap: .8rem; margin-top: 1.2rem; }
+#pin button { padding: .7rem 0; font: inherit; color: inherit; background: var(--row); border: .25rem solid transparent; border-radius: .8rem; outline: none; cursor: pointer; }
+#pin .grid button { font-size: 2.4rem; }
+#pin .below button { flex: 1; }
+#pin button.selected { background: var(--accent); border-color: #fff; color: var(--on-accent); }
 #ask-code { float: right; width: 26rem; height: 26rem; margin: 1rem 0 1rem 2rem; border-radius: .8rem; image-rendering: pixelated; }
 #ask-list { clear: both; margin-top: 1.5rem; outline: none; }
 #ask .row { height: 4.8rem; background: var(--row); overflow: hidden; white-space: nowrap; }
@@ -375,6 +388,7 @@ let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
+let parental = null;     // PIN and blocks: tv/ui/parental.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
@@ -415,6 +429,7 @@ function playsFreely(channel, stream) {
 function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
 function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
 function fromMark(c) { const s = sourceOf(c).from, e = s ? element('span', 'drm from', s) : ''; if (e) e.setAttribute('aria-label', T('from the playlist ', 'dalla playlist ') + s); return e; }
+function pinMark(c) { const e = c.pin === undefined ? '' : element('span', 'drm pin', '⚿'); if (e) e.setAttribute('aria-label', c.pin ? T('blocked: the PIN is needed', 'bloccato: serve il PIN') : T('blocked, now open', 'bloccato, adesso aperto')); return e; }
 function vpnMark(c) { const e = c && c.vpn ? element('span', 'drm vpn', 'VPN') : ''; if (e) e.setAttribute('aria-label', T('goes through the VPN ', 'passa dalla VPN ') + c.vpn); return e; }
 
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
@@ -435,6 +450,7 @@ const ICONS = {
   '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
+  '⚿': ['M5.5 11h13v9.5h-13zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11M12 14.5v2.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
@@ -518,6 +534,8 @@ async function get(path) {
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
     r = await ask();
+    // The temporary token of an unlock is gone: back to the TV's own.
+    if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
   if (!r.ok) throw new Error('http ' + r.status);
@@ -569,6 +587,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
+    parental.update(data.parental, data.features ? data.features.parental && store.get(CONTROL) : host);
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels, data.playlists);
     awaitGuide();
@@ -614,6 +633,7 @@ function setChannels(all, playlists) {
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
+  groups = parental.groups().concat(groups);
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
@@ -699,14 +719,14 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = [c.id, logosAt, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
+    const key = [c.id, logosAt, c.pin, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      const marks = [drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
+      const marks = [pinMark(c), drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
       name.append(element('span', '', c.name));
       below.append(element('div', 'now'));
       // Beside the video there is little room: the name has the line to itself, because what tells
@@ -856,6 +876,7 @@ function nextVersion(channel) {
 /// Switches to a channel. The video starts a moment later: whoever scrolls fast does not open a
 /// connection for every skipped channel.
 function play(channel) {
+  if (parental.stops(channel, () => play(channels.find((c) => c.id === channel.id) || channel))) return;
   if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
   playing = channel;
@@ -947,6 +968,7 @@ async function sniff(channel, alive, url) {
   if (!r.ok) {
     // WorldLiveTV: only by opening it does the server find out that it is on YouTube or Twitch.
     const answer = await r.json().catch(() => ({}));
+    if (r.status === 423) throw refusal(answer.message + '.');
     if (answer.protected && !channel.item) { channel.locked = true; endProbes(); return; }
     const e = new Error('http ' + r.status);
     e.official = answer.official;
@@ -1192,7 +1214,11 @@ function zap(step) {
   if (playing && playing.item) { showBar(); return; }
   if (!shown.length) return;
   const i = shown.findIndex((c) => playing && c.id === playing.id);
-  play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
+  // Blocked channels are skipped: they are chosen from the list, where the PIN is asked for.
+  for (let n = 0, to = i < 0 ? selected : i + step; n < shown.length; n++, to += step) {
+    const c = shown[(to % shown.length + shown.length) % shown.length];
+    if (c.pin !== true) { play(c); return; }
+  }
 }
 
 let barTimer, action = -1;   // action: button chosen in the bar, -1 = none
@@ -1502,7 +1528,7 @@ document.addEventListener('keydown', (e) => {
   let used = false;
   if (playback && !extra.modal() && playback.wake()) used = true;
   else if (remote && remote.down(key, code, e.repeat)) used = true;
-  else if (extra && extra.modal()) used = extra.choiceKey(key);
+  else if (extra && extra.modal()) used = extra.choiceKey(key, d);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
   else if (d >= 0) { if (channels.length) digit(d); used = true; }
@@ -1578,11 +1604,13 @@ async function ask(method, path, body, control) {
   if (host) return { status: 200, data: await host.ask(method, path, body) };
   const r = await fetch(path, {
     method,
-    headers: { Authorization: 'Bearer ' + (control ? store.get(CONTROL) : token) },
+    headers: { Authorization: 'Bearer ' + (control && !parental.opened() ? store.get(CONTROL) : token) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const data = await r.json().catch(() => null);
   if (r.ok || (r.status === 409 && data && data.state)) return { status: r.status, data };
+  if (r.status === 401 && parental.drop()) return ask(method, path, body, control);
+  if (r.status === 423) throw Object.assign(new Error(data.message + '.'), { locked: true });
   if (control && r.status === 401) { store.set(CONTROL, null); throw new Error(ME); }
   throw new Error((data && data.message) || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
 }
@@ -1590,7 +1618,7 @@ const read = async (path, control) => (await ask('GET', path, undefined, control
 
 /// Does [action] and, if it fails, says why.
 async function attempted(action) {
-  try { return await action(); } catch (e) { say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
+  try { return await action(); } catch (e) { if (e.locked) { parental.unlock(e.message, () => attempted(action)); return undefined; } say(e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message, true); return undefined; }
 }
 
 const day = (t) => new Date(t).toLocaleDateString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short' });
@@ -1944,6 +1972,7 @@ function channelMenu(c) {
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     ...(extra.vpn ? [['⇄ VPN…', () => chooseVpn(c)]] : []),
     [T('∞ Show link', '∞ Mostra link'), () => showLink(c)],
+    ...(parental.can ? [[T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), () => parental.menu(c)]] : []),
   ]);
 }
 
@@ -1965,7 +1994,7 @@ const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.
 
 function openGuide(c) {
   let list = [];
-  const top = features.vpn ? 4 : 3;
+  const lock = parental.can ? 3 + (features.vpn ? 1 : 0) : -1, top = Math.max(features.vpn ? 4 : 3, lock + 1);
   const p = {
     title: c.name,
     note: c.groupName,
@@ -1975,6 +2004,7 @@ function openGuide(c) {
       if (i === 0) return { key: 'preferito', name: isFavorite(c) ? T('★ Remove from the favourites', '★ Togli dai preferiti') : T('☆ Add to the favourites', '☆ Aggiungi ai preferiti') };
       if (i === 1) return { key: 'registra', name: T('● Record now…', '● Registra adesso…') };
       if (i === 2) return { key: 'link', name: T('∞ Show link', '∞ Mostra link') };
+      if (i === lock) return { key: 'pin', name: T('⚿ Block with a PIN…', '⚿ Blocca con un PIN…'), right: c.pin === undefined ? '' : T('Blocked', 'Bloccato') };
       if (i < top) return { key: 'vpn', name: '⇄ VPN…', right: c.vpn || T('normal network', 'rete normale') };
       const x = list[i - top];
       const right = recordingOf(c, x) ? T('● To be recorded', '● Si registra') : shared.state.reminders[reminderKey(c, x)] ? T('Reminder', 'Promemoria') : isLive(x) ? T('On air', 'In onda') : canReplay(c, x) ? T('Watch again', 'Da rivedere') : '';
@@ -1988,6 +2018,7 @@ function openGuide(c) {
       if (i === 0) toggleFavorite(c).then(() => redraw(p));
       else if (i === 1) recordNow(c, () => redraw(p));
       else if (i === 2) showLink(c);
+      else if (i === lock) parental.menu(c, () => redraw(p));
       else if (i < top) chooseVpn(c, () => redraw(p));
       else openProgramme(c, list[i - top], () => redraw(p));
     },
@@ -2025,7 +2056,7 @@ function openProgramme(c, p, done) {
 function playReplay(c, p) {
   const start = Math.floor(Date.parse(p.start) / 1000), end = Math.floor(Date.parse(p.stop) / 1000);
   playItem({
-    id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
+    pin: c.pin, id: 'replay-' + c.id + '-' + start, name: p.title || c.name, about: T('Catch-up · ', 'Replay · ') + c.name + ' · ' + moment(p.start), total: end - start,
     // Not all archives allow seeking: then it is reopened further on.
     where: (skip) => ({ url: 'replay/' + c.id + '?token=' + encodeURIComponent(token) + '&start=' + (start + skip) + '&end=' + end, skip }),
   });
@@ -2342,7 +2373,7 @@ function openRecordings() {
       }
       const remove = () => choose(T('Delete “', 'Eliminare «') + r.title + T('”?', '»?'), T('The file is deleted too, forever.', 'Si elimina anche il file, per sempre.'), [[T('Cancel', 'Annulla'), null], [T('Delete', 'Elimina'), again(async () => { recordings = await recorder('DELETE', 'recordings/' + r.id); say(T('Deleted.', 'Eliminata.')); })]]);
       choose(r.title, r.channel + ' · ' + moment(r.start) + (r.error ? '\n' + r.error : ''), [
-        ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
+        ...(r.state === 'done' ? [[T('Watch', 'Guarda'), () => playItem({ pin: r.pin, id: 'rec-' + r.id, name: r.title, about: T('Recorded · ', 'Registrata · ') + r.channel + ' · ' + moment(r.start), kind: /\.mp4$/.test(r.file || '') ? 'file' : 'ts', total: Math.round((Date.parse(r.stop) - Date.parse(r.start)) / 1000), where: () => ({ url: 'recordings/' + r.id + '?token=' + encodeURIComponent(token) }) })]] : []),
         ...(r.state === 'recording' ? [[r.paused ? T('Resume', 'Riprendi') : T('Pause (this part does not stay)', 'Pausa (questo tratto non resta)'), again(async () => { recordings = await recorder('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')); })]] : []),
         r.state === 'done' || r.state === 'failed' ? [T('Delete', 'Elimina'), remove] : [r.state === 'recording' ? T('Stop', 'Ferma') : T('Cancel the recording', 'Annulla la registrazione'), () => endRecording(r).then(() => redraw(p))],
         [T('Close', 'Chiudi'), null]]);
@@ -2446,8 +2477,8 @@ extra = {
     ...(isFavorite(c) ? [['★', '']] : []),
     ...(c.replayDays ? [[T('Catch-up', 'Replay'), '']] : []),
   ],
-  modal: () => !!choice,
-  choiceKey,
+  modal: () => !!choice || parental.modal(),
+  choiceKey: (key, digit) => (parental.modal() ? parental.key(key, digit) : choiceKey(key)),
   panelKey,
   redraw: drawPanel,
   /// End of a film or a catch-up: back to where you started from.
@@ -3604,6 +3635,284 @@ const tvKeysJs = r'''
   }
 
   remote = { down, up, click, menu, page, hints, keyOf: (fn) => { const slot = keysOf(fn)[0]; return slot ? nameOf(slot) : ''; } };
+}
+''';
+
+const tvParentalJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Parental control: the PIN pad, usable with the digits or with the arrows alone, and what is
+// blocked. The server (or the app's internal service) decides what opens: here it is only asked
+// for. The PIN is never kept, and a page opened again is locked again.
+'use strict';
+{
+  const NAME = T('Parental control', 'Controllo parentale'), LENGTH = 'palinsestra-tv-unlock';
+  const LENGTHS = [[30, T('30 minutes', '30 minuti')], [60, T('1 hour', '1 ora')], [120, T('2 hours', '2 ore')], [240, T('4 hours', '4 ore')], [720, T('12 hours', '12 ore')]];
+  let state = null;        // { locked, until, manage }; null = off, or it does not apply to this TV
+  let own = null;          // the TV's own token, while a temporary one is in use
+  let timer;
+
+  async function send(method, path, body) {
+    if (host) return host.ask(method, path, body);
+    const control = store.get(CONTROL), ask = (t) => fetch(path, { method, headers: { Authorization: 'Bearer ' + t }, body: body && JSON.stringify(body) });
+    let r = await ask(own ? token : control || token);
+    if (r.status === 401 && !own && control) r = await ask(token);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(data.message || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').'), { status: r.status, locked: r.status === 423 });
+    return data;
+  }
+
+  // ---------------------------------------------------------------- PIN pad
+
+  const PAD = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '←', '0', 'OK'], TIME = 12, CLOSE = 13;
+  let pad = null;
+  const box = element('section', '');
+  box.id = 'pin';
+  box.hidden = true;
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  box.setAttribute('aria-labelledby', 'pin-title');
+  const title = element('h2', ''), text = element('p', ''), dots = element('p', 'dots'), error = element('p', 'error'), grid = element('div', 'grid'), below = element('div', 'below');
+  title.id = 'pin-title';
+  error.setAttribute('role', 'alert');
+  dots.setAttribute('aria-live', 'polite');
+  box.append(title, text, dots, error, grid, below);
+  document.body.append(box);
+  const buttons = PAD.concat('', '').map((name, i) => {
+    const b = element('button', '', name);
+    b.type = 'button';
+    b.tabIndex = -1;
+    b.addEventListener('click', () => { if (pad) { pad.at = i; press(i); } });
+    (i < TIME ? grid : below).append(b);
+    return b;
+  });
+  buttons[9].setAttribute('aria-label', T('Delete the last digit', 'Cancella l\'ultima cifra'));
+
+  /// Asks for a PIN. `done(pin, minutes)` may refuse it by throwing; `then` is called once closed.
+  function askPin(p) {
+    const minutes = Number(store.get(LENGTH)), known = LENGTHS.findIndex(([m]) => m === minutes);
+    pad = Object.assign({ digits: '', at: 4, typed: false, length: known < 0 ? 1 : known, error: '' }, p);
+    draw();
+  }
+  function draw() {
+    box.hidden = !pad;
+    if (!pad) return;
+    title.textContent = pad.title || NAME;
+    text.textContent = pad.text || '';
+    dots.textContent = pad.busy ? T('One moment…', 'Un momento…') : pad.digits ? '•'.repeat(pad.digits.length) : pad.error ? '' : T('4 to 8 digits', 'Da 4 a 8 cifre');
+    dots.classList.toggle('empty', !pad.digits || !!pad.busy);
+    error.textContent = pad.error;
+    write(buttons[TIME], T('Unlock for ', 'Sblocca per ') + LENGTHS[pad.length][1]);
+    buttons[TIME].hidden = !pad.timed;
+    write(buttons[CLOSE], T('Cancel', 'Annulla'));
+    buttons.forEach((b, i) => b.classList.toggle('selected', i === pad.at));
+    buttons[pad.at].focus();
+  }
+  function add(d) { if (!pad.busy && pad.digits.length < 8) pad.digits += d; pad.error = ''; draw(); }
+  function press(i) {
+    if (!pad || pad.busy) return;
+    if (i === 9) { pad.digits = pad.digits.slice(0, -1); draw(); } else if (i === 11) submit();
+    else if (i === TIME) { pad.length = (pad.length + 1) % LENGTHS.length; store.set(LENGTH, String(LENGTHS[pad.length][0])); draw(); }
+    else if (i === CLOSE) close();
+    else add(PAD[i]);
+  }
+  async function submit() {
+    const p = pad;
+    if (!/^\d{4,8}$/.test(p.digits)) { p.error = T('The PIN has 4 to 8 digits', 'Il PIN ha da 4 a 8 cifre'); draw(); return; }
+    p.busy = true;
+    draw();
+    try { await p.done(p.digits, LENGTHS[p.length][0]); } catch (e) {
+      p.busy = false;
+      p.digits = '';
+      p.error = e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message;
+      if (pad === p) draw();
+      return;
+    }
+    if (pad === p) close();
+    if (p.then) p.then();
+  }
+  function close() {
+    pad = null;
+    draw();
+    if (view === 'panel') extra.redraw(); else render();
+  }
+  function key(name, digit) {
+    if (digit >= 0) { pad.typed = true; add(String(digit)); return true; }
+    const i = pad.at, time = pad.timed;
+    if (name === 'ok') { if (pad.typed) submit(); else press(i); return true; }
+    if (name === 'back') { if (!pad.busy) close(); return true; }
+    pad.typed = false;
+    if (name === 'left') pad.at = i === CLOSE && time ? TIME : i < TIME && i % 3 ? i - 1 : i;
+    else if (name === 'right') pad.at = i === TIME ? CLOSE : i < TIME && i % 3 < 2 ? i + 1 : i;
+    else if (name === 'up') pad.at = i >= TIME ? (i === CLOSE ? 11 : 9) : i > 2 ? i - 3 : i;
+    else if (name === 'down') pad.at = i >= TIME ? i : i < 9 ? i + 3 : i === 11 || !time ? CLOSE : TIME;
+    draw();
+    return true;
+  }
+
+  // --------------------------------------------------------- lock and unlock
+
+  const locked = () => !!state && state.locked;
+
+  function opened(r) {
+    if (!host && r.token) { own = own || { token }; token = r.token; }
+    state = Object.assign({ manage: true }, state, { locked: false, until: r.until });
+    clearTimeout(timer);
+    timer = setTimeout(expired, Math.max(0, Date.parse(r.until) - Date.now()));
+  }
+  /// Goes back to the TV's own token; `false` if it was already in use.
+  function drop() {
+    clearTimeout(timer);
+    if (state) state = { locked: true, manage: state.manage };
+    if (!own) return false;
+    token = own.token;
+    own = null;
+    return true;
+  }
+  function expired() {
+    drop();
+    const was = playing && playing.pin !== undefined;
+    if (was) { stop(); show('browse'); }
+    start().then(() => { if (was) say(T('Locked again: the PIN is needed.', 'Di nuovo bloccato: serve il PIN.')); });
+  }
+  function lockNow() {
+    return attempted(async () => { await send('POST', 'parental/lock', {}); expired(); say(T('Locked.', 'Bloccato.')); });
+  }
+  function unlock(reason, then) {
+    askPin({
+      text: reason || T('The PIN is needed.', 'Serve il PIN.'), timed: true, then,
+      async done(pin, minutes) { opened(await send('POST', 'parental/unlock', { pin, minutes })); await start(); },
+    });
+  }
+
+  /// A new PIN, typed twice.
+  function newPin(then, current) {
+    askPin({
+      title: T('Choose a PIN', 'Scegli un PIN'), text: T('4 to 8 digits. It is needed to watch what you block and to change the blocks.', 'Da 4 a 8 cifre. Serve per guardare quello che blocchi e per cambiare i blocchi.'),
+      async done() {},
+      then() {
+        const first = this.digits;
+        askPin({
+          title: T('Type it again', 'Scrivilo di nuovo'),
+          async done(pin) {
+            if (pin !== first) throw new Error(T('The two PINs are different. Back to choose again.', 'I due PIN sono diversi. Indietro per scegliere di nuovo.'));
+            opened(await send('PATCH', 'v1/parental', { pin, current }));
+            await start();
+          },
+          then,
+        });
+      },
+    });
+  }
+
+  // ------------------------------------------------------------ what to block
+
+  /// Calls `work(rules)` with what is blocked, after the PIN if it is needed.
+  function withRules(work) {
+    const go = () => attempted(async () => work(await send('GET', 'v1/parental')));
+    if (!state) newPin(go);
+    else if (state.locked) unlock(T('The PIN is needed to change the blocks.', 'Serve il PIN per cambiare i blocchi.'), go);
+    else go();
+  }
+  const change = async (body) => { const r = await send('PATCH', 'v1/parental', body); start(); return r; };
+
+  /// From a channel: itself or its group.
+  function menu(c, done) {
+    withRules((rules) => {
+      const group = rules.groups.find((g) => g.name === c.group.join(' › ')), mine = rules.channels.some((x) => x.id === c.id);
+      const put = (kind, id, on, said) => () => attempted(async () => { await change({ items: [{ kind, id, on }] }); say(said); }).then(done);
+      choose(NAME + ' · ' + c.name, T('What is blocked can only be watched after the PIN.', 'Quello che è bloccato si guarda solo dopo il PIN.') + (group && group.adult ? T('\nIts group is for adults: it is already blocked.', '\nIl suo gruppo è per adulti: è già bloccato.') : ''), [
+        mine ? [T('Unblock this channel', 'Sblocca questo canale per sempre'), put('channel', c.id, false, T('No longer blocked.', 'Non è più bloccato.'))] : [T('Block this channel', 'Blocca questo canale'), put('channel', c.id, true, T('Blocked with the PIN.', 'Bloccato con il PIN.'))],
+        ...(!group ? [] : [group.locked ? [T('Unblock the group ', 'Sblocca per sempre il gruppo ') + group.name, put('group', group.id, false, T('No longer blocked.', 'Non è più bloccato.'))] : [T('Block the group ', 'Blocca il gruppo ') + group.name, put('group', group.id, true, T('Blocked with the PIN.', 'Bloccato con il PIN.'))]]),
+        [T('Lock again now', 'Richiudi adesso con il PIN'), lockNow],
+        [T('All the blocks…', 'Tutti i blocchi…'), open],
+        [T('Close', 'Chiudi'), done || null],
+      ]);
+    });
+  }
+
+  /// A list of things to block: OK blocks or unblocks.
+  function toggles(name, note, kind, all, field, yes) {
+    const busy = new Set();
+    const p = {
+      title: name, note, empty: T('Nothing here.', 'Qui non c\'è niente.'), count: () => all.length,
+      row: (i) => ({ key: all[i].id, name: all[i].name, right: busy.has(i) ? '…' : all[i].adult ? T('For adults', 'Per adulti') : all[i][field] ? yes : '' }),
+      open(i) {
+        const x = all[i];
+        if (busy.has(i)) return;
+        busy.add(i);
+        redraw(p);
+        attempted(async () => { await change({ items: [{ kind, id: x.id, on: !x[field] }] }); x[field] = !x[field]; }).then(() => { busy.delete(i); redraw(p); });
+      },
+      hints: () => T('OK changes · Back when you have finished', 'OK cambia · Indietro quando hai finito'),
+    };
+    openPanel(p);
+  }
+
+  function open() {
+    withRules((found) => {
+      let rules = found;
+      const blocked = '⚿ ' + T('Blocked', 'Bloccato'), count = (all, f) => all.filter((x) => x[f]).length || '';
+      const again = (work) => attempted(async () => { rules = await work(); }).then(() => redraw(p));
+      const fresh = (work) => () => attempted(async () => { rules = await send('GET', 'v1/parental'); work(); });
+      const rows = () => [
+        [T('Lock again now', 'Richiudi adesso con il PIN'), state && state.until ? T('Unlocked until ', 'Sbloccato fino alle ') + hour(state.until) : '', '', () => { while (view === 'panel') closePanel(); lockNow(); }],
+        [T('Groups', 'Gruppi'), T('The channels inside take the PIN', 'I canali dentro chiedono il PIN'), count(rules.groups, 'locked'), fresh(() => toggles(T('Groups to block', 'Gruppi da bloccare'), '', 'group', rules.groups, 'locked', blocked))],
+        [T('Single channels', 'Canali singoli'), T('To block another one: → on the channel, in the list', 'Per bloccarne un altro: → sul canale, nell\'elenco'), rules.channels.length || '', fresh(() => toggles(T('Blocked channels', 'Canali bloccati'), T('OK unblocks', 'OK sblocca'), 'channel', rules.channels.map((c) => Object.assign({ locked: true }, c)), 'locked', blocked))],
+        [T('Whole playlists', 'Playlist intere'), '', count(rules.sources, 'locked'), fresh(() => toggles(T('Playlists to block', 'Playlist da bloccare'), '', 'source', rules.sources, 'locked', blocked))],
+        [T('Groups for adults', 'Gruppi per adulti'), T('Recognised by words like ', 'Riconosciuti da parole come ') + rules.keywords.concat(rules.extraKeywords).slice(0, 4).join(', ') + '…', rules.hideAdult ? T('Hidden', 'Nascosti') : T('With the PIN', 'Con il PIN'), () => again(() => change({ hideAdult: !rules.hideAdult }))],
+        ...(rules.users && rules.users.length ? [[T('Users without blocks', 'Utenti senza blocchi'), T('Parental control does not apply to them', 'Per loro il controllo parentale non vale'), count(rules.users, 'free'), fresh(() => toggles(T('Users without blocks', 'Utenti senza blocchi'), '', 'user', rules.users, 'free', T('No blocks', 'Senza blocchi')))]] : []),
+        [T('Change the PIN', 'Cambia il PIN'), '', '', () => askPin({ text: T('Type the current PIN.', 'Scrivi il PIN attuale.'), async done(pin) { await send('POST', 'parental/unlock', { pin, minutes: 15, check: true }); }, then() { newPin(() => say(T('PIN changed.', 'PIN cambiato.')), this.digits); } })],
+        [T('Turn parental control off', 'Spegni il controllo parentale'), T('The PIN and all the blocks go', 'Spariscono il PIN e tutti i blocchi'), '', () => askPin({
+          title: T('Turn parental control off', 'Spegni il controllo parentale'), text: T('The PIN and all the blocks go. Type the PIN to confirm.', 'Spariscono il PIN e tutti i blocchi. Scrivi il PIN per confermare.'),
+          async done(pin) { await send('PATCH', 'v1/parental', { off: true, current: pin }); drop(); state = null; await start(); },
+          then() { while (view === 'panel') closePanel(); say(T('Parental control off.', 'Controllo parentale spento.')); },
+        })],
+      ];
+      const p = {
+        title: NAME, note: T('Whoever owns the TV can always remove the app or open the playlist elsewhere.', 'Chi ha in mano la TV può sempre togliere l\'app o aprire la playlist altrove.'), count: () => rows().length,
+        row: (i) => { const [name, about, right] = rows()[i]; return { key: 'p' + i, name, text: about, right: String(right) }; },
+        open: (i) => rows()[i][3](),
+        shown: () => again(() => send('GET', 'v1/parental')),
+      };
+      openPanel(p);
+    });
+  }
+
+  // ------------------------------------------------------------------ hooks
+
+  parental = {
+    /// What the list of channels says: `undefined` = off.
+    update(found, can) {
+      const was = state;
+      state = found || null;
+      parental.can = !!(can || (state && state.manage));
+      if (was && !was.locked && locked() && own) drop();
+    },
+    can: false,
+    on: () => !!state,
+    /// The temporary token is in use: it also counts for recording.
+    opened: () => !!own,
+    modal: () => !!pad,
+    key,
+    drop,
+    unlock,
+    open,
+    menu,
+    /// Does it take the PIN? Then it asks for it, and afterwards calls `then`.
+    stops(c, then) {
+      if (c.pin !== true || !locked()) return false;
+      unlock(T('“', '«') + c.name + T('” is blocked. Type the PIN to watch it.', '» è bloccato. Scrivi il PIN per guardarlo.'), () => { if (c.item) c.pin = false; then(); });
+      return true;
+    },
+    /// Entry at the top of the groups, only if the control is on.
+    groups: () => (!state ? [] : [{
+      name: locked() ? T('⚿ Unlock with the PIN', '⚿ Sblocca con il PIN') : '⚿ ' + NAME, list: [],
+      open: locked() ? () => unlock(T('What is blocked can be watched until the time you choose.', 'Quello che è bloccato si può guardare fino all\'ora che scegli.'))
+        : () => choose(NAME, T('Unlocked until ', 'Sbloccato fino alle ') + hour(state.until) + '.', [[T('Lock again now', 'Richiudi adesso con il PIN'), lockNow], ...(state.manage ? [[T('What is blocked…', 'Che cosa è bloccato…'), open]] : []), [T('Close', 'Chiudi'), null]]),
+    }]),
+  };
 }
 ''';
 

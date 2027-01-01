@@ -582,6 +582,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvQrJs);
       case ['tv', 'info.js']:
         return _asset(req, 'text/javascript', tvInfoJs);
+      case ['tv', 'parental.js']:
+        return _asset(req, 'text/javascript', tvParentalJs);
       case ['tv', 'keys.js']:
         return _asset(req, 'text/javascript', tvKeysJs);
       case ['tv', 'playback.js']:
@@ -923,6 +925,14 @@ final class PalinsestraServer {
     return c == null || lock.locks(c.node.key);
   }
 
+  /// As for the channels: `false` = blocked, but now unlocked.
+  bool? _pinOf(_Viewer viewer, Recording r) => _lockedRecording(viewer, r)
+      ? true
+      : viewer.grant != null &&
+            _lockedRecording(viewer.lockedBy(parental.on(lists.library)), r)
+      ? false
+      : null;
+
   bool _lockedRule(_Viewer viewer, RecordRule r) => r.channelIds.any((id) {
     final c = _index?[id];
     return c != null && viewer.locked(c);
@@ -994,7 +1004,7 @@ final class PalinsestraServer {
       : {
           'locked': viewer.lock != null,
           'until': ?_time(viewer.grant?.until),
-          'manage': viewer.control && viewer.user == null,
+          'manage': viewer.user == null,
         };
 
   /// Unlock and lock again, for whoever watches.
@@ -2840,7 +2850,7 @@ final class PalinsestraServer {
             'lostSeconds': r.health.lost.inSeconds,
             'streamErrors': r.health.errors,
           },
-          if (_lockedRecording(viewer, r)) 'pin': true,
+          'pin': ?_pinOf(viewer, r),
           'url': r.state == RecordingState.done && !_lockedRecording(viewer, r)
               ? '${_base(req)}/recordings/${r.id}?token=${viewer.token}'
               : null,
@@ -3105,6 +3115,9 @@ final class PalinsestraServer {
     final logos = await backend.channelLogos();
     final numbers = _library.numbers;
     final several = severalOrigins(listed.where(viewer.sees));
+    final under =
+        viewer.lock ??
+        (viewer.grant == null ? null : parental.on(lists.library));
     List<ChannelVariant> playable(ServedChannel c) =>
         drm ? c.openable(hub.resolver) : c.relayable(hub.resolver);
     final channels = <Object?>[];
@@ -3153,7 +3166,8 @@ final class PalinsestraServer {
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,
-        if (viewer.locked(c)) 'pin': true,
+        // `false`: blocked, but now unlocked for whoever is asking.
+        if (under?.locks(c.node.key) ?? false) 'pin': viewer.lock != null,
         'recordFrom': ?_openVersion(c, viewer.user?.id),
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
@@ -3179,6 +3193,7 @@ final class PalinsestraServer {
         'recordings': viewer.user?.recordings ?? true,
         'films': films.any && (viewer.user?.films ?? true),
         'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
+        'parental': viewer.user == null,
       },
     };
   }
