@@ -190,6 +190,12 @@ function propertiesOf(lines) {
   };
 }
 
+/** Instructions for the system the page is asking with; `null` if the source does not have them. */
+function configFor(drm, name) {
+  const system = systemOf(name || ''), all = drm ? drm.configs : [];
+  return all.find((c) => c.system === system) || (!all.length && system ? access(system, '', '') : null);
+}
+
 /** From the WorldLiveTV component's answer: `{ system, license_key }`. */
 function fromResolver(found) {
   if (!found) return null;
@@ -312,4 +318,4 @@ function licenseFrom(config, response) {
   return out;
 }
 
-module.exports = { systemOf, propertiesOf, fromResolver, impossible, forPage, names, keysNotPublished, licenseRequest, licenseFrom, mergeHeaders, manifestOf };
+module.exports = { systemOf, propertiesOf, fromResolver, configFor, impossible, forPage, names, keysNotPublished, licenseRequest, licenseFrom, mergeHeaders, manifestOf };

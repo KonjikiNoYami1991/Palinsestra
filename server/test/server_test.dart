@@ -87,6 +87,9 @@ class Upstream {
   /// Other programmes in the guide.
   String hlsExtra = '';
 
+  /// Last licence request: one of its headers and the body.
+  (String?, String)? licence;
+
   /// Another playlist, with the same channels without protection.
   String openList = '';
   String moreGuide = '';
@@ -157,6 +160,14 @@ class Upstream {
           '<Representation id="1" bandwidth="1"/></AdaptationSet></Period>'
           '</MPD>',
         );
+      case '/dash/wv.mpd':
+        res.write('<MPD>urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed</MPD>');
+      case '/lic':
+        licence = (
+          req.headers.value('x-t'),
+          await utf8.decoder.bind(req).join(),
+        );
+        res.write('{"license":"T0s="}');
       case '/dash/7.m4s' || '/dash/8.m4s':
         res.contentLength = 1;
         res.write(path[6]);
@@ -1873,6 +1884,84 @@ $b/page
       expect((await send('GET', unknown)).statusCode, 404);
     },
   );
+
+  test('protected channels: pieces and licence pass, nothing is recorded', () async {
+    const k = '#KODIPROP:inputstream.adaptive.';
+    up.playlist =
+        '#EXTM3U\n#EXTINF:-1,Chiuso\n${k}license_type=com.widevine.alpha\n'
+        '${k}license_key=${up.base}/lic?k=segreto|X-T=7|{"c":"b{SSM}"}|JBlicense\n'
+        '${up.base}/dash/drm.mpd\n'
+        '#EXTINF:-1,Chiavi\n${k}license_type=clearkey\n'
+        '${k}license_key=${'0' * 32}:${'1' * 32}\n${up.base}/dash/wv.mpd\n'
+        '#EXTINF:-1,Mela\n${k}license_type=com.apple.fps\n'
+        '${k}license_key=x\n${up.base}/dash/drm.mpd\n';
+    await addList();
+    final guest = server.tokens.player;
+    Future<List<Map<String, Object?>>> channels(String query) async {
+      final r = await send('GET', '/tv/channels$query', token: guest);
+      final all = (jsonDecode(await text(r)) as Map)['channels'] as List;
+      return all.cast();
+    }
+
+    // Only whoever has the DRM module is shown them.
+    expect(await channels(''), isEmpty);
+    final ids = {for (final c in await channels('?drm=1')) c['name']: c['id']};
+    expect(ids.keys, containsAll(['Chiuso', 'Chiavi', 'Mela']));
+
+    final r = await send('GET', '/tv/protected/${ids['Chiuso']}', token: guest);
+    final body = await text(r);
+    expect(body, isNot(anyOf(contains('segreto'), contains('/lic?'))));
+    final open = jsonDecode(body) as Map<String, Object?>;
+    expect(open['kind'], 'dash');
+    expect((open['drm']! as Map)['servers'], ['com.widevine.alpha']);
+    String piece(String url) =>
+        '/${open['fetch']}&t=manifest&u=${Uri.encodeQueryComponent(url)}';
+    final manifest = await send('GET', piece('${open['url']}'));
+    expect(
+      manifest.headers.value('content-security-policy'),
+      contains('sandbox'),
+    );
+    expect(await text(manifest), contains('<MPD'));
+    final elsewhere = Uri.parse(up.base).replace(host: 'localhost');
+    // Not a way into the devices at home.
+    expect((await send('GET', piece('$elsewhere/page'))).statusCode, 502);
+    expect(
+      (await send('GET', piece(up.base).replaceAll(guest, admin))).statusCode,
+      404,
+    );
+
+    final license = await send(
+      'POST',
+      '/${open['license']}',
+      body: {
+        'system': 'com.widevine.alpha',
+        'url': 'https://licenza.invalid/',
+        'challenge': base64.encode([1, 2, 255]),
+        'headers': <String, String>{},
+      },
+    );
+    expect(await text(license), 'OK');
+    expect(up.licence, ('7', '{"c":"AQL/"}'));
+
+    // Keys the broadcaster did not publish.
+    final keys = jsonDecode(
+      await text(
+        await send('GET', '/tv/protected/${ids['Chiavi']}', token: guest),
+      ),
+    ) as Map<String, Object?>;
+    final no = await send(
+      'GET',
+      '/${keys['fetch']}&t=manifest&u=${Uri.encodeQueryComponent('${keys['url']}')}',
+    );
+    expect(no.statusCode, 403);
+    expect(await text(no), contains('refused'));
+    final apple = await send(
+      'GET',
+      '/tv/protected/${ids['Mela']}',
+      token: guest,
+    );
+    expect(jsonDecode(await text(apple)), containsPair('protected', true));
+  });
 
   test('DASH: everything goes through the server, also for the browser', () async {
     up.playlist =

@@ -173,7 +173,7 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
   or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
   optional. If you want, it finds the right VPN by itself for channels you are entitled to watch while abroad too: off by default ([guide](docs/guide/usare-app.md))
 - **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
-  on Windows and Android, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
+  on Windows, Android and LG TVs, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
 - **YouTube and Twitch channels** only with their official player, ads included, or in their app on TVs. The stream is never
   extracted ([guide](docs/guide/usare-app.md))
 
@@ -218,7 +218,7 @@ set up on their own (the Android and LG TV apps carry their own). [Step-by-step 
 | App on macOS | On macOS 27.3: built with the script, started, real channels from a free list and a direct 4K stream | Updating, recordings, VPN, DRM channels |
 | Server | Automated tests; installation on Ubuntu 24.04 and Debian 13; full Docker image; LXC container on a test Proxmox VE 9.3 and on a home one | A real NAS, ARM |
 | VPN | On Linux with test servers | A real VPN service, Windows and macOS |
-| DRM channels | ClearKey on Linux with Chrome | Widevine and PlayReady with a real licence, Windows |
+| DRM channels | Widevine with a real licence on an LG TV (La7, Canale 5, TwentySeven) and on Linux (La7) | PlayReady with a real licence, Windows, Android, LG TV with the server |
 | WorldLiveTV | Automated tests; from a home network in Italy (29 Dec 2026) the real list catalogue, same as Kodi 21, and 13 channels out of 17 answering | Video on screen; Mac, Android, a home server |
 | YouTube and Twitch | On Linux | Windows, macOS, Android, LG TV |
 | Gestures, proxy, shared favourites | Automated tests | Real use |

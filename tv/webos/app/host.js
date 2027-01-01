@@ -187,6 +187,21 @@ if (T(true, false)) {
     stopPairing: () => { pairing = false; return ask('DELETE', 'pair'); },
     /** Addresses to open on the phone, if a device is linked. */
     urls: async () => (await ask('GET', 'remote?rev=-1')).urls,
+    /**
+     * Address on this TV that leads to `server`, whose page can then use the DRM module (see
+     * service/tunnel.js). `null` if it is not possible: the server's own is opened.
+     */
+    tunnel: (server) => new Promise((done) => {
+      if (!window.PalmServiceBridge) { done(null); return; }
+      const way = new PalmServiceBridge();
+      setTimeout(() => done(null), 5000);
+      way.onservicecallback = (text) => {
+        let answer = {};
+        try { answer = JSON.parse(text); } catch (e) { /* below */ }
+        done(/^http:\/\/127\.0\.0\.1:\d+$/.test(answer.address) ? answer.address : null);
+      };
+      way.call('luna://org.palinsestra.tv.service/tunnel', JSON.stringify({ server }));
+    }),
     /** To switch to a Palinsestra server. */
     settings: () => { location.href = 'index.html#choose'; },
     onchange: null,

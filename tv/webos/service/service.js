@@ -10,6 +10,7 @@
 const { T } = require('./lang');
 const Service = require('webos-service');
 const { LocalServer } = require('./server');
+const { Tunnel } = require('./tunnel');
 
 const service = new Service('org.palinsestra.tv.service');
 const clients = new Set();
@@ -25,4 +26,22 @@ service.register('start', (message) => {
 }, (message) => {
   clients.delete(message.uniqueToken);
   if (clients.size === 0 && server) { server.close(); server = null; }
+});
+
+// `{ server }`: the page of a Palinsestra server from this TV's own address (tunnel.js). Whoever asks
+// goes away at once, towards that page: an activity of its own keeps the service open.
+let tunnel = null, activity = null;
+service.register('tunnel', (message) => {
+  if (!tunnel) {
+    service.activityManager.create('tunnel', (a) => { activity = a; });
+    tunnel = new Tunnel(() => {
+      tunnel = null;
+      if (activity) service.activityManager.complete(activity, {}, () => {});
+      activity = null;
+    });
+  }
+  tunnel.lead(String(message.payload.server || '')).then(
+    (address) => message.respond({ returnValue: true, address }),
+    () => message.respond({ returnValue: false, errorText: T('The internal service does not start', 'Il servizio interno non parte') }),
+  );
 });

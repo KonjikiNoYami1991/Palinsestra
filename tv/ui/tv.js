@@ -32,6 +32,34 @@ if (T(true, false)) {
 const host = window.palinsestraHost || null;
 const at = (path) => (host ? host.base : '') + path;
 const $ = (id) => document.getElementById(id);
+// From the LG TV app, with a server at home: the page moves to this TV's own address
+// (tv/webos/service/tunnel.js), from where it can use the official DRM module. Its memory goes along,
+// so the TV does not have to be linked again; what the new address already knows is more recent.
+const HOME = 'palinsestra-tv-server', NEAR = /^http:\/\/127\.0\.0\.1:\d+$/;
+const moving = (() => {
+  if (host) return false;
+  const near = new URLSearchParams(location.search).get('near') || '', given = /^#moved=(.+)$/.exec(location.hash);
+  if (NEAR.test(near) && near !== location.origin && /Web0S/i.test(navigator.userAgent)) {
+    const all = { [HOME]: location.origin + location.pathname.replace(/\/tv$/, '') };
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('palinsestra')) all[k] = all[k] || localStorage.getItem(k); } catch (e) { /* without it the TV is linked again */ }
+    location.replace(near + '/tv#moved=' + encodeURIComponent(JSON.stringify(all)));
+    return true;
+  }
+  if (given && NEAR.test(location.origin)) {
+    try {
+      const all = JSON.parse(decodeURIComponent(given[1])), same = localStorage.getItem(HOME) === all[HOME];
+      for (const k of Object.keys(all)) if (k.startsWith('palinsestra') && (!same || localStorage.getItem(k) === null)) localStorage.setItem(k, all[k]);
+    } catch (e) { /* the TV is linked again */ }
+    history.replaceState(null, '', 'tv');
+  }
+  return false;
+})();
+/// Where the server really is: what the TV's own player opens, or another device, goes straight there.
+const server = (() => { let s = null; if (!host && NEAR.test(location.origin)) try { s = localStorage.getItem(HOME); } catch (e) { /* no memory */ } return s ? s.replace(/\/$/, '') : location.origin + location.pathname.replace(/\/tv$/, ''); })();
+
+/// The TV's official DRM module, which pages can use only from an address the browser trusts: the
+/// app's own, `https` or this device's.
+const canUnlock = window.isSecureContext && !!navigator.requestMediaKeySystemAccess && !!window.MediaSource;
 const TOKEN = 'palinsestra-tv-token', LAST = 'palinsestra-tv-last';
 const ALL = T('All channels', 'Tutti i canali'), GUIDE = T('▦ TV guide', '▦ Guida TV'), MANAGE = T('⚙ Manage', '⚙ Gestisci');
 
@@ -198,7 +226,7 @@ async function pair() {
   if (pairingNow) return;
   pairingNow = true;
   show('pair');
-  $('pair-url').textContent = location.origin + '/admin';
+  $('pair-url').textContent = server + '/admin';
   while (!token) {
     try {
       const r = await fetch('tv/pair', { method: 'POST' });
@@ -234,7 +262,7 @@ async function start() {
   clearTimeout(retryTimer);
   try {
     if (host) { await host.start(); token = host.token; }
-    const data = await get('channels');
+    const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels, data.playlists);
@@ -580,9 +608,24 @@ async function locate(channel, alive) {
     channel.kind = found.kind;
     return { url: found.url, relay: at(found.relay), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
   }
+  // Without a go-between the DRM module would have nobody to ask for the licence.
+  if (channel.locked || (channel.drm === 'yes' && canUnlock)) return locked(channel);
   if (!channel.kind) await sniff(channel, alive);
+  if (channel.locked) return locked(channel);
   const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
-  return { url, relay: url };
+  return { url: !host && NEAR.test(location.origin) ? server + '/' + url : url, relay: url };
+}
+
+/// A protected channel through the server: it passes the pieces and the licence, as the app's service does.
+async function locked(channel) {
+  channel.locked = true;
+  if (!canUnlock) throw refusal(T('It is protected (DRM): it opens in the Palinsestra app for LG TVs, from version 0.9.1, not in this browser.', 'È protetto (DRM): si apre nell\'app Palinsestra per TV LG, dalla versione 0.9.1, non in questo browser.'));
+  const r = await fetch('tv/protected/' + encodeURIComponent(channel.id), { headers: { Authorization: 'Bearer ' + token } }), found = await r.json().catch(() => ({}));
+  // An older server does not know how to do it.
+  if (r.status === 404) throw refusal(T('It is protected (DRM): update the Palinsestra server to watch it here.', 'È protetto (DRM): per vederlo qui aggiorna il server Palinsestra.'));
+  if (!r.ok) { if (found.protected) throw refusal(found.message + '.'); note = found.message ? found.message + '.' : ''; throw new Error('http ' + r.status); }
+  channel.kind = found.kind;
+  return Object.assign(found, { relay: found.fetch });
 }
 
 /// Format of a channel the address does not tell: the server says so by opening it. The trial
@@ -596,6 +639,7 @@ async function sniff(channel, alive, url) {
   if (!r.ok) {
     // WorldLiveTV: only by opening it does the server find out that it is on YouTube or Twitch.
     const answer = await r.json().catch(() => ({}));
+    if (answer.protected && !channel.item) { channel.locked = true; endProbes(); return; }
     const e = new Error('http ' + r.status);
     e.official = answer.official;
     throw e;
@@ -661,10 +705,13 @@ async function withShaka(video, where, kind, alive) {
   const type = kind === 'hls' ? 'application/x-mpegurl' : 'application/dash+xml';
   try { await mine.load(where.fetch ? where.url : new URL(where.relay, location.href).href, null, type); } catch (e) {
     if (e && e.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
+    // Only its manifest says it is protected: once more, in the other way.
+    if (!host && !where.fetch && !where.again && isProtected(e)) { engine.destroy(); engine = null; const found = await locked(playing.variants ? playing.variants[versionOf(playing)] : playing); if (alive()) { source = Object.assign({}, source, found); await withShaka(video, Object.assign(found, { again: true }), found.kind, alive); } return; }
     if (read(e)) throw refusal(note);
     throw e;
   }
 }
+const isProtected = (e) => { try { return JSON.parse(e.data[2]).protected === true; } catch (x) { return false; } };
 const refusal = (text) => { note = text; return Object.assign(new Error('refused'), { refused: true }); };
 
 /// Every request of the page's player goes through the service, and the addresses stay the real ones.
@@ -1167,4 +1214,6 @@ if (host) host.onchange = async (change) => {
   const found = await get('source?id=' + encodeURIComponent(stream.id)).catch(() => null);
   if (found && playing === channel && found.vpn !== stream.via) { failures = 0; open(channel); }
 };
-if (host || token) start(); else pair();
+if (moving) { /* the other address starts */ } else if (host || token) start(); else pair();
+// The service behind this address closes if nobody uses it for a while.
+if (!host && NEAR.test(location.origin)) setInterval(() => { fetch('health').catch(() => {}); }, 300000);

@@ -71,7 +71,10 @@ async function connect(server, pause) {
   if (mine !== connecting) return;
   localStorage.setItem(SERVER, server);
   localStorage.setItem(MODE, 'server');
-  location.href = server + '/tv';
+  // The server's page passes on by itself, with its memory: older ones stay where they are.
+  const near = /^https:/i.test(server) ? null : await host.tunnel(server);
+  if (mine !== connecting) return;
+  location.href = server + '/tv' + (near ? '?near=' + encodeURIComponent(near) : '');
 }
 
 $('server').onsubmit = (e) => {

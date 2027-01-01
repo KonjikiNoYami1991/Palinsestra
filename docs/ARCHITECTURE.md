@@ -29,7 +29,7 @@ DASH (`dash.dart`) goes through the server like HLS. Each `Representation` gets 
 fills in only numbers (`n`, `t`), and the server puts them into the real template, so nothing else can be asked for. No `Location` is
 sent: Shaka resolves the segments from it, ffmpeg from the manifest's address. The player asks again at the same address and
 `StreamHub._refreshDash` goes on from the source's `Location`. The clock is the source's (`Date`), sent as `UTCTiming` `direct`.
-Manifests with `ContentProtection` are refused. The pages read it with the app's own copy of Shaka Player.
+Manifests with `ContentProtection` are refused here (see "Protected channels (DRM)" for the LG TV). The pages read it with the app's own copy of Shaka Player.
 
 HLS channels with audio and video in separate playlists are recorded into one file by `TrackMerger`, in pure Dart: no ffmpeg, so
 it works the same in the app and on phones. `TsMerger` interleaves the packets of MPEG-TS (bare AAC included) and rewrites PIDs,
@@ -174,6 +174,13 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
   (`runner/drm_view.cpp`), WebView on Android (`DrmView.kt`), on Linux and macOS a
   Chrome, Edge or Vivaldi window with its own profile (`DrmHost.openWindow`), otherwise the default browser.
 - `HybridEngine` chooses the engine; failover stays the usual one.
+- `DrmRelay` (`stream_core/drm_relay.dart`) fetches pieces and licences for one channel; the gateway and the server share it.
+- **LG TV:** `tv/ui/tv.js` uses Shaka Player (copied into the ipk by `build.js`) for DASH, FLV and every protected channel. The Node
+  service fetches pieces and licences (`/fetch`, `/license`, `service/drm.js`) with the source's headers, cookies and VPN; the page
+  never sees the licence address. `service/multicast.js` turns `udp`/`rtp` of the home network into MPEG-TS.
+- **LG TV with a server:** EME needs a secure context and `http://192.168…` is not one, so `service/tunnel.js` serves the server's own page on
+  `http://127.0.0.1:8756` (checks `Host`, closes after 30 idle minutes, kept alive by an `activityManager` activity). The
+  server side is `server/lib/src/protected.dart`: addresses found in a public manifest can not lead into the home network.
 - On Windows the video is a system window above Flutter: the page leaves room for it (`VideoSlot`) and hides it
   under dialogs and menus. The window is disabled, so mouse and keys reach the app.
 - Intended constraints: no recordings nor relay (`ServedChannel.relayable`), no snapshots, and no keys in

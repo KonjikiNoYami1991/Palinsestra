@@ -154,8 +154,7 @@ are studied, never their implementation.
 - [x] Channels marked with where they come from (user's request of 01/01/2027): YouTube or Twitch, and the playlist if there are several
 - [ ] WorldLiveTV: empty `manifest` for some HLS behind a redirect
 - [~] WorldLiveTV inside the LG TV app (user request, 01/01/2027): Python, `requests` and the sidecar are in the ipk (0.8.6); lists and groups are
-      ticked from the remote control or the phone. Tried with the TV's Python emulated and the real lists; [ ] never on the real TV.
-      Missing: protected channels (the TV has Widevine, but the app has no player for it) and DASH
+      ticked from the remote control or the phone. On the real TV: Rai, Tv8, Nove, Real Time and, protected, La7, Canale 5, TwentySeven
 - [ ] Ready download of APK and ipk: without it, whoever has only a TV must compile on a computer (user's choice)
 - [ ] Guides in English
 
@@ -757,7 +756,9 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] DRM data from playlists (`#KODIPROP`, three forms) and from WorldLiveTV; engine chosen by itself channel by channel
 - [x] Windows: WebView2 in the app, falling back to the browser · Linux and macOS: default browser · Android: WebView
 - [x] «DRM» / «DRM?» mark next to the channels in app, server and TV (31/12), WorldLiveTV included, without opening them all
-- [ ] Test with a real service: Widevine and PlayReady (here only ClearKey was tested, with a home-made stream)
+- [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
+- [ ] LG TV, on the real one: protected channels through the server (`tunnel.js`, `activityManager`), multicast, FLV
+- [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never
 - [ ] Real Windows: WebView2 tile (position, clicks reaching the app, menus) and whether it contains Widevine
 - [ ] Android: test `DrmView.kt` (it compiles); if the WebView limits the quality too much, evaluate Media3
 - [ ] FairPlay (iPhone, iPad, Safari): it needs the service's certificate, which playlists do not carry
@@ -888,7 +889,7 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       `tv/ui/extra.js`, `server_recordings.dart`). Tested in the browser and in the tests, never on a TV nor with a real Xtream
 - [ ] Test on a real TV (65UT80006LA, born with webOS 24): MPEG-TS with the TV's player, numbers, CH+/CH−, start from `file://`
 - [ ] Without a server: favourites, catch-up, films and series. Choice of audio and subtitles; pausing recordings and rules by hand from the TV
-- [ ] DRM: the TV has Widevine and PlayReady, but the server does not relay protected channels
+- [x] DRM through the server: pieces and licences relayed only to the LG TV app, never recorded (`protected.dart`)
 
 ## Android TV and Google TV
 - [x] TV launcher requirements: `LEANBACK_LAUNCHER` category, 320×180 banner, `leanback` and `touchscreen`
