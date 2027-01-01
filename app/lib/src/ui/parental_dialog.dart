@@ -86,6 +86,20 @@ class _PinFieldState extends State<_PinField> {
   );
 }
 
+/// What to say after a PIN that was not accepted.
+String wrongPin(ParentalControl parental) => switch (parental.wait) {
+  null => tr('Wrong PIN', 'PIN sbagliato'),
+  final left => tooManyPins(left),
+};
+
+String tooManyPins(Duration left) {
+  final n = (left.inSeconds / 60).ceil();
+  return tr(
+    'Too many wrong PINs: try again in $n ${n == 1 ? 'minute' : 'minutes'}',
+    'Troppi PIN sbagliati: riprova tra $n ${n == 1 ? 'minuto' : 'minuti'}',
+  );
+}
+
 /// Asks for the PIN to unlock; `true` if right. [reason] explains why.
 Future<bool> askUnlock(
   BuildContext context,
@@ -133,7 +147,7 @@ class _UnlockDialogState extends State<_UnlockDialog> {
     } else {
       setState(() {
         _busy = false;
-        _error = tr('Wrong PIN', 'PIN sbagliato');
+        _error = wrongPin(widget.parental);
         _pin.clear();
       });
     }
@@ -288,7 +302,11 @@ class _ParentalFormState extends State<_ParentalForm> {
     final ok = await p.setPin(pin, current: wasEnabled ? _current.text : null);
     if (!mounted) return;
     setState(() {
-      _pinError = ok ? null : tr('Wrong current PIN', 'PIN attuale sbagliato');
+      _pinError = ok
+          ? null
+          : p.wait == null
+          ? tr('Wrong current PIN', 'PIN attuale sbagliato')
+          : wrongPin(p);
       _pinNote = ok
           ? (wasEnabled
                 ? tr('PIN changed', 'PIN cambiato')
@@ -311,6 +329,8 @@ class _ParentalFormState extends State<_ParentalForm> {
     setState(() {
       _pinError = ok
           ? null
+          : p.wait != null
+          ? wrongPin(p)
           : tr(
               'Type the current PIN to remove it',
               'Scrivi il PIN attuale per toglierlo',
@@ -430,10 +450,10 @@ class _ParentalFormState extends State<_ParentalForm> {
             ),
             subtitle: Text(
               tr(
-                'Recognised by words like ${ParentalControl.adultKeywords.take(5).join(', ')}… '
+                'Recognised by words like ${ParentalRules.adultKeywords.take(5).join(', ')}… '
                     'Off: they stay visible but ask for the PIN.',
                 'Riconosciuti da parole come '
-                    '${ParentalControl.adultKeywords.take(5).join(', ')}… '
+                    '${ParentalRules.adultKeywords.take(5).join(', ')}… '
                     'Spento: restano visibili ma chiedono il PIN.',
               ),
             ),
