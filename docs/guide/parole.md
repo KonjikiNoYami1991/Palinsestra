@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 📖 Le parole, spiegate
 
-[← Tutte le guide](README.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/words.md)
 
 Le guide usano alcune parole che non tutti conoscono. Qui sono spiegate una volta per tutte, senza dare niente per
 scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide chiedono più spesso.
@@ -18,6 +18,9 @@ scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide c
 | **XMLTV** | Il formato in cui è scritta la guida TV. Ti basta sapere che «link XMLTV» vuol dire «link della guida» |
 | **Gruppo** | Una cartella di canali dentro la lista, per esempio «Notizie» o «Sport» |
 | **Kodi**, **VLC** | Altri programmi che riproducono video. Possono leggere i canali dal server Palinsestra |
+| **Flusso**, o **stream** | Il video di un canale mentre viaggia da chi lo trasmette fino a te |
+| **DRM** | Il lucchetto che alcune emittenti mettono ai loro canali. Si apre solo con una licenza ufficiale; un canale con DRM si può guardare, mai registrare |
+| **Replay** | Rivedere un programma già andato in onda, quando chi fornisce i canali ne tiene una copia |
 
 ## 🏠 Rete di casa
 
@@ -53,6 +56,7 @@ scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide c
 | **APK** | Il file che contiene un'app per Android. Finisce con `.apk`. Installarlo da fuori dal negozio è permesso, ma Android chiede prima un consenso |
 | **IPK** | La stessa cosa per le TV LG. Finisce con `.ipk` |
 | **Negozio** delle app | Play Store su Android, Appstore su Fire TV, «Apps» sulle TV LG. Palinsestra oggi non è in nessuno dei tre |
+| **Release** | Una versione di Palinsestra pronta da scaricare, pubblicata sulla sua pagina GitHub |
 | **Terminale** | Una finestra in cui si scrivono comandi invece di fare clic. Su Windows si chiama **PowerShell** o **Prompt dei comandi**, su Mac e Linux **Terminale**. [Come aprirlo](#aprire-il-terminale) |
 | **Comando** | Una riga di testo da dare al terminale. Nelle guide non devi capirla né riscriverla: la **copi e la incolli** intera, poi premi **Invio** |
 | **Script** | Un file con tanti comandi in fila, che fa da solo un lavoro lungo. Quelli di Palinsestra dicono prima che cosa faranno |

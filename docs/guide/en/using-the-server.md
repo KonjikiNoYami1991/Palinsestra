@@ -63,7 +63,7 @@ with the reason written beside them: watch them with [the app](#-connecting-the-
 in the app and on the TV.
 
 **YouTube channels** are watched in the page with YouTube's official player, advertising included: the first time it asks you. If the broadcaster does not allow it, or if the link has only a name
-(`youtube.com/@name` or `youtube.com/c/name`), you find **Open on YouTube**. A link with the channel's code (`youtube.com/channel/UC…`) always opens in the page. **Twitch** lets itself be shown only in
+(`youtube.com/@name` or `youtube.com/c/name`) that YouTube does not tie to a channel with certainty, you find **Open on YouTube**. A link with the channel's code (`youtube.com/channel/UC…`) always opens in the page. **Twitch** lets itself be shown only in
 HTTPS pages: with the home server over HTTP it opens in a separate tab.
 
 ## 📥 Playlists and guides

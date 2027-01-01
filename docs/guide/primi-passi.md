@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🚀 Primi passi
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/first-steps.md)
 
 Dalla finestra vuota al primo canale. Serve solo una lista di canali che hai il diritto di usare, per esempio quella
 fornita con il tuo abbonamento: un **link**, un **file** `.m3u` / `.m3u8` o un accesso **Xtream Codes**
@@ -52,6 +52,8 @@ Con una lista enorme fai prima così:
 
 In basso decidi che cosa fare dei **gruppi nuovi** che compariranno in futuro: importarli o ignorarli. Puoi
 cambiare idea quando vuoi, e il file originale non viene mai modificato.
+
+✅ **Ha funzionato se** i gruppi che hai spuntato compaiono a sinistra e i loro canali al centro.
 
 ## 3. Guarda
 

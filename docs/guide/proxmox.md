@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🧱 Il server su Proxmox, con un comando
 
-[← Tutte le guide](README.md) · [Installare il server](installare-server.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/proxmox.md) · [Installare il server](installare-server.md)
 
 **Proxmox VE** è un sistema che trasforma un computer in tanti computer separati. Si comanda da una pagina web. Se non ce
 l'hai e non sai che cosa sia, questa pagina non ti serve: torna a [Installare il server](installare-server.md).
@@ -35,7 +35,7 @@ Nella guidata ci si sposta con le frecce, con **Tab** si passa ai pulsanti in ba
 ## 1. Lancia il comando
 
 > [!TIP]
-> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=proxmox): scegli le opzioni e lei scrive il comando, da copiare e incollare.
 > Se un valore è sbagliato te lo dice prima.
 
 1. Dal computer apri la pagina di Proxmox nel browser: di solito è `https://INDIRIZZO-DI-PROXMOX:8006`.
@@ -75,7 +75,7 @@ computer](collegare-tutto.md).
 
 Senza altre indicazioni le registrazioni stanno nel disco del container, che è di 32 GB: bastano per poche ore di canali in alta definizione.
 
-Nella [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox) premi **Aggiungi una cartella** o **Aggiungi un
+Nella [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=proxmox) premi **Aggiungi una cartella** o **Aggiungi un
 disco fisico**: per ognuno scegli **che cosa** collegare, **dove** farlo comparire dentro il container e **a che cosa serve**. Se il container
 c'è già, scegli prima **Cartelle e dischi**. Passo per passo, UUID del disco compreso:
 [Mount point, la strada breve](mount-point.md#-container-la-strada-breve).
@@ -108,7 +108,7 @@ pct exec 100 -- sh -c 'apt-get update && apt-get -y upgrade'
 
 ## 5. Tutte le opzioni
 
-Si aggiungono in fondo al comando, una dopo l'altra. La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox) lo fa al posto tuo.
+Si aggiungono in fondo al comando, una dopo l'altra. La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=proxmox) lo fa al posto tuo.
 
 | Opzione | Che cosa cambia | Se non la metti |
 |---|---|---|

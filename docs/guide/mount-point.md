@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🔗 Mount point: dare più spazio a un container o a una VM
 
-[← Tutte le guide](README.md) · [Il server su Proxmox](proxmox.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/mount-points.md) · [Il server su Proxmox](proxmox.md)
 
 Un container o una macchina virtuale vedono solo il proprio disco. Un **mount point** («punto di montaggio») è una
 cartella che, aperta da dentro, porta **da un'altra parte**: un secondo disco, una cartella di Proxmox, un NAS. Per Palinsestra
@@ -42,7 +42,7 @@ quella di Proxmox: clic sul nome del nodo, poi **Shell**.
 Vale per i container creati col [nostro comando](proxmox.md). Fa tutto lo script: collega, controlla i permessi e configura il server.
 Funziona sia mentre crei il container sia dopo.
 
-**1. Apri la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=proxmox).** Se Palinsestra è già installato, scegli
+**1. Apri la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=proxmox).** Se Palinsestra è già installato, scegli
 **Cartelle e dischi**. Poi premi **Aggiungi una cartella** oppure **Aggiungi un disco fisico**.
 
 **2. Compila la riga.** Ne puoi aggiungere quante vuoi:

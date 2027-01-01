@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🗺️ Il percorso completo: da zero a tutta la casa
 
-[← Tutte le guide](README.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/roadmap.md)
 
 Questa pagina è la **mappa**: ti dice che cosa ti serve e in che ordine farlo. I passi veri stanno nelle guide collegate,
 una per ogni pezzo. Se ti perdi, torna qui.
@@ -45,9 +45,9 @@ telefono Android con Palinsestra, oppure il server. Serve per installare e, se v
 tastiera a schermo.
 
 > [!IMPORTANT]
-> **Da dove prendo i file per TV e telefoni?** Oggi non c'è un download pronto di `.apk` e `.ipk`: vanno
-> [creati una volta su un computer](installare-su-tv.md#-prima-il-file), oppure te li passa chi li ha creati. È il passo più
-> scomodo di tutto il percorso, e riguarda solo TV e telefoni: sul computer e per il server basta il comando.
+> **Da dove prendo i file per TV e telefoni?** Dalla [pagina dei download](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest):
+> [quale file per quale dispositivo](installare-su-tv.md#-prima-il-file). Sul computer e per il server non c'è nessun file da cercare:
+> basta il comando.
 
 ## 3. I percorsi
 
@@ -95,7 +95,7 @@ flowchart TD
 
 | Passo | Che cosa fai | Guida |
 |---|---|---|
-| 1 | Installi il [server](parole.md#-i-pezzi-di-palinsestra) su un computer che resta sempre acceso (un NAS, un mini PC…): un comando, che la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) ti scrive con le tue scelte. Alla fine ti scrive il suo **indirizzo** e il **token**: annotali | [Installare il server](installare-server.md) |
+| 1 | Installi il [server](parole.md#-i-pezzi-di-palinsestra) su un computer che resta sempre acceso (un NAS, un mini PC…): un comando, che la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) ti scrive con le tue scelte. Alla fine ti scrive il suo **indirizzo** e il **token**: annotali | [Installare il server](installare-server.md) |
 | 2 | Da un altro computer apri il browser e scrivi quell'indirizzo, per esempio `http://192.168.1.10:8750`. Entri col token e aggiungi **lì** playlist e guide (anche le liste di [WorldLiveTV](worldlivetv.md#con-il-server), da spuntare) | [Usare il server](usare-server.md#-playlist-e-guide) |
 | 3 | Sul computer: **Aggiungi playlist › Server Palinsestra**, con il token o con un codice | [Collegare l'app](usare-server.md#️-collegare-lapp) |
 | 4 | Metti Palinsestra sulle TV: lo fa il server stesso, dalla sua pagina. Poi le colleghi con un codice | [Legare tutto insieme](collegare-tutto.md#-collegare-ogni-dispositivo) |
@@ -125,7 +125,7 @@ Queste guide descrivono anche parti ancora giovani. Per non farti perdere tempo:
 | App su Windows, macOS e Linux | ✅ installata e usata su computer veri |
 | Server, da solo o in Docker | ✅ provato su PC a 64 bit; ⚠️ NAS con processore ARM mai provati |
 | Server su Proxmox, con il comando | ✅ creato su un Proxmox di casa; tutto il resto provato su un Proxmox VE 9.3 virtuale |
-| TV LG | ✅ installata e usata su una TV vera (fino alla versione 0.7.0) |
+| TV LG | ✅ installata e usata su una TV vera (webOS, serie UT8000) |
 | Android TV, Google TV, box, Fire TV | ⚠️ l'app si compila, ma **non è mai stata avviata su un dispositivo vero** |
 | Canali [WorldLiveTV](worldlivetv.md) | ✅ elenco vero e canali che rispondono, da una rete di casa in Italia; ⚠️ dentro l'app Android mai avviati |
 | **Installa su una TV** | ⚠️ provata con TV simulate e con il programma ufficiale di Google, **mai con una TV vera** |

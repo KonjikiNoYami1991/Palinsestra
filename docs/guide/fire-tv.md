@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🔥 Palinsestra su Fire TV, passo per passo
 
-[← Tutte le guide](README.md) · [Il percorso completo](percorso.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/fire-tv.md) · [Il percorso completo](percorso.md)
 
 Una Fire TV ha solo il telecomando: niente tastiera, niente mouse. Questa guida è scritta per quello. Ogni passo dice
 **quale tasto premere** e **che cosa compare**, e il lavoro pesante lo fa un altro dispositivo.
@@ -45,7 +45,7 @@ Parole nuove? **Aiutante**, **APK**, **indirizzo**, **rete ospiti** e i tasti de
   - un computer con [Palinsestra](installare-app.md);
   - un telefono Android con Palinsestra;
   - il [server Palinsestra](installare-server.md).
-- I **file** `palinsestra-standard.apk` e `palinsestra-legacy.apk`: [come procurarteli](installare-su-tv.md#-prima-il-file).
+- I **file** `palinsestra-standard.apk` e `palinsestra-legacy.apk`: [da dove si scaricano](installare-su-tv.md#-prima-il-file).
   Dalli tutti e due all'aiutante: quello giusto lo sceglie lui.
 
 Ci sono due strade. La **strada 1** fa tutto dall'aiutante e sulla TV premi pochi tasti. La **strada 2** usa un'app del
@@ -81,6 +81,8 @@ negozio di Amazon e non chiede di accendere il debug, ma sulla TV devi scrivere 
 5. Sull'aiutante vedi la percentuale di copia, poi «La TV la sta installando». Può volerci qualche minuto.
 6. Alla fine **Palinsestra si apre da sola** sulla TV.
 
+✅ **Ha funzionato se** la TV mostra Palinsestra con **Nessuna playlist** e due pulsanti.
+
 ### Spegni il debug
 
 L'aiutante prova a spegnere da solo il debug e te lo dice. Sulle Fire TV questo passo non è mai stato verificato, quindi
@@ -115,6 +117,8 @@ chiunque sia nella tua rete potrebbe provare a entrare nella TV.
    accetta, non serve più.
 8. Togli il permesso dato al passo 2 e apri Palinsestra da **Le mie app**.
 
+✅ **Ha funzionato se** Palinsestra si apre e mostra **Nessuna playlist**.
+
 ## 📄 Il primo avvio: la lista senza scriverla
 
 Alla prima apertura Palinsestra mostra **Nessuna playlist** e due pulsanti. Qui serve un telefono collegato **allo stesso
@@ -126,7 +130,10 @@ Wi-Fi della TV**: sul telefono controlla che il Wi-Fi sia acceso e che il nome d
 4. Scrivi il codice. Serve solo la prima volta: salva la pagina tra i preferiti del telefono.
 5. Scegli **Link (M3U, JSON o XML)** oppure **Xtream Codes**, incolla i dati della tua lista e conferma. Il link conviene
    averlo già sul telefono, per esempio in un messaggio mandato a te stesso, così lo copi e lo incolli.
-6. Sulla TV i canali compaiono da soli. Premi **Indietro** per chiudere il riquadro e **OK** su un canale per guardarlo.
+6. Spunta i gruppi e i canali che vuoi, poi premi **Importa**. Finché non lo fai, non entra nulla.
+7. Sulla TV i canali compaiono da soli. Premi **Indietro** per chiudere il riquadro e **OK** su un canale per guardarlo.
+
+✅ **Ha funzionato se** il canale parte sulla TV.
 
 Dalla stessa pagina nascondi i gruppi che non ti servono, cambi l'ordine e metti i numeri dei canali:
 [tutte le possibilità](gestire-da-un-altro-dispositivo.md). Risponde solo mentre Palinsestra è aperta sulla TV.

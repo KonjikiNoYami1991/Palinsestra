@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 💾 Backup e ripristino del server
 
-[← Tutte le guide](README.md) · [Usare il server](usare-server.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/backup.md) · [Usare il server](usare-server.md)
 
 Un backup è una copia da cui ripartire se un disco si rompe o si fa un pasticcio. Vale solo se sta **su un altro disco** e se
 sai **che cosa contiene**. Scegli la parte che ti riguarda:
