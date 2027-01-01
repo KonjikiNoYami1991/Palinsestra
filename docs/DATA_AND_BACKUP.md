@@ -85,5 +85,11 @@ copy into "normal" backups (or encrypt that backup) and, if you can, on an encry
   The server does it by itself every day for `library.db`, keeping the last 7 copies (`server/README.md`).
 - **Cold:** with the container stopped, copy the `data/` folder. With the container running do not copy
   only the `.db` files: without the `-wal`/`-shm` files the copy may be incomplete.
+- **Safe copy next to the original:** once a day, 30 seconds after the opening, app and server write `library.db.safe`; before
+  a schema upgrade they keep `library.db.v<old number>`, which an older version of the program can still open.
+- **Damaged databases** (`storage_core/lib/src/repair.dart`): at the opening a damaged `library.db` is set aside and replaced by the
+  most recent sound copy (`library.db.safe`, then the daily backups), a damaged `epg.db` is emptied and downloaded again. The person is
+  told: a dialog in the app, a line in the server's log. A damaged `recordings.json` is set aside as `.rotto`.
+- The guides added by the user live in `epg.db`, but their list is mirrored in `library.db` (setting `guides`), so it is in every backup.
 - `epg.db` can always be recreated by downloading the guide again; `library.db` instead contains the
   user's choices (sources, rules, favourites, orders) and is the one that really must be saved.

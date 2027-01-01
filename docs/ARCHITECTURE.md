@@ -284,8 +284,8 @@ port of 127.0.0.1.
 - **Steady HLG on the LG TV** (`tv/webos/service/hlg.js`): Rai 4K declares BT.2020 SDR in the SPS (transfer 14) and HLG only in an
   SEI (147), which its packager drops from the first key frame of every 6 s segment: the signalling changes twice per segment. Channels
   whose name or address says 4K/UHD/HDR/HLG and whose playlist says `VIDEO-RANGE=HLG` go through `/relay`, which writes transfer 18 in
-  the SPS of the header and of the segments: same length, pictures untouched. The link with the HDR notice reappearing on the TV is
-  deduced from the stream, to be confirmed on the TV. The Dart server does not do it yet.
+  the SPS of the header and of the segments: same length, pictures untouched. Confirmed on the real TV
+  (0.9.5). The server does the same for every HLS channel (`stream_core/hlg.dart`, in `StreamHub`); recordings stay as broadcast.
 - **WorldLiveTV on the LG TV** (`tv/webos/service/wltv.js`): the sidecar as a child process, like the VPN, started only if a list has
   its channels or somebody asks for the lists. `tv/webos/python.js` puts in the ipk a Python for the TV (python-build-standalone,
   armv7 **gnueabi**: the programs are 32-bit softfp even if the kernel says aarch64), without what it does not need, and `requests`.
@@ -343,6 +343,8 @@ so it withstands a rewritten history. The server has no permission to update its
 `update-request` among the data; `palinsestra-update.path` (systemd) sees it and starts, as administrator, `palinsestra-update.service`,
 which always and only runs `install/server-linux.sh --update`. Steps and outcome are in `/var/lib/palinsestra-update`, which the
 server can only read. The request is refused during a recording. In Docker the page shows the command.
+Before replacing the program both scripts keep the previous one (`/opt/palinsestra.previous`, image tag `:previous`) and a copy of the
+databases (`install/comune.sh`, `save_archives`); if the new server does not answer within three minutes they put both back.
 
 ## Known limits
 

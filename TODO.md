@@ -9,8 +9,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 - [ ] Windows: `-Update`, update from the app, recordings
 - [ ] Updaters in plain sight (31/12, user request): **Updates** button in the app's bar with version, steps and outcome
       (tested only in the tests); on the server **Administration › Updates** with **Update now** through `palinsestra-update.path`
-      (never tested with a real systemd: it needs a run on the Proxmox at home) and, with Docker, the command to copy (image never built
-      with `PALINSESTRA_INSTALL`); LG TV and Android show only the version and how to update
+      (tested with a real systemd in a Debian container, 1/1/2027; still to do on the Proxmox at home) and, with Docker, the command to
+      copy (image built and updated on x64); LG TV and Android show only the version and how to update
 - [ ] Real channels: watching, pause, short and long recording, WorldLiveTV
 - [x] Real Mac (macOS 27.3): `install/app.sh` compiles, the app starts, real channels of a free list and a direct 4K stream
 - [ ] Mac: `--update`, update from the app, recordings, VPN, DRM channels · Android/Android TV: compiled, never started · iPhone: never compiled
@@ -32,8 +32,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
-- [ ] Rai 4K on the LG TV: HLG now declared always (`tv/webos/service/hlg.js`), to confirm on the real TV with an ipk after 0.9.4;
-      then the same correction in the Dart server, for TVs that use it
+- [x] Rai 4K on the LG TV: HLG declared always (`tv/webos/service/hlg.js`), confirmed on the real TV with 0.9.5; the same in the
+      server (`stream_core/hlg.dart`), tested with fake streams only
 - [ ] New APKs, so that a phone can hand its own copy to the TV
 - [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
 - [ ] Maybe: new-version notice in the Android app, taken from the home server
@@ -101,7 +101,9 @@ are studied, never their implementation.
 ## Guides and installation (user request: "nice guides to put on github" and optional scripts)
 - [x] Guides for those who use app, server and WorldLiveTV, with real screenshots and invented channels (`docs/guide/`)
 - [x] Optional scripts (`install/`): app on Linux tested from scratch, with update and removal (Ubuntu 24.04);
-      server with systemd likewise; server with Docker tested with the image already built
+      server with systemd likewise; server with Docker built, updated and rolled back on x64 (1/1/2027)
+- [x] Robustness round before the first release (1/1/2027): damaged databases repaired, full disk, abrupt stops during a recording,
+      network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
 - [x] A single command to download, install and update (README and guides), without a GitHub account (public repository)
 - [x] No confirmations in the scripts, except to uninstall (user request)
 - [x] Bilingual scripts, Italian and English (user request): system language, `--lang` to force it, parameters in English
