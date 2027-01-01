@@ -410,6 +410,43 @@ void main() {
     });
 
     test(
+      'sound published before the picture: no seconds of it alone, $kind',
+      () async {
+        final s = _Source(mp4)
+          ..window = 6
+          ..ready = 3
+          ..late = -1;
+        await s.start();
+        final r = recorder(s);
+        final now = DateTime.now();
+        final x = await r.add(
+          channelId: 'c',
+          channel: 'Uno',
+          title: 'Prova',
+          start: now,
+          stop: now.add(const Duration(seconds: 2)),
+        );
+        await until(() => s.asked.contains('v2.${s.tail}'));
+        await until(() => DateTime.now().isAfter(x.to));
+        await Future<void>.delayed(const Duration(milliseconds: 300));
+        expect(x.state, RecordingState.recording);
+        // The video gets where the audio was, which is already further on.
+        s.ready = 4;
+        await until(() => x.state == RecordingState.done);
+        if (!tools) return;
+        final file = r.fileOf(x)!.path;
+        faithful(s, file, whole: false);
+        final end = packets(file, 'v:0').last.$1;
+        expect(end, closeTo(8, 0.2), reason: 'segments from 0 to 3');
+        for (final sound in ['a:0', 'a:1']) {
+          final all = packets(file, sound);
+          expect(all.first.$1, closeTo(0, 0.15));
+          expect(all.last.$1, closeTo(end, 0.3));
+        }
+      },
+    );
+
+    test(
       'a track that does not arrive does not stop the rest, $kind',
       () async {
         final s = _Source(mp4)
@@ -599,6 +636,64 @@ void main() {
     // A segment already received is not written twice.
     m.add(v, _Clock.at(5000, 3));
     expect(m.take(all: true).map((b) => b.first), [4]);
+  });
+
+  test('a track still on its way is waited for, one given up is not', () {
+    final m = _Clock();
+    final v = MergeTrack('v')..coming = true, a = MergeTrack('a');
+    m.tracks.addAll([v, a]);
+    for (var i = 0; i < 40; i++) {
+      m.add(a, _Clock.at(i * 90000, 2));
+    }
+    expect(m.take(), isEmpty);
+    expect((m.isAhead(a), m.isAhead(v)), (true, false));
+    v.coming = false;
+    expect(m.isAhead(a), isFalse);
+    expect(m.take(), isNotEmpty);
+  });
+
+  test('MPEG-TS: after a restart each track keeps its PID', () {
+    final tracks = {for (final n in 'vab'.split('')) n: MergeTrack(n)};
+    Uint8List read(String n) => File('$_root/ts/$n.ts').readAsBytesSync();
+    Map<String, int> languages(Iterable<Uint8List> out) {
+      final d = [for (final b in out) ...b];
+      // Which fixture a PES is from: looked for by its bytes.
+      final found = <String, int>{};
+      for (var i = 0; i + 188 <= d.length; i += 188) {
+        for (final n in tracks.keys) {
+          for (final k in [0, 3]) {
+            final s = read('$n$k');
+            for (var j = 0; j + 188 <= s.length && j < 188 * 12; j += 188) {
+              if (s[j + 1] & 0x1f == 0 || s[j + 1] & 0x1f == 0x10) continue;
+              var same = true;
+              for (var z = 4; same && z < 188; z++) {
+                same = s[j + z] == d[i + z];
+              }
+              if (same) found[n] = (d[i + 1] & 0x1f) << 8 | d[i + 2];
+            }
+          }
+        }
+      }
+      return found;
+    }
+
+    final m = TsMerger()..tracks.addAll(tracks.values);
+    tracks.forEach((n, t) => m.add(t, read('${n}0'), number: 0));
+    final before = languages(m.take(all: true));
+    expect(before.values.toSet(), hasLength(3));
+    final saved = jsonDecode(jsonEncode(m.position((t) => t.id)));
+
+    final next = {for (final n in 'vab'.split('')) n: MergeTrack(n)};
+    final again = TsMerger()..tracks.addAll(next.values);
+    again.restore(saved as Map<String, Object?>, (n) => next[n]);
+    // This time the other language is the first to arrive.
+    again.add(next['b']!, read('b3'), number: 3);
+    final after = languages(again.take(all: true).toList());
+    for (final n in ['v', 'a']) {
+      again.add(next[n]!, read('${n}3'), number: 3);
+    }
+    after.addAll(languages(again.take(all: true).toList()));
+    expect(after, before);
   });
 
   test('what cannot be recorded is known when it is scheduled', () async {

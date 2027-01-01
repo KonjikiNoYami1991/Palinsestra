@@ -188,6 +188,38 @@ final class TsMerger extends TrackMerger {
     return out;
   }();
 
+  /// The PIDs too: a player that has chosen a language finds it by its PID, and
+  /// the one of each track depends on the order of arrival.
+  @override
+  Map<String, Object?>? position(String Function(MergeTrack t) name) {
+    final out = super.position(name);
+    if (out == null) return null;
+    final pids = <String, Map<String, int>>{};
+    for (final MapEntry(key: (track, pid), value: to) in _pids.entries) {
+      (pids[name(track)] ??= {})['$pid'] = to;
+    }
+    return out..['pids'] = pids;
+  }
+
+  @override
+  Map<MergeTrack, int> restore(
+    Map<String, Object?> position,
+    MergeTrack? Function(String name) track,
+  ) {
+    if (position['pids'] case final Map<String, Object?> saved) {
+      for (final MapEntry(:key, :value) in saved.entries) {
+        final t = track(key);
+        if (t == null || value is! Map<String, Object?>) continue;
+        for (final MapEntry(key: pid, value: to) in value.entries) {
+          if ((int.tryParse(pid), to) case (final int pid, final int to)) {
+            _pids[(t, pid)] = to;
+          }
+        }
+      }
+    }
+    return super.restore(position, track);
+  }
+
   @override
   Uint8List render(MergeUnit unit) {
     unit as _TsUnit;

@@ -46,6 +46,9 @@ final class MergeTrack {
     'ca': 'cat', 'eu': 'eus', 'gl': 'glg', 'he': 'heb', 'hi': 'hin',
   };
 
+  /// Its segments are being fetched: the others wait for it.
+  bool coming = false;
+
   final _queue = Queue<MergeUnit>();
   SourceClock? _timeline;
 
@@ -214,10 +217,11 @@ abstract base class TrackMerger {
   Iterable<Uint8List> take({bool all = false}) sync* {
     while (true) {
       MergeTrack? next;
-      var complete = true, waiting = 0;
+      var complete = true, coming = false, waiting = 0;
       for (final t in tracks) {
         if (t._queue.isEmpty) {
           complete = false;
+          if (t.coming) coming = true;
           continue;
         }
         if (t._waiting > waiting) waiting = t._waiting;
@@ -226,7 +230,12 @@ abstract base class TrackMerger {
         }
       }
       if (next == null) return;
-      if (!complete && !all && waiting < _maxWait && _bytes < _maxBytes) return;
+      if (!complete &&
+          !all &&
+          (coming || waiting < _maxWait) &&
+          _bytes < _maxBytes) {
+        return;
+      }
       if (!_started) {
         _started = true;
         // A file that goes on is already aligned.
@@ -283,12 +292,32 @@ abstract base class TrackMerger {
     return out;
   }
 
-  /// True if [track] has got less far than the video.
-  bool isBehind(MergeTrack track) {
-    final video = tracks.first;
-    return track._timeline != null &&
-        track._timeline == video._timeline &&
-        video._last - track._last > second ~/ 2;
+  /// How far [track] has got, if it is on the same clock as the video.
+  int? reached(MergeTrack track) {
+    final clock = tracks.firstOrNull?._timeline;
+    return clock == null || track._timeline != clock ? null : track._last;
+  }
+
+  /// True if [track] is so far ahead that it is better to let the others, still
+  /// [MergeTrack.coming], catch up.
+  bool isAhead(MergeTrack track) =>
+      track._waiting >= _maxWait &&
+      tracks.any((t) => t._queue.isEmpty && t.coming);
+
+  /// The file ends with the last picture: what is waiting beyond it is thrown
+  /// away. It is not counted as written.
+  void alignEnd() {
+    final video = tracks.firstOrNull;
+    if (video?._timeline == null) return;
+    for (final t in tracks.skip(1)) {
+      while (t._queue.isNotEmpty &&
+          t._queue.last.timeline == video!._timeline &&
+          t._queue.last.at > video._last + second ~/ 10) {
+        final u = t._queue.removeLast();
+        t._waiting -= u.end - u.at;
+        _bytes -= u.size;
+      }
+    }
   }
 
   /// Throws away what has arrived so far.

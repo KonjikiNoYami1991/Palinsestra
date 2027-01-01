@@ -939,6 +939,15 @@ final class _Job {
         if (from[x.track] case final n?) x.last = n - 1;
       }
     }
+    // The playlists are read at slightly different moments: a track that began
+    // one segment after the video would leave the first seconds silent. What
+    // comes before the first picture is thrown away.
+    final before = r.file == null
+        ? first.first.lastSeconds(3) + first.first.target
+        : null;
+    for (final x in all) {
+      x.track.coming = true;
+    }
     var stopped = false;
     Object? failure;
     await Future.wait([
@@ -947,7 +956,14 @@ final class _Job {
           var playlist = first[i];
           while (!stopped && !_end.isCompleted) {
             try {
-              final over = await _follow(x, playlist, () => stopped);
+              x.track.coming = true;
+              final over = await _follow(
+                x,
+                playlist,
+                () => stopped,
+                seconds: i == 0 ? null : before,
+              );
+              x.track.coming = false;
               if (over) return;
               final wait = Duration(
                 milliseconds: max(500, playlist.target * 500),
@@ -956,6 +972,7 @@ final class _Job {
               if (stopped || _end.isCompleted) return;
               playlist = MediaPlaylist.parse(await _source.text(x.at));
             } on Object catch (e) {
+              x.track.coming = false;
               // Without one of the other languages it goes on just the same.
               final minor = i > 1 && e is! _Fatal && e is! FileSystemException;
               if (!minor) {
@@ -999,21 +1016,30 @@ final class _Job {
     return merger;
   }
 
-  /// Takes the new segments of [x]. True if the playlist is over.
+  /// Takes the new segments of [x]. True if the playlist is over. At first it
+  /// takes the last three, or those of the last [seconds].
   Future<bool> _follow(
     _Rendition x,
     MediaPlaylist p,
-    bool Function() stopped,
-  ) async {
+    bool Function() stopped, {
+    double? seconds,
+  }) async {
     if (p.unsupported case final why?) throw _Fatal(why);
     final merger = _merger!;
     final last = x.last;
     final restarted = last != null && p.first + p.segments.length <= last;
     if (restarted) x.jump = true;
     final from = last == null || restarted
-        ? (p.ended ? 0 : max(0, p.segments.length - 3))
+        ? p.ended
+              ? 0
+              : last == null && seconds != null
+              ? p.lastOf(seconds)
+              : max(0, p.segments.length - 3)
         : max(0, last + 1 - p.first);
     for (var i = from; i < p.segments.length; i++) {
+      while (merger.isAhead(x.track) && !_end.isCompleted && !stopped()) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
       if (_end.isCompleted || stopped()) return false;
       final s = p.segments[i];
       if (s.jump) x.jump = true;
@@ -1045,18 +1071,25 @@ final class _Job {
   }
 
   /// The segments of the tracks do not come out together: without the last ones
-  /// of the audio the file would end in silence. With [wait] those not yet
+  /// of the audio the file would end in silence, without those of the video with
+  /// sound alone. With [wait] those not yet
   /// published are waited for, for a little.
   Future<void> _tail({required bool wait}) async {
     final merger = _merger;
     if (merger == null) return;
     final source = _Source(const Duration(seconds: 5));
     final until = DateTime.now().add(Duration(seconds: wait ? 15 : 3));
+    final goal = merger.tracks.map(merger.reached).nonNulls.fold(0, max<int>);
+    bool isBehind(MergeTrack t) {
+      final at = merger.reached(t);
+      return at != null && goal - at > TrackMerger.second ~/ 2;
+    }
+
     try {
       await Future.wait([
-        for (final x in _renditions.values.skip(1))
+        for (final x in _renditions.values)
           () async {
-            while (merger.isBehind(x.track) &&
+            while (isBehind(x.track) &&
                 !owner._closed &&
                 DateTime.now().isBefore(until)) {
               final p = MediaPlaylist.parse(await source.text(x.at));
@@ -1109,6 +1142,7 @@ final class _Job {
         _missing((merger.lost / TrackMerger.second).ceil());
         merger.lost = 0;
       }
+      if (all && !owner._closed) merger.alignEnd();
       final ready = merger.take(all: all).toList();
       for (final bytes in ready) {
         await _write(bytes, merger.extension);
@@ -1411,6 +1445,7 @@ typedef HlsSegment = ({
   bool jump,
   HlsKey? key,
   HlsKey? mapKey,
+  double seconds,
 });
 
 /// What is needed of an HLS playlist of segments.
@@ -1428,6 +1463,7 @@ final class MediaPlaylist {
     var ended = false;
     String? map, unsupported;
     var jump = false;
+    double? seconds;
     Map<String, String>? cipher;
     HlsKey? mapKey;
     final segments = <HlsSegment>[];
@@ -1457,8 +1493,10 @@ final class MediaPlaylist {
           jump: jump,
           key: key(),
           mapKey: map == null ? null : mapKey,
+          seconds: seconds ?? target.toDouble(),
         ));
         jump = false;
+        seconds = null;
         continue;
       }
       final value = l.substring(l.indexOf(':') + 1);
@@ -1466,6 +1504,8 @@ final class MediaPlaylist {
         first = int.tryParse(value) ?? 0;
       } else if (l.startsWith('#EXT-X-TARGETDURATION:')) {
         target = int.tryParse(value) ?? target;
+      } else if (l.startsWith('#EXTINF:')) {
+        seconds = double.tryParse(value.split(',').first.trim());
       } else if (l.startsWith('#EXT-X-ENDLIST')) {
         ended = true;
       } else if (l == '#EXT-X-DISCONTINUITY') {
@@ -1518,6 +1558,20 @@ final class MediaPlaylist {
 
   final List<HlsSegment> segments;
   final bool ended;
+
+  /// Length of the last [n] segments.
+  double lastSeconds(int n) => segments
+      .skip(max(0, segments.length - n))
+      .fold(0, (sum, s) => sum + s.seconds);
+
+  /// From which segment there are at least [seconds] until the end.
+  int lastOf(double seconds) {
+    var i = segments.length;
+    for (var sum = 0.0; i > 0 && sum < seconds;) {
+      sum += segments[--i].seconds;
+    }
+    return i;
+  }
 
   /// Why it cannot be recorded (`null` = it can).
   final String? unsupported;
