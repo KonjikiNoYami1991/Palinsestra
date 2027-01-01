@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import 'package:storage_core/language.dart';
 
+import '../alert_watch.dart';
 import '../app_tools.dart';
 import '../detached.dart';
 import '../device_sync.dart';
@@ -152,6 +153,32 @@ class _HomePageState extends State<HomePage> {
 
   ParentalControl get parental => widget.parental;
 
+  /// An archive that was damaged and has been replaced at the opening.
+  Future<void> _tellNotices() async {
+    final List<String> notices;
+    try {
+      notices = await lib.backend.notices();
+    } on Object {
+      return;
+    }
+    if (notices.isEmpty || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          tr('An archive was repaired', 'Un archivio è stato riparato'),
+        ),
+        content: SelectableText(notices.join('\n\n')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -177,6 +204,7 @@ class _HomePageState extends State<HomePage> {
       r.addListener(_onRecorder);
       player.relay = _relay;
       _onRecorder();
+      _alerts = AlertWatch(r, _tellAlerts);
     }
     widget.reminders.onStart = _reminderStarted;
     widget.windows?.onReturn = player.play;
@@ -184,6 +212,7 @@ class _HomePageState extends State<HomePage> {
     widget.tools?.vpn?.found.addListener(_onVpnFound);
     widget.toOpen?.addListener(_openPlaylist);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPlaylist());
+    unawaited(_tellNotices());
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();
@@ -195,6 +224,29 @@ class _HomePageState extends State<HomePage> {
       minutes: widget.settings.reminderLeadMinutes,
     );
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+  }
+
+  AlertWatch? _alerts;
+
+  void _tellAlerts(List<String> titles) {
+    if (!mounted) return;
+    final more = titles.length - 1;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          more == 0
+              ? titles.first
+              : tr(
+                  '${titles.first}, and $more more',
+                  '${titles.first}, e altri avvisi: $more',
+                ),
+        ),
+        action: SnackBarAction(
+          label: tr('Open', 'Apri'),
+          onPressed: _openRecordings,
+        ),
+      ),
+    );
   }
 
   // Shortcuts are rebuilt only if the keys change.
@@ -290,6 +342,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     _zapTimer?.cancel();
+    _alerts?.close();
     _searchFocus.dispose();
     _page.dispose();
     _videoFocus.dispose();

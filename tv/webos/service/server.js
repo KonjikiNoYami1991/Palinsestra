@@ -10,6 +10,7 @@ const http = require('http');
 const zlib = require('zlib');
 const { StringDecoder } = require('string_decoder');
 const { open, read, readAll, has, UserError } = require('./http');
+const hlg = require('./hlg');
 const { ListReader } = require('./foreign');
 const xtream = require('./xtream');
 const { GuideReader, between, nowNext } = require('./guide');
@@ -1125,6 +1126,7 @@ class LocalServer {
           if (impossible(e)) { reply(res, 200, { refused: impossible(e) + '.' }); return; }
         }
         const via = await this.vpn.via(this.wayOf(e));
+        await this.lookForHlg(e, e, via);
         reply(res, 200, await this.lighter(this.whereIs(e, e, via, note), e, via));
         return;
       }
@@ -1174,6 +1176,7 @@ class LocalServer {
     }
     if (at.official) { reply(res, 200, { official: at.official }); return; }
     if (impossible(at)) { reply(res, 200, { refused: impossible(at) + '.' }); return; }
+    await this.lookForHlg(e, at, via);
     reply(res, 200, await this.lighter(this.whereIs(e, at, via, note), at, via));
   }
 
@@ -1194,6 +1197,12 @@ class LocalServer {
     return Object.assign(where, { all: where.relay, relay: limit, url: here + limit + (where.url === at.url ? '&direct=1' : '') });
   }
 
+  /** An HLG channel goes through here, so that the TV does not keep leaving HDR: see hlg.js. */
+  async lookForHlg(e, at, via) {
+    if (at.hlg !== undefined || at.kind !== 'hls' || at.protection || !hlg.maybe(e.name, at.url)) return;
+    try { at.hlg = hlg.inPlaylist((await readAll(at.url, { headers: at.headers || {}, via, timeout: 4000, max: 1000000 })).toString('utf8')); } catch (error) { /* asked again the next time */ }
+  }
+
   /**
    * How the page opens a channel. DASH and the protected ones are read by the page's own player,
    * which asks for every piece here (`fetch`) and for the licence (`license`).
@@ -1209,7 +1218,7 @@ class LocalServer {
       out.note = note || T('It is a Smooth Streaming channel: not every TV reads it', 'È un canale Smooth Streaming: non tutte le TV lo leggono') + '.';
     }
     // The TV's player cannot send headers of its own: then it goes through here.
-    const through = at.headers || multicast.isMulticast(at.url) || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e)));
+    const through = at.headers || at.hlg || multicast.isMulticast(at.url) || (this.vpn.data.on && this.vpn.chosen(this.wayOf(e)));
     return Object.assign(out, { url: through ? 'http://127.0.0.1:' + this.http.address().port + '/' + relay : at.url });
   }
 
@@ -1339,10 +1348,18 @@ class LocalServer {
     }
     res.statusCode = up.statusCode;
     res.setHeader('Content-Type', type);
+    // The header of the MP4 pieces: it says what to correct in the ones that follow.
+    if (part && first.toString('latin1', 4, 8) === 'ftyp' && Number(up.headers['content-length']) < 200000) {
+      const init = await whole(up), found = hlg.learn(init, entry.hlg);
+      if (found) entry.pairs = found;
+      if (up.headers['content-range']) res.setHeader('Content-Range', up.headers['content-range']);
+      res.end(found ? hlg.replace(init, found) : init);
+      return;
+    }
     for (const h of ['content-length', 'content-range', 'accept-ranges']) if (up.headers[h]) res.setHeader(h, up.headers[h]);
     up.on('error', () => res.destroy());
     up.on('aborted', () => res.destroy());
-    up.pipe(res);
+    (part && entry.pairs ? up.pipe(hlg.steady(entry.pairs)) : up).pipe(res);
   }
 }
 

@@ -188,14 +188,17 @@ const library = (() => {
   async function recordingsPage() {
     clearTimeout(pageTimer);
     const again = () => { if (location.hash === '#/registrazioni') return recordingsPage(); return undefined; };
-    let rules = [];
-    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
+    let rules = [], alerts = [];
+    // An older server has no alerts.
+    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null, features.record ? read('v1/alerts', true).then((a) => { alerts = a; }, () => {}) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
     const tools = make('div', { class: 'actions', hidden: true }), ticks = several(tools, (b, act) => attempt(async () => { const said = await act(); await again(); say(said); }), recordingActions((method, path) => api(method, 'v1/' + path, undefined, true), size));
     ticks.draw(features.record ? recordings.map(recordingItem) : []);
     const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, ticks.tick(recordingItem(r)), make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const notice = (a) => make('div', { class: 'item' }, make('div', null, make('b', null, a.title), make('small', a.urgent ? { class: 'bad' } : null, a.text + (a.at ? ' · ' + new Date(a.at).toLocaleString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''))), make('div', { class: 'actions' }, a.dismissible && button(T('Seen', 'Ho visto'), () => attempt(async () => { await api('POST', 'v1/alerts/seen', { ids: [a.id] }, true); await again(); }))));
     const lists = [
+      [T('To know', 'Da sapere'), alerts.map(notice)],
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
       [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],

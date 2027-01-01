@@ -243,7 +243,6 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 - **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
 - **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
-- **Registrazioni**: canali DASH
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
 - **Server**: controllo parentale, impostazioni in comune tra i dispositivi
 - **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini

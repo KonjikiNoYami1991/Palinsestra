@@ -58,6 +58,9 @@ final class RecordingHealth {
   Duration _lostMore = Duration.zero;
 
   DateTime? _last;
+
+  /// When the last data arrived (`null` = not since the start).
+  DateTime? get last => _last;
   final _recent = <({DateTime at, int bytes})>[];
 
   int get holeCount => holes.length + _more;

@@ -49,6 +49,7 @@
     const base = new URL(where.all || where.relay, location.href).href;
     if (kind === 'hls') {
       let url = base, list = await playlist(url);
+      if (list && list.segments.length) keep({ choices: 1 });
       if (list && list.variants.length) {
         const v = video(), h = v && v.videoHeight, same = list.variants.filter((x) => x.height === h);
         // Which quality the TV has chosen can only be told from the picture.
@@ -59,7 +60,6 @@
         url = new URL(uri, url).href;
         list = await playlist(url);
       }
-      if (list && list.segments.length) keep({ choices: 1 });
       if (!list || !list.segments.length || list.encrypted) return;
       if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
       else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});

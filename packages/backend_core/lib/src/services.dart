@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
 import 'package:storage_core/storage_core.dart';
 
 import 'logo_collection.dart';
@@ -34,16 +37,127 @@ final class AppServices {
   /// Opens (or creates) the data folder and the databases. [credentials] is the
   /// system keychain, reached through the main isolate. On phones and TVs [dir]
   /// is mandatory: the system decides the folder.
-  factory AppServices.open(CredentialVault credentials, {DataDir? dir}) {
-    dir = (dir ?? DataDir.resolve())..ensure();
-    return AppServices.create(
-      library: LibraryStore.openIn(dir),
-      epg: EpgStore.openIn(dir),
+  ///
+  /// A damaged archive does not keep the program from starting: the library
+  /// starts again from its last copy (its own, one a day, or those in the
+  /// folders [copies]), the guide is downloaded again. What happened is in
+  /// [notices].
+  factory AppServices.open(
+    CredentialVault credentials, {
+    DataDir? dir,
+    List<String> copies = const [],
+  }) {
+    final data = dir = (dir ?? DataDir.resolve())..ensure();
+    final notices = <String>[];
+    final libraryPath = data.databasePath(LibraryStore.fileName);
+    final safe = '$libraryPath.safe';
+    final library = openOrRepair(
+      libraryPath,
+      () => LibraryStore.openIn(data),
+      copies: () => [
+        safe,
+        for (final c in copies)
+          if (Directory(c) case final d when d.existsSync())
+            for (final f in d.listSync().whereType<File>())
+              if (f.path.endsWith('.db')) f.path,
+      ],
+      log: notices.add,
+    );
+    final epg = openOrRepair(data.databasePath(EpgStore.fileName), () {
+      final epg = EpgStore.openIn(data);
+      try {
+        // Needed right away: if not even these can be read it starts again.
+        epg.sourceInfos();
+        return epg;
+      } on Object {
+        epg.close();
+        rethrow;
+      }
+    }, log: notices.add);
+    final services = AppServices.create(
+      library: library,
+      epg: epg,
       cacheDir: '${dir.cache}/playlists',
       catalogPath: '${dir.cache}/${XtreamCatalog.fileName}',
       credentials: credentials,
       dataDir: dir,
     );
+    services.notices.addAll(notices);
+    epg.feeds().any((f) => !isPlaylistGuide(f.name))
+        ? services.rememberGuides()
+        : services._restoreGuides();
+    services._copying = Timer(const Duration(seconds: 30), () {
+      try {
+        library.keepSafeCopy(safe);
+      } on Exception catch (e) {
+        stderr.writeln(tr('Copy failed: $e', 'Copia non riuscita: $e'));
+      }
+    });
+    return services;
+  }
+
+  /// What the user should know about the opening (damaged archives).
+  final notices = <String>[];
+  Timer? _copying;
+
+  /// Writes the guides chosen by the user in the library too, which has backups:
+  /// the guide's database has none.
+  void rememberGuides() {
+    final now = jsonEncode([
+      for (final f in epg.feeds())
+        if (!isPlaylistGuide(f.name))
+          {
+            'name': f.name,
+            'kind': f.kind.name,
+            'location': f.location,
+            'refresh': ?f.refreshInterval?.inSeconds,
+            if (f.mirrors.isNotEmpty) 'mirrors': f.mirrors,
+          },
+    ]);
+    if (library.guides != now) library.guides = now;
+  }
+
+  void _restoreGuides() {
+    try {
+      for (final g in jsonDecode(library.guides ?? '[]') as List<Object?>) {
+        final j = g! as Map<String, Object?>;
+        epg.saveFeed(
+          EpgFeed(
+            name: j['name']! as String,
+            kind: EpgFeedKind.values.byName(j['kind']! as String),
+            location: j['location']! as String,
+            refreshInterval: switch (j['refresh']) {
+              final int s => Duration(seconds: s),
+              _ => null,
+            },
+            mirrors: [...?(j['mirrors'] as List<Object?>?)?.cast<String>()],
+          ),
+        );
+      }
+    } on Object catch (e) {
+      stderr.writeln(
+        tr('Guides not restored: $e', 'Guide non ripristinate: $e'),
+      );
+    }
+  }
+
+  /// After error [e] of a query: a damaged guide is emptied and downloaded
+  /// again right away, a damaged library is repaired at the next start.
+  void heal(Object e) {
+    if (!isDamaged(e)) return;
+    if (!epg.sound) {
+      epg.reset();
+      _restoreGuides();
+      unawaited(epgScheduler.refresh());
+      stderr.writeln(
+        tr(
+          'The TV guide archive was damaged: it is downloaded again',
+          'L\'archivio della guida TV era rovinato: si riscarica',
+        ),
+      );
+    } else if (dataDir case final d?) {
+      suspect(d.databasePath(LibraryStore.fileName));
+    }
   }
 
   /// Connects the services to the given databases (in-memory ones too, for the
@@ -65,7 +179,11 @@ final class AppServices {
       cacheDir: cacheDir,
       credentials: vault,
     );
-    final updater = EpgUpdater(epg);
+    final downloads = dataDir == null
+        ? null
+        : Directory('${dataDir.cache}/guides');
+    if (downloads != null) _removeLeftovers(downloads);
+    final updater = EpgUpdater(epg, tempDir: downloads);
     return AppServices(
       library: library,
       epg: epg,
@@ -83,6 +201,19 @@ final class AppServices {
       media: XtreamMedia(vault, path: catalogPath),
       dataDir: dataDir,
     );
+  }
+
+  /// Guides left halfway by an abrupt stop. Those of today stay: another copy of
+  /// the app may be downloading them.
+  static void _removeLeftovers(Directory folder) {
+    try {
+      final old = DateTime.now().subtract(const Duration(days: 1));
+      for (final x in folder.listSync()) {
+        if (x.statSync().modified.isBefore(old)) x.deleteSync(recursive: true);
+      }
+    } on FileSystemException {
+      // It does not exist yet, or it will be tried again next time.
+    }
   }
 
   final LibraryStore library;
@@ -116,6 +247,7 @@ final class AppServices {
   static final _ofPlaylist = RegExp(r'^playlist:(.+?)(?::\d+)?$');
 
   Future<void> close() async {
+    _copying?.cancel();
     await refresh.dispose();
     await epgScheduler.dispose();
     loader.close();

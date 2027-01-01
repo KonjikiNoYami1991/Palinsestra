@@ -64,6 +64,7 @@ const webHtml = r'''
       <div id="spin" hidden><span></span></div>
       <button type="button" id="mini-open" aria-label="Torna al video"></button>
       <button type="button" id="mini-close" aria-label="Chiudi il video"></button>
+      <div id="watch-note" role="status" hidden></div>
       <div id="controls">
         <div id="seek-row" hidden><span id="time"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione"><span id="total"></span></div>
         <div class="buttons">
@@ -77,6 +78,8 @@ const webHtml = r'''
           <span id="mode"></span>
           <select id="audio-track" aria-label="Lingua dell'audio" hidden></select>
           <select id="version" aria-label="Versione del canale" hidden></select>
+          <label id="c-fit" class="menu" hidden><select id="fit" aria-label="Formato immagine"></select></label>
+          <label id="c-sleep" class="menu" hidden><span id="sleep-left"></span><select id="sleep" aria-label="Timer di spegnimento"></select></label>
           <button type="button" id="c-pip"></button>
           <button type="button" id="c-full"></button>
           <button type="button" id="c-stop"></button>
@@ -104,6 +107,7 @@ const webHtml = r'''
 <div id="toast" role="status" hidden></div>
 <script src="web/player.js"></script>
 <script src="web/library.js"></script>
+<script src="web/watch.js"></script>
 <script src="web/app.js"></script>
 </body>
 </html>
@@ -205,6 +209,14 @@ body[data-view=live] #live { display: grid }
 #screen { position: relative; background: #000; border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 9; max-height: calc(100vh - 220px); width: 100%; flex: none; color: #fff }
 #video-box, #video-box video { width: 100%; height: 100%; display: block }
 /* Official players (YouTube, Twitch): nothing in front, controls below. */
+/* Picture format, with the app's names; the official players keep their own. */
+#screen[data-fit]:not(.official) #video-box { container-type: size; display: grid; place-items: center }
+#screen[data-fit=fill] video { object-fit: cover } #screen:is([data-fit=stretch], [data-fit=wide], [data-fit=classic]) video { object-fit: fill }
+#screen[data-fit=wide] #video-box video { width: min(100cqw, 100cqh * 16 / 9); height: min(100cqh, 100cqw * 9 / 16) }
+#screen[data-fit=classic] #video-box video { width: min(100cqw, 100cqh * 4 / 3); height: min(100cqh, 100cqw * 3 / 4) }
+#watch-note { position: absolute; z-index: 2; top: 12px; left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); margin: auto; padding: 8px 14px; border-radius: 12px; background: #000c; color: #fff; display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center }
+#watch-note[hidden] { display: none } #watch-note button { background: none; color: #fff; border: 1px solid #fff8; border-radius: 8px; min-height: 40px; padding: 0 12px } #watch-note button:hover { background: #ffffff2e }
+#screen.official #watch-note { position: static; order: 1; margin: 8px auto } #screen.official #controls { order: 2 }
 #screen.official { aspect-ratio: auto; max-height: none; display: flex; flex-direction: column }
 #screen.official #video-box { aspect-ratio: 16 / 9; height: auto; max-height: calc(100vh - 280px); min-height: 200px; flex: 0 1 auto }
 #screen.official:fullscreen #video-box { aspect-ratio: auto; max-height: none; flex: 1 }
@@ -216,6 +228,10 @@ body[data-view=live] #live { display: grid }
 .buttons { display: flex; align-items: center; gap: 2px }
 .buttons button { background: none; border: 0; color: #fff; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; flex: none } .buttons button:hover { background: #ffffff2e }
 .buttons select { background: #000a; color: #fff; border-color: #fff6; width: auto; max-width: 150px; min-height: 40px }
+/* An icon with the system's list on top: it works with mouse, touch and keyboard. */
+.menu { position: relative; min-width: 44px; height: 44px; padding: 0 10px; display: flex; align-items: center; gap: 6px; border-radius: 8px; flex: none; font-size: .875rem; white-space: nowrap } .menu[hidden] { display: none }
+.menu:hover { background: #ffffff2e } .menu:focus-within { outline: 2px solid var(--sun) } .menu.on { color: var(--sun) } .menu span:empty { display: none }
+.buttons .menu select { position: absolute; inset: 0; width: 100%; max-width: none; height: 100%; opacity: 0; cursor: pointer } .menu option { color: #fff; background: #13201c }
 #volume { width: 90px; accent-color: var(--sun); height: 32px }
 #mode { margin-inline: 8px auto; font-size: .875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 #seek-row { display: flex; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; font-size: .875rem }
@@ -283,7 +299,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
 .link { background: var(--bg); border-radius: 8px; padding: 10px 12px; font: .875rem/1.5 ui-monospace, Consolas, Menlo, monospace; overflow-wrap: anywhere; user-select: all }
 #toast { position: fixed; z-index: 9; inset: auto 16px 22px; margin: auto; width: fit-content; max-width: calc(100vw - 32px); background: #13201c; color: #fff; border: 1px solid #ffffff55; border-radius: 12px; padding: 12px 18px; display: flex; gap: 14px; align-items: center }
 #toast button { background: var(--sun); color: #13201c; border: 0; border-radius: 8px; min-height: 40px; padding: 0 14px; font-weight: 650 }
-.only-small { display: none }
+.only-small, .small-facts { display: none }
 
 @media (max-width: 1180px) {
   body { grid-template-columns: 72px minmax(0, 1fr) }
@@ -299,7 +315,7 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
   #nav a { flex: 1 1 auto; padding: 0 3px; flex-direction: column; gap: 1px; justify-content: center; min-height: 52px; font-size: .75rem } #nav a span { position: static; width: auto; height: auto; clip-path: none } #nav a.admin { margin: 0 }
   #app { grid-template: "stage" auto "browse" minmax(0, 1fr) / minmax(0, 1fr) }
   #stage { padding: 0; gap: 0; max-height: 72dvh } #screen { border-radius: 0 }
-  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts) { display: none } body[data-view=live] .title #about-logo { display: none }
+  #about { padding: 10px 14px } body[data-view=live] :is(#about-text, #about-next, #facts:not([open])) { display: none } body[data-view=live] .small-facts { display: inline-flex } body[data-view=live] .title #about-logo { display: none }
   body[data-view=live] #about-actions { flex-wrap: nowrap; overflow-x: auto } #about-actions > * { flex: none }
   body[data-view=watch] #stage { grid-row: 1 / -1; max-height: none }
   #guide, #page { grid-row: 1 / -1; padding: 14px 12px 0 }
@@ -449,6 +465,7 @@ const ICONS = {
   play: ['M7 4l13 8-13 8z'], pause: ['M6 4h4v16H6zM14 4h4v16h-4z'], stop: ['M5 5h14v14H5z'], back: 'M4 12a8 8 0 1 0 3-6.2M4 3v5h5', forward: 'M20 12a8 8 0 1 1-3-6.2M20 3v5h-5',
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
+  fit: 'M3 5h18v14H3zM7 12h10M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5', moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', info: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11v5.5M12 7.5v.5',
   star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
@@ -656,6 +673,17 @@ async function awaitLogos() {
   if (other) loadChannels(); else if (state.loading) logosTimer = setTimeout(awaitLogos, 5000);
 }
 
+/// What went wrong is said once; the rest is in the recordings page.
+const toldAlerts = new Set();
+async function tellAlerts() {
+  if (!me || !features.record || document.hidden) return;
+  const all = await read('v1/alerts', true).catch(() => []);
+  const news = all.filter((a) => a.urgent && !toldAlerts.has(a.id + a.title));
+  for (const a of news) toldAlerts.add(a.id + a.title);
+  if (news.length && location.hash !== '#/registrazioni') say(news[0].title + (news.length > 1 ? T(', and more: ', ', e altri avvisi: ') + (news.length - 1) : ''), [T('Open', 'Apri'), () => { location.hash = '#/registrazioni'; }]);
+}
+setInterval(tellAlerts, 300000);
+
 async function loadChannels(first) {
   clearTimeout(loadTimer);
   try {
@@ -668,7 +696,7 @@ async function loadChannels(first) {
     for (const c of channels) { c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo'); c.find = plain(c.name); }
     makeGroups();
     route();
-    if (first) resume();
+    if (first) { resume(); setTimeout(tellAlerts, 4000); }
     loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
     awaitLogos();
   } catch (e) {
@@ -1033,7 +1061,7 @@ addEventListener('message', (e) => {
 player.listen({
   notice,
   official: (o) => offer(o),
-  change: () => { playsFreely(); drawControls(); drawFacts(); },
+  change: () => { playsFreely(); drawControls(); watching.drawFacts(); },
   progress: () => { drawTime(); library.save(false); },
   ended: () => library.ended(),
   other: (item) => {
@@ -1070,24 +1098,14 @@ function drawAbout() {
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
     ...(c.official ? [button([icon('link'), openOn(c.official)[0]], openOn(c.official)[1])] : []),
     button([icon('link'), 'Link'], () => showLink(c)),
+    ...(item ? [button([icon('info'), T('Information', 'Informazioni')], watching.toggleFacts, 'plain small-facts')] : []),
     ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
+  // The guide may have just told when the programme ends.
+  watching.draw(!!frame);
 }
 
-function drawFacts() {
-  const { video, state, item } = player;
-  if (!item || !$('facts').open) return;
-  const q = video && video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
-  const rows = [
-    [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
-    [T('Picture', 'Immagine'), video && video.videoWidth ? video.videoWidth + ' × ' + video.videoHeight : T('none', 'nessuna')],
-    [T('Video format', 'Formato video'), state.video || T('not available', 'non disponibile')], [T('Audio format', 'Formato audio'), state.sound || T('not available', 'non disponibile')],
-    [T('Dropped frames', 'Fotogrammi persi'), q ? q.droppedVideoFrames + T(' of ', ' su ') + q.totalVideoFrames : T('not available', 'non disponibile')],
-  ];
-  $('facts').querySelector('dl').replaceChildren(...rows.flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
-}
-$('facts').ontoggle = drawFacts;
-setInterval(drawFacts, 2000);
+watching.begin();
 
 // ---------------------------------------------------------------------- VPN
 
@@ -1205,6 +1223,7 @@ function drawControls() {
   const o = frame && $('screen').classList.contains('official');
   for (const id of ['c-play', 'c-mute', 'volume']) $(id).hidden = o;
   $('mode').textContent = o ? T('Official player of ', 'Lettore ufficiale di ') + frame.title : !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
+  watching.draw(!!o);
   const sounds = player.audio(), c = item && item.channel;
   $('audio-track').hidden = sounds.list.length < 2;
   if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
@@ -1255,7 +1274,7 @@ document.addEventListener('keydown', (e) => {
   if (!me || e.ctrlKey || e.metaKey || e.altKey || $('card').open || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   const on = !!player.item, live = on && player.item.live, act = {
     '/': () => $('search-text').focus(), ...(on ? {
-      f: full, m: player.mute, i: () => { $('facts').open = !$('facts').open; },
+      f: full, m: player.mute, i: watching.toggleFacts, r: watching.nextFit,
       ...(e.target.tagName === 'BUTTON' ? {} : { ' ': player.toggle }),
       ...(live ? (document.body.dataset.view === 'live' && !$('groups').contains(e.target) ? { ArrowUp: () => zap(-1), ArrowDown: () => zap(1) } : {}) : { ArrowLeft: acts['c-back'], ArrowRight: acts['c-forward'] }),
     } : {}),
@@ -1314,6 +1333,7 @@ if (T(true, false)) {
     'Gruppo': 'Group', 'Filtra i canali di questo gruppo': 'Filter the channels of this group',
     'Filtra questo gruppo': 'Filter this group', 'Torna al video': 'Back to the video', 'Chiudi il video': 'Close the video',
     'Posizione': 'Position', 'Lingua dell\'audio': 'Audio language', 'Versione del canale': 'Version of the channel',
+    'Formato immagine': 'Picture format', 'Timer di spegnimento': 'Sleep timer',
     'Informazioni tecniche': 'Technical information', 'Guida TV': 'TV guide', 'Giorno': 'Day',
     'Griglia dei programmi': 'Grid of the programmes', 'Chiudi': 'Close',
   };
@@ -1500,7 +1520,10 @@ const player = (() => {
     engine = new Hls({ startPosition: item.live ? -1 : state.mode === 'convert' || item.shift ? 0 : at, backBufferLength: 60, maxBufferLength: 30, enableWorker: false, manifestLoadingMaxRetry: 2, renderTextTracksNatively: true });
     const mine = engine;
     let healed = false;
-    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.known = true; });
+    engine.on(Hls.Events.BUFFER_CODECS, (_, d) => { state.video = (d.video && d.video.codec) || state.video; state.sound = (d.audio && d.audio.codec) || state.sound; state.channels = (d.audio && d.audio.metadata && d.audio.metadata.channelCount) || state.channels; state.known = true; });
+    // What really arrives: picture and sound can be in separate pieces.
+    const arrived = {};
+    engine.on(Hls.Events.FRAG_LOADED, (_, d) => { if (d.frag.duration && typeof d.frag.sn === 'number') { arrived[d.frag.type] = d.frag.stats.total * 8 / d.frag.duration; state.bitrate = (arrived.main || 0) + (arrived.audio || 0); } });
     engine.on(Hls.Events.AUDIO_TRACKS_UPDATED, () => { if (alive()) on.change(); });
     engine.on(Hls.Events.ERROR, (_, d) => {
       if (!alive() || !d.fatal) return;
@@ -1565,7 +1588,7 @@ const player = (() => {
   async function take(d, at, alive) {
     session = d.key;
     // A catch-up already begins from the right point: the duration is not the piece's.
-    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio });
+    Object.assign(state, { offset: at, duration: item.shift ? item.total : d.duration, tracks: d.tracks, track: d.audio, heavy: !d.copyVideo, sound: d.audioCodec, video: d.video, copyAudio: d.copyAudio, source: [d.video, d.audioCodec].filter(Boolean).join(', ').toUpperCase() });
     if (!d.copyVideo || !d.copyAudio) note(keyOf(item), 'convert');
     on.notice(null, T('One moment…', 'Un momento…'));
     await hls(d.url, alive, at);
@@ -1641,7 +1664,7 @@ const player = (() => {
   addEventListener('pagehide', () => { drop(session); session = null; });
 
   return {
-    token: null, caps, open, close, seek, position, length,
+    token: null, caps, script, open, close, seek, position, length,
     listen(to) { on = to; },
     get item() { return item; },
     get video() { return video; },
@@ -1865,14 +1888,17 @@ const library = (() => {
   async function recordingsPage() {
     clearTimeout(pageTimer);
     const again = () => { if (location.hash === '#/registrazioni') return recordingsPage(); return undefined; };
-    let rules = [];
-    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
+    let rules = [], alerts = [];
+    // An older server has no alerts.
+    await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null, features.record ? read('v1/alerts', true).then((a) => { alerts = a; }, () => {}) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
     const tools = make('div', { class: 'actions', hidden: true }), ticks = several(tools, (b, act) => attempt(async () => { const said = await act(); await again(); say(said); }), recordingActions((method, path) => api(method, 'v1/' + path, undefined, true), size));
     ticks.draw(features.record ? recordings.map(recordingItem) : []);
     const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, ticks.tick(recordingItem(r)), make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const notice = (a) => make('div', { class: 'item' }, make('div', null, make('b', null, a.title), make('small', a.urgent ? { class: 'bad' } : null, a.text + (a.at ? ' · ' + new Date(a.at).toLocaleString(T('en-GB', 'it-IT'), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''))), make('div', { class: 'actions' }, a.dismissible && button(T('Seen', 'Ho visto'), () => attempt(async () => { await api('POST', 'v1/alerts/seen', { ids: [a.id] }, true); await again(); }))));
     const lists = [
+      [T('To know', 'Da sapere'), alerts.map(notice)],
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
       [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
@@ -2028,6 +2054,203 @@ const library = (() => {
 })();
 ''';
 
+const webWatchJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// While watching: picture format, sleep timer and technical information, with the app's names.
+'use strict';
+/* global $, T, player, probe, make, icon, button, hour, now, blocked, frame, stop, drawControls */
+const watching = (() => {
+  // ------------------------------------------------------------ picture format
+
+  const FITS = { auto: T('Automatic', 'Automatico'), wide: '16:9', classic: '4:3', fill: T('Fill (crop)', 'Riempi (ritaglia)'), stretch: T('Stretch (distort)', 'Allarga (deforma)') };
+  let fit = 'auto';
+  function setFit(name) {
+    fit = name;
+    $('screen').dataset.fit = name;
+    drawControls();
+  }
+  function nextFit() {
+    const all = Object.keys(FITS);
+    setFit(all[(all.indexOf(fit) + 1) % all.length]);
+    note(T('Picture: ', 'Immagine: ') + FITS[fit]);
+  }
+
+  // --------------------------------------------------------------- sleep timer
+
+  const MINUTES = [15, 30, 60, 90, 120], WARN = 60000, FADE = 30000, MORE = 15 * 60000;
+  let ends = 0, programme = false, tick = null, faded = false;
+  const left = () => Math.max(0, ends - Date.now());
+  const remaining = (ms) => { const s = Math.floor(ms / 1000), m = Math.ceil(s / 60), h = Math.floor(m / 60); return s < 60 ? s + ' s' : m < 60 ? m + ' min' : h + ' h' + (m % 60 ? ' ' + m % 60 + ' min' : ''); };
+  /// End of the programme on air, if the guide knows it.
+  function programmeEnd() {
+    const c = blocked || (player.item && player.item.channel), p = c && (now.get(c.id) || {}).now, end = p ? Date.parse(p.stop) : 0;
+    return end > Date.now() ? end : 0;
+  }
+  function loud() {
+    if (faded && player.video) player.video.volume = player.volume / 100;
+    faded = false;
+  }
+  function arm(end, follows) {
+    loud();
+    if (warned) note('');
+    ends = end;
+    programme = !!follows;
+    clearInterval(tick);
+    tick = setInterval(onTick, 1000);
+    onTick();
+    drawControls();
+  }
+  function cancel() {
+    loud();
+    clearInterval(tick);
+    ends = 0;
+    note('');
+    drawControls();
+  }
+  function onTick() {
+    const ms = left();
+    if (!ms) {
+      cancel();
+      if (player.item || frame) stop();
+      return;
+    }
+    if (ms <= FADE && player.video) { faded = true; player.video.volume = player.volume / 100 * ms / FADE; }
+    if (ms > WARN) { $('sleep-left').textContent = remaining(ms); return; }
+    $('sleep-left').textContent = remaining(ms);
+    const text = (programme ? T('At the end of the programme playback stops (in ', 'A fine programma la riproduzione si ferma (tra ') + remaining(ms) + ')' : T('In ', 'Tra ') + remaining(ms) + T(' playback stops', ' la riproduzione si ferma'));
+    // The buttons are not redrawn every second: whoever is on one would lose it.
+    if (ends === warned) { $('watch-note').querySelector('span').textContent = text; return; }
+    note(text, [button(T('Postpone 15 min', 'Rimanda di 15 min'), () => arm(ends + MORE), 'x'), button(T('Cancel', 'Annulla'), cancel, 'x')]);
+    warned = ends;
+  }
+  let warned = 0;
+  function pickSleep(value) {
+    if (value === 'cancel') cancel();
+    else if (value === 'end') { const end = programmeEnd(); if (end) arm(end, true); } else if (value) arm(Date.now() + value * 60000);
+  }
+
+  // Inside the screen, so it can be seen in full screen too.
+  let noteTimer;
+  function note(text, actions) {
+    clearTimeout(noteTimer);
+    warned = 0;
+    $('watch-note').replaceChildren(...(text ? [make('span', null, text), ...(actions || [])] : []));
+    $('watch-note').hidden = !text;
+    if (text && !actions) noteTimer = setTimeout(note, 1500, '');
+  }
+
+  /// The two menus of the bar: an icon with the system's own list above it.
+  function draw(official) {
+    $('c-fit').hidden = !player.item || official;
+    fill($('fit'), Object.entries(FITS), fit);
+    const end = programmeEnd();
+    $('c-sleep').hidden = !player.item && !official;
+    $('c-sleep').classList.toggle('on', !!ends);
+    $('sleep-left').textContent = ends ? remaining(left()) : '';
+    fill($('sleep'), [['', ends ? T('Stops at ', 'Si ferma alle ') + hour(ends) : T('No timer', 'Nessun timer')],
+      ...MINUTES.map((m) => [String(m), T('In ' + m + ' minutes', 'Tra ' + m + ' minuti')]),
+      ...(end ? [['end', T('At the end of the programme (', 'A fine programma (') + hour(end) + ')']] : []),
+      ...(ends ? [['cancel', T('Cancel the timer', 'Annulla il timer')]] : [])], '');
+  }
+  function fill(select, entries, value) {
+    const key = JSON.stringify([entries, value]);
+    // An open list would close if it were redrawn.
+    if (select.dataset.key !== key) { select.dataset.key = key; select.replaceChildren(...entries.map(([id, name]) => new Option(name, id, false, id === value))); }
+    select.value = value;
+  }
+
+  // ------------------------------------------------------ technical information
+
+  const NA = T('not available', 'non disponibile'), comma = (n, digits) => n.toFixed(digits).replace('.', T('.', ','));
+  const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
+  const rate = (bps) => (bps >= 1e6 ? comma(bps / 1e6, 1) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
+  const size = (w, h) => (w >= 3200 || h >= 2000 ? '4K' : w >= 1800 || h >= 1000 ? 'Full HD' : w >= 1200 || h >= 700 ? 'HD' : 'SD');
+  let before = null;
+  function frames(v) {
+    const q = v && v.getVideoPlaybackQuality ? v.getVideoPlaybackQuality() : null;
+    if (!q || !q.totalVideoFrames) return {};
+    const at = performance.now(), n = q.totalVideoFrames, last = before && before.of === v ? before : null, long = last && at - last.at > 1500;
+    if (!last || long) before = { of: v, at, n };
+    return { fps: long && !v.paused ? (n - last.n) * 1000 / (at - last.at) : last && last.fps, dropped: q.droppedVideoFrames, total: n };
+  }
+
+  /// What the player in use knows of the stream.
+  function known() {
+    const { state, engine } = player, f = {};
+    if (typeof probe !== 'undefined') Object.assign(f, probe.named([state.video, state.sound].filter(Boolean).join()));
+    f.video ||= state.video;
+    f.audio ||= state.sound;
+    f.channels = state.channels;
+    f.bitrate = state.bitrate;
+    if (!engine) return f;
+    if (engine.levels) {
+      const l = engine.levels[engine.currentLevel];
+      f.choices = engine.levels.length;
+      if (l) Object.assign(f, { declared: l.averageBitrate || l.bitrate, fps: l.frameRate, hdr: { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[l.attrs && l.attrs['VIDEO-RANGE']] });
+      const a = engine.audioTracks[engine.audioTrack];
+      if (a) f.language = a.lang;
+    } else if (engine.getVariantTracks) {
+      const t = engine.getVariantTracks().find((x) => x.active);
+      if (t) Object.assign(f, { fps: t.frameRate, channels: t.channelsCount, language: t.language, declared: t.bandwidth, choices: engine.getVideoTracks().length, hdr: { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[t.hdr] });
+    } else if (engine.mediaInfo) {
+      const m = engine.mediaInfo, s = engine.statisticsInfo || {};
+      Object.assign(f, { fps: m.fps, channels: m.audioChannelCount, bitrate: s.speed ? s.speed * 8000 : undefined });
+    }
+    return f;
+  }
+  const language = (code) => { try { return code && code !== 'und' ? new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) : ''; } catch { return code; } };
+
+  function rows() {
+    const { video: v, state, item } = player, c = item.channel, f = known(), counted = frames(v), w = v && v.videoWidth, h = v && v.videoHeight;
+    let ahead = null;
+    if (v) for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime;
+    const at = c && c.variants ? c.variants.findIndex((x) => x.id === item.stream) : -1;
+    const spoken = language(f.language) || (state.tracks && language((state.tracks.find((t) => t.index === state.track) || {}).language));
+    return [
+      [T('How it arrives', 'Come arriva'), state.mode === 'convert' ? (state.heavy ? T('video converted by the server to H.264', 'video convertito dal server in H.264') : state.copyAudio === false ? T('original video, audio converted to AAC', 'video originale, audio convertito in AAC') : T('original, in a format for the browser', 'originale, in un formato per il browser')) : T('original, without conversions', 'originale, senza conversioni')],
+      ...(state.mode === 'convert' && state.source ? [[T('At the source', 'Alla sorgente'), state.source]] : []),
+      [T('Resolution', 'Risoluzione'), w ? w + '×' + h + ' (' + size(w, h) + ')' : NA],
+      [T('Frame rate', 'Fotogrammi'), f.fps ? comma(f.fps, 2) + ' fps' : counted.fps ? T('about ', 'circa ') + Math.round(counted.fps) + ' fps' : NA],
+      ['Video', f.video || NA],
+      [T('Profile', 'Profilo'), f.profile || NA],
+      ['HDR', f.hdr || (f.video ? T('not declared', 'non dichiarato') : NA)],
+      ['Audio', f.audio ? f.audio + (f.channels ? ', ' + speakers(f.channels) : '') : NA],
+      [T('Audio language', 'Lingua audio'), spoken || NA],
+      ['Bitrate', f.bitrate ? rate(f.bitrate) : f.declared ? rate(f.declared) + T(' (declared)', ' (dichiarato)') : NA],
+      ['Buffer', ahead === null ? NA : comma(ahead, 1) + ' s'],
+      [T('Dropped frames', 'Fotogrammi persi'), counted.total ? counted.dropped + T(' of ', ' su ') + counted.total : NA],
+      [T('Stream', 'Flusso'), (!player.engine ? 'file' : player.engine.levels ? 'HLS' : player.engine.getVariantTracks ? 'DASH' : T('continuous MPEG-TS', 'MPEG-TS continuo')) + (f.choices > 1 ? ', ' + f.choices + T(' qualities', ' qualità') : '')],
+      ...(c ? [['VPN', c.vpn || T('none', 'nessuna')]] : []),
+      ...(at >= 0 ? [[T('Version', 'Versione'), (at + 1) + T(' of ', ' di ') + c.variants.length + ': ' + c.variants[at].name]] : []),
+    ];
+  }
+  function drawFacts() {
+    const box = $('facts');
+    box.hidden = !player.item;
+    if (box.hidden || !box.open) return;
+    if (typeof probe === 'undefined') player.script('tv/probe.js').then(drawFacts, () => {});
+    box.querySelector('dl').replaceChildren(...rows().flatMap(([k, v]) => [make('dt', null, k), make('dd', null, v)]));
+  }
+  function toggleFacts() {
+    $('facts').open = !$('facts').open;
+    if ($('facts').open && !document.fullscreenElement) $('facts').scrollIntoView({ block: 'nearest' });
+  }
+
+  return {
+    draw, drawFacts, toggleFacts, nextFit,
+    begin() {
+      for (const [id, symbol, name] of [['c-fit', 'fit', T('Picture format', 'Formato immagine')], ['c-sleep', 'moon', T('Sleep timer', 'Timer di spegnimento')]]) { $(id).title = name; $(id).prepend(icon(symbol)); }
+      $('fit').onchange = (e) => setFit(e.target.value);
+      $('sleep').onchange = (e) => { pickSleep(e.target.value); drawControls(); };
+      $('facts').ontoggle = drawFacts;
+      setInterval(drawFacts, 2000);
+    },
+  };
+})();
+''';
+
 const adminHtml = r'''
 <!DOCTYPE html>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
@@ -2126,6 +2349,37 @@ const adminHtml = r'''
     <p id="channel-count" role="status"></p>
     <ul id="channels"></ul>
     <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
+  </section>
+  <section id="doppioni" aria-labelledby="h-duplicates" hidden>
+    <h2 id="h-duplicates">Doppioni</h2>
+    <p>Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.</p>
+    <p id="dup-count" role="status"></p>
+    <p class="row"><button type="button" id="dup-all" hidden></button> <button type="button" id="dup-undo" class="plain" hidden></button></p>
+    <ul id="dups"></ul>
+    <button type="button" id="dup-more" class="plain" hidden>Mostra altri</button>
+    <details class="add" id="dup-hidden-box" hidden><summary id="dup-hidden-title">Voci nascoste</summary>
+      <p>Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.</p>
+      <label for="dup-find">Cerca tra le voci nascoste</label>
+      <input id="dup-find" type="search" autocomplete="off">
+      <ul id="dup-hidden"></ul>
+      <button type="button" id="dup-hidden-more" class="plain" hidden>Mostra altri</button>
+    </details>
+  </section>
+  <section id="derivate" aria-labelledby="h-derived" hidden>
+    <h2 id="h-derived">Playlist derivate</h2>
+    <p>Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.</p>
+    <ul id="children"></ul>
+    <details class="add"><summary>Crea una figlia</summary><form id="add-child">
+      <fieldset id="child-mothers" aria-describedby="child-mothers-help"></fieldset>
+      <p id="child-mothers-help" class="hint">Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.</p>
+      <label for="child-name">Nome della figlia</label>
+      <input id="child-name" required maxlength="200" autocomplete="off">
+      <label class="check"><input type="checkbox" id="child-follow" checked aria-describedby="child-follow-help"> Segue le madri</label>
+      <p id="child-follow-help" class="hint">Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.</p>
+      <label class="check"><input type="checkbox" id="child-off" checked aria-describedby="child-off-help"> Spegni le madri</label>
+      <p id="child-off-help" class="hint">Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.</p>
+      <button>Crea la figlia</button>
+    </form></details>
   </section>
   <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
     <h2 id="h-recordings">Registrazioni</h2>
@@ -2415,6 +2669,7 @@ const adminHtml = r'''
 </div>
 </main>
 <script src="admin.js"></script>
+<script src="tidy.js"></script>
 </body>
 </html>
 ''';
@@ -2480,6 +2735,7 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
 .chips { margin: .25rem 0 0; } .chips li { padding: .3rem 0; border: 0; } .chips button { margin: 0; }
 details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
 p.row { flex-wrap: wrap; margin: .75rem 0 0; }
+.set small.stays { color: var(--text); font-weight: 600; } .child { display: block; } .child h3 { margin: 0; } .child li { padding: .6rem 0; } .policy { display: flex; align-items: center; gap: .5rem; flex: 0 1 24rem; } .policy span { flex: none; } fieldset .policy { margin: 0 0 .5rem 2.25rem; } p.row select { width: auto; }
 textarea { display: block; resize: vertical; }
 .several { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; } .several[hidden] { display: none; } .several label { display: flex; align-items: center; gap: .5rem; margin: 0 .5rem 0 0; } .several button { margin: 0; }
 ''';
@@ -2610,6 +2866,15 @@ if (T(true, false)) {
     'Resta collegato su questo browser': 'Stay signed in on this browser', 'Entra': 'Sign in', 'Sezioni': 'Sections',
     'Cerca tra le impostazioni': 'Search the settings', 'Cerca un\'impostazione': 'Search a setting', 'Panoramica': 'Overview',
     'In visione adesso': 'Now watching', 'Aggiorna tutte': 'Update all', 'Gruppi e ordine dei canali': 'Groups and channel order',
+    'Doppioni': 'Duplicates', 'Voci nascoste': 'Hidden entries', 'Cerca tra le voci nascoste': 'Search the hidden entries',
+    'Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.': 'Repeated entries are only hidden: the original playlists do not change, and you can show them again whenever you like. It applies to everyone who watches from the server.',
+    'Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.': 'The channels left out when you chose what to import are here too.',
+    'Playlist derivate': 'Derived playlists', 'Crea una figlia': 'Create a child', 'Crea la figlia': 'Create the child', 'Nome della figlia': 'Name of the child',
+    'Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.': 'A child is a copy of one or more playlists, its parents: you can join them in a single list and decide what to do with the new channels. The parents are never changed.',
+    'Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.': 'With “You choose” the channels of that parent get in only when you approve them: until you do, the parent stays on.',
+    'Segue le madri': 'Follow the parents', 'Spegni le madri': 'Turn off the parents',
+    'Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.': 'On: the changes of the parents arrive here by themselves. Off: it is a frozen copy, which updates only when you ask.',
+    'Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.': 'With parent and child both on every channel would appear twice. Even when off, the parents keep updating the child.',
     'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name',
     'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
@@ -2848,12 +3113,23 @@ function facts(all) {
 }
 
 /// What calls for attention, at the top of the overview.
-const alerts = { server: [], sources: [], guides: [] };
+const alerts = { server: [], found: [] };
+const alertPlaces = { space: 'impostazioni', recording: 'registrazioni', source: 'playlist', guide: 'guide' };
 function showAlerts() {
-  const all = [...alerts.server, ...alerts.sources, ...alerts.guides];
+  const all = [
+    ...alerts.found.map((a) => ({
+      title: a.title, lines: [[a.text + (a.at ? ' · ' + when(a.at) : ''), a.urgent]],
+      actions: [
+        [T('Open', 'Apri'), async () => { location.hash = alertPlaces[a.kind]; return T('Done.', 'Ecco.'); }],
+        ...(a.dismissible ? [[T('Seen', 'Ho visto'), async () => { alerts.found = await api('POST', 'alerts/seen', { ids: [a.id] }); showAlerts(); return T('Done.', 'Fatto.'); }]] : []),
+      ],
+    })),
+    ...alerts.server.map(([title, text, to]) => ({ title, lines: [[text]], actions: to === 'panoramica' ? [] : [[T('Open', 'Apri'), async () => { location.hash = to; return T('Done.', 'Ecco.'); }]] })),
+  ];
   $('alerts').hidden = !all.length;
-  list('alerts', all.map(([title, text, to]) => ({ title, lines: [[text]], actions: to === 'panoramica' ? [] : [[T('Open', 'Apri'), async () => { location.hash = to; return T('Done.', 'Ecco.'); }]] })), '');
+  list('alerts', all, '');
 }
+const loadAlerts = async () => { alerts.found = await api('GET', 'alerts'); showAlerts(); };
 
 function showStatus(s) {
   showSpace(s.recordingSpace);
@@ -2872,7 +3148,6 @@ function showStatus(s) {
   alerts.server = [
     ...(s.update.stage === 'available' ? [[T('There is a new version of the server', 'C\'è una versione nuova del server'), modifications(s.update.changes.length) + (s.update.canRun ? T(': it installs with one click.', ': si installa con un clic.') : T(': here is how to install it.', ': ti dico come installarla.')), 'aggiornamenti']] : []),
     ...(s.conversion.available ? [] : [[T('ffmpeg is missing: some channels will not play in the browser', 'Manca ffmpeg: nel browser alcuni canali non si vedranno'), T('Run the server\'s installation script again: it adds it.', 'Rilancia lo script d\'installazione del server, che lo aggiunge.'), 'panoramica']]),
-    ...(s.recordingSpace.free !== null && s.recordingSpace.free < s.recordingSpace.minFree ? [[T('Space almost full: recordings are suspended', 'Spazio quasi finito: le registrazioni sono sospese'), T('Free some space, or change folder in the settings.', 'Libera spazio, o cambia cartella nelle impostazioni.'), 'impostazioni']] : []),
     ...(s.ready && !s.channels ? [[T('No channels yet', 'Ancora nessun canale'), T('Start by adding a playlist.', 'Comincia aggiungendo una playlist.'), 'playlist']] : []),
   ];
   showAlerts();
@@ -3562,15 +3837,13 @@ function countVpnPicks(found) {
 }
 
 function showSources(sources) {
-  alerts.sources = sources.filter((s) => s.enabled && s.error).map((s) => [T('The playlist “', 'La playlist «') + s.name + T('” does not update', '» non si aggiorna'), s.error, 'playlist']);
   if (!sources.length) $('add-source').parentElement.open = true;
-  showAlerts();
   tickSources.draw(sources);
   list('sources', sources.map((s) => ({
     tick: tickSources.tick(s),
     title: s.name,
     lines: [
-      [s.location],
+      [s.kind === 'derived' ? T('Derived playlist', 'Playlist derivata') : s.location],
       [(s.enabled ? '' : T('Off · ', 'Spenta · ')) + (s.entries ?? 0) + T(' entries · checked: ', ' voci · controllata: ') + when(s.checkedAt)],
       ...(s.pending ? [[T('Waiting: no channel gets in until you choose what to import.', 'In attesa: non entra nessun canale finché non scegli che cosa importare.'), true]] : []),
       ...(s.error ? [[T('Error: ', 'Errore: ') + s.error, true]] : []),
@@ -3595,8 +3868,8 @@ async function load() {
   showInstaller(installing);
   showSettings(settings);
   showSources(sources);
-  alerts.guides = guides.filter((g) => g.error).map((g) => [T('A guide does not update', 'Una guida non si aggiorna') + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
-  showAlerts();
+  dispatchEvent(new Event('palinsestra-loaded'));
+  await loadAlerts();
   const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
   tickGuides.draw(ownGuides);
   list('guides', guides.map((g) => ({
@@ -3637,10 +3910,11 @@ async function enter() {
     await load();
     $('login').hidden = true;
     $('panel').hidden = $('logout').hidden = false;
+    dispatchEvent(new Event('palinsestra-loaded'));
     if (!$('aggiornamenti').hidden) loadAddon();
     say('');
     clearInterval(timer);
-    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
+    timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); loadAlerts().catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);
     loadChannels().catch(() => {});
   } catch (e) { say(e.message, true); }
 }
@@ -4096,4 +4370,197 @@ $('find').oninput = () => {
 };
 
 if (admin) enter();
+''';
+
+const tidyJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Administration: clean-up of duplicates and derived playlists. It uses the tools of admin.js.
+// Nothing here runs until its section is open: looking for duplicates reads the whole library.
+'use strict';
+{
+  const PAGE = 50;
+  const el = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside.filter((x) => x !== null)); return e; };
+  const channelsOf = (n) => n + (n === 1 ? T(' channel', ' canale') : T(' channels', ' canali'));
+  const act = (name, label, work, style) => {
+    const b = plainButton(name, name + ' ' + label, null);
+    b.onclick = () => run(b, work);
+    if (style) b.className = style;
+    return b;
+  };
+  const open = (id) => !$(id).hidden && !$('panel').hidden;
+
+  // -------------------------------------------------------------- duplicates
+
+  const REASONS = {
+    sameUrl: T('Same address', 'Stesso indirizzo'), sameTvgId: T('Same channel in several groups', 'Stesso canale in più gruppi'),
+    similarName: T('Similar name: to be checked', 'Nome simile: da verificare'),
+  };
+  let sets = [], hidden = [], shownSets = PAGE, shownHidden = PAGE, undo = null;
+  const change = (body) => api('POST', 'duplicates', body);
+
+  async function hide(body) {
+    const done = (await change(body)).hidden;
+    undo = { text: T('Undo: show them again', 'Annulla: rimostrali') + ' (' + done.length + ')', body: { show: done } };
+    return T('Hidden: ', 'Nascosti: ') + channelsOf(done.length) + T('. The playlists have not been changed.', '. Le playlist non sono state modificate.');
+  }
+
+  function drawDuplicates() {
+    const certain = sets.filter((d) => d.certain), entries = certain.reduce((n, d) => n + d.members.filter((m) => m.extra).length, 0);
+    $('dup-count').textContent = !sets.length ? T('No duplicates found.', 'Nessun doppione trovato.')
+      : sets.length + (sets.length === 1 ? T(' group of duplicates, ', ' gruppo di doppioni, ') : T(' groups of duplicates, ', ' gruppi di doppioni, ')) + (certain.length === 1 ? T('1 certain.', '1 certo.') : certain.length + T(' certain.', ' certi.'));
+    $('dup-all').hidden = !entries;
+    $('dup-all').textContent = T('Hide all the certain ones', 'Nascondi tutti i certi') + ' (' + entries + ')';
+    $('dup-undo').hidden = !undo;
+    if (undo) $('dup-undo').textContent = undo.text;
+    $('dups').replaceChildren(...sets.slice(0, shownSets).map((d) => {
+      const first = d.members[0].title, extras = d.members.filter((m) => m.extra).length;
+      return el('li', { className: 'set' },
+        el('div', {}, el('strong', { textContent: d.reason === 'sameUrl' && !d.certain ? T('Same address, different names: to be checked', 'Stesso indirizzo, nomi diversi: da verificare') : REASONS[d.reason] }),
+          ...d.members.map((m) => el('small', { className: m.extra ? '' : 'stays' }, (m.extra ? T('Duplicate: ', 'Doppione: ') : T('Stays: ', 'Resta: ')) + [m.title, m.group, m.source, m.url].filter(Boolean).join(' · ')))),
+        ...(extras ? [act(d.certain ? T('Hide duplicates', 'Nascondi doppioni') : T('They are the same: hide', 'Sono lo stesso: nascondi'), first, () => hide({ hide: [d.id] }))] : []),
+        act(T('Keep separate', 'Tieni separati'), first, async () => {
+          await change({ separate: d.id });
+          undo = { text: T('Undo: suggest again ', 'Annulla: riproponi ') + first, body: { together: d.id } };
+          return T('Kept separate: they will not be suggested again.', 'Tenuti separati: non verranno più proposti.');
+        }));
+    }));
+    $('dup-more').hidden = sets.length <= shownSets;
+    const words = $('dup-find').value.trim().toLowerCase(), found = hidden.filter((h) => !words || (h.title + ' ' + h.from).toLowerCase().includes(words));
+    $('dup-hidden-box').hidden = !hidden.length;
+    $('dup-hidden-title').textContent = T('Hidden entries', 'Voci nascoste') + ' (' + hidden.length + ')';
+    $('dup-hidden').replaceChildren(...found.slice(0, shownHidden).map((h) => el('li', {}, el('div', {}, h.title, el('small', { textContent: h.from })),
+      act(T('Show again', 'Rimostra'), h.title, async () => { await change({ show: [h] }); return T('It is back in the list.', 'È di nuovo in elenco.'); }))));
+    $('dup-hidden-more').hidden = found.length <= shownHidden;
+  }
+  async function loadDuplicates() {
+    ({ sets, hidden } = await api('GET', 'duplicates'));
+    drawDuplicates();
+  }
+  $('dup-all').onclick = () => run($('dup-all'), () => hide({ certain: true }));
+  $('dup-undo').onclick = () => run($('dup-undo'), async () => { const { body } = undo; undo = null; await change(body); return T('Undone.', 'Annullato.'); });
+  $('dup-more').onclick = () => { shownSets += PAGE; drawDuplicates(); };
+  $('dup-hidden-more').onclick = () => { shownHidden += PAGE; drawDuplicates(); };
+  $('dup-find').oninput = () => { shownHidden = PAGE; drawDuplicates(); };
+
+  // ------------------------------------------------------- derived playlists
+
+  const NEW = { include: T('Include them', 'Includili'), ignore: T('Ignore them', 'Ignorali'), review: T('You choose (to be approved)', 'Scegli tu (da approvare)') };
+  let sources = [], family = {}, mothers = new Map(), typed = false;
+  const nameOf = (id) => (sources.find((s) => s.id === id) || { name: id }).name;
+  const path = (id, more) => 'derived/' + encodeURIComponent(id) + (more || '');
+  const policy = (value, label, change) => {
+    const s = el('select', { onchange: () => change(s.value, s) }, ...Object.entries(NEW).map(([k, v]) => new Option(v, k, false, k === value)));
+    s.setAttribute('aria-label', label);
+    return s;
+  };
+
+  function suggestName() {
+    if (typed) return;
+    const names = [...mothers.keys()].map(nameOf);
+    $('child-name').value = (!names.length ? '' : names.length === 1 ? T('Copy of ', 'Copia di ') + names[0] : 'Mix: ' + names.join(' + ')).slice(0, 200);
+  }
+  function drawMothers() {
+    for (const id of [...mothers.keys()]) if (!sources.some((s) => s.id === id)) mothers.delete(id);
+    $('child-mothers').replaceChildren(el('legend', { textContent: T('Parents', 'Madri') }), ...sources.flatMap((s) => {
+      const box = el('input', { type: 'checkbox', checked: mothers.has(s.id) });
+      box.onchange = () => { if (box.checked) mothers.set(s.id, 'include'); else mothers.delete(s.id); suggestName(); drawMothers(); };
+      const row = [el('label', { className: 'check' }, box, ' ' + s.name + (family[s.id] ? T(' (derived)', ' (derivata)') : ''))];
+      if (mothers.has(s.id)) row.push(el('div', { className: 'policy' }, el('span', { textContent: T('New channels: ', 'Canali nuovi: ') }), policy(mothers.get(s.id), T('New channels of ', 'Canali nuovi di ') + s.name, (v) => mothers.set(s.id, v))));
+      return row;
+    }));
+  }
+
+  /// A part of a child that asks for a decision, closed if it is long.
+  const shownParts = new Map();
+  const part = (key, title, help, rows, buttons) => {
+    const many = shownParts.get(key) || { open: rows.length <= 10, n: PAGE }, box = el('details', { className: 'more', open: many.open });
+    shownParts.set(key, many);
+    box.ontoggle = () => { many.open = box.open; };
+    const ul = el('ul', {}, ...rows.slice(0, many.n).map((r) => r()));
+    box.append(el('summary', { textContent: title + ' (' + rows.length + ')' }), el('p', { textContent: help }), ...(buttons || []), ul);
+    if (rows.length > many.n) { const more = el('button', { type: 'button', className: 'plain', textContent: T('Show more', 'Mostra altri') }); more.onclick = () => { many.n += PAGE; drawFamily(); }; box.append(more); }
+    return box;
+  };
+
+  function child(id, d) {
+    const name = nameOf(id), me = sources.find((s) => s.id === id) || {};
+    const save = (body, said) => () => api('PATCH', path(id), body).then(() => said);
+    const links = d.parents.map((p) => ({ id: p.id, newChannels: p.newChannels }));
+    const pending = (entries, approve) => () => api('POST', path(id, '/pending'), { approve, entries: entries.map(({ index, title }) => ({ index, title })) }).then(() => (approve ? T('Approved: ', 'Approvati: ') : T('Ignored: ', 'Ignorati: ')) + channelsOf(entries.length) + '.');
+    const box = el('li', { className: 'child' }, el('h3', { textContent: name }),
+      el('small', { textContent: (me.enabled === false ? T('Off · ', 'Spenta · ') : '') + channelsOf(d.entries) + (d.independent ? ' · ' + d.independent + T(' independent', ' autonomi') : '') }));
+    box.append(el('ul', {}, ...(d.parents.length ? d.parents.map((p) => {
+      const parent = sources.find((s) => s.id === p.id), twice = parent && parent.enabled && me.enabled && p.entries > 0;
+      const pick = policy(p.newChannels, T('New channels of ', 'Canali nuovi di ') + nameOf(p.id), (v, s) => run(s, save({ parents: links.map((x) => (x.id === p.id ? { ...x, newChannels: v } : x)) }, T('Saved.', 'Salvato.'))));
+      return el('li', {}, el('div', {}, T('From “', 'Da «') + nameOf(p.id) + T('”', '»'), el('small', { textContent: channelsOf(p.entries) }),
+        ...(twice ? [el('small', { className: 'bad', textContent: T('Parent and child are both on: the channels appear twice.', 'Madre e figlia sono accese insieme: i canali si vedono due volte.') })] : [])),
+      el('div', { className: 'policy' }, el('span', { textContent: T('New channels: ', 'Canali nuovi: ') }), pick),
+      ...(twice ? [act(T('Turn off the parent', 'Spegni la madre'), nameOf(p.id), () => api('PATCH', 'sources/' + encodeURIComponent(p.id), { enabled: false }).then(() => T('Done: the child keeps updating.', 'Fatto: la figlia continua ad aggiornarsi.')))] : []),
+      act(T('Detach', 'Stacca'), nameOf(p.id) + ' · ' + name, () => (confirm(T('Detach “', 'Staccare «') + nameOf(p.id) + T('”? Its channels stay here, but no longer update.', '»? I suoi canali restano qui, ma non si aggiornano più.')) ? save({ parents: links.filter((x) => x.id !== p.id) }, T('Detached.', 'Staccata.'))() : T('Nothing has changed.', 'Non è cambiato nulla.'))));
+    }) : [el('li', { textContent: T('No parents: all the channels are independent copies.', 'Nessuna madre: tutti i canali sono copie autonome.') })])));
+    const follow = el('input', { type: 'checkbox', checked: d.follow });
+    follow.onchange = () => run(follow, save({ follow: follow.checked }, T('Saved.', 'Salvato.')));
+    box.append(el('label', { className: 'check' }, follow, ' ' + T('Follow the parents', 'Segue le madri')));
+    const others = sources.filter((s) => s.id !== id && !links.some((x) => x.id === s.id)), line = el('p', { className: 'row' });
+    line.append(act(T('Update from the parents now', 'Aggiorna dalle madri ora'), name, () => api('POST', 'refresh?source=' + encodeURIComponent(id)).then(() => T('Updated.', 'Aggiornata.')), 'plain'));
+    if (others.length) {
+      const add = el('select', {}, new Option(T('Add a parent…', 'Aggiungi una madre…'), ''), ...others.map((s) => new Option(s.name, s.id)));
+      add.setAttribute('aria-label', T('Add a parent to ', 'Aggiungi una madre a ') + name);
+      add.onchange = () => { if (add.value) run(add, save({ parents: [...links, { id: add.value, newChannels: 'include' }] }, T('Parent added.', 'Madre aggiunta.'))); };
+      line.append(add);
+    }
+    box.append(line);
+    if (d.pending.length) {
+      const groups = new Map();
+      for (const p of d.pending) { const g = p.group || T('No group', 'Senza gruppo'); groups.set(g, (groups.get(g) || []).concat(p)); }
+      const rows = [...groups].flatMap(([g, all]) => [
+        () => el('li', {}, el('div', {}, el('strong', { textContent: g + ' (' + all.length + ')' })), act(T('Approve the group', 'Approva il gruppo'), g, pending(all, true)), act(T('Ignore the group', 'Ignora il gruppo'), g, pending(all, false))),
+        ...all.map((p) => () => el('li', {}, el('div', {}, p.title, el('small', { textContent: T('from ', 'da ') + nameOf(p.parent) })), act(T('Approve', 'Approva'), p.title, pending([p], true)), act(T('Ignore', 'Ignora'), p.title, pending([p], false)))),
+      ]);
+      const all = part(id + 'p', T('To be approved', 'Da approvare'), T('You choose which channels get in: one by one or by group.', 'Scegli tu quali canali entrano: uno per uno o a gruppi.'), rows, [
+        act(T('Approve all', 'Approva tutti'), name, pending(d.pending, true), 'plain'), ' ', act(T('Ignore all', 'Ignora tutti'), name, pending(d.pending, false), 'plain')]);
+      all.querySelector('summary').textContent = T('To be approved', 'Da approvare') + ' (' + d.pending.length + ')';
+      box.append(all);
+    }
+    if (d.conflicts.length) {
+      box.append(part(id + 'c', T('Changed by you and by the parent', 'Modificati da te e dalla madre'), T('For now your change applies; you can take the parent\'s one.', 'Per ora vale la tua modifica; puoi prendere quella della madre.'),
+        d.conflicts.map((c) => () => el('li', {}, el('div', {}, c.title, el('small', { textContent: c.fields.join(', ') })), act(T('Use the parent', 'Usa la madre'), c.title, () => api('POST', path(id, '/conflict'), { index: c.index, title: c.title }).then(() => T('Done.', 'Fatto.')))))));
+    }
+    if (d.missing.length) box.append(part(id + 'm', T('Gone from the parents', 'Spariti dalle madri'), T('They stay here until you remove them, with the editor of the app.', 'Restano qui finché non li togli tu, con l\'editor dell\'app.'), d.missing.map((t) => () => el('li', { textContent: t }))));
+    return box;
+  }
+  function drawFamily() {
+    const ids = sources.filter((s) => family[s.id]).map((s) => s.id);
+    $('children').replaceChildren(...(ids.length ? ids.map((id) => child(id, family[id])) : [el('li', { textContent: T('No derived playlists yet.', 'Ancora nessuna playlist derivata.') })]));
+    $('add-child').parentElement.hidden = !sources.length;
+    drawMothers();
+  }
+  async function loadFamily() {
+    [sources, family] = await Promise.all([api('GET', 'sources'), api('GET', 'derived')]);
+    drawFamily();
+  }
+  $('child-name').oninput = () => { typed = !!$('child-name').value.trim(); };
+  $('add-child').onsubmit = (e) => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      const made = await api('POST', 'derived', {
+        name: $('child-name').value, parents: [...mothers].map(([id, newChannels]) => ({ id, newChannels })), follow: $('child-follow').checked, parentsOff: $('child-off').checked,
+      });
+      mothers = new Map();
+      typed = false;
+      $('child-name').value = '';
+      $('add-child').parentElement.open = false;
+      return T('Created: “', 'Creata: «') + made.name + T('”, with ', '», con ') + channelsOf(made.entries || 0) + '.';
+    });
+  };
+
+  const look = () => {
+    const work = open('doppioni') ? loadDuplicates : open('derivate') ? loadFamily : null;
+    if (work) work().catch((e) => say(e.message, true));
+  };
+  addEventListener('hashchange', look);
+  addEventListener('palinsestra-loaded', look);
+}
 ''';

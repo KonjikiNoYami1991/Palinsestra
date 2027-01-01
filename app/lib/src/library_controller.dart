@@ -94,12 +94,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       final all = _worldLivePicks()
         ..removeWhere((k, _) => !_sources.any((s) => s.id == k))
         ..[id] = picks;
-      file.writeAsStringSync(
-        jsonEncode({
-          for (final e in all.entries)
-            e.key: {for (final p in e.value.entries) p.key: p.value.toList()},
-        }),
-      );
+      // Never half a file.
+      File('${file.path}.tmp')
+        ..writeAsStringSync(
+          jsonEncode({
+            for (final e in all.entries)
+              e.key: {for (final p in e.value.entries) p.key: p.value.toList()},
+          }),
+        )
+        ..renameSync(file.path);
     }
     notifyListeners();
     return id;

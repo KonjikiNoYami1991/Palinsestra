@@ -1499,6 +1499,66 @@ test('protected channels: licence request and answer, like stream_core', () => {
   assert.strictEqual(keysNotPublished({ configs: [config()] }, 'urn:uuid:edef8ba9-79d6-4ace-a3c8-27dcd51d21ed'), false);
 });
 
+// Parameter sets as a real 4K channel sends them: BT.2020 SDR in the description, HLG only in the SEI.
+test('HLG declared only now and then: the stream goes through the service, which declares it always', async () => {
+  const hlg = require('../service/hlg'), unit = (hex) => Buffer.from(hex, 'hex');
+  const sps = '420101022000000300b00000030000030099a001e020021c4d9447b914af016a121c1228000003000800000301978297b9f80004c4b40002625b20';
+  const fixed = sps.replace('6a121c12', '6a122412');
+  const array = (type, hex) => Buffer.concat([Buffer.from([type, 0, 1, 0, hex.length / 2]), unit(hex)]);
+  const box = (sei) => {
+    const body = Buffer.concat([Buffer.alloc(22), Buffer.from([2]), array(0xa1, sps), array(0xa7, sei)]), size = Buffer.alloc(4);
+    size.writeUInt32BE(body.length + 8);
+    return Buffer.concat([unit('0000001066747970'), Buffer.alloc(8), size, Buffer.from('hvcC'), body]);
+  };
+  const init = box('4e0193011280'), plain = box('4e0193010e80');
+  const pairs = hlg.learn(init);
+  assert.deepStrictEqual(pairs.map((p) => p.map((b) => b.toString('hex'))), [[sps, fixed]]);
+  assert.strictEqual(hlg.learn(plain), null); // really SDR
+  assert.strictEqual(hlg.learn(plain, true).length, 1); // the playlist says HLG
+  assert.strictEqual(hlg.learn(Buffer.from('ftyp')), null);
+  assert.deepStrictEqual(['Rai 4K', 'RAI4K', 'Sky Uhd', 'Rai 1 HD', 'Mhlg'].map((n) => hlg.maybe(n, 'http://x/a')), [true, false, true, false, false]);
+
+  const piece = Buffer.concat([Buffer.from('prima'), unit(sps), Buffer.alloc(70000, 7), unit(sps), Buffer.from('dopo')]);
+  const wanted = piece.toString('hex').split(sps).join(fixed);
+  for (const size of [1, 13, 58, 59, 60, 70001]) {
+    const through = hlg.steady(pairs), out = [];
+    through.on('data', (c) => out.push(c));
+    for (let i = 0; i < piece.length; i += size) through.write(Buffer.from(piece.slice(i, i + size)));
+    through.end();
+    await new Promise((done) => through.on('end', done));
+    assert.strictEqual(Buffer.concat(out).toString('hex'), wanted, 'split every ' + size);
+  }
+
+  const up = http.createServer((req, res) => {
+    const base = 'http://127.0.0.1:' + up.address().port, whole = (b) => { res.setHeader('Content-Length', b.length); res.end(b); };
+    switch (req.url) {
+      case '/l.m3u': res.end('#EXTM3U\n#EXTINF:-1,Uno 4K\n' + base + '/a.m3u8\n#EXTINF:-1,Due UHD\n' + base + '/b.m3u8\n'); return;
+      case '/a.m3u8': res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1,VIDEO-RANGE=HLG\nv.m3u8\n'); return;
+      case '/b.m3u8': res.end('#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nv.m3u8\n'); return;
+      case '/v.m3u8': res.end('#EXTM3U\n#EXT-X-MAP:URI="i.mp4"\n#EXTINF:6,\ns.mp4\n'); return;
+      case '/i.mp4': whole(init); return;
+      case '/s.mp4': whole(piece); return;
+      default: res.statusCode = 404; res.end();
+    }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer();
+  const { port, token } = await s.listen(), base = 'http://127.0.0.1:' + port + '/', headers = { Authorization: 'Bearer ' + token };
+  const bytes = (url) => new Promise((done, failed) => http.get(url, (r) => { const all = []; r.on('data', (c) => all.push(c)); r.on('end', () => done(Buffer.concat(all))); }).on('error', failed));
+  try {
+    await ask(base + 'lists', { method: 'POST', headers, body: JSON.stringify({ rev: 0, lists: [{ type: 'm3u', url: site + '/l.m3u' }], load: true }) });
+    let all;
+    for (let i = 0; i < 100; i++) { all = await ask(base + 'tv/channels', { headers }); if (all.status === 200) break; await wait(20); }
+    const [uno, due] = await Promise.all(all.json.channels.map((c) => ask(base + 'tv/source?id=' + c.id, { headers })));
+    assert.strictEqual(due.json.url, site + '/b.m3u8');
+    assert.ok(uno.json.url.startsWith(base));
+    const list = new URL((await ask(uno.json.url)).text.split('\n').find((l) => l.startsWith('relay?')), base).href;
+    const text = (await ask(list)).text;
+    assert.strictEqual((await bytes(new URL(/URI="([^"]+)"/.exec(text)[1], base).href)).toString('hex'), init.toString('hex').replace(sps, fixed));
+    assert.strictEqual((await bytes(new URL(text.split('\n').find((l) => l.startsWith('relay?')), base).href)).toString('hex'), wanted);
+  } finally { s.close(); up.close(); }
+});
+
 test('DASH and protected channels: pieces, licence, headers and cookies go through the service', async () => {
   const seen = [], site = http.createServer((req, res) => {
     const parts = [];

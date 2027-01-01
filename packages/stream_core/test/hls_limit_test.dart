@@ -19,10 +19,10 @@ void main() {
         '#EXT-X-STREAM-INF:BANDWIDTH=1500000,RESOLUTION=854x480\nsd.m3u8\n'
         '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\nhd.m3u8\n';
     final found = pickHls(sizes, base, 480)!;
-    expect((found.choices, '${found.only}'), (
-      3,
-      'https://x.example/a/sd.m3u8',
-    ));
+    expect(
+      (found.choices, '${found.only}'),
+      (3, 'https://x.example/a/sd.m3u8'),
+    );
     expect('${pickHls(sizes, base, 0)!.only}', endsWith('/low.m3u8'));
     // Sound listed apart: the playlist is needed, with complete addresses.
     final apart = pickHls(

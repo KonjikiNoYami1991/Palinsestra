@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -145,6 +146,87 @@ void main() {
     await playback.play(_node('plugin://plugin.video.wltvhelper/?play/yt/x'));
     expect(playback.official!.id, 'M7lc1UVf-VE');
     expect(playback.resolvedUrl, 'https://www.youtube.com/watch?v=M7lc1UVf-VE');
+  });
+
+  group('channel of a server', () {
+    late HttpServer server;
+    late String url;
+    var status = 0;
+    Map<String, Object?> answer = const {};
+    final requests = <String>[];
+    var gate = Future<void>.value();
+    setUp(() async {
+      requests.clear();
+      // The one of the widget tests never goes on the network.
+      final fake = HttpOverrides.current;
+      HttpOverrides.global = null;
+      addTearDown(() => HttpOverrides.global = fake);
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((req) async {
+        requests.add('${req.uri}');
+        await gate;
+        req.response.statusCode = status;
+        req.response.write(jsonEncode(answer));
+        await req.response.close();
+      });
+      url =
+          'http://127.0.0.1:${server.port}/stream/0123456789abcdef0123?token=a';
+    });
+
+    test('that leads to YouTube opens with the official player', () async {
+      status = 502;
+      answer = {
+        'error': 'stream',
+        'message': 'su YouTube',
+        'official': {'service': 'YouTube', 'url': _tube},
+      };
+      await playback.play(_node(url));
+      expect(playback.official, isNull);
+      // libmpv often gives several errors for the same address.
+      clear
+        ..fail()
+        ..fail();
+      await _until(() => playback.official != null);
+      expect(playback.official!.id, 'M7lc1UVf-VE');
+      expect(asked, 1);
+      expect(requests, ['/stream/0123456789abcdef0123?token=a']);
+      await _until(() => host.commands.isNotEmpty);
+    });
+
+    test('otherwise it gives the server\'s reason', () async {
+      status = 502;
+      answer = {'error': 'stream', 'message': 'Protetto', 'protected': true};
+      await playback.play(_node(url));
+      clear.fail();
+      await _until(() => playback.state == PlaybackState.failed);
+      expect(playback.message, 'Protetto');
+      expect(playback.retryAt, isNull);
+
+      answer = {'error': 'stream', 'message': 'Sorgente spenta'};
+      await playback.play(_node(url));
+      clear.fail();
+      await _until(() => playback.state == PlaybackState.failed);
+      expect(playback.message, startsWith('Sorgente spenta. Nuovo'));
+      expect(playback.retryAt, isNotNull);
+    });
+
+    test('another channel opened meanwhile stays', () async {
+      status = 502;
+      answer = {
+        'official': {'url': _tube},
+      };
+      final late = Completer<void>();
+      gate = late.future;
+      await playback.play(_node(url));
+      clear.fail();
+      await _until(() => requests.isNotEmpty);
+      await playback.play(_node('http://s/1.ts'));
+      late.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(playback.official, isNull);
+      expect(playback.state, PlaybackState.opening);
+    });
   });
 
   test('whoever says no does not open it', () async {

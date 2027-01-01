@@ -200,6 +200,26 @@ void main() {
       final dismissed = findDuplicates(lib, dismissed: {sets.last.id});
       expect(dismissed, hasLength(2));
     });
+
+    test('regional editions and +1 are never hidden in bulk', () {
+      final lib = const LibraryBuilder().build([
+        src('a', [
+          ('Rai 3', 'TV', 'rai3', 'http://a/3'),
+          ('Rai 3 HD', 'HD', 'rai3', 'http://a/3hd'),
+          ('Rai 3 TGR Lazio', 'Regionali', 'rai3', 'http://a/lazio'),
+          ('Rai 3 +1', 'Altri', 'rai3', 'http://a/piu'),
+          ('La7', 'TV', null, 'http://a/7'),
+          ('La7 +1', 'Altri', null, 'http://a/7'),
+        ]),
+      ]);
+      expect(
+        [
+          for (final s in findDuplicates(lib))
+            '${s.isCertain} ${[for (final m in s.members) m.variant.title].join(', ')}',
+        ],
+        ['false La7, La7 +1', 'true Rai 3, Rai 3 HD'],
+      );
+    });
   });
 
   group('comparison and sister lists', () {

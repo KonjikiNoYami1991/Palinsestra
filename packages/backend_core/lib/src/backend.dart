@@ -71,7 +71,12 @@ typedef Favorites = ({
 
 /// A duplicate in a light form for the interface (without the tree).
 final class DuplicateView {
-  const DuplicateView(this.id, this.reason, this.members);
+  const DuplicateView(
+    this.id,
+    this.reason,
+    this.members, {
+    required this.isCertain,
+  });
 
   factory DuplicateView.of(DuplicateSet d) {
     final extras = d.extras.map((m) => m.key).toSet();
@@ -85,11 +90,14 @@ final class DuplicateView {
           url: m.variant.entry.url,
           extra: extras.contains(m.key),
         ),
-    ]);
+    ], isCertain: d.isCertain);
   }
 
   final String id;
   final DuplicateReason reason;
+
+  /// It can be hidden in bulk, together with the others.
+  final bool isCertain;
   final List<DuplicateItem> members;
 
   Set<VariantKey> get extras => {
@@ -479,20 +487,31 @@ final class Backend {
   Future<Map<String, DerivedSummary>> derivedFamily() =>
       _call((w) => w.services.library.derivedSummaries());
 
-  /// Creates a child of [parents] and fills it at once.
+  /// Creates a child of [parents] and fills it at once. "Ignore the new
+  /// channels" applies from then on: those there are now get in.
   Future<LibraryUpdate> createDerived({
     required String id,
     required String name,
     required List<ParentLink> parents,
     required bool follow,
-  }) => _update((w) {
-    w.services.library.createDerived(
+  }) => _update((w) async {
+    final lib = w.services.library;
+    lib.createDerived(
       id: id,
       name: name,
-      parents: parents,
+      parents: [
+        for (final p in parents)
+          p.newChannels == NewChannels.ignore ? ParentLink(p.parentId) : p,
+      ],
       follow: follow,
     );
-    return w.refreshNow(id);
+    final done = await w.refreshNow(id);
+    if (!parents.any((p) => p.newChannels == NewChannels.ignore)) return done;
+    lib.saveDerivedState(
+      lib.derivedState(id)!..parents = parents,
+      label: tr('Parent playlists changed', 'Playlist di partenza cambiate'),
+    );
+    return w.refreshDue();
   });
 
   /// Changes the parents or the "following / frozen copy" choice of a child. A
@@ -891,6 +910,10 @@ final class Backend {
     );
   }
 
+  /// What the user should know about the opening of the archives, in words
+  /// (empty = nothing).
+  Future<List<String>> notices() => _call((w) => w.services.notices);
+
   /// EPG guides with their state, in order of priority.
   Future<List<EpgSource>> guides() =>
       _call((w) => w.services.epg.sourceInfos());
@@ -899,6 +922,7 @@ final class Backend {
   /// from [epgEvents]). Credentials must already be written in the keychain.
   Future<void> saveGuide(EpgFeed feed) => _call((w) {
     w.services.epg.saveFeed(feed);
+    w.services.rememberGuides();
     unawaited(w.services.epgScheduler.refresh());
     return null;
   });
@@ -914,6 +938,7 @@ final class Backend {
   Future<bool> _removeGuide(String name) => _call((w) {
     if (w.services.epg.sourceInfo(name) == null) return false;
     w.services.epg.removeSource(name);
+    w.services.rememberGuides();
     return true;
   });
 
@@ -1115,6 +1140,7 @@ final class _BackendWorker {
     try {
       _toMain.send(_Result(id, await fn(this)));
     } on Object catch (e, st) {
+      services.heal(e);
       _sendFailure(_toMain, id, e, st);
     }
   }

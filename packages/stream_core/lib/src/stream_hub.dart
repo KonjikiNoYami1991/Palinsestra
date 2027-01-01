@@ -39,6 +39,16 @@ final class StreamUnavailable implements Exception {
   String toString() => message;
 }
 
+/// A playlist whose channels no longer open: [channels] is how many were tried
+/// in a row, [reason] what the last one said.
+typedef SourceOutage = ({
+  String id,
+  String name,
+  int channels,
+  DateTime since,
+  String reason,
+});
+
 /// A stream under way, for the server's status.
 typedef ActiveStream = ({
   String channelId,
@@ -127,6 +137,7 @@ final class StreamHub {
   final _locks = <String, Future<void>>{};
   final _sessions = <String, _HlsSession>{};
   final _cooling = <VariantKey, DateTime>{};
+  final _outages = <String, _Outage>{};
   final _parts = <String, _Part>{};
   final _fetching = <String, Future<_Part?>>{};
   var _cached = 0;
@@ -137,6 +148,42 @@ final class StreamHub {
   final _secret = [
     for (var i = 0, r = Random.secure(); i < 32; i++) r.nextInt(256),
   ];
+
+  /// Different channels of a playlist that must fail in a row: one alone may
+  /// just be off.
+  static const _outageChannels = 3;
+
+  /// Nobody tried again for this long: nothing is known any more.
+  static const _outageMemory = Duration(hours: 1);
+
+  /// Playlists that seem off, going by what was asked of them lately.
+  List<SourceOutage> get outages {
+    final now = DateTime.now();
+    _outages.removeWhere((_, o) => now.difference(o.last) > _outageMemory);
+    return [
+      for (final MapEntry(key: id, value: o) in _outages.entries)
+        if (o.failed.length >= _outageChannels)
+          (
+            id: id,
+            name: o.name,
+            channels: o.failed.length,
+            since: o.since,
+            reason: o.reason,
+          ),
+    ];
+  }
+
+  void _failed(ChannelVariant v, StreamUnavailable why) {
+    // It answered: it is the channel that cannot pass through here.
+    if (why.protected || why.official != null) {
+      _outages.remove(v.source.id);
+      return;
+    }
+    (_outages[v.source.id] ??= _Outage(v.source.name))
+      ..last = DateTime.now()
+      ..reason = why.message
+      ..failed.add(v.key);
+  }
 
   List<ActiveStream> get active {
     final now = DateTime.now();
@@ -362,9 +409,11 @@ final class StreamHub {
         if (up.kind == _Kind.dash) {
           up.manifest = await _readPlaylist(up, DateTime.now());
         }
+        _outages.remove(v.source.id);
         return up;
       } on StreamUnavailable catch (e) {
         _cool(v);
+        _failed(v, e);
         // "Watch it on YouTube" says more than "it does not answer". Protected
         // only if every variant is.
         if (e.official != null || last?.official == null) {
@@ -958,6 +1007,17 @@ final class _Relay {
       }
     }
   }
+}
+
+/// Channels of a playlist that did not open, since one last did.
+final class _Outage {
+  _Outage(this.name);
+
+  final String name;
+  final since = DateTime.now();
+  final failed = <VariantKey>{};
+  late DateTime last;
+  late String reason;
 }
 
 /// A client of a [_Relay], with its queue.
