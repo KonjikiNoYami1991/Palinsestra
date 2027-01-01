@@ -164,6 +164,11 @@ If the box is not recognised as a TV and you see the phone interface: **Settings
 else? You reassign it in **Settings › Keyboard and remote control**. All the details are in
 [From the sofa, with the remote](using-the-app.md#-from-the-sofa-with-the-remote-control).
 
+**Slow line?** In **Settings** look for **Data saving**: the picture stops at 720p, 480p or the lightest quality, among the versions of a
+channel the lighter one opens, and playlists and guides update by themselves once a day at most. With **Only on metered networks** it
+switches on by itself with mobile data or a phone's hotspot. Recordings keep the best quality, and a channel with only one quality cannot
+be made lighter.
+
 ### Groups and channels while you watch
 
 While you watch a channel press **OK** (or **←**): the list opens on the left, and the video carries on beside it.
