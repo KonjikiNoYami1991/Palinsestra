@@ -21,6 +21,7 @@ const { records, patched, channelId } = require('./sync');
 const { cleanView, placed, shortest, groupsOf, baseOrder, channelsOf, numbering, hides, idsOf, everyChannel } = require('./view');
 const { cleanRules, applyRules } = require('./rules');
 const { History, ORDER, look } = require('./history');
+const { Imports } = require('./imports');
 const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { coverLink, stripCredentials } = require('./links');
@@ -180,6 +181,7 @@ class LocalServer {
     this.logosAt = 0;        // grows when other logos are found: the page draws them at once
     this.guideCount = 0;     // guides given by the lists
     this.lcn = new Lcn();
+    this.imports = new Imports(matching); // what to import, while it is being chosen
     // It grows at every edit made from outside: the TV's page, which has the storage, follows it
     // with `GET /remote` and so confirms that it has saved.
     this.rev = 0;
@@ -483,6 +485,7 @@ class LocalServer {
       guide: true,
       settings: true,
       several: true,
+      import: true,
       history: true,
       export: true,
       loading: !!this.loading,
@@ -493,7 +496,7 @@ class LocalServer {
       lists: this.lists.map((l) => {
         const d = this.data.get(l.id);
         return {
-          id: l.id, name: l.name, type: l.type, where: hostOf(l), enabled: !l.off,
+          id: l.id, name: l.name, type: l.type, where: hostOf(l), enabled: !l.off, pending: (l.view && l.view.pending) || undefined,
           count: d && (d.entries.length || !d.error) ? d.entries.length : null, error: d ? d.error : null, sort: sortOf(l), worldlive: l.picks, ...this.ruleOf('s:' + l.id),
         };
       }),
@@ -507,7 +510,7 @@ class LocalServer {
   }
 
   async add(data) {
-    const list = cleanList(Object.assign({}, data, { id: null, view: null, changed: Date.now() }));
+    const list = cleanList(Object.assign({}, data, { id: null, view: data.choose === true ? { pending: true } : null, changed: Date.now() }));
     const read = await this.check(list);
     this.keep(list, read);
     await this.save(this.lists.concat(list));
@@ -554,7 +557,7 @@ class LocalServer {
     const picks = cleanPicks(data.picks);
     if (!picks) throw new UserError(T('Tick at least one list', 'Spunta almeno una lista'));
     const url = await this.wltv.listUrl(picks);
-    if (!data.id) { await this.add({ type: 'm3u', name: (typeof data.name === 'string' && data.name.trim()) || 'WorldLiveTV', guide: data.guide, url, picks }); return; }
+    if (!data.id) { await this.add({ type: 'm3u', name: (typeof data.name === 'string' && data.name.trim()) || 'WorldLiveTV', guide: data.guide, url, picks, choose: data.choose }); return; }
     const list = Object.assign({}, this.lists[this.find(data)], { url, picks });
     if (typeof data.name === 'string' && data.name.trim()) list.name = data.name;
     const next = cleanList(list), read = await this.check(next);
@@ -689,14 +692,27 @@ class LocalServer {
       return;
     }
     const known = view.known && new Set(view.known);
-    const all = groupsOf(entries, view), hidden = new Set(view.hidden);
+    const all = groupsOf(entries, view), hidden = new Set(view.pending ? all.map((g) => g.name) : view.hidden);
     for (const g of Array.isArray(data.keys) ? all.filter((x) => data.keys.includes(x.name)) : typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || noGroup())) {
       for (const name of [g.name, ...g.own]) {
         if (known) known.add(name);
         if (data.shown) hidden.delete(name); else hidden.add(name);
       }
     }
-    await this.look(data, Object.assign({ hidden: [...hidden] }, known ? { known: [...known] } : {}));
+    await this.look(data, Object.assign({ hidden: [...hidden], pending: undefined }, known ? { known: [...known] } : {}));
+  }
+
+  /** What to import: a step of the choice. */
+  async import(data) {
+    const { list, entries } = await this.read(data);
+    return this.imports.step(data, list, entries, () => this.lists.filter((l) => l !== list && !l.off && this.data.get(l.id)).map((l) => ({ entries: this.data.get(l.id).entries, view: l.view })));
+  }
+
+  /** The choice is over: the list shows only what was ticked. */
+  async choose(data) {
+    const change = this.imports.find(data).view(this.lists[this.find(data)].view || {});
+    await this.look(data, change);
+    this.imports.done(data);
   }
 
   channel(entries, view, data) {

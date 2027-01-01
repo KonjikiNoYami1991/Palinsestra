@@ -112,6 +112,7 @@ strada senza scadenze sarebbe il negozio di LG, dove Palinsestra oggi non c'è.
 2. Sul telefono, collegato alla stessa rete, apri l'indirizzo mostrato dalla TV (per esempio `http://192.168.1.50:8755`).
 3. Scrivi il codice di sei cifre (solo la prima volta) e aggiungi la lista: incolla il link, che conviene avere già sul
    telefono.
+4. Spunta i gruppi e i canali che vuoi, poi premi **Importa**. Finché non lo fai, non entra nulla.
 
 ✅ **Ha funzionato se** sulla TV compaiono i gruppi e i canali, senza toccare il telecomando.
 
@@ -125,6 +126,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Che cosa | Dove |
 |---|---|
 | Aggiungere una lista M3U o Xtream Codes | **Aggiungi una playlist**. `https://` si può omettere, e ciò che hai scritto resta se qualcosa va storto |
+| Scegliere che cosa importare | si apre appena aggiunta la lista, e dopo da lista → **Scegli che cosa importare**: **OK** spunta, **→** apre i singoli canali e le altre scelte, in cima **Importa** |
 | Aggiungere i canali di [WorldLiveTV](worldlivetv.md), senza nessun link | **Aggiungi una playlist** → **WorldLiveTV**: **OK** su una lista, poi *Tutta la lista* o i gruppi, e in fondo *Aggiungi le liste scelte* |
 | Accendere, rinominare, spostare, togliere, cambiare link o password, indicare una guida | apri la lista |
 | Mostrare e nascondere i gruppi | lista → **Gruppi e canali**: **OK** mostra o nasconde, in cima ci sono *Mostra tutti* e *Nascondi tutti* |
