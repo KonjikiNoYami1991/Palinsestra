@@ -159,6 +159,7 @@ const player = (() => {
         if (!alive() || e.name === 'AbortError') return;
         if (e.name === 'NotAllowedError') { on.notice(T('The browser is waiting for a click from you.', 'Il browser aspetta un tuo clic.'), '', [[T('Watch', 'Guarda'), () => { on.notice(null, ''); video.play(); }]]); return; }
         if (e.official) { close(); on.official(e.official); return; }
+        if (e.locked) { close(); on.locked(e.message, () => open(item)); return; }
         if (e.final) give(e.message); else failed(e.message);
       });
   }
@@ -171,6 +172,7 @@ const player = (() => {
     if (!alive()) return null;
     if (!r.ok) {
       const data = await r.json().catch(() => ({}));
+      if (data.error === 'locked') throw Object.assign(new Error(data.message + '.'), { locked: true });
       if (data.protected) throw Object.assign(new Error(LOCKED), { final: true });
       throw Object.assign(new Error((data.message || T('The channel does not answer.', 'Il canale non risponde.')) + (/codice (403|451)/.test(data.message) ? T(': it often happens when a channel can be watched only from its own country.', ': spesso succede quando un canale si vede solo dal suo Paese.') : '')), { official: data.official, final: true });
     }
@@ -265,6 +267,7 @@ const player = (() => {
       body: JSON.stringify({ ...item.request(at), caps: plain ? [] : caps, ...(item.track === undefined ? {} : { audio: item.track }) }),
     });
     const d = await r.json().catch(() => ({}));
+    if (d.error === 'locked') throw Object.assign(new Error(d.message + '.'), { locked: true });
     if (!r.ok) throw Object.assign(new Error(d.error === 'drm' ? LOCKED : d.message || T('The server does not answer.', 'Il server non risponde.')), { official: d.official, code: d.error, final: d.error !== 'failed' && d.error !== 'slow' });
     return d;
   }

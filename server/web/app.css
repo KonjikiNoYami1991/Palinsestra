@@ -44,6 +44,7 @@ svg.i.full { fill: currentColor }
 #search { flex: 0 1 560px }
 #search input { background: #ffffff1f; border-color: #ffffff59; color: #fff } #search input::placeholder { color: #dcebe5 }
 .who { margin-inline-start: auto; display: flex; align-items: center; gap: 12px }
+#pin-button:not([hidden]) { display: inline-flex; align-items: center; gap: 8px }
 .who button { background: none; border: 1px solid #ffffff66; border-radius: 99px; min-height: 44px; padding: 0 16px; color: #fff }
 #nav { grid-area: nav; padding: 14px 10px; display: flex; flex-direction: column; gap: 4px; overflow-y: auto }
 #nav a { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 14px; border-radius: 10px; color: var(--ink); text-decoration: none; white-space: nowrap }
@@ -77,6 +78,7 @@ body[data-view=live] #live { display: grid }
 .drm { flex: none; display: inline-block; margin-inline-start: 6px; padding: 0 5px; border: 1px solid var(--soft); border-radius: 4px; color: var(--soft); font-size: .72rem; font-weight: 700; line-height: 1.35; vertical-align: middle }
 .drm.vpn { border-color: var(--accent); color: var(--ink) } .steps { display: grid; gap: 8px } .steps button { text-align: start; height: auto; padding-block: 8px; overflow-wrap: anywhere } .ticks { max-height: 45dvh; overflow-y: auto; display: grid }
 .drm.service { border-color: var(--ink); color: var(--ink) } .drm.from { font-weight: 500; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .row .below { display: flex; align-items: center } .row .now:empty + .drm.from { margin-inline-start: 0 }
+.drm.pin { border: 0; padding: 0 } .drm.pin .i { width: 1.1rem; height: 1.1rem; vertical-align: text-bottom }
 .drm.yes { background: var(--soft); color: var(--bg) }
  .row .now { color: var(--soft); font-size: .875rem }
 .row .progress { margin-top: 4px; height: 3px }
