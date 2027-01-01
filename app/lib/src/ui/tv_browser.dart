@@ -677,7 +677,10 @@ class TvBrowserState extends State<TvBrowser> {
                   ),
                   DrmBadge(c.protection, color: color),
                   SourceBadge.service(c.primary, color: color),
-                  SourceBadge.playlist(c.primary, lib, color: color),
+                  // Beside the video it is with the details: here it would take
+                  // the room of the name.
+                  if (MediaQuery.sizeOf(context).width < 800)
+                    SourceBadge.playlist(c.primary, lib, color: color),
                 ],
               ),
               if (now != null)
@@ -740,6 +743,13 @@ class TvBrowserState extends State<TvBrowser> {
         Text(c.name, style: t.titleMedium, maxLines: 1),
         if (c.protection.explanation case final why?)
           Text(why, style: t.bodySmall, maxLines: 2),
+        if (SourceBadge.playlistOf(c.primary, lib) case final from?)
+          Text(
+            tr('From the playlist $from', 'Dalla playlist $from'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: t.bodySmall,
+          ),
         if (now == null)
           Text(tr('No guide', 'Nessuna guida'), style: t.bodySmall)
         else ...[

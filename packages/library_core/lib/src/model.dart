@@ -187,7 +187,20 @@ class ChannelVariant {
       ? Protection.protected
       : isWltvUrl(entry.streamUrl)
       ? ProtectionMemory.current.of(entry.streamUrl)
-      : Protection.fromCode(entry.attribute(Protection.attribute));
+      : switch (Protection.fromCode(entry.attribute(Protection.attribute))) {
+          Protection.maybe
+              when ProtectionMemory.current.provenFree(entry.streamUrl) =>
+            Protection.free,
+          final known => known,
+        };
+
+  /// It is playing and no licence was needed: for the channels marked “perhaps”
+  /// by a Palinsestra server, which are not opened by the component here.
+  void playsFreely() {
+    if (!isWltvUrl(entry.streamUrl) && protection == Protection.maybe) {
+      ProtectionMemory.current.learn(entry.streamUrl, protected: false);
+    }
+  }
 
   /// Attribute the Palinsestra server adds to its playlist when it joins several:
   /// the name of the one the channel comes from.

@@ -206,6 +206,7 @@ class PlaybackController extends ChangeNotifier {
           // If it drops later, the variants already discarded are tried again
           // too.
           if (_variant case final v?) {
+            if (_replay == null && _official == null) v.playsFreely();
             _tried
               ..clear()
               ..add(v.key);

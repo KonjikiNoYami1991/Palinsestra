@@ -95,4 +95,28 @@ void main() {
     );
     expect(_node([_entry(url)]).protection, Protection.free);
   });
+
+  test('a channel the server marks as perhaps protected, once it plays', () {
+    final dir = Directory.systemTemp.createTempSync('protection');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/protection.json');
+    final before = ProtectionMemory.current;
+    addTearDown(() => ProtectionMemory.current = before);
+    ProtectionMemory.current = ProtectionMemory(file);
+    Protection marked(String code) {
+      final v = _node([
+        _entry(
+          'https://casa.example/stream/1?token=segreto',
+          extra: ' ${Protection.attribute}="$code"',
+        ),
+      ]).primary..playsFreely();
+      return v.protection;
+    }
+
+    expect(marked('yes'), Protection.protected);
+    expect(marked('maybe'), Protection.free);
+    expect(file.readAsStringSync(), isNot(contains('segreto')));
+    ProtectionMemory.current = ProtectionMemory(file);
+    expect(marked('maybe'), Protection.free);
+  });
 }

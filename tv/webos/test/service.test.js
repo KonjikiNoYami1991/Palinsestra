@@ -1154,6 +1154,9 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     assert.ok(/non è disponibile/.test((await source('Spento')).json.message));
     for (let i = 0; i < 50 && !server.wltv.free.size; i++) await wait(20);
     assert.deepStrictEqual(JSON.parse(server.answer).channels.map((c) => c.drm), [undefined, 'yes', undefined, undefined, undefined, undefined, undefined]);
+    // Remembered also after the service has been closed.
+    const again = new server.wltv.constructor();
+    assert.deepStrictEqual(['rai/Uno', 'la7/Chiuso', 'yt/Tubo', 'rai/Altro', 'la7/Altro'].map((p) => again.mark('plugin://plugin.video.wltvhelper/play/' + p)), [undefined, 'yes', undefined, undefined, 'maybe']);
     // If it drops, the next channel starts it again.
     assert.ok(/non risponde/.test((await source('Fermo')).json.message));
     assert.strictEqual((await source('Uno')).json.kind, 'hls');

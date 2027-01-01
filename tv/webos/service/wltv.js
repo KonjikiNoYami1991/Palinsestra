@@ -16,6 +16,7 @@ const { UserError } = require('./http');
 
 const PYTHON = process.env.PALINSESTRA_WLTV_PYTHON || path.join(__dirname, 'python', 'bin', 'python3.12');
 const DATA = process.env.PALINSESTRA_WLTV_DATA || path.join(__dirname, 'worldlive');
+const KNOWN = path.join(DATA, 'protection.json');
 // How long for the component to start, for one answer and for the add-on to arrive.
 const READY = 30000, ANSWER = 40000, ARRIVE = 60000;
 // A site that does not answer holds up the channels after it: beyond this, whoever arrives restarts
@@ -64,6 +65,26 @@ class Wltv {
     this.seen = new Map();   // link → whether it turned out to be protected
     this.free = new Set();   // broadcasters that never use a licence
     this.freeAt = 0;
+    this.recall();
+  }
+
+  /** What earlier openings found out: webOS closes the service every time the app is left. */
+  recall() {
+    try {
+      const old = JSON.parse(fs.readFileSync(KNOWN, 'utf8'));
+      this.seen = new Map(Object.entries(old.links || {}).filter(([, v]) => typeof v === 'boolean'));
+      this.free = new Set(Array.isArray(old.free) ? old.free : []);
+    } catch (e) { /* never written, or unreadable: it is learned again */ }
+  }
+
+  known() {
+    this.version++;
+    while (this.seen.size > 5000) this.seen.delete(this.seen.keys().next().value);
+    try {
+      fs.mkdirSync(DATA, { recursive: true });
+      fs.writeFileSync(KNOWN + '.tmp', JSON.stringify({ links: Object.fromEntries(this.seen), free: [...this.free] }));
+      fs.renameSync(KNOWN + '.tmp', KNOWN);
+    } catch (e) { /* full disk: it stays in memory */ }
   }
 
   get available() { return available(); }
@@ -153,7 +174,7 @@ class Wltv {
   async resolve(url, via) {
     const found = await this.work('/v1/resolve?url=' + encodeURIComponent(url) + '&proxy=' + (via ? '127.0.0.1:' + via.port : ''));
     if (!found.url) throw problem('not_found');
-    if (this.seen.get(url) !== !!found.drm) { this.seen.set(url, !!found.drm); this.version++; }
+    if (this.seen.get(url) !== !!found.drm) { this.seen.set(url, !!found.drm); this.known(); }
     this.learn();
     return found;
   }
@@ -162,7 +183,7 @@ class Wltv {
   learn() {
     if (Date.now() - this.freeAt < 12 * 3600000) return;
     this.freeAt = Date.now();
-    this.get('/v1/unprotected').then((r) => { this.free = new Set(r.broadcasters || []); this.version++; this.learnt(); }, () => { this.freeAt = 0; });
+    this.get('/v1/unprotected').then((r) => { this.free = new Set(r.broadcasters || []); this.known(); this.learnt(); }, () => { this.freeAt = 0; });
   }
 
   /** DRM mark of a channel: `yes`, `maybe` (found out by opening it) or nothing. */

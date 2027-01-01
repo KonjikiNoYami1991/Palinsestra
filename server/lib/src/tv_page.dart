@@ -32,6 +32,7 @@ const tvHtml = r'''
     <p id="about-now"></p>
     <div class="progress"><span id="about-progress"></span></div>
     <p id="about-next"></p>
+    <p id="about-from"></p>
   </aside>
   <footer id="hints"></footer>
 </section>
@@ -116,7 +117,7 @@ h1 { font-size: 3rem; }
 #clock { font-variant-numeric: tabular-nums; }
 #hints { grid-column: 1 / 3; color: var(--soft); font-size: 1.5rem; }
 /* While watching: groups and channels on the left, the video stays visible beside them. */
-#browse.over { grid-template: auto 1fr auto / 25rem 46rem 1fr; gap: 1.2rem 1.5rem; padding-right: 0; background: linear-gradient(to right, rgba(15, 22, 19, .93) 77.5rem, transparent 77.5rem); }
+#browse.over { grid-template: auto 1fr auto / 25rem 48rem 1fr; gap: 1.2rem 1.5rem; padding-right: 0; background: linear-gradient(to right, rgba(15, 22, 19, .93) 79.5rem, transparent 79.5rem); }
 #browse.over header { padding-right: 1rem; }
 #browse.over #groups { grid-column: 1; grid-row: 2; }
 #browse.over #channels { grid-column: 2; grid-row: 2; }
@@ -124,6 +125,11 @@ h1 { font-size: 3rem; }
 #browse.over .row { padding: 0 1rem; gap: 1rem; }
 #browse.over #channels .row { background: rgba(29, 41, 37, .6); }
 #browse.over #channels.active .row.selected { background: var(--accent); }
+#browse.over #channels .name { font-size: 1.6rem; }
+#browse.over .below { display: flex; align-items: center; }
+#browse.over .below .now { min-width: 0; }
+#browse.over .below .now:empty + .drm { margin-left: 0; }
+#browse.over .below .drm { padding: 0 .6rem; border-width: .15rem; font-size: 1.2rem; line-height: 1.3; }
 #browse.over .row .number { width: 4.5rem; }
 #browse.over .row .logo { width: 5rem; }
 #browse.over #channels .row { position: relative; padding-bottom: .5rem; }
@@ -131,9 +137,10 @@ h1 { font-size: 3rem; }
 #browse.over .row > .progress { position: absolute; left: 13rem; right: 1rem; bottom: .25rem; width: auto; height: .35rem; }
 #about { grid-column: 3; grid-row: 2; align-self: end; justify-self: end; max-width: 34rem; margin-right: 4.8rem; padding: 1.4rem 1.8rem; border-radius: 1.2rem; background: var(--panel); }
 #about h2 { font-size: 2rem; }
-#about h2, #about-next { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#about-from, #about-next { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #about-now { font-size: 1.6rem; }
-#about-next { color: var(--soft); font-size: 1.5rem; }
+#about-next, #about-from { color: var(--soft); font-size: 1.5rem; }
+#about-next:empty, #about-from:empty { display: none; }
 #about .progress { margin: .9rem 0; }
 #groups, #channels { overflow: hidden; outline: none; min-height: 0; }
 .row { height: 5.6rem; margin-bottom: .6rem; padding: 0 1.5rem; border-radius: .8rem; display: flex; align-items: center; gap: 1.5rem; cursor: pointer; border: .25rem solid transparent; }
@@ -337,7 +344,21 @@ function element(tag, className, text) {
 }
 
 /// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
-function drmMark(c) { return c.drm ? element('span', 'drm ' + c.drm, c.drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+function drmMark(c) { const drm = drmOf(c); return drm ? element('span', 'drm ' + drm, drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+/// Channels marked “perhaps protected” that turned out to play: no protected channel does here.
+/// Kept, because the list with the marks may be older or come from elsewhere.
+const FREE = 'palinsestra-unprotected';
+const free = new Set((() => { try { return JSON.parse(store.get(FREE)) || []; } catch (e) { return []; } })());
+function drmOf(c) { return c.drm === 'maybe' && free.has(c.id) ? undefined : c.drm; }
+function playsFreely(channel, stream) {
+  // The mark of the channel is that of its first version.
+  const known = [stream, channel.variants && channel.variants[0].id === stream.id ? channel : null].filter((c) => c && c.drm === 'maybe' && !free.has(c.id));
+  if (!known.length) return;
+  for (const c of known) free.add(c.id);
+  store.set(FREE, JSON.stringify([...free].slice(-2000)));
+  drawBar();
+  render();
+}
 /// Where it comes from: YouTube or Twitch, and the playlist if there are several.
 function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
 function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
@@ -619,15 +640,20 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = c.id + '|' + (c.vpn || '') + '|' + Object.values(sourceOf(c));
+    const key = [c.id, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      name.append(element('span', '', c.name), drmMark(c), vpnMark(c), serviceMark(c), fromMark(c));
-      text.append(name, element('div', 'now'));
+      const marks = [drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
+      name.append(element('span', '', c.name));
+      below.append(element('div', 'now'));
+      // Beside the video there is little room: the name has the line to itself, because what tells
+      // two regional channels apart is at its end. The playlist is in the box of the chosen one.
+      if (over) below.append(...marks); else name.append(...marks, fromMark(c));
+      text.append(name, below);
       const progress = element('div', 'progress');
       progress.append(element('span'));
       e.append(element('span', 'number'), logoOf(c), text, progress);
@@ -658,6 +684,8 @@ function drawAbout(c) {
   if (!c) return;
   const p = programmes.get(c.id) || {}, now = p.now;
   $('about-name').textContent = c.name;
+  const from = sourceOf(c).from;
+  $('about-from').textContent = from ? T('From the playlist ', 'Dalla playlist ') + from : '';
   $('about-now').textContent = now ? hour(now.start) + '–' + hour(now.stop) + '  ' + now.title : T('No guide', 'Nessuna guida');
   $('about-progress').parentNode.hidden = !now;
   $('about-progress').style.width = percent(now);
@@ -925,6 +953,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
+    if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
     say('');
@@ -1084,7 +1113,7 @@ function drawBar() {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
     if ((all ? all[versionOf(c)] : c).geo) tags.push([T('Blocked by country', 'Bloccato per Paese'), '']);
-    const drm = all ? all[versionOf(c)].drm : c.drm;
+    const drm = drmOf(all ? all[versionOf(c)] : c);
     const origin = sourceOf(c);
     if (origin.service) tags.push([origin.service, '']);
     if (origin.from) tags.push([origin.from, '']);
@@ -2003,7 +2032,7 @@ function recordNow(c, done) {
   const now = (programmes.get(c.id) || {}).now, minutes = (n) => new Date(Date.now() + n * 60000).toISOString();
   const go = (stop, title) => () => record({ channel: c.id, title, stop }).then(() => { if (done) done(); });
   const mine = recordings.find((r) => r.channelId === c.id && r.state === 'recording');
-  choose(T('Record ', 'Registra ') + c.name, c.recordFrom ? T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”.', '».') : c.drm === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : c.drm ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
+  choose(T('Record ', 'Registra ') + c.name, c.recordFrom ? T('It is recorded from the unprotected version of “', 'Si registra dalla versione non protetta di «') + c.recordFrom + T('”.', '».') : drmOf(c) === 'yes' ? T('It is protected by DRM: it cannot be recorded.', 'È protetto da DRM: non si può registrare.') : drmOf(c) ? T('It might be protected by DRM: in that case it is not recorded.', 'Potrebbe essere protetto da DRM: in quel caso non si registra.') : '', [
     ...(mine ? [[T('Stop “', 'Ferma «') + mine.title + T('”', '»'), () => endRecording(mine).then(() => { if (done) done(); })]] : []),
     ...(now && Date.parse(now.stop) > Date.now() ? [[T('Until the end of “', 'Fino alla fine di «') + now.title + T('” (', '» (') + hour(now.stop) + ')', go(now.stop, now.title)]] : []),
     [T('30 minutes', '30 minuti'), go(minutes(30))], [T('One hour', 'Un\'ora'), go(minutes(60))], [T('2 hours', '2 ore'), go(minutes(120))], [T('3 hours', '3 ore'), go(minutes(180))], [T('Cancel', 'Annulla'), null],
@@ -2324,7 +2353,7 @@ const tvGuideJs = r'''
     $('guide-now').style.setProperty('--at', (now - start) / SPAN);
     const c = shown[row], p = programmeAt(c, cursor);
     $('guide-name').textContent = p ? p.title || T('(untitled)', '(senza titolo)') : c ? T('No information', 'Nessuna informazione') : T('No channels in this group', 'Nessun canale in questo gruppo');
-    $('guide-facts').textContent = c ? c.name + ' · ' + (c.recordFrom ? T('protected (DRM), recorded from “', 'protetto (DRM), si registra da «') + c.recordFrom + T('” · ', '» · ') : c.drm === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : c.drm ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
+    $('guide-facts').textContent = c ? c.name + ' · ' + (c.recordFrom ? T('protected (DRM), recorded from “', 'protetto (DRM), si registra da «') + c.recordFrom + T('” · ', '» · ') : drmOf(c) === 'yes' ? T('protected (DRM), not recorded · ', 'protetto (DRM), non si registra · ') : drmOf(c) ? T('perhaps protected (DRM) · ', 'forse protetto (DRM) · ') : '') + (p ? hour(p.from) + '–' + hour(p.to) : hour(cursor)) : '';
     $('guide-text').textContent = (p && p.description) || '';
     write($('guide-hints'), button >= 0
       ? T('← → choose · OK confirm · ↓ back to the channels · Back closes', '← → scegli · OK conferma · ↓ torna ai canali · Indietro chiude')

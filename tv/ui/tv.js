@@ -62,7 +62,21 @@ function element(tag, className, text) {
 }
 
 /// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
-function drmMark(c) { return c.drm ? element('span', 'drm ' + c.drm, c.drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+function drmMark(c) { const drm = drmOf(c); return drm ? element('span', 'drm ' + drm, drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+/// Channels marked “perhaps protected” that turned out to play: no protected channel does here.
+/// Kept, because the list with the marks may be older or come from elsewhere.
+const FREE = 'palinsestra-unprotected';
+const free = new Set((() => { try { return JSON.parse(store.get(FREE)) || []; } catch (e) { return []; } })());
+function drmOf(c) { return c.drm === 'maybe' && free.has(c.id) ? undefined : c.drm; }
+function playsFreely(channel, stream) {
+  // The mark of the channel is that of its first version.
+  const known = [stream, channel.variants && channel.variants[0].id === stream.id ? channel : null].filter((c) => c && c.drm === 'maybe' && !free.has(c.id));
+  if (!known.length) return;
+  for (const c of known) free.add(c.id);
+  store.set(FREE, JSON.stringify([...free].slice(-2000)));
+  drawBar();
+  render();
+}
 /// Where it comes from: YouTube or Twitch, and the playlist if there are several.
 function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
 function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
@@ -344,15 +358,20 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = c.id + '|' + (c.vpn || '') + '|' + Object.values(sourceOf(c));
+    const key = [c.id, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      name.append(element('span', '', c.name), drmMark(c), vpnMark(c), serviceMark(c), fromMark(c));
-      text.append(name, element('div', 'now'));
+      const marks = [drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
+      name.append(element('span', '', c.name));
+      below.append(element('div', 'now'));
+      // Beside the video there is little room: the name has the line to itself, because what tells
+      // two regional channels apart is at its end. The playlist is in the box of the chosen one.
+      if (over) below.append(...marks); else name.append(...marks, fromMark(c));
+      text.append(name, below);
       const progress = element('div', 'progress');
       progress.append(element('span'));
       e.append(element('span', 'number'), logoOf(c), text, progress);
@@ -383,6 +402,8 @@ function drawAbout(c) {
   if (!c) return;
   const p = programmes.get(c.id) || {}, now = p.now;
   $('about-name').textContent = c.name;
+  const from = sourceOf(c).from;
+  $('about-from').textContent = from ? T('From the playlist ', 'Dalla playlist ') + from : '';
   $('about-now').textContent = now ? hour(now.start) + '–' + hour(now.stop) + '  ' + now.title : T('No guide', 'Nessuna guida');
   $('about-progress').parentNode.hidden = !now;
   $('about-progress').style.width = percent(now);
@@ -650,6 +671,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
+    if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
     say('');
@@ -809,7 +831,7 @@ function drawBar() {
     const p = programmes.get(c.id) || {}, all = c.variants;
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
     if ((all ? all[versionOf(c)] : c).geo) tags.push([T('Blocked by country', 'Bloccato per Paese'), '']);
-    const drm = all ? all[versionOf(c)].drm : c.drm;
+    const drm = drmOf(all ? all[versionOf(c)] : c);
     const origin = sourceOf(c);
     if (origin.service) tags.push([origin.service, '']);
     if (origin.from) tags.push([origin.from, '']);

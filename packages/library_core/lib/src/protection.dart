@@ -100,6 +100,10 @@ class ProtectionMemory {
           : Protection.maybe,
   };
 
+  /// [url], marked as “perhaps protected” by whoever gave the playlist, has
+  /// already played without protection.
+  bool provenFree(String url) => _links[_key(url)] == false;
+
   /// Outcome of an opening.
   void learn(String url, {required bool protected}) {
     final key = _key(url);
@@ -146,8 +150,13 @@ class ProtectionMemory {
     caseSensitive: false,
   );
 
-  /// Without the headers after `|`: they do not change the protection.
-  static String _key(String url) => url.trim().split('|').first;
+  /// Without the headers after `|`: they do not change the protection. Of web
+  /// addresses not even what follows `?`, which can hold a token: this goes to
+  /// the disk in clear.
+  static String _key(String url) {
+    final link = url.trim().split('|').first;
+    return link.startsWith('http') ? link.split('?').first : link;
+  }
 
   void _changed() {
     _save();

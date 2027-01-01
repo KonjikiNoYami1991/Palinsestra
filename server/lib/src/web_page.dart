@@ -625,6 +625,19 @@ const openFrom = (c) => T('It is recorded from the unprotected version of “', 
 const drmWhy = (c) => (c.recordFrom ? (c.drm === 'yes' ? T('Protected (DRM). ', 'Protetto (DRM). ') : T('Perhaps protected (DRM). ', 'Forse protetto (DRM). ')) + openFrom(c) : DRM[c.drm][1]);
 const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': drmWhy(c), title: drmWhy(c) }, DRM[c.drm][0]) : '');
 
+// The mark was written when the page was opened: a channel that plays here is not protected, and from
+// now on the server knows it too.
+function playsFreely() {
+  const { item } = player, c = item && item.channel;
+  if (!c || !player.state.started) return;
+  const v = (c.variants || []).find((x) => x.id === item.stream), first = !c.variants || c.variants[0] === v;
+  if (!(first && c.drm === 'maybe') && !(v && v.drm === 'maybe')) return;
+  if (v) delete v.drm;
+  if (first) delete c.drm;
+  drawRows();
+  drawAbout();
+}
+
 // Where it comes from: YouTube or Twitch, and the playlist if there are several.
 const sourceMarks = (c) => {
   const v = versionOf(c), o = v.official || (!c.variants && c.official), from = v.from || c.from, where = T('From the playlist ', 'Dalla playlist ') + from;
@@ -644,10 +657,11 @@ function drawRows(empty) {
   for (let i = first; i < last; i++) {
     const c = shown[i];
     let e = old.get(c.id);
-    if (!e || e.channel !== c) {
+    if (!e || e.channel !== c || e.drm !== c.drm) {
       e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c), sourceMarks(c)[0]), make('div', { class: 'below' }, make('div', { class: 'now' }), sourceMarks(c)[1]), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
+      e.drm = c.drm;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
       if (features.vpn) e.oncontextmenu = (x) => { x.preventDefault(); vpnCard(c); };
     }
@@ -898,7 +912,7 @@ addEventListener('message', (e) => {
 player.listen({
   notice,
   official: (o) => offer(o),
-  change: () => { drawControls(); drawFacts(); },
+  change: () => { playsFreely(); drawControls(); drawFacts(); },
   progress: () => { drawTime(); library.save(false); },
   ended: () => library.ended(),
   other: (item) => {

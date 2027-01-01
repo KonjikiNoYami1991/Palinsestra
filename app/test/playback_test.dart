@@ -36,6 +36,29 @@ const _two =
 
 void main() {
   wltvTests();
+  test('“perhaps protected” goes away once the channel plays', () {
+    fakeAsync((async) {
+      final before = ProtectionMemory.current;
+      ProtectionMemory.current = ProtectionMemory();
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final c = _channel(
+        '#EXTM3U\n#EXTINF:-1 ${Protection.attribute}="maybe",X\n'
+        'http://s/stream/1?token=t\n',
+      );
+      p.play(c);
+      async.flushMicrotasks();
+      expect(c.protection, Protection.maybe);
+      engine.ready();
+      async.flushMicrotasks();
+      expect(p.state, PlaybackState.playing);
+      expect(c.protection, Protection.free);
+      p.stop();
+      async.flushMicrotasks();
+      ProtectionMemory.current = before;
+    });
+  });
+
   test('all variants go down: stays on the channel and retries', () {
     fakeAsync((async) {
       final engine = FakeEngine();
