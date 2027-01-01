@@ -279,7 +279,7 @@ Mentre guardi premi **→** (in un film **↑**) e scegli:
   se lo ricorda. Compaiono solo le tracce che la TV riconosce: se ce n'è una sola te lo dice. Televideo e sottotitoli del digitale
   terrestre non li legge. Con le dirette HLS, LG [dichiara](https://webostv.developer.lge.com/develop/specifications/streaming-protocol-drm)
   un supporto solo parziale ai sottotitoli, pensato per i film.
-- **Timer**: tra 15, 30, 60, 90 o 120 minuti, o alla fine del programma. Un minuto prima ti avvisa e puoi posticipare; poi il video si
+- **Timer**: tra 15, 30, 60, 90 o 120 minuti, o a fine programma. Un minuto prima ti avvisa e puoi rimandare; poi il video si
   ferma e lo schermo diventa nero. **La TV resta accesa**: LG [non permette](https://forum.webostv.developer.lge.com/t/how-turn-on-and-off-the-tv-in-a-external-js-aplication/4385)
   alle app di spegnerla. Se vuoi che si spenga, usa il timer nelle impostazioni della TV.
 

@@ -117,7 +117,7 @@
     choose(T('Sleep timer', 'Timer di spegnimento'),
       (end ? T('The video stops at ', 'Il video si ferma alle ') + hour(end) + '.\n' : '') + T('At the end the video stops and the screen goes black. The TV stays on: apps cannot turn it off. To turn it off too, use the timer in the TV\'s settings.', 'Alla fine il video si ferma e lo schermo diventa nero. La TV resta accesa: le app non possono spegnerla. Per spegnere anche lei c\'è il timer nelle impostazioni della TV.'), [
         ...(end ? [[T('Cancel the timer', 'Annulla il timer'), () => set(0)]] : []),
-        ...(left > 1 ? [[T('At the end of the programme (', 'Alla fine del programma (') + hour(now.stop) + ')', () => set(left)]] : []),
+        ...(left > 1 ? [[T('At the end of the programme (', 'A fine programma (') + hour(now.stop) + ')', () => set(left)]] : []),
         ...[15, 30, 60, 90, 120].map((n) => [T('In ', 'Tra ') + n + T(' minutes', ' minuti'), () => set(n)]),
       ], 0);
   }
@@ -147,7 +147,7 @@
     warned = true;
     // Not on top of another question, nor of who is typing.
     if (extra.modal() || $('type') || document.activeElement === $('panel-input')) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
-    choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Postpone by 30 minutes', 'Posticipa di 30 minuti'), () => set(30)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
+    choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Snooze 15 min', 'Rimanda di 15 min'), () => set(15)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
     asking = choice;
   }, 1000);
   $('asleep').addEventListener('click', wake);
