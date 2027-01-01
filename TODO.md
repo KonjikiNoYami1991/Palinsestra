@@ -143,7 +143,7 @@ are studied, never their implementation.
 - [x] WorldLiveTV: playlist from the feed that can be reopened and changed ("WorldLiveTV lists and groups…"); on the Mac Python is prepared by
       `install/app.sh` inside the app (never tested on a Mac)
 - [ ] WorldLiveTV inside the Android app (user's choice): Python embedded with Chaquopy, component in the same process.
-      Compiled (APK from about 45 to 64 MB), licences and versions pinned; **never started on a device**; app 0.1.0+6
+      Compiled (APK from about 45 to 64 MB), licences and versions pinned; **never started on a device**; app 0.1.0+7
 - [x] WorldLiveTV tested with the real service from a home network (29/12): 11 lists equal to Kodi 21, 13 channels out of 17 answer
 - [x] WorldLiveTV really played (31/12, from Linux, non-Italian network): Tv2000 in the app, La7 with the real Widevine licence in Chrome's page
 - [ ] From the user's server no WorldLiveTV channel starts (from the Mac it does): maybe the component is missing, waiting for the outcome
