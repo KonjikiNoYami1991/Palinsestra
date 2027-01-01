@@ -31,6 +31,8 @@ const { LogoCollection } = require('./logo_collection');
 const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
+const { Youtube, playerPage, playable } = require('./youtube');
+const twitch = require('./twitch');
 const { kindOf } = require('./m3u');
 const { Parental, LockedError, cleanParental, keyOf, KEYWORDS } = require('./parental');
 const drm = require('./drm');
@@ -205,6 +207,7 @@ class LocalServer {
     this.blocked = new Set(); // channels that take the PIN
     this.watching = new Map(); // responses under way → channel
     this.wltv = new Wltv(() => this.compose());
+    this.youtube = new Youtube();
     this.guideCache = new GuideCache();
     this.guideList = new GuideSources(() => this.vpn.via([]));
     this.past = new History();
@@ -377,12 +380,18 @@ class LocalServer {
     }
     // Several lists: the same channel in groups with the same name is a single one.
     found = active.length > 1 ? sets(found) : found.map((f) => [f]);
+    const clear = (v) => !v.official && !isWltv(v.url) && !markOf(v) && !geoBlocked(v.name), twins = new Map(), onYoutube = [];
+    // The same channel for certain (same `tvg-id`, name and so language): the open stream comes first.
+    const openFirst = (all) => {
+      const who = all[0].official && certain(all[0]), first = who ? all.filter((v) => clear(v) && certain(v) === who) : [];
+      return first.length ? first.concat(all.filter((v) => !first.includes(v))) : all;
+    };
     const known = new Set(), from = (e) => (active.length > 1 ? (active.find((l) => l.id === e.list) || {}).name : undefined);
     const view = this.blocks(), versionsOf = (all) => [].concat(...all.map((f) => f.entry.variants || [f.entry])), locked = this.parental.locked('tv');
     // Those for adults do not even appear.
     if (locked) found = found.filter((all) => !versionsOf(all).some(view.hides));
     const channels = found.map((all) => {
-      const versions = freeFirst(versionsOf(all), (v) => v.name), e = versions[0], who = certain(e);
+      const versions = openFirst(freeFirst(versionsOf(all), (v) => v.name)), e = versions[0], who = certain(e);
       byId.set(e.id, e);
       const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logosOf(e).length ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       const replay = this.replayOf(versions);
@@ -398,8 +407,11 @@ class LocalServer {
       }
       // Already seen in another group: in "All channels" it is not repeated.
       if (who) { if (known.has(who)) c.again = true; else known.add(who); }
+      if (who && clear(e)) { if (!twins.has(who)) twins.set(who, c.id); } else if (who && e.official) onYoutube.push([c, who]);
       return c;
     });
+    // On YouTube or Twitch here, and as an open stream in another group or list.
+    for (const [c, who] of onYoutube) if (twins.has(who)) c.twin = twins.get(who);
     const playlists = active.map((list) => this.everything(list, channels, found));
     this.byId = byId;
     this.heads = heads;
@@ -508,7 +520,9 @@ class LocalServer {
           const c = channels[at], own = c.variants || [{ id: c.id, name: c.name, from: c.from, kind: c.kind, official: c.official, drm: c.drm, geo: c.geo, safe: true }];
           return i && !sure ? own.map((v) => Object.assign({}, v, { safe: false })) : own;
         }));
-        return { at: all[0], variants: versions.filter((v) => !v.geo).concat(versions.filter((v) => v.geo)) };
+        // The official player after the open streams, when it is certainly the same channel.
+        const last = (v) => (v.geo ? 2 : sure && v.safe && v.official ? 1 : 0);
+        return { at: all[0], variants: [0, 1, 2].reduce((out, n) => out.concat(versions.filter((v) => last(v) === n)), []) };
       }),
     };
   }
@@ -1234,6 +1248,22 @@ class LocalServer {
         const via = await this.vpn.via(this.wayOf(e));
         await this.lookForHlg(e, e, via);
         reply(res, 200, this.whereIs(e, e, via, note));
+        return;
+      }
+      case 'GET /tv/youtube': {
+        // The identifier of a channel whose link only has a name: asked when it is opened.
+        const official = { user: u.searchParams.get('user'), name: u.searchParams.get('name') }, found = await this.youtube.channelOf(official, u.searchParams.get('title') || '');
+        if (found) reply(res, 200, { id: found }); else reply(res, 404, { message: T('Not found', 'Non trovato') });
+        return;
+      }
+      case 'GET /youtube': case 'GET /twitch': {
+        const kind = u.searchParams.get('kind'), nonce = crypto.randomBytes(16).toString('base64'), tube = u.pathname === '/youtube';
+        if (!(tube ? playable : twitch.playable)(kind, id)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-store');
+        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        res.setHeader('Content-Security-Policy', 'default-src \'none\'; frame-src ' + (tube ? 'https://www.youtube.com' : 'https://player.twitch.tv https://clips.twitch.tv') + '; base-uri \'none\'; script-src \'nonce-' + nonce + '\'; style-src \'nonce-' + nonce + '\'');
+        res.end(tube ? playerPage(kind, id, nonce) : twitch.twitchPage(kind, id, u.searchParams.get('name') || '', Math.min(2e9, Math.max(0, Math.floor(Number(u.searchParams.get('end'))) || 0)), nonce));
         return;
       }
       case 'GET /tv/link': {

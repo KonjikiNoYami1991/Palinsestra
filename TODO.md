@@ -797,7 +797,12 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [ ] iPhone and iPad: open the official app or page
 - [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
       Twitch only in HTTPS or on localhost
-- [ ] `@name` and `/c/<name>` YouTube links inside the page: they need the YouTube API (a key), otherwise they open YouTube
+- [x] LG TV, with and without a server: official players inside the app, keys included, and the open stream of the same channel first
+      (user's request of 01/01/2027; real YouTube in Chromium only, never on a real TV)
+- [x] `@name`, `/c/<name>` and `/<name>/live` inside the page when YouTube's public feed leads to a channel called like that (about 1 in 3
+      of Free-TV's). The others need the YouTube API (a key)
+- [ ] User's rule (01/01/2027): every source is watched inside the program. Still outside: Android TV and Fire TV (YouTube app), Mac and
+      Linux (browser), iPhone and iPad (nothing), and in the app the links with only a name and Twitch's clips
 - [x] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube opens with the official player
       (`ServerRefusal`, 01/01/2027; automatic tests only, never tried with the app on screen and a real server)
 

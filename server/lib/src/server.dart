@@ -555,9 +555,7 @@ final class PalinsestraServer {
           req,
           'text/html',
           webHtml,
-          policy:
-              '$_tvPolicy; '
-              'frame-src https://www.youtube.com https://player.twitch.tv',
+          policy: '$_tvPolicy; $_officialPlayers',
         );
       case ['web', ...final rest]:
         return _web(req, rest);
@@ -594,7 +592,12 @@ final class PalinsestraServer {
           // The page's addresses are relative to "/tv".
           return req.response.redirect(Uri(path: '../tv'));
         }
-        return _asset(req, 'text/html', tvHtml, policy: _tvPolicy);
+        return _asset(
+          req,
+          'text/html',
+          tvHtml,
+          policy: '$_tvPolicy; $_officialPlayers',
+        );
       case ['tv', 'tv.css']:
         return _asset(req, 'text/css', tvCss);
       case ['tv', 'tv.js']:
@@ -615,6 +618,10 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvKeysJs);
       case ['tv', 'playback.js']:
         return _asset(req, 'text/javascript', tvPlaybackJs);
+      case ['tv', 'official.js']:
+        return _asset(req, 'text/javascript', tvOfficialJs);
+      case ['tv', 'youtube']:
+        return _youtube(req);
       case ['tv', 'guide.js']:
         return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
@@ -1282,6 +1289,10 @@ final class PalinsestraServer {
       // `data:`: Shaka Player's empty subtitle tracks.
       "media-src 'self' blob: data:";
 
+  static const _officialPlayers =
+      'frame-src https://www.youtube.com https://player.twitch.tv '
+      'https://clips.twitch.tv';
+
   Future<void> _asset(
     HttpRequest req,
     String type,
@@ -1868,6 +1879,23 @@ final class PalinsestraServer {
   /// Replaced by the tests.
   YoutubeUsers youtubeUsers = YoutubeUsers();
 
+  /// The identifier of a YouTube channel whose link has only a name.
+  Future<void> _youtube(HttpRequest req) async {
+    _allow(req, const {'GET'});
+    _viewer(req);
+    final q = req.uri.queryParameters;
+    final id = switch ((q['user'], q['name'])) {
+      (final user?, _) => await youtubeUsers.channelOf(user),
+      (_, final name?) => await youtubeUsers.channelNamed(
+        name,
+        q['title'] ?? '',
+      ),
+      _ => null,
+    };
+    if (id == null) throw _notFound;
+    return _json(req.response, {'id': id});
+  }
+
   /// The page for watching and what it needs.
   Future<void> _web(HttpRequest req, List<String> path) async {
     switch (path) {
@@ -1894,14 +1922,7 @@ final class PalinsestraServer {
           'parental': ?_parentalState(viewer),
         });
       case ['youtube']:
-        _allow(req, const {'GET'});
-        _viewer(req);
-        final user = req.uri.queryParameters['user'] ?? '';
-        final id = YoutubeUsers.name.hasMatch(user)
-            ? await youtubeUsers.channelOf(user)
-            : null;
-        if (id == null) throw _notFound;
-        return _json(req.response, {'id': id});
+        return _youtube(req);
       case ['play']:
         _allow(req, const {'POST'});
         final viewer = _viewer(req);
@@ -3178,6 +3199,10 @@ final class PalinsestraServer {
     final seen = <ChannelKey>{};
     // For each playlist's "All": positions in the list being sent.
     final sent = <String, List<_Sent>>{};
+    // Open streams by `tvg-id` and name, for the same channel on YouTube.
+    const names = NameNormalizer();
+    final open = <String, String>{};
+    final onYoutube = <(Map<String, Object?>, String)>[];
     var skipped = 0;
     for (final c in listed) {
       if (!viewer.sees(c)) continue;
@@ -3210,7 +3235,7 @@ final class PalinsestraServer {
         from: several ? primary.origin : null,
         variants: variants,
       ));
-      channels.add({
+      final row = <String, Object?>{
         'id': c.id,
         'name': c.node.name,
         'number': numbers.of(c.node),
@@ -3234,7 +3259,22 @@ final class PalinsestraServer {
         if (versions.length > 1) 'variants': variants,
         if (c.replay case (_, final info))
           'replayDays': info.days ?? CatchupInfo.defaultDays,
-      });
+      };
+      channels.add(row);
+      if (primary.tvgId case final id?) {
+        final who = '${id.toLowerCase()}\n${names.identityKey(primary.title)}';
+        if (row.containsKey('official')) {
+          onYoutube.add((row, who));
+        } else if (playable(c).isNotEmpty &&
+            !primary.entry.streamUrl.startsWith('plugin:') &&
+            c.protection.code == null &&
+            !c.node.geoBlocked) {
+          open.putIfAbsent(who, () => c.id);
+        }
+      }
+    }
+    for (final (row, who) in onYoutube) {
+      if (open[who] case final id?) row['twin'] = id;
     }
     return {
       'channels': channels,
@@ -3293,31 +3333,38 @@ final class PalinsestraServer {
 
   List<Object?> _versions(List<_Sent> parts) {
     final id = parts.first.channel.node.primary.tvgId;
-    final free = <Object?>[], blocked = <Object?>[];
+    // The official players after the open streams, if it is the same channel.
+    final free = <Object?>[], official = <Object?>[], blocked = <Object?>[];
     for (final p in parts) {
       final node = p.channel.node;
       // Without the same `tvg-id` an equal name is not enough to switch to
       // another version automatically.
       final sure =
           identical(p, parts.first) || (id != null && node.primary.tvgId == id);
-      (node.geoBlocked ? blocked : free).addAll([
-        if (p.variants.length > 1)
-          for (final v in p.variants) {...v, 'safe': sure && v['safe'] == true}
-        else
-          {
-            'id': p.channel.id,
-            'name': node.primary.title,
-            // Other playlists of the same "All" may be joined here.
-            'from': ?p.from,
-            'kind': tvKind(p.channel, hub.resolver),
-            'drm': ?node.primary.protection.code,
-            if (p.channel.relayable(hub.resolver).isEmpty)
-              'official': ?p.channel.official?.toLink(),
-            'safe': sure,
-          },
-      ]);
+      final outside = p.channel.relayable(hub.resolver).isEmpty;
+      (node.geoBlocked
+              ? blocked
+              : sure && outside
+              ? official
+              : free)
+          .addAll([
+            if (p.variants.length > 1)
+              for (final v in p.variants)
+                {...v, 'safe': sure && v['safe'] == true}
+            else
+              {
+                'id': p.channel.id,
+                'name': node.primary.title,
+                // Other playlists of the same "All" may be joined here.
+                'from': ?p.from,
+                'kind': tvKind(p.channel, hub.resolver),
+                'drm': ?node.primary.protection.code,
+                if (outside) 'official': ?p.channel.official?.toLink(),
+                'safe': sure,
+              },
+          ]);
     }
-    return [...free, ...blocked];
+    return [...free, ...official, ...blocked];
   }
 
   /// Why the server cannot give a channel to a browser (`null` = it can).

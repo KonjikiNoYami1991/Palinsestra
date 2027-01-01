@@ -253,6 +253,8 @@
     },
     can: false,
     on: () => !!state,
+    /// How long the unlock still lasts, in milliseconds.
+    left: () => (state && !state.locked && state.until ? Math.max(1, Date.parse(state.until) - Date.now()) : 0),
     /// The temporary token is in use: it also counts for recording.
     opened: () => !!own,
     modal: () => !!pad,

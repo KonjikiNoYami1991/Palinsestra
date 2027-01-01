@@ -81,6 +81,7 @@
 
   function pick() {
     if (!playing) return;
+    if (onService.active()) { say(T('Audio and subtitles here are those of the official player.', 'Qui audio e sottotitoli sono quelli del lettore ufficiale.')); return; }
     const mine = attempt, now = tracks();
     if (now.audio.length < 2 && !now.text.length) {
       say(video() && !video().videoWidth ? T('The video has not started yet.', 'Il video non è ancora partito.') : T('The TV finds no other audio tracks or subtitles in this channel.', 'In questo canale la TV non trova altre tracce audio né sottotitoli.'));

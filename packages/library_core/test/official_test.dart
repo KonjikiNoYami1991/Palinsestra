@@ -16,14 +16,24 @@ void main() {
       'kind': 'live',
       'id': 'prova',
     });
+    expect(link('https://clips.twitch.tv/Un-Clip')['embed'], {
+      'kind': 'clip',
+      'id': 'Un-Clip',
+    });
     final user = link('https://www.youtube.com/user/prova/live');
     expect((user['user'], user['embed']), ('prova', null));
     for (final url in [
       'https://youtube.com/@prova',
-      'https://youtube.com/c/a',
+      'https://youtube.com/c/prova',
+      'https://youtube.com/prova/live',
     ]) {
-      expect(link(url).keys, ['service', 'url']);
+      final named = link(url);
+      expect(
+        (named['name'], named['user'], named['embed']),
+        ('prova', null, null),
+      );
     }
+    expect(OfficialVideo.of('https://youtube.com/feed/live'), isNull);
   });
 
   test('recognises YouTube and Twitch, from the sites and from Kodi', () {
