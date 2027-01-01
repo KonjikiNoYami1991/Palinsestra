@@ -771,7 +771,8 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] «DRM» / «DRM?» mark next to the channels in app, server and TV (31/12), WorldLiveTV included, without opening them all
 - [x] LG TV: keys of the remote control chosen by the viewer (user request, 01/01/2027: "the ok key or some keys associated with various
       functions while watching a channel"): `tv/ui/keys.js`, on the server's `/tv` page too. OK held down = menu of functions and keys
-- [ ] The same on a real remote control: OK, ← and → held down, which keys arrive. On Android TV and Fire TV the coloured and
+- [x] OK held down opens the menu with the real remote control (user, 01/01/2027, 0.9.3)
+- [ ] Still to be tried there: ← and → held down, which coloured and playback keys arrive. On Android TV and Fire TV the coloured and
       playback keys can already be chosen in **Settings › Controls**; OK, arrows and "held down" cannot
 - [ ] Functions the LG TV does not have yet, and keys could then open: audio and subtitles, picture format, sleep timer
 - [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
