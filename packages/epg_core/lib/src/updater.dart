@@ -77,8 +77,9 @@ final class EpgUpdater {
   /// `null` = that of the network preferences.
   final String? userAgent;
 
-  /// Where to save downloads before importing (default: the system's temporary
-  /// folder).
+  /// Where to save downloads before importing, created if missing (default: the
+  /// system's temporary folder, which in a read-only container cannot be
+  /// written and elsewhere is often memory: a guide can be hundreds of MB).
   final Directory? tempDir;
 
   final HttpClient _client;
@@ -164,7 +165,9 @@ final class EpgUpdater {
     String? etag,
     String? lastModified,
   ) async {
-    final dir = await (tempDir ?? Directory.systemTemp).createTemp('epg');
+    final base = tempDir ?? Directory.systemTemp;
+    if (tempDir != null) await base.create(recursive: true);
+    final dir = await base.createTemp('epg');
     try {
       final file = File('${dir.path}/download');
       var bytes = 0;

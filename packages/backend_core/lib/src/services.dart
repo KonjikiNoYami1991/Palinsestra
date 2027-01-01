@@ -65,7 +65,11 @@ final class AppServices {
       cacheDir: cacheDir,
       credentials: vault,
     );
-    final updater = EpgUpdater(epg);
+    final downloads = dataDir == null
+        ? null
+        : Directory('${dataDir.cache}/guides');
+    if (downloads != null) _removeLeftovers(downloads);
+    final updater = EpgUpdater(epg, tempDir: downloads);
     return AppServices(
       library: library,
       epg: epg,
@@ -83,6 +87,19 @@ final class AppServices {
       media: XtreamMedia(vault, path: catalogPath),
       dataDir: dataDir,
     );
+  }
+
+  /// Guides left halfway by an abrupt stop. Those of today stay: another copy of
+  /// the app may be downloading them.
+  static void _removeLeftovers(Directory folder) {
+    try {
+      final old = DateTime.now().subtract(const Duration(days: 1));
+      for (final x in folder.listSync()) {
+        if (x.statSync().modified.isBefore(old)) x.deleteSync(recursive: true);
+      }
+    } on FileSystemException {
+      // It does not exist yet, or it will be tried again next time.
+    }
   }
 
   final LibraryStore library;
