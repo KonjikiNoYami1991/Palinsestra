@@ -36,6 +36,27 @@ final class _Source {
   (int, String)? refusal;
   final replaced = <String, List<int>>{};
 
+  /// Encrypts the segments with this key, given at `/c/key`.
+  List<int>? key;
+
+  /// OpenSSL as the other party: our code only decrypts.
+  List<int> _sealed(List<int> data, int number) {
+    String hex(Iterable<int> b) =>
+        [for (final x in b) x.toRadixString(16).padLeft(2, '0')].join();
+    final dir = Directory.systemTemp.createTempSync('palinsestra-aes-');
+    try {
+      final plain = File('${dir.path}/a')..writeAsBytesSync(data);
+      final r = Process.runSync('openssl', [
+        'enc', '-aes-128-cbc', '-in', plain.path, '-out', '${dir.path}/b', //
+        '-K', hex(key!), '-iv', number.toRadixString(16).padLeft(32, '0'),
+      ]);
+      expect(r.exitCode, 0, reason: '${r.stderr}');
+      return File('${dir.path}/b').readAsBytesSync();
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
   String get kind => mp4 ? 'mp4' : 'ts';
   String get tail => mp4 ? 'm4s' : 'ts';
 
@@ -53,6 +74,15 @@ final class _Source {
       } else if (name == 'x' || name.endsWith('.m3u8')) {
         res.headers.contentType = ContentType('application', 'x-mpegurl');
         res.write(name == 'x' ? master : list(name[0]));
+      } else if (name == 'key') {
+        res.add(key!);
+      } else if (key != null && !name.contains('init')) {
+        res.add(
+          _sealed(
+            File('$_root/$kind/$name').readAsBytesSync(),
+            int.parse(name[1]),
+          ),
+        );
       } else {
         res.add(replaced[name] ?? File('$_root/$kind/$name').readAsBytesSync());
       }
@@ -76,7 +106,9 @@ final class _Source {
     return [
       '#EXTM3U', '#EXT-X-TARGETDURATION:1', '#EXT-X-MEDIA-SEQUENCE:$from', //
       extra,
+      if (key != null && !mp4) '#EXT-X-KEY:METHOD=AES-128,URI="key"',
       if (mp4) '#EXT-X-MAP:URI="$track-init.mp4"',
+      if (key != null && mp4) '#EXT-X-KEY:METHOD=AES-128,URI="key"',
       for (var i = from; i < ready; i++) ...['#EXTINF:2,', '$track$i.$tail'],
       if (ended) '#EXT-X-ENDLIST',
       '',
@@ -322,6 +354,32 @@ void main() {
       if (tools) faithful(s, again.fileOf(x)!.path, whole: false);
     });
 
+    test('AES-128 with the key in the stream, $kind', () async {
+      if (!tools) return;
+      final s = _Source(mp4)
+        ..key = [for (var i = 0; i < 16; i++) i * 7 + 1]
+        ..ended = true
+        ..window = 6
+        ..ready = 6;
+      await s.start();
+      final r = recorder(s);
+      expect(await r.check('c'), (problem: null, lasting: false));
+      final x = await add(r);
+      await until(() => x.state == RecordingState.done);
+      expect(x.error, isNull);
+      faithful(s, r.fileOf(x)!.path);
+      expect(s.asked.where((n) => n == 'key'), hasLength(2));
+
+      // Not a key but something else: it is left alone.
+      s.key = utf8.encode('{"license": "..."}');
+      final no = await r.check('c');
+      expect((no.problem, no.lasting), (MediaPlaylist.encrypted, true));
+      s.missing.add('key');
+      final off = await r.check('c');
+      expect(off.problem, contains('chiave'));
+      expect(off.lasting, isFalse);
+    });
+
     test('the last sound is waited for, $kind', () async {
       final s = _Source(mp4)
         ..window = 6
@@ -492,6 +550,32 @@ void main() {
       expect(times[i] - times[i - 1], closeTo(0.1, 0.07), reason: '$i');
     }
     expect(audio.last.$1, closeTo(12, 0.3));
+  });
+
+  test('AES-128: the vectors of NIST SP 800-38A, a wrong key is noticed', () {
+    Uint8List hex(String s) => Uint8List.fromList([
+      for (var i = 0; i < s.length; i += 2)
+        int.parse(s.substring(i, i + 2), radix: 16),
+    ]);
+    final key = hex('2b7e151628aed2a6abf7158809cf4f3c');
+    final iv = hex('000102030405060708090a0b0c0d0e0f');
+    final data = hex(
+      '7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b2'
+      '73bed6b8e3c1743b7116e69e222295163ff1caa1681fac09120eca307586e1a7'
+      '8cb82807230e1321d3fae00d18cc2012',
+    );
+    expect(
+      decryptAes128(data, key, iv),
+      hex(
+        '6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51'
+        '30c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710',
+      ),
+    );
+    expect(() => decryptAes128(data, iv, iv), throwsFormatException);
+    expect(
+      () => decryptAes128(Uint8List.sublistView(data, 1), key, iv),
+      throwsFormatException,
+    );
   });
 
   test('the clock of MPEG-TS restarts, a new one begins: always forward', () {

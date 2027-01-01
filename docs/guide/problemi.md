@@ -302,7 +302,7 @@ utenti e quello della playlist permettono solo di guardare.
 Leggi lo stato in **Registrazioni**, nell'app (**H**) o nella pagina del server. Le cause più comuni:
 
 - **manca spazio**: elimina qualcosa o abbassa il minimo nelle [impostazioni](usare-server.md#️-impostazioni-generali);
-- **il canale non si può registrare**: è cifrato, protetto (DRM) o DASH.
+- **il canale non si può registrare**: è protetto (DRM) o DASH.
 
 ### «Il server non riesce a scrivere in quella cartella»
 

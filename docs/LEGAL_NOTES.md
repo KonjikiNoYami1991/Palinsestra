@@ -11,6 +11,8 @@ responsible for what they watch, record or share.
 
 - **Protection.** Protected channels only open with the system's official modules and the service's licence. No protection is
   removed and those channels cannot be recorded.
+  HLS with plain AES-128, whose key is handed to any player along with the stream and without a licence, is not a DRM: it is
+  watched and recorded like any other stream.
 - **VPN.** Users import their own. The automatic search for channels unavailable from the current country is off by default: it is meant for
   people entitled to that channel from there too, for example with their own subscription while travelling.
 - **Recordings.** Personal use only, where the law and the contract allow it.
@@ -61,7 +63,8 @@ canali, playlist, guide TV, loghi, abbonamenti, VPN o chiavi di decifratura. Le 
 il diritto di riceverle e risponde di ciò che guarda, registra o condivide.
 
 - **Protezioni.** I canali protetti si aprono solo con i moduli ufficiali del sistema e la licenza del servizio. Nessuna
-  protezione viene rimossa e quei canali non si registrano.
+  protezione viene rimossa e quei canali non si registrano. L'HLS con AES-128 semplice, la cui chiave è consegnata a qualunque
+  lettore insieme al flusso e senza licenza, non è un DRM: si guarda e si registra come ogni altro flusso.
 - **VPN.** L'utente importa la propria. La ricerca automatica per i canali non disponibili dal Paese in cui ci si trova è spenta di
   partenza: è pensata per chi ha diritto a quel canale anche da lì, per esempio con il proprio abbonamento in viaggio.
 - **Registrazioni.** Solo per uso personale, dove la legge e il contratto lo permettono.

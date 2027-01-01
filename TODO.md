@@ -950,7 +950,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [~] Recordings made by the server directly on the NAS, with all the clients off too. Done: right away or at a set
       time, resuming after drops and restarts, space check before and during, web page and API. From the app's guide too, with margins before and
       after. With rules for series. HLS with separate audio too (tested on
-      Windows with two real channels, MPEG-TS and MP4; Rai 1 is encrypted with AES-128 and is refused). Missing: DASH, health of the recorded stream
+      Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
+      user's choice of 01/01/2027, never DRM). Missing: DASH, health of the recorded stream
 - [~] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server (done); the health of the stream is missing
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 

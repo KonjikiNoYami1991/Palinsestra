@@ -66,11 +66,32 @@ void main() {
       '#EXT-X-MAP:URI="i.mp4"\n#EXTINF:4,\na.m4s\n#EXT-X-ENDLIST\n',
     );
     expect((p.first, p.target, p.ended, p.unsupported), (7, 4, true, null));
-    expect(p.segments.single, (uri: 'a.m4s', map: 'i.mp4', jump: false));
-    expect(
-      MediaPlaylist.parse('#EXT-X-KEY:METHOD=AES-128,URI="k"\n').unsupported,
-      contains('cifrato'),
+    expect((p.segments.single.uri, p.segments.single.map), ('a.m4s', 'i.mp4'));
+    expect((p.segments.single.key, p.segments.single.jump), (null, false));
+    final open = MediaPlaylist.parse(
+      '#EXT-X-MEDIA-SEQUENCE:258\n#EXT-X-KEY:METHOD=AES-128,URI="k"\na.ts\n'
+      '#EXT-X-KEY:METHOD=AES-128,URI="k,2",IV=0x0A\nb.ts\n'
+      '#EXT-X-KEY:METHOD=NONE\nc.ts\n',
     );
+    expect(open.unsupported, isNull);
+    final [a, b, c] = open.segments;
+    expect(a.key!.iv.sublist(13), [0, 1, 2], reason: 'the segment number');
+    expect((b.key!.uri, b.key!.iv.last), ('k,2', 10));
+    expect(c.key, isNull);
+    // With a licence, or a key that is not simply handed over: never.
+    for (final key in [
+      'METHOD=SAMPLE-AES,URI="k"',
+      'METHOD=SAMPLE-AES-CTR,URI="k"',
+      'METHOD=AES-128,URI="skd://k"',
+      'METHOD=AES-128,KEYFORMAT="com.apple.streamingkeydelivery",URI="k"',
+      'METHOD=AES-128',
+    ]) {
+      expect(
+        MediaPlaylist.parse('#EXT-X-KEY:$key\na.ts\n').unsupported,
+        contains('cifrato'),
+        reason: key,
+      );
+    }
   });
 
   test('file names: date, time with milliseconds, channel and programme', () {

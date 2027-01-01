@@ -33,6 +33,10 @@ restart `Recording.position` says from which segment to go on, so what the sourc
 reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
 another one is open.
 
+HLS with plain AES-128 is decrypted while recording (`aes_cbc.dart`, in an isolate) only if the playlist gives the address of
+the key and the source hands over those 16 bytes as to any player. Everything that needs a licence (other methods, other
+`KEYFORMAT`, `encv`/`enca` tracks) is refused.
+
 ## Principles
 
 1. **Lossless round trip.** The M3U model keeps *everything* it does not

@@ -2589,7 +2589,7 @@ $b/page
         'stop': start.add(const Duration(hours: 1)).toIso8601String(),
       },
     );
-    up.hlsExtra = '#EXT-X-KEY:METHOD=AES-128,URI="k"\n';
+    up.hlsExtra = '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="k"\n';
     final no = await record(422) as Map;
     expect(no['error'], 'not_recordable');
     expect(no['message'], contains('cifrato'));

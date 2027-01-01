@@ -4,12 +4,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'aes_cbc.dart';
 import 'free_space.dart';
 import 'mp4_merger.dart';
 import 'outputs.dart';
@@ -169,9 +171,14 @@ final class _Fatal implements Exception {
 }
 
 /// Passing problem: retry until the end time.
-final class _Retry implements Exception {
+class _Retry implements Exception {
   const _Retry(this.message);
   final String message;
+}
+
+/// The key of an encrypted stream does not arrive: no segment can be read.
+final class _NoKey extends _Retry {
+  const _NoKey(super.message);
 }
 
 /// Records channels to file, without re-encoding.
@@ -841,15 +848,17 @@ final class _Job {
         if (_end.isCompleted) return;
         final s = p.segments[i];
         if (s.map case final map? when map != _map) {
-          await _write(await _source.bytes(at.resolve(map)), 'mp4');
+          await _write(await _source.init(at, s), 'mp4');
           _map = map;
         }
         try {
           await _write(
-            await _source.bytes(at.resolve(s.uri)),
+            await _source.segment(at, s),
             _map == null ? 'ts' : 'mp4',
           );
         } on FileSystemException {
+          rethrow;
+        } on _NoKey {
           rethrow;
         } on Object {
           if (_end.isCompleted) return;
@@ -1010,18 +1019,20 @@ final class _Job {
       if (s.jump) x.jump = true;
       try {
         if (s.map case final map? when map != x.map && merger is Mp4Merger) {
-          final init = await _source.bytes(x.at.resolve(map));
+          final init = await _source.init(x.at, s);
           merger.setInit(x.track, init);
           x.map = map;
         }
         if ((s.map != null) != (merger is Mp4Merger)) throw _Source.mixed;
-        final data = await _source.bytes(x.at.resolve(s.uri));
+        final data = await _source.segment(x.at, s);
         if (_end.isCompleted) return false;
         merger.add(x.track, data, jump: x.jump, number: p.first + i);
         x.jump = false;
       } on MergeRefused catch (e) {
         throw _Fatal(e.message);
       } on _Fatal {
+        rethrow;
+      } on _NoKey {
         rethrow;
       } on Object {
         if (_end.isCompleted) return false;
@@ -1058,7 +1069,7 @@ final class _Job {
               }
               final s = p.segments[next];
               if (s.map != x.map) return;
-              final data = await source.bytes(x.at.resolve(s.uri));
+              final data = await source.segment(x.at, s);
               merger.add(
                 x.track,
                 data,
@@ -1200,6 +1211,58 @@ final class _Source {
     return out.takeBytes();
   }
 
+  final _keys = <Uri, Future<Uint8List>>{};
+
+  /// A segment as it was before the encryption of the transport, if there is
+  /// one (see [HlsKey]).
+  Future<Uint8List> segment(Uri base, HlsSegment s) async =>
+      _clear(await bytes(base.resolve(s.uri)), base, s.key);
+
+  /// Initialisation of [s].
+  Future<Uint8List> init(Uri base, HlsSegment s) async =>
+      _clear(await bytes(base.resolve(s.map!)), base, s.mapKey);
+
+  Future<Uint8List> _clear(Uint8List data, Uri base, HlsKey? key) async {
+    if (key == null) return data;
+    final secret = await keyOf(base, key), iv = key.iv;
+    // Elsewhere: a segment can be ten megabytes, and who is watching does not
+    // have to wait.
+    return Isolate.run(() => decryptAes128(data, secret, iv));
+  }
+
+  /// The key, as the source gives it to any player. Asked only once, by all
+  /// the tracks together.
+  Future<Uint8List> keyOf(Uri base, HlsKey key) async {
+    final at = base.resolve(key.uri);
+    if (_keys.length > 20 && !_keys.containsKey(at)) _keys.clear();
+    final asked = _keys[at] ??= _key(at);
+    try {
+      return await asked;
+    } on Object {
+      if (identical(_keys[at], asked)) unawaited(_keys.remove(at));
+      rethrow;
+    }
+  }
+
+  Future<Uint8List> _key(Uri at) async {
+    final Uint8List data;
+    try {
+      data = await bytes(at);
+    } on _Fatal {
+      rethrow;
+    } on Object {
+      throw _NoKey(
+        tr(
+          'The key of the stream does not arrive',
+          'La chiave del flusso non arriva',
+        ),
+      );
+    }
+    // Something else, such as a page or a licence: it is not ours to open.
+    if (data.length != 16) throw _Fatal(MediaPlaylist.encrypted);
+    return data;
+  }
+
   /// Throws if [url] cannot be recorded.
   Future<void> probe(Uri url) async {
     final res = await get(url);
@@ -1224,9 +1287,14 @@ final class _Source {
       if (p.unsupported case final why?) throw _Fatal(why);
     }
     kindOf(parsed);
-    final map = parsed.first.segments.lastOrNull?.map;
-    if (map != null &&
-        isProtectedInit(await bytes(lists.first.$1.resolve(map)))) {
+    for (final (i, p) in parsed.indexed) {
+      if (p.segments.lastOrNull?.key case final key?) {
+        await keyOf(lists[i].$1, key);
+      }
+    }
+    final last = parsed.first.segments.lastOrNull;
+    if (last?.map != null &&
+        isProtectedInit(await init(lists.first.$1, last!))) {
       throw _Fatal(ServedChannel.notRecordedDrm);
     }
   }
@@ -1280,21 +1348,22 @@ typedef HlsAudio = ({
 /// inside the video.
 typedef HlsChoice = ({String video, List<HlsAudio> audio});
 
+Map<String, String> _attributes(String l) => {
+  for (final m in RegExp(
+    r'([A-Z0-9-]+)=("[^"]*"|[^,]*)',
+  ).allMatches(l.substring(l.indexOf(':') + 1)))
+    m[1]!: m[2]!.replaceAll('"', '').trim(),
+};
+
 /// The variant with the most bandwidth of a main HLS playlist, with all its
 /// separate audio tracks, the default one first. `null` if there are none.
 HlsChoice? chooseHls(String master) {
   final lines = const LineSplitter().convert(master);
-  Map<String, String> attributes(String l) => {
-    for (final m in RegExp(
-      r'([A-Z0-9-]+)=("[^"]*"|[^,]*)',
-    ).allMatches(l.substring(l.indexOf(':') + 1)))
-      m[1]!: m[2]!.replaceAll('"', '').trim(),
-  };
   String? best, group;
   var bandwidth = -1;
   for (var i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith('#EXT-X-STREAM-INF:')) continue;
-    final a = attributes(lines[i]);
+    final a = _attributes(lines[i]);
     final uri = lines
         .skip(i + 1)
         .where((l) => l.trim().isNotEmpty && !l.startsWith('#'))
@@ -1310,7 +1379,7 @@ HlsChoice? chooseHls(String master) {
   final audio = <HlsAudio>[];
   for (final l in lines) {
     if (group == null || !l.startsWith('#EXT-X-MEDIA:')) continue;
-    final a = attributes(l), uri = a['URI'];
+    final a = _attributes(l), uri = a['URI'];
     if (a['TYPE'] != 'AUDIO' || a['GROUP-ID'] != group) continue;
     if (uri == null || uri == best || audio.any((x) => x.uri == uri)) continue;
     final one = (
@@ -1323,6 +1392,26 @@ HlsChoice? chooseHls(String master) {
   }
   return (video: best, audio: audio.take(8).toList());
 }
+
+/// Key of segments encrypted with plain AES-128: the playlist says where it
+/// is, and the source gives it to whoever can read the playlist. It is not a
+/// DRM: with one of those the key only comes with a licence, and the channel is
+/// refused ([MediaPlaylist.unsupported]).
+final class HlsKey {
+  const HlsKey(this.uri, this.iv);
+
+  final String uri;
+  final Uint8List iv;
+}
+
+/// [jump]: the clock may change from here. [mapKey] is the key of [map].
+typedef HlsSegment = ({
+  String uri,
+  String? map,
+  bool jump,
+  HlsKey? key,
+  HlsKey? mapKey,
+});
 
 /// What is needed of an HLS playlist of segments.
 final class MediaPlaylist {
@@ -1339,12 +1428,36 @@ final class MediaPlaylist {
     var ended = false;
     String? map, unsupported;
     var jump = false;
-    final segments = <({String uri, String? map, bool jump})>[];
+    Map<String, String>? cipher;
+    HlsKey? mapKey;
+    final segments = <HlsSegment>[];
+    HlsKey? key() {
+      final c = cipher;
+      if (c == null) return null;
+      // Without a vector it is the number of the segment.
+      final hex = (c['IV'] ?? '').replaceFirst(RegExp('^0[xX]'), '');
+      final n = c['IV'] == null
+          ? BigInt.from(first + segments.length)
+          : BigInt.tryParse(hex, radix: 16) ?? BigInt.zero;
+      return HlsKey(
+        c['URI']!,
+        Uint8List.fromList([
+          for (var i = 15; i >= 0; i--) (n >> (i * 8)).toUnsigned(8).toInt(),
+        ]),
+      );
+    }
+
     for (final raw in const LineSplitter().convert(text)) {
       final l = raw.trim();
       if (l.isEmpty) continue;
       if (!l.startsWith('#')) {
-        segments.add((uri: l, map: map, jump: jump));
+        segments.add((
+          uri: l,
+          map: map,
+          jump: jump,
+          key: key(),
+          mapKey: map == null ? null : mapKey,
+        ));
         jump = false;
         continue;
       }
@@ -1359,14 +1472,23 @@ final class MediaPlaylist {
         jump = true;
       } else if (l.startsWith('#EXT-X-MAP:')) {
         map = RegExp('URI="([^"]*)"').firstMatch(l)?[1];
+        mapKey = key();
         if (l.contains('BYTERANGE=')) unsupported = _ranges;
       } else if (l.startsWith('#EXT-X-BYTERANGE:')) {
         unsupported = _ranges;
-      } else if (l.startsWith('#EXT-X-KEY:') && !l.contains('METHOD=NONE')) {
-        unsupported = tr(
-          'Encrypted stream: it cannot be recorded',
-          'Stream cifrato: non si può registrare',
-        );
+      } else if (l.startsWith('#EXT-X-KEY:')) {
+        final a = _attributes(l), uri = a['URI'] ?? '';
+        final scheme = Uri.tryParse(uri)?.scheme ?? '?';
+        if (a['METHOD'] == 'NONE') {
+          cipher = null;
+        } else if (a['METHOD'] == 'AES-128' &&
+            (a['KEYFORMAT'] ?? 'identity') == 'identity' &&
+            uri.isNotEmpty &&
+            const {'', 'http', 'https'}.contains(scheme)) {
+          cipher = a;
+        } else {
+          unsupported = encrypted;
+        }
       }
     }
     return MediaPlaylist(
@@ -1377,6 +1499,11 @@ final class MediaPlaylist {
       unsupported: unsupported,
     );
   }
+
+  static String get encrypted => tr(
+    'Encrypted stream: it cannot be recorded',
+    'Stream cifrato: non si può registrare',
+  );
 
   static String get _ranges => tr(
     'HLS format with byte ranges not supported',
@@ -1389,8 +1516,7 @@ final class MediaPlaylist {
   /// Maximum duration of a segment, in seconds.
   final int target;
 
-  /// [jump]: the clock may change from here.
-  final List<({String uri, String? map, bool jump})> segments;
+  final List<HlsSegment> segments;
   final bool ended;
 
   /// Why it cannot be recorded (`null` = it can).

@@ -5,6 +5,7 @@
 /// outgoing playlist and guide, recorder to file.
 library;
 
+export 'src/aes_cbc.dart';
 export 'src/auto_recorder.dart';
 export 'src/drm_gateway.dart';
 export 'src/drm_license.dart';
