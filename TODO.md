@@ -32,6 +32,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
+- [ ] Rai 4K on the LG TV: HLG now declared always (`tv/webos/service/hlg.js`), to confirm on the real TV with an ipk after 0.9.4;
+      then the same correction in the Dart server, for TVs that use it
 - [ ] New APKs, so that a phone can hand its own copy to the TV
 - [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
 - [ ] Maybe: new-version notice in the Android app, taken from the home server
@@ -313,7 +315,8 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       The choice is a rule (`SourceFilter`, database v3), not a copy: it is reapplied at every update;
       new groups that appear later: "Import" or "Ignore" per source. Until a choice is made nothing gets in
 - [x] The same choice from the server's pages, when adding and later, with the type of list (user request of 1/1/2027);
-      [ ] on the LG TV with its own playlists
+      [x] on the LG TV with its own playlists, from the remote control and the phone
+      [x] in the app from "Manage" (Android TV) and when it adds a playlist to another device
 - [x] **Duplicates while importing**: the preview marks every entry as new, already present (same address
       or `tvg-id`) or similar (same normalised name, to be checked); "Skip the channels already present"
 - [x] **Duplicates already imported**: "Duplicate cleanup" page (same address; same `tvg-id` in several groups;
@@ -774,7 +777,9 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] OK held down opens the menu with the real remote control (user, 01/01/2027, 0.9.3)
 - [ ] Still to be tried there: ← and → held down, which coloured and playback keys arrive. On Android TV and Fire TV the coloured and
       playback keys can already be chosen in **Settings › Controls**; OK, arrows and "held down" cannot
-- [ ] Functions the LG TV does not have yet, and keys could then open: audio and subtitles, picture format, sleep timer
+- [x] LG TV: audio tracks, subtitles and sleep timer (user request, 01/01/2027), `tv/ui/playback.js`; the server's `/tv` page too. Only
+      what the player lists. Picture format impossible: LG says `object-fit` does not apply to video and there is no API
+- [ ] On the real LG TV: changing audio on an HLS channel with two languages and on a DASH one, subtitles, end of the timer
 - [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
 - [ ] LG TV, on the real one: protected channels through the server (`tunnel.js`, `activityManager`), multicast, FLV
 - [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never

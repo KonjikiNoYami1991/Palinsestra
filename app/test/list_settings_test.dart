@@ -181,6 +181,95 @@ void main() {
     expect(device.sent.last.$2['remove'], ['Altra']);
   });
 
+  testWidgets('adding to another device: first what to import', (tester) async {
+    final sent = <(String, _Json)>[];
+    var pending = false, added = false, all = true;
+    Future<_Json> call(String path, [_Json? data]) async {
+      if (path != 'state') sent.add((path, data!));
+      if (path == 'import') {
+        if (data!['do'] == 'pick') all = data['on'] == true;
+        return {
+          'draft': 'd',
+          'selected': all ? 300 : 0,
+          'all': 300,
+          'fresh': 300,
+          'present': 0,
+          'similar': 0,
+          'skip': false,
+          'new': true,
+          'total': 300,
+          'items': [
+            for (var n = 0; n < 300 && n < (data['count']! as int); n++)
+              {
+                'row': 'g$n',
+                'name': 'Gruppo $n',
+                'depth': 0,
+                'on': all,
+                'picked': all ? 1 : 0,
+                'count': 1,
+                'open': false,
+              },
+          ],
+        };
+      }
+      if (path == 'add') added = pending = true;
+      if (path == 'choose') pending = false;
+      return {
+        'import': true,
+        'lists': [
+          if (added)
+            {
+              'id': 'n',
+              'name': 'Nuova',
+              'type': 'm3u',
+              'enabled': true,
+              'count': 300,
+              if (pending) 'pending': true,
+            },
+        ],
+      };
+    }
+
+    tester.view
+      ..physicalSize = const Size(360, 720)
+      ..devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeviceListsPage(call: call, name: 'TV'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Aggiungi playlist'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('device-list-url')),
+      'http://x/l.m3u',
+    );
+    await tester.tap(find.text('Aggiungi'));
+    await tester.pumpAndSettle();
+    expect(sent.first.$2['choose'], true);
+    expect(find.text('Importa 300 su 300'), findsOneWidget);
+    await tester.tap(find.text('Nessuno'));
+    await tester.pumpAndSettle();
+    expect(find.text('Importa 0 su 300'), findsOneWidget);
+    // Going down, the other rows arrive by themselves.
+    await tester.scrollUntilVisible(
+      find.text('Gruppo 250'),
+      2000,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('import-save')));
+    await tester.pumpAndSettle();
+    expect(sent.last.$1, 'choose');
+    expect(sent.last.$2, {'id': 'n', 'draft': 'd'});
+    expect(find.text('Fatto, canali importati: 0'), findsOneWidget);
+    expect(find.text('300 canali'), findsOneWidget);
+  });
+
   testWidgets('hides groups and removes playlists together', (tester) async {
     final sent = <(String, _Json)>[];
     Future<_Json> call(String path, [_Json? data]) async {

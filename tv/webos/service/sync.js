@@ -11,7 +11,8 @@ const channelId = (list, group, name, n) => crypto.createHash('sha1').update(lis
 
 /** `entriesOf(id)`: the channels already read from a list, if any. */
 function records(lists, entriesOf) {
-  return lists.map((l) => {
+  // Those still waiting for the choice of what to import are not ready to be copied.
+  return lists.filter((l) => !(l.view && l.view.pending)).map((l) => {
     const v = l.view || {}, entries = entriesOf(l.id);
     const out = {
       id: l.id, name: l.name, enabled: !l.off, guide: l.guide || '', sort: v.sort || 'list', hidden: (v.hidden || []).slice().sort(), groups: v.groups || [],

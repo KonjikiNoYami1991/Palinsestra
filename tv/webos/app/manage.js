@@ -34,6 +34,7 @@
   function about(l) {
     if (!l.enabled) return T('Off', 'Spenta');
     if (l.error) return l.error;
+    if (l.pending) return T('Waiting: choose what to import', 'In attesa: scegli che cosa importare');
     if (l.count === null) return state.loading ? T('Loading…', 'Si sta caricando…') : T('Not loaded yet', 'Non ancora caricata');
     return channelsOf(l.count);
   }
@@ -264,7 +265,8 @@
         if (!l) return [];
         const at = state.lists.indexOf(l);
         return [
-          ...(l.enabled ? [{ name: T('Groups and channels', 'Gruppi e canali'), text: T('What you see, and in what order', 'Che cosa si vede, e in che ordine'), open: () => itemsPage(id) }] : []),
+          ...(l.enabled ? [{ key: 'importa', name: T('Choose what to import', 'Scegli che cosa importare'), text: T('Groups and single channels, many at a time', 'Gruppi e singoli canali, tanti alla volta'), open: () => importPage(id) }] : []),
+          ...(l.enabled && !l.pending ? [{ name: T('Groups and channels', 'Gruppi e canali'), text: T('What you see, and in what order', 'Che cosa si vede, e in che ordine'), open: () => itemsPage(id) }] : []),
           { name: T('On', 'Accesa'), right: yes(l.enabled), open: () => edit({ enabled: !l.enabled }) },
           ...(l.enabled ? [{ name: T('Order and numbers of the channels', 'Ordine e numeri dei canali'), right: sortName(l.sort), open: () => sortPage(id) }] : []),
           ...(l.enabled && hasVpn() ? [{
@@ -408,13 +410,13 @@
     const send = async (values) => {
       const known = state.lists.map((l) => l.id), rest = {};
       for (const k of ['name', 'guide', 'username', 'password']) if (values[k]) rest[k] = values[k];
-      const add = (data) => change('add', Object.assign({ type: kind }, rest, data), '', T('Checking the list…', 'Controllo la lista…'));
+      const add = (data) => change('add', Object.assign({ type: kind, choose: true }, rest, data), '', T('Checking the list…', 'Controllo la lista…'));
       const ok = xtream ? await add({ server: values.server }) : await reach(values.url, (url, end) => quietly(end, () => add({ url })));
       if (!ok) return false;
-      // As soon as it is added you go to its groups: it is usually the next thing to do.
+      // As soon as it is added you choose what to import: until then nothing is seen.
       const added = state.lists.find((l) => !known.includes(l.id));
       backTo(home);
-      if (added) { home.selected = state.lists.indexOf(added); listPage(added.id); itemsPage(added.id); say(T('Added: ', 'Aggiunta: ') + about(added) + T('. Choose the groups to see.', '. Scegli i gruppi da vedere.')); }
+      if (added) { home.selected = state.lists.indexOf(added); say(''); listPage(added.id); importPage(added.id); }
       return true;
     };
     const more = [
@@ -584,6 +586,109 @@
     });
     p.selected = Math.max(0, p.rows().findIndex((r) => r.right));
     drawPanel();
+  }
+
+  // ------------------------------------------------------ what to import
+
+  /**
+   * Groups and channels to tick, then "Import". The service keeps the choice and
+   * gives only the rows needed here (imports.js): nothing changes before.
+   */
+  function importPage(id) {
+    const list = listOf(id), fresh = !!list.pending, MORE = 200;
+    let now = null, last = null, channels = false, q = '', busy = Promise.resolve(), asking = false, over = false;
+    const number = (n) => n.toLocaleString(T('en-GB', 'it-IT'));
+
+    /** One step at a time; `data` is the choice made, `to` the key of the row to stand on. */
+    function step(data, to) {
+      busy = busy.then(async () => {
+        if (over) return;
+        const same = now && now.q === q && now.channels === channels, size = same ? now.items.length : 0;
+        const ask = Object.assign({ id, q, channels, count: Math.max(MORE, size + (data && data.more ? MORE : 0)) }, now ? { draft: now.draft } : {}, data);
+        delete ask.more;
+        const was = to || (p.row(p.selected) || {}).key;
+        try { now = Object.assign(await host.manage('import', ask), { q, channels }); } catch (e) { if (!over) { p.empty = ''; say(reason(e), true); } return; }
+        p.find = search;
+        if (panel() === p) $('panel-find').hidden = false;
+        const all = commands(), at = all.findIndex((c) => c.key === was), row = now.items.findIndex((r) => r.row === was);
+        if (at >= 0) p.selected = at; else if (row >= 0) p.selected = all.length + row;
+        redraw(p);
+      });
+      return busy;
+    }
+    const search = (text) => { q = p.text = text; return step(null, text ? '+molti' : '+importa'); };
+    const clear = () => { $('panel-input').value = ''; return search(''); };
+
+    async function save() {
+      await busy;
+      if (!now || !await change('choose', { id, draft: now.draft }, T('Done: channels imported: ', 'Fatto, canali importati: ') + number(now.selected) + '.')) return;
+      if (panels.includes(p)) { backTo(p); closePanel(); }
+    }
+    const away = () => change('remove', { id }, T('Not imported: the playlist has been removed.', 'Non importata: la playlist è stata tolta.'));
+    const leave = () => choose(fresh ? T('Import this playlist?', 'Importare questa playlist?') : T('Save the choice?', 'Salvare la scelta?'), now ? number(now.selected) + T(' channels chosen of ', ' canali scelti su ') + number(now.all) + '.' : '', [
+      [T('Go on choosing', 'Continua a scegliere'), null],
+      ...(now ? [[T('Import ', 'Importa ') + number(now.selected), save]] : []),
+      ...(fresh ? [[T('Decide later', 'Decido dopo'), closePanel], [T('Do not import: remove the playlist', 'Non importare: togli la playlist'), away]] : [[T('Leave without saving', 'Esci senza salvare'), closePanel]]),
+    ], now ? 1 : 0);
+
+    function commands() {
+      if (!now) return [];
+      const n = number(now.total), pick = (name, data) => [name, () => { last = null; step(data); }];
+      const many = () => choose(q ? T('The ', 'I ') + n + T(' found', ' trovati') : T('All the channels', 'Tutti i canali'), '', [
+        ...(q ? [pick(T('Only these ', 'Solo questi ') + n, { do: 'only' }), pick(T('Add these ', 'Aggiungi questi ') + n, { do: 'pick', on: true }), pick(T('Remove these ', 'Togli questi ') + n, { do: 'pick', on: false })]
+          : [pick(T('Tick all', 'Spunta tutti'), { do: 'pick', on: true }), pick(T('Untick all', 'Togli la spunta a tutti'), { do: 'pick', on: false })]),
+        pick(T('Invert', 'Inverti'), { do: 'invert' }),
+        ...(q ? [[T('Clear the search', 'Togli la ricerca'), clear]] : []),
+      ]);
+      // Few rows: the groups must be seen at once.
+      return [
+        { key: '+importa', name: T('Import ', 'Importa ') + number(now.selected) + T(' of ', ' su ') + number(now.all), text: T('When you have finished ticking', 'Quando hai finito di spuntare'), open: save },
+        q ? { key: '+molti', name: T('Found: ', 'Trovati: ') + n, text: T('Only these, add them, remove them or invert', 'Solo questi, aggiungili, toglili o inverti'), off: !now.total, open: () => { if (now.total) many(); else clear(); } }
+          : { key: '+molti', name: T('All, none or invert', 'Tutti, nessuno o inverti'), open: many },
+        { key: '+dove', name: T('Search among', 'Cerca tra'), right: channels ? T('Channels', 'Canali') : T('Groups', 'Gruppi'), open: () => { channels = !channels; step(); } },
+        ...(now.present ? [{ key: '+salta', name: T('Skip the channels already present', 'Salta i canali già presenti'), text: number(now.present) + T(' with the same address or tvg-id as one you have', ' con lo stesso indirizzo o tvg-id di uno che hai'), right: yes(now.skip), open: () => step({ do: 'skip', on: !now.skip }) }] : []),
+        { key: '+nuovi', name: T('Import the groups the list will add', 'Importa i gruppi che la lista aggiungerà'), right: yes(now.new), open: () => step({ do: 'new', on: !now.new }) },
+      ];
+    }
+
+    const tick = (r) => { last = { row: r.row, on: r.on !== true }; step({ do: 'pick', row: r.row, on: last.on }); };
+    function options(r) {
+      const group = r.count !== undefined, from = last && last.row !== r.row && now.items.some((x) => x.row === last.row);
+      choose(r.name, group ? channelsOf(r.count) : r.note, [
+        ...(group && !q ? [[r.open ? T('Close the group', 'Chiudi il gruppo') : T('Open: choose the single channels', 'Apri: scegli i singoli canali'), () => step({ do: 'open', row: r.row, on: !r.open })]] : []),
+        [group ? T('Only this group', 'Solo questo gruppo') : T('Only this channel', 'Solo questo canale'), () => { last = null; step({ do: 'only', row: r.row }); }],
+        ...(from ? [[last.on ? T('Tick from the last ticked up to here', 'Spunta dall\'ultimo spuntato fino a qui') : T('Untick from the last unticked up to here', 'Togli dall\'ultimo tolto fino a qui'), () => step({ do: 'range', from: last.row, row: r.row, on: last.on })]] : []),
+      ]);
+    }
+
+    const p = page({
+      title: (fresh ? T('What to import from ', 'Cosa importare da ') : T('What to import: ', 'Cosa importare: ')) + list.name,
+      get note() { return !now ? '' : now.fresh.toLocaleString(T('en-GB', 'it-IT')) + T(' new · ', ' nuovi · ') + number(now.present) + T(' already present · ', ' già presenti · ') + number(now.similar) + T(' similar', ' simili'); },
+      filter: true, find: null, placeholder: T('Search (e.g. italy sport)', 'Cerca (es. italia sport)'), empty: T('Reading the list…', 'Leggo la lista…'),
+      rows: () => [],
+      count: () => (now ? commands().length + now.items.length : 0),
+      row(i) {
+        const top = commands(), r = now && now.items[i - top.length];
+        if (i < top.length) return top[i];
+        if (!r) return null;
+        // Near the end of those read the next ones are asked for.
+        if (i - top.length > now.items.length - 30 && now.items.length < now.total && !asking) { asking = true; step({ more: true }).then(() => { asking = false; }); }
+        const mark = r.on === true ? '✓' : r.on === null ? '◪ ' + number(r.picked) + T(' of ', ' su ') + number(r.count) : '–';
+        return { key: r.row, name: (r.depth ? '\u2003\u2003' : '') + (r.count !== undefined && !q ? (r.open ? '▾ ' : '▸ ') : '') + r.name, text: r.count !== undefined ? channelsOf(r.count) : r.note, right: mark, off: r.on === false };
+      },
+      open(i) { const top = commands(); if (i < top.length) top[i].open(); else if (now.items[i - top.length]) tick(now.items[i - top.length]); },
+      key(key) {
+        const r = now && now.items[this.selected - commands().length];
+        if (key === 'right' && r) { options(r); return true; }
+        if (key !== 'back' && key !== 'left') return false;
+        if (q) clear(); else if (!now) closePanel(); else leave();
+        return true;
+      },
+      hints() { return this.selected < commands().length ? T('OK choose · ↓ groups · ↑ at the top search · Back finish', 'OK scegli · ↓ gruppi · ↑ in cima cerca · Indietro finisci') : T('OK tick · → single channels and other choices · CH+ CH− page · Back finish', 'OK spunta · → singoli canali e altre scelte · CH+ CH− pagina · Indietro finisci'); },
+      update() { const l = listOf(id); if (!l || !l.enabled) { backTo(p); closePanel(); } },
+      closed: () => { over = true; },
+    });
+    step(null, '+importa');
   }
 
   // -------------------------------------------------- groups and channels
