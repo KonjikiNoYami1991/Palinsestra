@@ -1,6 +1,6 @@
 {
   "id": "org.palinsestra.tv",
-  "version": "0.8.6",
+  "version": "0.8.7",
   "vendor": "Palinsestra contributors",
   "type": "web",
   "main": "index.html",

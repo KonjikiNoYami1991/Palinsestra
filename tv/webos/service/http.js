@@ -65,6 +65,9 @@ function open(url, options, hops) {
     try { target = new URL(url); } catch (e) { failed(new UserError(T('Invalid address', 'Indirizzo non valido'))); return; }
     if (target.protocol !== 'http:' && target.protocol !== 'https:') { failed(new UserError(T('Only http and https addresses can be opened', 'Si aprono solo indirizzi http e https'))); return; }
     const sent = Object.assign({}, headers);
+    // Some lists copy a browser's headers, which ask for compression: here nobody would undo it.
+    for (const k of Object.keys(sent)) if (k.toLowerCase() === 'accept-encoding') delete sent[k];
+    sent['Accept-Encoding'] = 'identity';
     if (!has(sent, 'user-agent')) sent['User-Agent'] = USER_AGENT;
     let req;
     const tunnel = via && (!isLocal(target.hostname) || via.private.some((n) => within(target.hostname, n))) ? via : null;

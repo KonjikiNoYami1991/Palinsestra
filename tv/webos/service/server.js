@@ -7,6 +7,7 @@
 const { T, inLanguageOf } = require('./lang');
 const crypto = require('crypto');
 const http = require('http');
+const zlib = require('zlib');
 const { open, read, readAll, has, UserError } = require('./http');
 const { ListReader } = require('./foreign');
 const xtream = require('./xtream');
@@ -1134,7 +1135,10 @@ class LocalServer {
         try { full = new URL(uri, up.finalUrl); } catch (e) { return uri; }
         return /^https?:$/.test(full.protocol) ? 'relay?id=' + id + '&token=' + this.token + '&u=' + encodeURIComponent(full.href) : uri;
       };
-      const text = Buffer.concat(parts).toString('utf8').split(/\r?\n/).map((l) => {
+      let whole = Buffer.concat(parts);
+      // Some sites compress even if nobody asks.
+      if (whole[0] === 0x1f && whole[1] === 0x8b) try { whole = zlib.gunzipSync(whole, { maxOutputLength: 8 * 1024 * 1024 }); } catch (error) { throw new UserError(T('The site sends an unreadable playlist', 'Il sito manda una playlist illeggibile')); }
+      const text = whole.toString('utf8').split(/\r?\n/).map((l) => {
         const t = l.trim();
         if (!t) return l;
         return t[0] === '#' ? l.replace(/URI="([^"]+)"/g, (all, uri) => 'URI="' + link(uri) + '"') : link(t);

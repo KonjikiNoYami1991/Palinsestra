@@ -27,6 +27,12 @@ class ResultTest(unittest.TestCase):
         self.assertEqual(s.manifest, "hls")
         self.assertTrue(s.kodi_url.startswith("https://a/live.m3u8|Referer=uno&"))
 
+    def test_compression_is_not_asked_for(self):
+        s = normalize(
+            {"Url": "https://a/x.m3u8", "StreamHeaders": {"Accept-Encoding": "gzip", "Origin": "o"}}
+        )
+        self.assertEqual(s.headers, {"Origin": "o"})
+
     def test_drm_and_dash(self):
         s = normalize({"Url": "https://a/x.mpd", "LicenseKey": "https://lic||R{SSM}|"})
         self.assertEqual((s.manifest, s.drm.system), ("dash", "widevine"))

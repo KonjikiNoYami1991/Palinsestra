@@ -1087,6 +1087,9 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     if (req.url.startsWith('/list.m3u')) { res.end('#EXTM3U\n' + [['Uno', 'rai/Uno'], ['Chiuso', 'la7/Chiuso'], ['Tubo', 'yt/Tubo'], ['Estero', 'rai/Estero'], ['Spento', 'rai/Spento'], ['Fermo', 'rai/Fermo'], ['Dash', 'rai/Dash']].map(([n, p]) => '#EXTINF:-1 group-title="Italia",' + n + '\nplugin://plugin.video.wltvhelper/play/' + p).join('\n')); return; }
     seen.push([req.url, req.headers.referer]);
     res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+    assert.strictEqual(req.headers['accept-encoding'], 'identity');
+    // A site that compresses without being asked.
+    if (req.url === '/uno') { res.setHeader('Content-Encoding', 'gzip'); res.end(zlib.gzipSync('#EXTM3U\npart.ts\n')); return; }
     res.end('#EXTM3U\npart.ts\n');
   });
   await new Promise((done) => site.listen(0, '127.0.0.1', done));
@@ -1105,7 +1108,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
       if (u.pathname === '/v1/lists') return send(200, { lists: [{ id: 'dtt', name: 'DTT', groups: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }] });
       if (u.pathname === '/v1/lists/url') { log('pick ' + u.searchParams.getAll('pick').join(';')); return send(200, { url: '${at}/list.m3u' }); }
       const name = u.searchParams.get('url').split('/').pop(); log(name + ' ' + u.searchParams.get('proxy'));
-      if (name === 'Uno') return send(200, { url: '${at}/uno', headers: { Referer: 'http://r/' }, manifest: 'hls', drm: null });
+      if (name === 'Uno') return send(200, { url: '${at}/uno', headers: { Referer: 'http://r/', 'Accept-Encoding': 'gzip, deflate' }, manifest: 'hls', drm: null });
       if (name === 'Chiuso') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: { system: 'widevine' } });
       if (name === 'Dash') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: null });
       if (name === 'Tubo') return send(200, { url: 'plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE', headers: {}, manifest: null, drm: null });

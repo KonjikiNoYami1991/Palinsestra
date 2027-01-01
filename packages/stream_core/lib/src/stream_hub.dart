@@ -446,8 +446,9 @@ final class StreamHub {
         HttpHeaders.userAgentHeader,
         userAgent ?? NetworkOptions.current.userAgent,
       );
-      r.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       headers.forEach(r.headers.set);
+      // After the channel's headers: some lists copy a browser's, which asks for compression.
+      r.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
       if (range != null) r.headers.set(HttpHeaders.rangeHeader, range);
       final res = await r.close();
       final u = up = _Upstream(res, uri, headers, variant);

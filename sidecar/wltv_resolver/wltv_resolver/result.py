@@ -118,6 +118,9 @@ def normalize(raw: dict | None, extra_headers: str = "") -> ResolvedStream:
         **headers,
         **_headers(extra_headers),
     }
+    # Copied by the add-on from a browser. How to compress is up to whoever opens the stream: if it is
+    # asked for in its place, the playlist arrives compressed to a player that does not expect it.
+    headers = {k: v for k, v in headers.items() if k.lower() != "accept-encoding"}
     user_agent = raw.get("UserAgent")
     if isinstance(user_agent, str) and user_agent:
         headers["User-Agent"] = user_agent
