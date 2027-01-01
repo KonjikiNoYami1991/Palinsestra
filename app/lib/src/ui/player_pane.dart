@@ -14,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../folders.dart';
-import '../library_controller.dart' show logoOf;
+import '../library_controller.dart' show logosOf;
 import '../local_recorder.dart';
 import '../media_library.dart';
 import '../pip.dart';
@@ -962,7 +962,7 @@ class _InfoBar extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: ChannelLogo(
-                url: logoOf(channel.primary),
+                urls: logosOf(channel.primary),
                 name: channel.name,
               ),
             ),

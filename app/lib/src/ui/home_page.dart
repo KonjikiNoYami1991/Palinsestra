@@ -3853,7 +3853,7 @@ class _ChannelPanel extends StatelessWidget {
                   itemBuilder: (context, i) => ListTile(
                     key: ObjectKey(channels[i]),
                     leading: ChannelLogo(
-                      url: logoOf(channels[i].primary),
+                      urls: logosOf(channels[i].primary),
                       name: channels[i].name,
                     ),
                     title: Text(
@@ -4090,7 +4090,7 @@ class _ChannelTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
     final from = SourceBadge.playlistOf(channel.primary, library);
-    final logo = logoOf(channel.primary);
+    final logos = logosOf(channel.primary);
     // Right click or long press: channel menu. No extra nameless accessibility
     // node; the long press goes through the ListTile (and screen readers).
     return GestureDetector(
@@ -4103,7 +4103,7 @@ class _ChannelTile extends StatelessWidget {
         },
         selected: selected,
         onTap: onTap,
-        leading: ChannelLogo(url: logo, name: channel.name),
+        leading: ChannelLogo(urls: logos, name: channel.name),
         title: Row(
           children: [
             if (locked)
@@ -5084,9 +5084,10 @@ class _VpnNotice extends StatelessWidget {
 /// Channel logo (`tvg-logo`) or, if it is missing or does not load, the
 /// initials.
 class ChannelLogo extends StatelessWidget {
-  const ChannelLogo({super.key, required this.url, required this.name});
+  const ChannelLogo({super.key, required this.urls, required this.name});
 
-  final String? url;
+  /// The next one is tried when one does not load.
+  final List<String> urls;
   final String name;
 
   @override
@@ -5097,9 +5098,10 @@ class ChannelLogo extends StatelessWidget {
         .take(2)
         .map((w) => w.characters.first.toUpperCase())
         .join();
+    final web = urls.where((u) => u.startsWith('http')).toList();
     final fallback = CircleAvatar(child: Text(initials));
-    final u = url;
-    if (u == null || !u.startsWith('http')) return fallback;
+    if (web.isEmpty) return fallback;
+    final u = web.first;
     // Without our logo cache Flutter would download them, and it knows nothing
     // about the VPN.
     if (LogoCache.instance == null && NetworkOptions.tunnel != null) {
@@ -5119,7 +5121,9 @@ class ChannelLogo extends StatelessWidget {
           policy: ResizeImagePolicy.fit,
         ),
         fit: BoxFit.contain,
-        errorBuilder: (_, _, _) => fallback,
+        errorBuilder: (_, _, _) => web.length == 1
+            ? fallback
+            : ChannelLogo(urls: web.sublist(1), name: name),
       ),
     );
   }

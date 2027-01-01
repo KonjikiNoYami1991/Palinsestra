@@ -18,6 +18,7 @@ export 'src/list_library.dart';
 export 'src/list_manager.dart';
 export 'src/list_records.dart';
 export 'src/list_sync.dart';
+export 'src/logo_collection.dart';
 export 'src/programme_query.dart';
 export 'src/remote_page.dart';
 export 'src/safe_pattern.dart';

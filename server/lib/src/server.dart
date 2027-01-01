@@ -902,7 +902,7 @@ final class PalinsestraServer {
     final text = StringBuffer(
       buildPlaylist(
         index,
-        logos: await _guideLogos(index),
+        logos: await backend.channelLogos(),
         base: base,
         token: viewer.token,
         resolver: hub.resolver,
@@ -981,7 +981,7 @@ final class PalinsestraServer {
           to,
         );
         return {for (final e in found.entries) e.key.tvgId: e.value};
-      }, logos: await _guideLogos(index)).transform(utf8.encoder);
+      }, logos: await backend.channelLogos()).transform(utf8.encoder);
       await res.addStream(zipped ? text.transform(gzip.encoder) : text);
     }
     await res.close();
@@ -2478,26 +2478,31 @@ final class PalinsestraServer {
         : (tvgId: id, shift: parseTvgShift(v.entry.attribute('tvg-shift')));
   }
 
-  /// Logos the guides give for the channels without their own (`tvg-id` →
-  /// address).
-  Future<Map<String, String>> _guideLogos(ChannelIndex index) =>
-      backend.guideLogos({
-        for (final c in index.channels)
-          if (c.node.primary.entry.tvgLogo == null) ?c.node.primary.epgId,
-      });
+  /// The logo of a channel and, in `logos`, the other places to try if it is
+  /// gone.
+  static Map<String, Object?> _logosOf(
+    ChannelVariant v,
+    Map<String, List<String>> others,
+  ) {
+    final all = [?v.entry.tvgLogo, ...?others[v.logoKey]];
+    return {
+      'logo': all.firstOrNull,
+      if (all.length > 1) 'logos': all.sublist(1),
+    };
+  }
 
   Future<List<Object?>> _channels() async {
     final index = _library;
     final keys = {for (final c in index.channels) ?_guideKey(c)};
     final now = await backend.nowNext(keys, DateTime.now());
-    final logos = await _guideLogos(index);
+    final logos = await backend.channelLogos();
     return [
       for (final c in index.channels)
         {
           'id': c.id,
           'name': c.node.name,
           'group': c.group,
-          'logo': c.node.primary.entry.tvgLogo ?? logos[c.node.primary.epgId],
+          ..._logosOf(c.node.primary, logos),
           'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
           'guideId': c.node.primary.epgId,
           'variants': c.node.variants.length,
@@ -2522,7 +2527,7 @@ final class PalinsestraServer {
     bool drm = false,
   }) async {
     final listed = _library.channels;
-    final logos = await _guideLogos(_library);
+    final logos = await backend.channelLogos();
     final numbers = _library.numbers;
     final several = severalOrigins(listed.where(viewer.sees));
     List<ChannelVariant> playable(ServedChannel c) =>
@@ -2569,7 +2574,7 @@ final class PalinsestraServer {
         'number': numbers.of(c.node),
         'group': c.group,
         if (several) 'from': primary.origin,
-        'logo': primary.entry.tvgLogo ?? logos[primary.epgId],
+        ..._logosOf(primary, logos),
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,

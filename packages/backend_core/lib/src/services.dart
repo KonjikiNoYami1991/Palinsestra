@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/storage_core.dart';
+
+import 'logo_collection.dart';
 
 /// Everything the app uses outside the interface: databases, playlist loading,
 /// EPG guide and schedulers. A single object, created at startup **in the
@@ -19,7 +23,13 @@ final class AppServices {
     required this.credentials,
     required this.media,
     this.dataDir,
-  });
+  }) : logos =
+           dataDir == null || Platform.environment['PALINSESTRA_LOGOS'] == 'no'
+           ? null
+           : LogoCollection(dataDir.cache);
+
+  /// `null` in the tests (`PALINSESTRA_LOGOS=no`): nothing is downloaded.
+  final LogoCollection? logos;
 
   /// Opens (or creates) the data folder and the databases. [credentials] is the
   /// system keychain, reached through the main isolate. On phones and TVs [dir]

@@ -380,11 +380,10 @@ final class Backend {
     );
   });
 
-  /// Logos from the guides for the channels [guideIds]: see `EpgStore.icons`.
-  Future<Map<String, String>> guideLogos(Set<String> guideIds) =>
-      guideIds.isEmpty
-      ? Future.value(const {})
-      : _call((w) => w.services.epg.icons(guideIds));
+  /// Where else the channels' logos may be, by `ChannelVariant.logoKey`: in the
+  /// guides, then in the [LogoCollection]. The playlist's own comes before; the
+  /// others are for when it gives none, or it is gone.
+  Future<Map<String, List<String>>> channelLogos() => _call((w) => w.logos());
 
   /// Statistics of playlist [sourceId] (`null` if it is not loaded): on the
   /// original, with the entries left in the library and the last checks.
@@ -1207,6 +1206,7 @@ final class _BackendWorker {
       rebuilt = _library = LibraryBuilder(services.library.loadRules())
           .build(currentPlaylists(e.playlists));
       unawaited(_syncEpgFeeds(e.playlists));
+      unawaited(_collectLogos(rebuilt));
     }
     final sources = services.library.sources();
     _toMain.send(
@@ -1222,6 +1222,54 @@ final class _BackendWorker {
       ),
     );
     return _seq;
+  }
+
+  /// See [Backend.channelLogos].
+  Map<String, List<String>> logos() {
+    final channels = [for (final c in library.allChannels) c.primary];
+    final icons = services.epg.icons({
+      for (final v in channels)
+        if (v.entry.tvgLogo == null || _collected.containsKey(v.logoKey))
+          ?v.epgId,
+    });
+    return {
+      for (final v in channels)
+        if ([?icons[v.epgId], ...?_collected[v.logoKey]] case final all
+            when all.isNotEmpty)
+          v.logoKey: all,
+    };
+  }
+
+  var _collected = const <String, List<String>>{};
+
+  /// The collection is asked only if some channel has no logo of its own.
+  Future<void> _collectLogos(ChannelLibrary lib) async {
+    final collection = services.logos;
+    if (collection == null) return;
+    final channels = [for (final c in lib.allChannels) c.primary];
+    final found = channels.every((v) => v.entry.tvgLogo != null)
+        ? const <String, List<String>>{}
+        : await collection.find([
+            for (final v in channels)
+              (
+                key: v.logoKey,
+                id: v.epgId ?? '',
+                name: v.name,
+                country:
+                    v.entry.attribute('tvg-country') ??
+                    (isWltvUrl(v.entry.url) ? 'it' : ''),
+                list: v.source.id,
+              ),
+          ]);
+    // Meanwhile the library may have changed: its own search follows.
+    if (!identical(lib, _library)) return;
+    final same =
+        found.length == _collected.length &&
+        found.entries.every((e) => '${_collected[e.key]}' == '${e.value}');
+    _collected = found;
+    if (!same) {
+      _toMain.send(const EpgRefreshEvent(updated: {}, errors: {}, logos: true));
+    }
   }
 
   /// Update history: compares the reloaded playlists with the previous summary.

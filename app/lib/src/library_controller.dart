@@ -1503,16 +1503,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     notifyListeners();
   }
 
-  /// Logos from the guides, for the channels whose playlist gives none.
+  /// Logos from the guides and the collection, see [logosOf].
   Future<void> _loadGuideLogos() async {
-    final ids = {
-      for (final c in _library?.allChannels ?? const <ChannelNode>[])
-        if (c.primary.entry.tvgLogo == null) ?c.primary.epgId,
-    };
     try {
-      final found = await backend.guideLogos(ids);
-      if (_disposed || mapEquals(found, _guideLogos)) return;
-      _guideLogos = found;
+      final found = await backend.channelLogos();
+      final same =
+          found.length == _otherLogos.length &&
+          found.entries.every((e) => listEquals(_otherLogos[e.key], e.value));
+      if (_disposed || same) return;
+      _otherLogos = found;
       notifyListeners();
     } on Object catch (e) {
       // Without them there are the initials.
@@ -1587,11 +1586,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   }
 }
 
-/// Logos from the guides (`tvg-id` → address), see [logoOf].
-Map<String, String> _guideLogos = const {};
+/// See [logosOf].
+Map<String, List<String>> _otherLogos = const {};
 
-/// Logo of a channel: the playlist's or, if it gives none, the guide's.
-String? logoOf(ChannelVariant v) => v.entry.tvgLogo ?? _guideLogos[v.epgId];
+/// Where the logo of a channel may be: the playlist's, the guide's, the
+/// collection's. The first one that loads is shown.
+List<String> logosOf(ChannelVariant v) => [
+  ?v.entry.tvgLogo,
+  ...?_otherLogos[v.logoKey],
+];
+
+String? logoOf(ChannelVariant v) => logosOf(v).firstOrNull;
 
 /// EPG key of a variant: `tvg-id` and the `tvg-shift` offset (hours, fractions
 /// too). `null` without `tvg-id`.

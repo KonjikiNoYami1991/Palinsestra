@@ -14,7 +14,7 @@ set -uo pipefail
 # (those of the English ones set the language by themselves).
 export PALINSESTRA_LANG=it
 # The tests do not download the real WorldLiveTV guide.
-export PALINSESTRA_WLTV_GUIDE=no
+export PALINSESTRA_WLTV_GUIDE=no PALINSESTRA_LOGOS=no
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 if [ $# -gt 0 ]; then pkgs=("$@"); else
   pkgs=(); for p in "$ROOT"/packages/*/pubspec.yaml; do [ -f "$p" ] && pkgs+=("$(basename "$(dirname "$p")")"); done

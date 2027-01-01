@@ -106,6 +106,8 @@ function logo(c) {
         e.classList.toggle('light', clear > 40 && dark > seen * 0.3);
       } catch { e.classList.add('light'); } // from another site: we cannot look inside
     };
+    const others = [...(c.logos || [])];
+    image.onerror = () => { if (others.length) image.src = others.shift(); };
     image.src = c.logo;
   }
   return e;

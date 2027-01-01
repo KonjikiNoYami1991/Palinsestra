@@ -658,7 +658,7 @@ class TvBrowserState extends State<TvBrowser> {
                 ),
         ),
         const SizedBox(width: 8),
-        ChannelLogo(url: logoOf(c.primary), name: c.name),
+        ChannelLogo(urls: logosOf(c.primary), name: c.name),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
