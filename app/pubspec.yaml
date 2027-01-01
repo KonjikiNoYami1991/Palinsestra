@@ -2,7 +2,7 @@
 name: palinsestra
 description: Cross-platform IPTV player for legal sources.
 publish_to: none
-version: 0.10.0+8
+version: 0.10.1+9
 
 environment:
   sdk: ^3.14.0

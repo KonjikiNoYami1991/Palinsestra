@@ -28,7 +28,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 </div>
 
-> ⚠️ **Stato (gennaio 2027):** prima [beta pubblica, la 0.10.0](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). L'app per computer è completa per le prime prove: su Linux è stata compilata e
+> ⚠️ **Stato (gennaio 2027):** prima [beta pubblica, la 0.10.1](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). L'app per computer è completa per le prime prove: su Linux è stata compilata e
 > usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **si installa e funziona**.
 > L'app Android si compila ma non è mai stata avviata su un dispositivo; quella per iPhone non è mai stata compilata. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
 
