@@ -824,7 +824,8 @@ final class PalinsestraServer {
   /// As above, plus the logos (wherever they are) and the videos.
   static const _tvPolicy =
       "$_adminPolicy; img-src 'self' http: https: data:; "
-      "media-src 'self' blob:";
+      // `data:`: Shaka Player's empty subtitle tracks.
+      "media-src 'self' blob: data:";
 
   Future<void> _asset(
     HttpRequest req,

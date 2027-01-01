@@ -233,6 +233,39 @@ void main() {
       expect(Converter.readFacts(probe([]), live: true), isNull);
     });
 
+    test('without ffmpeg, the source that is down is the reason', () async {
+      final http = await HttpServer.bind('127.0.0.1', 0);
+      addTearDown(() => http.close(force: true));
+      http.listen((r) {
+        if (r.uri.path == '/giu') {
+          r.response
+            ..statusCode = 502
+            ..write(jsonEncode({'error': 'stream', 'message': 'Spento'}));
+        }
+        r.response.close();
+      });
+      final converter = Converter(
+        folder: Directory('${tmp.path}/web'),
+        local: (path) => Uri.parse('http://127.0.0.1:${http.port}$path'),
+        maxVideo: () => 1,
+        log: (_) {},
+        ffprobe: '${tmp.path}/none',
+        ffmpeg: '${tmp.path}/none',
+      );
+      addTearDown(converter.close);
+      Future<String> why(String path) async {
+        try {
+          await converter.open(path, live: true);
+        } on ConversionException catch (e) {
+          return e.code;
+        }
+        return '';
+      }
+
+      expect(await why('/giu'), 'stream');
+      expect(await why('/su'), 'missing');
+    });
+
     test('a single conversion per channel, with its limit', () async {
       final http = await HttpServer.bind('127.0.0.1', 0);
       addTearDown(() => http.close(force: true));

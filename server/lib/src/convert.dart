@@ -206,7 +206,11 @@ final class Converter {
     Set<String> caps = const {},
     int? audio,
   }) async {
+    // First the source: if it does not answer, that is the reason to give, not
+    // a missing ffmpeg.
+    final hold = await _hold(path);
     if (!await available) {
+      hold.close();
       throw ConversionException(
         'missing',
         tr(
@@ -217,7 +221,6 @@ final class Converter {
         ),
       );
     }
-    final hold = await _hold(path);
     _Session? session;
     try {
       final options = [
