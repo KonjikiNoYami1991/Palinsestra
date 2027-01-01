@@ -934,7 +934,7 @@ extra = {
     const page = (name, open) => ({ name, list: [], open });
     return [
       page(T('Search…', 'Cerca…'), openSearch),
-      ...(features.films ? [page(T('► Films', '► Film'), () => openCatalogue('movie')), page(T('► TV series', '► Serie TV'), () => openCatalogue('series'))] : []),
+      ...(features.films ? [page(T('▶ Films', '▶ Film'), () => openCatalogue('movie')), page(T('▶ TV series', '▶ Serie TV'), () => openCatalogue('series'))] : []),
       ...(features.recordings ? [page(T('● Recordings', '● Registrazioni'), openRecordings)] : []),
       ...lists,
     ];

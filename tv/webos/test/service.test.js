@@ -1137,6 +1137,19 @@ test('what to import: chosen after adding and later, without changing anything b
   } finally { follow.on = false; service.close(); site.close(); }
 });
 
+test('symbols: those the TV fonts may lack are all drawn', () => {
+  const folder = path.join(__dirname, '..', '..', 'ui'), read = (f) => fs.readFileSync(f, 'utf8');
+  const source = read(path.join(folder, 'tv.js')), icons = source.slice(source.indexOf('const ICONS = {'), source.indexOf('const SVG ='));
+  const drawn = new Set([...icons.matchAll(/^  '(.)': /gmu)].map((m) => m[1]));
+  const files = [...fs.readdirSync(folder).map((f) => path.join(folder, f)), path.join(__dirname, '..', 'app', 'manage.js')].filter((f) => f.endsWith('.js'));
+  for (const f of files) {
+    const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    // Arrows, mathematics, shapes, pictures and wide signs; the minus sign is in every font.
+    const missing = [...new Set(code.match(/[\u2190-\u2bff\uff00-\uffef]|[\u{1f000}-\u{1faff}]/gu) || [])].filter((c) => c !== '\u2212' && !drawn.has(c));
+    assert.deepStrictEqual(missing, [], path.basename(f));
+  }
+});
+
 test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {
   const asked = [];
   let text = '#EXTM3U url-tvg="http://guida.example/tutto.xml"\n';
