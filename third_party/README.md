@@ -2,7 +2,7 @@
 # Dipendenze native
 
 I **sorgenti** (SQLite, mimalloc) e tre componenti con licenza permissiva (WebView2, mpegts.js, hls.js) sono nel repository. I programmi
-**già compilati da altri** (`media_kit/`, `libmpv/`) no: la compilazione li scarica dai siti di origine, controlla lo sha256 e li
+**già compilati da altri** (`media_kit/`, `libmpv/`, `webos/`) no: la compilazione li scarica dai siti di origine, controlla lo sha256 e li
 tiene qui, dove git li ignora. Così non ridistribuiamo binari di altri. Serve la rete solo la prima volta.
 L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tools/deps.sh`](../tools/deps.sh).
 
@@ -19,6 +19,7 @@ L'elenco con hash e URL originali è [`deps.tsv`](deps.tsv); lo script è [`tool
 | `mpegts/` | mpegts.js, lettore di MPEG-TS per il browser | 1.8.2 | Apache-2.0 (dentro ha es6-promise, MIT) | pagina `/tv` del server; dopo un aggiornamento `dart tools/embed_tv.dart` |
 | `hls/` | hls.js, lettore HLS per il browser | 1.7.5 | Apache-2.0 | pagina per guardare del server; tolta solo la riga `sourceMappingURL`; dopo un aggiornamento `dart tools/embed_tv.dart` |
 | (in `app/assets/drm/`) | Shaka Player, lettore DASH e canali protetti | quella della cartella | Apache-2.0 | app (canali protetti) e pagine del server (DASH): una copia sola, dopo un aggiornamento `dart tools/embed_tv.dart` |
+| `webos/` | Python per la TV LG (python-build-standalone, armv7 gnueabi) più `requests`, `urllib3`, `idna`, `charset-normalizer` e `certifi`; `tv/webos/python.js` ne mette nell'ipk solo ciò che serve | 3.12.16 (15/12/2026), requests 2.34.2 | Python PSF-2.0, con OpenSSL Apache-2.0, SQLite pubblico dominio, expat e libffi MIT, bzip2, xz 0BSD, zlib; requests Apache-2.0, urllib3 e charset-normalizer MIT, idna BSD-3-Clause, certifi MPL-2.0: testi in `service/licenses` nell'ipk | ipk della TV LG, componente WorldLiveTV |
 | (non in cartella) | Python per Android con Chaquopy, più `requests` e le sue dipendenze: li scarica Gradle da Maven Central e PyPI compilando | Chaquopy 17.2.0, Python 3.11 | Chaquopy MIT, Python PSF-2.0, requests Apache-2.0 | APK Android, componente WorldLiveTV (`app/android/app/build.gradle.kts`) |
 
 Su Linux libmpv non è incluso: si usa quello di sistema (`libmpv-dev`).

@@ -37,3 +37,4 @@ tv/webos/build/
 # CMakeLists)
 /third_party/media_kit/
 /third_party/libmpv/
+/third_party/webos/

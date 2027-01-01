@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Native dependencies in third_party/ (list and hashes in third_party/deps.tsv). The sources are in the repository;
-# libmpv and ANGLE, already compiled by others, are downloaded from their original sites and git ignores them.
+# libmpv, ANGLE and the TV's Python, already compiled by others, are downloaded from their original sites and git ignores them.
 #
 #   tools/deps.sh [verify]            checks that the files are there (those to download only if already here) and
 #   the sha256
@@ -10,7 +10,7 @@
 #                                     downloads the missing archives and puts them where media_kit looks for them
 #                                     (Linux and Windows: the CMakeLists do it by themselves)
 #
-# Platforms: all (common), linux, windows, macos, ios, android. Compatible with macOS's bash 3.2.
+# Platforms: all (common), linux, windows, macos, ios, android, webos (Python for the TV: tv/webos/python.js). Compatible with macOS's bash 3.2.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 TP="$ROOT/third_party"
@@ -54,7 +54,7 @@ verify() {
   while IFS=$'\t' read -r plat file hash url; do
     n=$((n + 1))
     if [ ! -f "$TP/$file" ]; then
-      case "$file" in media_kit/*|libmpv/*) n=$((n - 1)); continue ;; esac
+      case "$file" in media_kit/*|libmpv/*|webos/*) n=$((n - 1)); continue ;; esac
       info "✗ manca third_party/$file" "✗ third_party/$file is missing" >&2; bad=1
     elif [ "$(sha256 "$TP/$file")" != "$hash" ]; then info "✗ sha256 errato: third_party/$file" "✗ wrong sha256: third_party/$file" >&2; bad=1; fi
   done < <(entries "${1:-}")

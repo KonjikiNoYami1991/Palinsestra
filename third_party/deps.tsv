@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Native dependencies (read by tools/deps.sh and app/windows/CMakeLists.txt). media_kit/ and libmpv/ are not
+# Native dependencies (read by tools/deps.sh and app/windows/CMakeLists.txt). media_kit/, libmpv/ and webos/ are not
 # in the repository: they are downloaded from the original URL when needed.
 # Columns separated by TAB: platform, file (relative to third_party/), sha256, original URL.
 # Versions and hashes are the ones media_kit and package:sqlite3 expect: when updating those
@@ -23,3 +23,9 @@ windows	webview2/LICENSE.txt	0af8f1b807512aae39c2ac1aa4d0cae65cabecb6fd554b8439a
 all	mpegts/mpegts.js	bda31748736a69cb610c2edf4623e633f1f4f47b5bda83668c8d287e51b0c3a8	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz
 all	mpegts/mpegts.js.LICENSE.txt	dc4d5273f129801a2575dcb2649d5ad2ca06be1334c9be2a8f7929118e0e8668	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz
 all	mpegts/LICENSE	58d1e17ffe5109a7ae296caafcadfdbe6a7d176f0bc4ab01e12a689b0499d8bd	https://registry.npmjs.org/mpegts.js/-/mpegts.js-1.8.2.tgz
+webos	webos/cpython-3.12.16+20261215-armv7-unknown-linux-gnueabi-install_only_stripped.tar.gz	f0c3cf839ea497cecdaa66a2b1a28fbabdbf7cff6579d9fbd009148898612b84	https://github.com/astral-sh/python-build-standalone/releases/download/20261215/cpython-3.12.16%2B20261215-armv7-unknown-linux-gnueabi-install_only_stripped.tar.gz
+webos	webos/requests-2.34.2-py3-none-any.whl	2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0	https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl
+webos	webos/urllib3-2.8.1-py3-none-any.whl	12e17a1ecf5a4b92c85b50e43c624b039033bf0ffadb98f77cd8e53fa57b0435	https://files.pythonhosted.org/packages/2a/6c/4df62db7d535c9b55abf7dfc92f86f15234eb82f7f45ce9ffc2be9f70743/urllib3-2.8.1-py3-none-any.whl
+webos	webos/idna-3.22-py3-none-any.whl	31a31af1332d71003834bba75d6ace36b5c68932a27e803d745d3fb0e78988e4	https://files.pythonhosted.org/packages/30/a7/caf58945e4b58d65a2e1600a58874c054186ed409c4ea39de423a0862dcb/idna-3.22-py3-none-any.whl
+webos	webos/charset_normalizer-3.5.3-py3-none-any.whl	96e268b0cbda016ac519513294fcd17032264085b600abaac58b93049477e132	https://files.pythonhosted.org/packages/d2/0d/07ab8eb9b7015274353eac2add4067bde1ab1b51912bbae505392905eedd/charset_normalizer-3.5.3-py3-none-any.whl
+webos	webos/certifi-2026.11.20-py3-none-any.whl	7422df25243767b9877031a2248cb14d09ddac9beee846f4cef3d5c9191d488f	https://files.pythonhosted.org/packages/6d/39/5eec3296860b94ac20bb8ed807725b88f6adfab3f343df592afd975f5f86/certifi-2026.11.20-py3-none-any.whl

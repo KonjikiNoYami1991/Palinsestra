@@ -5,11 +5,13 @@
 //   npm install -g @webos-tools/cli
 //   node tv/webos/build.js
 // With Go there is the VPN too (vpn/). That one needs Linux or macOS: Windows does not keep the
-// execute permission, and the TV does not let it be changed.
+// execute permission, and the TV does not let it be changed. The same goes for the WorldLiveTV
+// component (python.js), which also needs the network the first time, tar and unzip.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { prepare } = require('./python');
 
 const here = __dirname, root = path.join(here, '..', '..'), out = path.join(here, 'build');
 const app = path.join(out, 'app'), service = path.join(out, 'service');
@@ -40,6 +42,15 @@ if (go.status === 0) {
   const licenses = path.join(root, 'app', 'assets', 'licenses');
   for (const f of ['wireguard-go.LICENSE', 'Apache-2.0', 'sing.LICENSE', 'go-krypto.LICENSE', 'go-lzo.LICENSE', 'go-camellia.LICENSE', 'lz4-go.LICENSE', 'go.LICENSE']) copy(path.join(licenses, f + '.txt'), path.join(service, 'licenses', f + '.txt'));
 } else console.log('WARNING: without the VPN component (it needs Go, on Linux or macOS). Everything else is there.');
+
+// The WorldLiveTV component, with the Python that runs it.
+fs.mkdirSync(path.join(service, 'licenses'), { recursive: true });
+const work = path.join(out, 'work'), missing = prepare(root, service, work);
+fs.rmSync(work, { recursive: true, force: true });
+if (missing) {
+  fs.rmSync(path.join(service, 'python'), { recursive: true, force: true });
+  console.log('WARNING: without the WorldLiveTV component (' + missing + '). Everything else is there.');
+}
 
 const r = spawnSync('ares-package', ['--no-minify', app, service, '-o', out], { stdio: 'inherit', shell: process.platform === 'win32' });
 if (r.error) console.log('App ready in ' + out + '. Creating the ipk needs the LG tools: npm install -g @webos-tools/cli');
