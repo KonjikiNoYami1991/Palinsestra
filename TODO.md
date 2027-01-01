@@ -152,7 +152,9 @@ are studied, never their implementation.
 - [x] HLS live streams recognised with recent libmpv versions too, which declare them as videos with a duration (`LiveEdge`)
 - [x] Channels on YouTube and Twitch, from WorldLiveTV and from any playlist: official player (see "YouTube and Twitch")
 - [ ] WorldLiveTV: empty `manifest` for some HLS behind a redirect
-- [ ] WorldLiveTV inside the LG TV app (user request): to be verified whether a Python can fit in the ipk
+- [~] WorldLiveTV inside the LG TV app (user request, 01/01/2027): Python, `requests` and the sidecar are in the ipk (0.8.6); lists and groups are
+      ticked from the remote control or the phone. Tried with the TV's Python emulated and the real lists; [ ] never on the real TV.
+      Missing: protected channels (the TV has Widevine, but the app has no player for it) and DASH
 - [ ] Ready download of APK and ipk: without it, whoever has only a TV must compile on a computer (user's choice)
 - [ ] Guides in English
 
@@ -1001,7 +1003,7 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       (embeddable), sidecar in the server image
       Done in the install scripts (Python with `requests` on Windows); not in the server image
 - [x] Android: inside the app (Chaquopy, Python 3.11), compiled; [ ] never started on a real device
-- [ ] LG TV: inside the app only if a relocatable Python runs on the TV (test to be done); meanwhile from the server
+- [x] LG TV: inside the app, with a relocatable Python (python-build-standalone, armv7 gnueabi); [ ] the complete app never started on the TV
 - [x] Real test of 29/12/2026 from a home network in Italy: real list and 13 channels out of 17 that answer; [ ] video on screen
 - [x] 30/12: guides and all the READMEs realigned (WorldLiveTV on Android and from the server, commands page, state of the tests)
 

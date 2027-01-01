@@ -200,11 +200,11 @@ Technical details in [`server/README.md`](server/README.md) (in Italian).
 ### 🧩 WorldLiveTV
 No playlist of your own? In **Add playlist › WorldLiveTV** you tick lists and groups of the independent WorldLiveTV project,
 with no link to look for: the playlist builds itself and refreshes every 12 hours, as in Kodi. Available on Windows, Linux,
-macOS, inside the Android app and from the server page; LG TVs and iPhones get it through the server. It works from Italy.
+macOS, inside the Android and LG TV apps and from the server page; iPhones get it through the server. It works from Italy.
 
 Palinsestra contains neither the WorldLiveTV component nor its lists: it downloads them from their authors when you turn it
 on. A [separate component](sidecar/wltv_resolver/README.md) runs it without Kodi; it needs Python, which the install scripts
-set up on their own (the Android app carries its own). [Step-by-step guide, in Italian](docs/guide/worldlivetv.md).
+set up on their own (the Android and LG TV apps carry their own). [Step-by-step guide, in Italian](docs/guide/worldlivetv.md).
 
 *The name is a play on the Italian word* palinsesto *(TV schedule).*
 
@@ -242,7 +242,7 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 ## 🔭 What is missing
 
 - **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
-- **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz, WorldLiveTV inside the LG TV app
+- **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
 - **Recordings**: DASH channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP

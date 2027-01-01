@@ -253,6 +253,12 @@ port of 127.0.0.1.
   LG forbids Node modules in C/C++ but starting a program of one's own works (tested on webOS with Node 20); the execute
   permission must already be in the ipk, so it is compiled from Linux or macOS. The TV's player has no proxy: channels
   through a VPN go through `/relay`. State and keys are saved by the page, like the lists.
+- **WorldLiveTV on the LG TV** (`tv/webos/service/wltv.js`): the sidecar as a child process, like the VPN, started only if a list has
+  its channels or somebody asks for the lists. `tv/webos/python.js` puts in the ipk a Python for the TV (python-build-standalone,
+  armv7 **gnueabi**: the programs are 32-bit softfp even if the kernel says aarch64), without what it does not need, and `requests`.
+  The add-on is not in the ipk. One process for everything (`PALINSESTRA_WLTV_INPROCESS=1`): a second Python per channel would cost
+  time and memory. A site that hangs would hold up the next channels, so after 8 s the next request restarts the component.
+  The choices (`picks`) are kept in the list; a link typed by hand removes them.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.

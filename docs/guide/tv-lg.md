@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.8.5_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.8.6_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -125,6 +125,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Che cosa | Dove |
 |---|---|
 | Aggiungere una lista M3U o Xtream Codes | **Aggiungi una playlist**. `https://` si può omettere, e ciò che hai scritto resta se qualcosa va storto |
+| Aggiungere i canali di [WorldLiveTV](worldlivetv.md), senza nessun link | **Aggiungi una playlist** → **WorldLiveTV**: **OK** su una lista, poi *Tutta la lista* o i gruppi, e in fondo *Aggiungi le liste scelte* |
 | Accendere, rinominare, spostare, togliere, cambiare link o password, indicare una guida | apri la lista |
 | Mostrare e nascondere i gruppi | lista → **Gruppi e canali**: **OK** mostra o nasconde, in cima ci sono *Mostra tutti* e *Nascondi tutti* |
 | Trovare un gruppo tra tanti | **↑** fino in cima e scrivi una parola: i comandi valgono per i trovati |
@@ -171,7 +172,7 @@ Con il server si può provare anche senza installare l'app: nel browser della TV
 | Flussi che chiedono intestazioni proprie | ✅ | ✅ |
 | Se una copia del canale cade, passa a un'altra | no | ✅ |
 | Un solo collegamento per più schermi | no | ✅ |
-| Canali WorldLiveTV (`plugin://`) | no | ✅ |
+| Canali WorldLiveTV | ✅ dalla 0.8.6, in prova; non quelli protetti | ✅, non quelli protetti |
 | Preferiti e promemoria, uguali a quelli dell'app | no | ✅ |
 | VPN per i canali che scegli | ✅ | ✅ (quella del server) |
 | Registrare, regole per le serie, rivedere le registrazioni | no | ✅ |
@@ -297,8 +298,8 @@ tra le sue versioni si parte da una libera.
 
 ## Che cosa non si vede
 
-- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono. Con un server, i canali di WorldLiveTV che risultano protetti
-  restano nell'elenco col segno **DRM** (**DRM?** se non si sa ancora), ma dal server non si vedono.
+- Canali protetti da DRM, DASH, `udp`, `rtp` e `rtsp`: non compaiono. Quelli di WorldLiveTV che risultano protetti, per esempio
+  La7, restano nell'elenco col segno **DRM** (**DRM?** se non si sa ancora), ma sulla TV non si vedono, neanche dal server.
 - I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
   o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
 - Film e serie, registrazioni, preferiti e replay **senza server**: non ancora.

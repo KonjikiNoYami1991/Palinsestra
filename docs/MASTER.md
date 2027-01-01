@@ -99,7 +99,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   8750 (108750 seen from the host), so the permissions on NAS and folders can be written in the guides. Never Docker volumes (user
   request): the data are in `server/data` and `server/secrets`. Folders and disks (`install/drives.sh`) are attached with `--mount FROM:WHERE`: disks
   always by UUID, never formatted, in `/etc/fstab` with `nofail` and before the containers; with the disk missing the folder is empty and immutable.
-- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide) with an internal Node
+- ⚠️ LG TV (webOS): `tv/webos/`, an app that works by itself (M3U, Xtream Codes, guide, WorldLiveTV with its own Python) with an internal Node
   service, or opens the server's `/tv` page; the interface is the same, `tv/ui/`. Tested in Chrome with fake streams and the
   service with Node 12, 16 and 20; 0.3.0 starts on a real TV, 0.4.0 is to be tested. See `docs/guide/tv-lg.md`.
 - ⚠️ Manager in `backend_core` (`device_service.dart`, `list_sync.dart`, `list_manager.dart`, behind the `ListLibrary` interface), used

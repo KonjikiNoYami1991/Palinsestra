@@ -201,11 +201,11 @@ Dettagli tecnici in [`server/README.md`](server/README.md).
 ### 🧩 WorldLiveTV
 Non hai una lista tua? In **Aggiungi playlist › WorldLiveTV** spunti liste e gruppi del progetto indipendente WorldLiveTV, senza
 link da cercare: la playlist si compone da sola e si aggiorna ogni 12 ore, come in Kodi. Vale su Windows, Linux, macOS, dentro
-l'app Android e dalla pagina del server; TV LG e iPhone li ricevono dal server. Funziona dall'Italia.
+le app per Android e per TV LG e dalla pagina del server; l'iPhone li riceve dal server. Funziona dall'Italia.
 
 Palinsestra non contiene né il componente di WorldLiveTV né le sue liste: li scarica dai suoi autori quando lo attivi tu. Un
 [componente separato](sidecar/wltv_resolver/README.md) lo fa lavorare senza Kodi; serve Python, che gli script d'installazione
-sistemano da soli (l'app Android ha il suo). [Guida passo per passo](docs/guide/worldlivetv.md).
+sistemano da soli (le app per Android e TV LG hanno il loro). [Guida passo per passo](docs/guide/worldlivetv.md).
 
 ## 🧪 Che cosa è stato provato
 
@@ -241,7 +241,7 @@ Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati 
 ## 🔭 Che cosa manca
 
 - **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
-- **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico, WorldLiveTV dentro l'app della TV LG
+- **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico
 - **Player**: teletext e sottotitoli DVB su canali veri, limiti di qualità per rete Wi-Fi o mobile
 - **Registrazioni**: canali DASH
 - **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP

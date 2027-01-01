@@ -101,7 +101,7 @@ Controlla nell'ordine: **Filtri** attivi, playlist **spenta**, scheda **Contenut
 
 ### Un canale di WorldLiveTV non parte, o manca la voce «WorldLiveTV»
 
-- **In «Aggiungi playlist» non c'è «WorldLiveTV»**: c'è su computer e su Android. Sulla TV LG e su iPhone quei canali
+- **In «Aggiungi playlist» non c'è «WorldLiveTV»**: c'è su computer, su Android e sulla TV LG dalla versione 0.8.6. Su iPhone quei canali
   arrivano solo dal [server](worldlivetv.md#con-il-server).
 - **L'elenco delle liste non compare**: serve Internet, e funziona solo dall'Italia. Sul computer guarda che cosa dice
   **Impostazioni › Backup e controlli › Canali WorldLiveTV › Controlla se funzionano**.

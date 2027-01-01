@@ -38,7 +38,7 @@ quasi sempre lo sistema l'installazione di Palinsestra.
 | Computer **Linux**, installato con il comando | ✅ | niente |
 | **Mac**, installato con il comando | ✅ | niente: l'installazione prepara Python dentro l'app. Se non ci riesce: [qui sotto](#sul-mac) |
 | **Android TV**, **Fire TV**, telefoni e tablet **Android** | ✅ dalla versione 0.1.0 (6) dell'app | niente: Python è dentro l'app. **In prova**, vedi sotto |
-| **TV LG** | solo passando dal **server** | [Con il server](#con-il-server) |
+| **TV LG** | ✅ dalla versione 0.8.6 dell'app | niente: Python è dentro l'app. **In prova**, vedi sotto |
 | **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
 
 **Su Android** l'app porta con sé il suo Python (per questo pesa circa 19 MB in più, circa 64 in tutto): **Aggiungi playlist › WorldLiveTV**
@@ -46,8 +46,10 @@ funziona come sul computer, anche con il solo telecomando. Il componente di Worl
 autori la prima volta, quindi serve Internet. Questa parte è stata compilata ma **mai avviata su un dispositivo vero**: se
 la provi, [raccontaci com'è andata](problemi.md#chiedere-aiuto).
 
-**Sulla TV LG** Python non c'è: lì questi canali compaiono nell'elenco ma non si aprono, a meno che a rispondere non sia
-il server.
+**Sulla TV LG** vale lo stesso: Python è nell'app, il componente si scarica la prima volta. Si parte da **Gestisci › Aggiungi una
+playlist › WorldLiveTV**, col telecomando, oppure dalla pagina che si apre dal telefono, alla voce **Tipo di lista**. I canali
+protetti da DRM, per esempio La7, sulla TV non si aprono. Python e componente sono partiti su una TV vera; l'app completa è
+stata provata solo in un browser.
 
 ## 2. Controlla che sia tutto pronto
 
@@ -111,7 +113,7 @@ canali aggiunti, tolti o spostati dai suoi autori arrivano senza fare nulla.
 **Cambiare le scelte dopo.** Apri il **Gestore playlist**, fai clic con il tasto destro sulla playlist **WorldLiveTV**
 (su uno schermo touch: tieni premuto) e scegli **Liste e gruppi di WorldLiveTV…**. Ritrovi le spunte di prima: cambiale
 e premi **Salva**. Sul server: nella sua pagina, in **Playlist**, premi **Scegli o cambia le liste di WorldLiveTV**,
-cambia le spunte e premi **Salva le scelte**. TV e telefoni collegati al server vedono il cambio da soli.
+cambia le spunte e premi **Salva le scelte**. Sulla TV LG: **Gestisci**, la playlist, **Liste e gruppi di WorldLiveTV**. TV e telefoni collegati al server vedono il cambio da soli.
 
 Leggi «Il servizio di WorldLiveTV non risponde»? Controlla la connessione, che tu sia in Italia e senza VPN verso
 l'estero, poi premi **Riprova**.
@@ -189,7 +191,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 - Alcuni canali si vedono solo dal loro Paese.
 - Se un sito cambia, il canale può fermarsi finché WorldLiveTV non aggiorna il suo componente. L'aggiornamento arriva da
   solo.
-- Sulla TV LG, su iPhone e in Kodi o VLC, senza il server, questi canali non si aprono. Su Android sì: sono dentro l'app.
+- Su iPhone e in Kodi o VLC, senza il server, questi canali non si aprono. Su Android e sulla TV LG sì: è tutto dentro l'app.
 
 ## Se un canale non parte
 

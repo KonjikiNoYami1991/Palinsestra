@@ -76,8 +76,8 @@ flowchart LR
    - [🔥 Fire TV](fire-tv.md)
 3. **Aggiungi la lista senza scriverla sulla TV**: la TV mostra un indirizzo e un codice di sei cifre, tu apri
    quell'indirizzo dal telefono e incolli lì il link. È spiegato in ognuna delle tre guide. **Non hai una lista tua?** Su
-   Android TV e Fire TV c'è **Aggiungi playlist › WorldLiveTV**: scegli liste e gruppi col telecomando, senza scrivere
-   nulla ([come](worldlivetv.md)). Sulla TV LG quei canali arrivano solo dal server.
+   Android TV, Fire TV e TV LG c'è **Aggiungi playlist › WorldLiveTV**: scegli liste e gruppi col telecomando, senza scrivere
+   nulla ([come](worldlivetv.md)).
 4. **Impara cinque tasti**: frecce, OK, Indietro. Bastano per tutto.
 
 ### Percorso C: tutta la casa, con il server
