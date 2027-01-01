@@ -3,7 +3,7 @@
 # Copyright (C) 2026 Palinsestra contributors
 #
 # Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
-# Step-by-step guide, also without the script: docs/guide/installare-server.md
+# Step-by-step guide, also without the script: docs/guide/en/install-server.md
 #
 # Options: install/server-docker.sh --help
 #
@@ -45,7 +45,7 @@ aggiunge solo ciò che manca; un valore cambia solo se lo chiedi con un'opzione.
 EOF
   else cat <<'EOF'
 Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
-Step-by-step guide, also without the script (in Italian): docs/guide/installare-server.md
+Step-by-step guide, also without the script: docs/guide/en/install-server.md
 
   install/server-docker.sh                 installs
   install/server-docker.sh --wizard        guided installation: choose one step at a time
@@ -143,7 +143,7 @@ if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   [ -e "$ROOT/.git" ] ||
     die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»." \
-      "This folder comes from a ZIP, which cannot be updated: see docs/guide/installare-server.md, «Aggiornare» (in Italian)."
+      "This folder comes from a ZIP, which cannot be updated: see docs/guide/en/install-server.md, “Updating”."
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
@@ -316,7 +316,7 @@ link_folder() {
     fi
     if [ "$DRY" = 0 ]; then
       can_use "$dir" "$3" || die "Il server non potrebbe usare $dir: è l'utente numero $RUN_UID. Come rimediare: docs/guide/mount-point.md, «I permessi»" \
-        "The server could not use $dir: it is user number $RUN_UID. How to fix it: docs/guide/mount-point.md, «I permessi» (in Italian)"
+        "The server could not use $dir: it is user number $RUN_UID. How to fix it: docs/guide/en/mount-points.md, “The permissions”"
       if [ -d "data/$1" ] && [ -n "$(ls -A "data/$1" 2>/dev/null)" ]; then
         info "! I file di prima restano in $DIR/data/$1. Per ritrovarli nella pagina, spostali in $dir" \
           "! The previous files stay in $DIR/data/$1. To see them in the page, move them to $dir"
@@ -447,7 +447,7 @@ if ! answers; then
     fi
   fi
   die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
-    "The server is not responding: its last lines are shown above. See docs/guide/problemi.md (in Italian)"
+    "The server is not responding: its last lines are shown above. See docs/guide/en/troubleshooting.md"
 fi
 
 [ "$previous" = 0 ] || docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
@@ -474,4 +474,4 @@ elif [ -n "$moved" ]; then
   for id in $old; do if docker inspect "$id" >/dev/null 2>&1; then info "  docker rm $id"; fi; done
   info "  docker volume rm$moved"
 fi
-info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/usare-server.md (in Italian)"
+info "Adesso: docs/guide/usare-server.md" "Next: docs/guide/en/using-the-server.md"

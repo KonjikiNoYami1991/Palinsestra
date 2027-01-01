@@ -276,8 +276,8 @@ class UpdateSection extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          const SelectableText(
-            '$sourceCodeUrl/blob/main/docs/guide/installare-app.md',
+          SelectableText(
+            '$sourceCodeUrl/blob/main/docs/guide/${tr('en/install-app.md', 'installare-app.md')}',
           ),
         ],
       );

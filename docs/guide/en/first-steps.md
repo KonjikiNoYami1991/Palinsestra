@@ -26,7 +26,7 @@ Choose the type of list and the app asks you only for what it needs:
 | server, user name and password | **Xtream Codes** | the three pieces of information, each in its box ([details](playlists.md#xtream-codes-access)) |
 | a `.m3u`, `.m3u8`, `.w3u`, `.jspf`, `.json`, `.xspf` or `.xml` file | **File on the device** | press the folder icon and pick it |
 | a file on a NAS or a server | **FTP or WebDAV** | address of the file, plus user name and password if needed |
-| a [Palinsestra server](using-the-server.md#-connecting-the-app) | **Palinsestra server** | the address, then a six-digit code or the token |
+| a [Palinsestra server](using-the-server.md#️-connecting-the-app) | **Palinsestra server** | the address, then a six-digit code or the token |
 | no list | **WorldLiveTV** | nothing: you tick lists and groups ([how](worldlivetv.md)). The entry is there on computers and Android |
 
 - **Name**: optional, to recognise it (“Home”, “Sport”…).

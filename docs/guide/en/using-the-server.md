@@ -11,9 +11,9 @@ without installing anything; in **Administration** you run it. Meanwhile it keep
 In place of `SERVER-ADDRESS` go the four numbers the script wrote at the end of the installation, for example `http://192.168.1.10:8750`. You no longer have them?
 [How to find them again](words.md#finding-the-ip-address-of-a-device). The words you do not know are in [The words, explained](words.md).
 
-[Signing in](#-signing-in) · [Watching in the browser](#-watching-in-the-browser) · [Playlists and guides](#-playlists-and-guides) · [Connecting the app](#-connecting-the-app) ·
-[Kodi](#-kodi) · [Other players](#-vlc-and-other-players) · [Users](#-users) · [Parental control](#-parental-control) · [Recording](#-recording) ·
-[Settings](#-general-settings) · [Updates](#-updates) · [Backup](#-backup) · [Away from home](#-away-from-home)
+[Signing in](#-signing-in) · [Watching in the browser](#-watching-in-the-browser) · [Playlists and guides](#-playlists-and-guides) · [Connecting the app](#️-connecting-the-app) ·
+[Kodi](#-kodi) · [Other players](#-vlc-and-other-players) · [Users](#-users) · [Parental control](#-parental-control) · [Recording](#️-recording) ·
+[Settings](#️-general-settings) · [Updates](#-updates) · [Backup](#-backup) · [Away from home](#-away-from-home)
 
 ---
 
@@ -56,7 +56,7 @@ finds channels, programmes and films together.
 keeps the processor busy, so at most two are converted at a time: the number is changed in **Administration › Settings**. TVs, apps and players always receive the original stream.
 
 **What does not work in the browser**: channels protected by DRM (browsers unlock them only in HTTPS pages, and the home server is over HTTP) and `udp://` or `rtsp://` addresses. They stay in the list,
-with the reason written beside them: watch them with [the app](#-connecting-the-app) or, the protected ones, with the [app for LG TVs](lg-tv.md). Protected channels have the **DRM** sign next to the name, or
+with the reason written beside them: watch them with [the app](#️-connecting-the-app) or, the protected ones, with the [app for LG TVs](lg-tv.md). Protected channels have the **DRM** sign next to the name, or
 **DRM?** if it is only found out by opening them ([what it means](using-the-app.md#-protected-channels-drm)).
 
 **Where each channel comes from** is told by a sign: **YouTube** or **Twitch** if it is watched with their player and, if you have more than one playlist, the name of the one it comes from. It is the same
@@ -150,7 +150,7 @@ The first time the playlists are joined, without duplicates and without deleting
 - Files, derived playlists and favourites stay out.
 
 > [!NOTE]
-> Devices that already watch [from the server](#-connecting-the-app) do not need it: they would see every channel twice.
+> Devices that already watch [from the server](#️-connecting-the-app) do not need it: they would see every channel twice.
 
 > [!WARNING]
 > The device also receives addresses and passwords of the playlists, unencrypted: do it only on the home network. Whoever uses it sees everything, even the groups you have hidden from [a user](#-users).
@@ -172,7 +172,7 @@ It does not find it? Open the page with the server's IP address, not with a name
 The administration token will do, which the app uses once and **does not keep**: it is left only with the permission to watch and to [record](#from-the-apps-guide). You can also paste the complete address of the
 playlist, for example that of [a user](#-users). The channels update every hour.
 
-From then on the app has everything the server offers: channels and guide, [catch-up](using-the-app.md#-tv-guide-and-reminders), [films and series](using-the-app.md#-films-and-series) of its Xtream Codes lists,
+From then on the app has everything the server offers: channels and guide, [catch-up](using-the-app.md#️-tv-guide-and-reminders), [films and series](using-the-app.md#-films-and-series) of its Xtream Codes lists,
 recordings and rules. Favourites, reminders and films watched are [the same on all devices](using-the-app.md#favourites-and-reminders-on-several-devices).
 
 ## 📺 Kodi
@@ -278,7 +278,7 @@ explained in [Automatic recordings](automatic-recordings.md). Protected channels
 
 ### Extra minutes before and after
 
-Programmes start early or end late: that is why every recording starts **2 minutes before** and ends **10 minutes after**. The two values are changed in [General settings](#-general-settings) (0 = no margin) and apply to the
+Programmes start early or end late: that is why every recording starts **2 minutes before** and ends **10 minutes after**. The two values are changed in [General settings](#️-general-settings) (0 = no margin) and apply to the
 recordings you add from that moment.
 
 If you record **two programmes in a row on the same channel**, the margins overlap but nothing is lost: you have two whole files, and the server connects to the source only once. On **different channels** two connections are
@@ -324,7 +324,7 @@ Before changing the **folder of the recordings** the server must be able to writ
 
 ## 🛡️ The server's VPN
 
-The channels reach everybody from the server, so it is the server that can send them through a VPN. It works as [in the app](using-the-app.md#-vpn): OpenVPN or WireGuard, only for what you choose, and it connects and disconnects by
+The channels reach everybody from the server, so it is the server that can send them through a VPN. It works as [in the app](using-the-app.md#️-vpn): OpenVPN or WireGuard, only for what you choose, and it connects and disconnects by
 itself. Docker and the installation script prepare everything; no special permissions are needed for the container.
 
 1. In the server's page, under **VPN**, choose the `.ovpn` or `.conf` file and, if needed, type user name and password.

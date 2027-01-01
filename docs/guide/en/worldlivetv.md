@@ -143,7 +143,7 @@ To see which version you have, when it checked and how it went, open **WorldLive
 > [!NOTE]
 > **What was tried** (29 December 2026, from a home network in Italy, with component 1.2.14). Palinsestra received the real list: 11 lists, with the same groups
 > Kodi 21 shows. Of 17 channels tried, 13 gave an address that answers; 2 were off at the source, 2 go through YouTube and Twitch: since then those open with the
-> [official player](using-the-app.md#-youtube-and-twitch-channels), but those two channels were not tried again. What was checked is the answer, not the picture on
+> [official player](using-the-app.md#️-youtube-and-twitch-channels), but those two channels were not tried again. What was checked is the answer, not the picture on
 > the screen. On Android this part has not been started on a real device yet: if you try it, [tell us how it went](troubleshooting.md#asking-for-help).
 
 ## The TV guide

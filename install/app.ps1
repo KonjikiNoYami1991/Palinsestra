@@ -12,7 +12,7 @@ Guida passo per passo, anche senza script: docs\guide\installare-app.md
 
 Does everything by itself, without asking for confirmation: it says what is missing, installs it
 (accepting the licences of those programs) and goes on. Only Windows' own permission prompts remain.
-Step-by-step guide, also without the script (in Italian): docs\guide\installare-app.md
+Step-by-step guide, also without the script: docs\guide\en\install-app.md
 
 Dalla cartella del repository / From the repository folder:
   powershell -ExecutionPolicy Bypass -File install\app.ps1
@@ -147,7 +147,7 @@ function Invoke-Tool($It, $En, $File, [string[]]$Arguments) {
 function Install-Package($Id, [string[]]$Extra = @()) {
     if (-not $DryRun -and -not (Get-Command winget -ErrorAction SilentlyContinue)) {
         Stop-Here "winget non c'è: segui la guida (docs\guide\installare-app.md) per installare a mano $Id." `
-            "winget is missing: follow the guide (docs\guide\installare-app.md, in Italian) to install $Id by hand."
+            "winget is missing: follow the guide (docs\guide\en\install-app.md) to install $Id by hand."
     }
     $All = @('install', '-e', '--id', $Id, '--accept-package-agreements', '--accept-source-agreements') + $Extra
     [void](Invoke-Quiet "Installo $Id" "Installing $Id" 'winget' $All)
@@ -599,4 +599,4 @@ Say 'Palinsestra è installata: la trovi nel menu Start.' `
     'Palinsestra is installed: you will find it in the Start menu.'
 Write-Info 'Per aggiornarla: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update' `
     'To update it: powershell -ExecutionPolicy Bypass -File install\app.ps1 -Update'
-Write-Info 'Primi passi: docs\guide\primi-passi.md' 'Getting started: docs\guide\primi-passi.md (in Italian)'
+Write-Info 'Primi passi: docs\guide\primi-passi.md' 'Getting started: docs\guide\en\first-steps.md'

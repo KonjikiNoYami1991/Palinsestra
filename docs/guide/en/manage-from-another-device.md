@@ -58,7 +58,7 @@ device.
 - **Change the order** of lists, groups and channels: drag **⠿**, or tap it for *To the top*, *Up*, *Down*, *To the bottom*. Made a mistake?
   **Undo**.
 - **Use a VPN**: with the **VPN** button you add the `.ovpn` or `.conf` file of your service, then you choose what goes through it: a whole list
-  (**Goes through**), or a group or a channel (tap **⠿**). See [VPN](using-the-app.md#-vpn).
+  (**Goes through**), or a group or a channel (tap **⠿**). See [VPN](using-the-app.md#️-vpn).
 - **Give a channel a number, or hide it**: open the group, tap **⠿** and **Number…**, or use the switch.
 - **Other settings** of each list: how often it updates, whether to show new groups by itself, the TV guide, the User-Agent, user name and password,
   and the [rules](playlists.md) that hide, rename or move by themselves.

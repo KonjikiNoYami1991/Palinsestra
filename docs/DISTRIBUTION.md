@@ -2,7 +2,7 @@
 # Distribution: stores and public download
 
 Analysis of 28/12/2026. **Registrations, payments and submissions are decided by the user.** Today it is installed from the home network
-([guide](guide/installare-su-tv.md)).
+([guide](guide/en/install-on-tv.md)).
 
 ## Stores
 

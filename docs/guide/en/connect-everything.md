@@ -63,7 +63,7 @@ typing `http://192.168.1.10:8750` in the browser, with your numbers in place of 
 ### 🖥️ Computer
 
 **Add playlist › Palinsestra server**, then the address and the token, or the address and **Link with a code**:
-[the steps](using-the-server.md#-connecting-the-app).
+[the steps](using-the-server.md#️-connecting-the-app).
 
 ### 📺 LG TV
 
@@ -90,7 +90,7 @@ As on the LG TV, with a code instead of the token:
 
 ✅ **It worked if** the window with the code closes by itself on the TV and the channels arrive.
 
-The steps key by key: [Android TV](android-tv.md#-if-you-have-the-palinsestra-server) · [Fire TV](fire-tv.md#-if-you-have-the-palinsestra-server).
+The steps key by key: [Android TV](android-tv.md#️-if-you-have-the-palinsestra-server) · [Fire TV](fire-tv.md#️-if-you-have-the-palinsestra-server).
 
 **Without a server** an Android TV or phone can still have the [WorldLiveTV](worldlivetv.md) channels: **Add playlist › WorldLiveTV**, straight
 from the device.
@@ -162,7 +162,7 @@ the port if it is 8750.
 | Playlists, groups, order, numbers | decided in the server's page, the same for all | per device, or [kept the same](#-way-️-keeping-the-lists-the-same) |
 | Favourites, reminders, films watched | [the same everywhere](using-the-app.md#favourites-and-reminders-on-several-devices) | per device |
 | Recordings | the server makes them and you watch them from any screen | the app makes them, only while it is open |
-| VPN | [the server's](using-the-server.md#-the-servers-vpn), for everybody | each imports its own |
+| VPN | [the server's](using-the-server.md#️-the-servers-vpn), for everybody | each imports its own |
 | Who sees what | the [server's users](using-the-server.md#-users), with addresses of their own, and its parental control | the [parental control](using-the-app.md#-parental-control) of each app |
 
 ## 🔁 Without a server: keeping two devices the same

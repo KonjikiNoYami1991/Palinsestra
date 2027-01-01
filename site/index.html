@@ -8,14 +8,14 @@
   parameter of install/proxmox-lxc.sh, server-linux.sh or server-docker.sh, with the same rules.
   Test: node tools/test_site.js
 -->
-<html lang="it">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Installa Palinsestra</title>
-<meta name="description" content="Il server su Proxmox, Linux o Docker con un comando già pronto, e l'app su Fire TV, Android TV, TV LG e telefoni.">
+<title>Install Palinsestra</title>
+<meta name="description" content="The server on Proxmox, Linux or Docker with a ready-made command, and the app on Fire TV, Android TV, LG TV and phones.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231c5a4c'/%3E%3Cpath d='M4 4h8M4 8h5M4 12h7' stroke='%23ffd166' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: light dark;
@@ -192,7 +192,7 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   <button type="button" class="main" id="jump"></button>
 </div>
 
-<footer><div class="wrap"><p data-t="private"></p><a data-t="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
+<footer><div class="wrap"><p data-t="private"></p><a data-t="guides" id="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
 
 <dialog id="paste" aria-labelledby="paste-title"><form method="dialog">
   <h2 id="paste-title" data-t="pasteTitle"></h2>
@@ -211,6 +211,9 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
 const REPO = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 const RAW = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh';
 const GUIDE = REPO + '/blob/main/docs/guide/';
+// Each guide, by its Italian name: the English one is in `en/`.
+const ENGLISH = { 'installare-su-tv': 'install-on-tv', 'installare-server': 'install-server', 'server-da-zero': 'server-from-scratch', 'proxmox': 'proxmox', 'mount-point': 'mount-points', 'backup': 'backup', 'android-tv': 'android-tv', 'fire-tv': 'fire-tv', 'tv-lg': 'lg-tv', 'collegare-tutto': 'connect-everything' };
+const guideUrl = (page) => GUIDE + (lang ? `en/${ENGLISH[page]}` : page) + '.md';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 
@@ -230,7 +233,7 @@ const TEXT = {
   export: ['Esporta le scelte', 'Export the choices'],
   reset: ['Ricomincia', 'Start again'],
   private: ['Le tue scelte restano in questo browser: la pagina non le invia a nessuno.', 'Your choices stay in this browser: the page sends them to nobody.'],
-  guides: ['Tutte le guide', 'All the guides (in Italian)'],
+  guides: ['Tutte le guide', 'All the guides'],
   source: ['Leggi gli script prima di lanciarli', 'Read the scripts before running them'],
   pasteTitle: ['Importa le tue scelte', 'Import your choices'],
   pasteFile: ['Il file salvato con «Esporta le scelte»', 'The file saved with “Export the choices”'],
@@ -367,7 +370,7 @@ const FIELDS = {
   ],
   linux: [
     { k: 'recordings', o: '--recordings', t: 'text', wide: 1, p: ['vuoto = insieme ai dati del server', 'empty = with the server data'], check: folder, l: ['Cartella delle registrazioni', 'Recordings folder'],
-      h: [`Per un NAS o un altro disco, prima va collegato a questo sistema: <a href="${GUIDE}mount-point.md">come si fa</a>. Poi scrivi qui la cartella, per esempio <code>/mnt/recordings</code>.`, `For a NAS or another disk, connect it to this system first: <a href="${GUIDE}mount-point.md">how to</a> (in Italian). Then write the folder here, for example <code>/mnt/recordings</code>.`] },
+      h: [`Per un NAS o un altro disco, prima va collegato a questo sistema: <a href="${GUIDE}mount-point.md">come si fa</a>. Poi scrivi qui la cartella, per esempio <code>/mnt/recordings</code>.`, `For a NAS or another disk, connect it to this system first: <a href="${GUIDE}en/mount-points.md">how to</a>. Then write the folder here, for example <code>/mnt/recordings</code>.`] },
     { k: 'port', o: '--port', t: 'text', num: 1, d: '8750', check: int(1024, 65535), l: ['Porta del server', 'Server port'], h: PORT_HINT },
     WLTV,
     { g: 'folders', k: 'backups', o: '--backups', t: 'text', wide: 1, p: ['vuoto = insieme ai dati', 'empty = with the data'], check: folder, l: ['Cartella delle copie di sicurezza', 'Backup folder'], h: ['Il server copia da solo i suoi archivi. Meglio su un altro disco o su un NAS.', 'The server copies its databases by itself. Better on another disk or on a NAS.'] },
@@ -599,7 +602,7 @@ const isYaml = () => S.target === 'docker' && S.action === 'install' && mode() =
 
 /* ------------------------------------------------------------------- what to do with the result */
 const code = (s) => `<code>${esc(s)}</code>`;
-const guide = (page, it, en) => `<a href="${GUIDE}${page}">${L([it, en])}</a>`;
+const guide = (page, it, en) => `<a href="${guideUrl(page)}">${L([it, en])}</a>`;
 function steps(s) {
   const port = configuring() ? s.port || '8750' : '8750', out = [];
   if (isYaml()) {
@@ -652,7 +655,7 @@ ${mustWrite(m) ? '' : `<div class="field"><label class="check"><input type="chec
 ${list.map(row).join('')}<div class="actions"><button type="button" class="plain" id="f-add-folder" data-add="folder">+ ${L(['Aggiungi una cartella', 'Add a folder'])}</button><button type="button" class="plain" id="f-add-disk" data-add="disk">+ ${L(['Aggiungi un disco fisico', 'Add a physical disk'])}</button></div>
 ${list.some(isDisk) ? `<div class="box"><p><b>${L(['Trovare l\'UUID del disco', 'Finding the UUID of the disk'])}</b><br>${L(['Attacca il disco al computer con Proxmox e dai questo comando nella Shell: mostra i dischi e non cambia nulla.', 'Plug the disk into the computer running Proxmox and run this command in the Shell: it shows the disks and changes nothing.'])}</p><code id="list-disks">${esc(LIST_DISKS())}</code><div><button type="button" class="plain" data-copy="${esc(LIST_DISKS())}" data-from="list-disks">${L(['Copia il comando', 'Copy the command'])}</button></div>
 <small>${L(['Il disco non viene mai formattato. Vanno bene ext4, xfs, btrfs, NTFS, exFAT e FAT32. Se è scollegato il container si accende lo stesso; quando lo riattacchi, riavvia Proxmox.', 'The disk is never formatted. ext4, xfs, btrfs, NTFS, exFAT and FAT32 all work. If it is unplugged the container starts anyway; after plugging it back in, restart Proxmox.'])}</small></div>` : ''}
-${list.length ? `<small>${L([`Lo script controlla i permessi prima di creare qualcosa: per Proxmox il server è l\'utente <b>108750</b>. ${guide('mount-point.md', 'Permessi e NAS, passo per passo', '')}`, `The script checks permissions before creating anything: for Proxmox the server is user <b>108750</b>. ${guide('mount-point.md', '', 'Permissions and NAS, step by step (in Italian)')}`])}</small>` : ''}</div>`;
+${list.length ? `<small>${L([`Lo script controlla i permessi prima di creare qualcosa: per Proxmox il server è l\'utente <b>108750</b>. ${guide('mount-point', 'Permessi e NAS, passo per passo', '')}`, `The script checks permissions before creating anything: for Proxmox the server is user <b>108750</b>. ${guide('mount-point', '', 'Permissions and NAS, step by step')}`])}</small>` : ''}</div>`;
 }
 function setRows(change) {
   const list = rows(S.values.proxmox.mounts || '');
@@ -685,6 +688,7 @@ function drawForm(s) {
   const keep = document.activeElement?.id, open = new Set([...document.querySelectorAll('#more details[open]')].map((d) => d.dataset.g));
   shape = now;
   document.documentElement.lang = L(['it', 'en']);
+  $('guides').href = GUIDE + L(['README.it.md', 'README.md']);
   document.title = L(TEXT.title);
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = L(TEXT[e.dataset.t]);
   $('lang').textContent = L(['English', 'Italiano']);
@@ -707,12 +711,12 @@ function drawForm(s) {
       : `<p>${L(['Toglie il server. I tuoi dati vengono tenuti: qui accanto c\'è scritto dove.', 'Removes the server. Your data is kept: the steps say where.'])}</p>`)
       + (S.target === 'proxmox' ? `<div class="field"><label for="f-ids">${L(['Numero del container', 'Container number'])}</label><input id="f-ids" type="text" inputmode="numeric" value="${esc(S.ids)}" placeholder="${L(['vuoto = lo trova da solo', 'empty = found automatically'])}" autocomplete="off"><div class="error" id="f-ids-e"></div><small>${L(['Serve solo se hai più di un Palinsestra su questo Proxmox.', 'Only needed if you have more than one Palinsestra on this Proxmox.'])}</small></div>` : '');
   $('about').innerHTML = `<h3>${L(['Da sapere', 'Good to know'])}</h3>` + `<p>${{
-    proxmox: L([`Lo script tocca solo i container che ha creato lui. Il container è sempre senza privilegi: al server non servono scheda grafica, FUSE o TUN, quindi qui non li trovi. ${guide('proxmox.md', 'Guida passo passo', '')}`,
-      `The script only touches containers it created. The container is always unprivileged: the server needs no graphics card, FUSE or TUN, so you will not find them here. ${guide('proxmox.md', '', 'Step-by-step guide (in Italian)')}`]),
-    linux: L([`Per Debian e Ubuntu con systemd. Se il container o la macchina virtuale devi ancora crearli, segui ${guide('server-da-zero.md', 'Container o VM fatti da te', '')}.`,
-      `For Debian and Ubuntu with systemd. If you still have to create the container or virtual machine, follow ${guide('server-da-zero.md', '', 'this guide (in Italian)')}.`]),
-    docker: L([`Docker dev'essere già installato, con Compose 2. ${guide('installare-server.md', 'Guida passo passo', '')} · ${guide('backup.md', 'Backup e ripristino', '')}`,
-      `Docker must already be installed, with Compose 2. ${guide('installare-server.md', '', 'Step-by-step guide (in Italian)')} · ${guide('backup.md', '', 'Backup and restore')}`]),
+    proxmox: L([`Lo script tocca solo i container che ha creato lui. Il container è sempre senza privilegi: al server non servono scheda grafica, FUSE o TUN, quindi qui non li trovi. ${guide('proxmox', 'Guida passo passo', '')}`,
+      `The script only touches containers it created. The container is always unprivileged: the server needs no graphics card, FUSE or TUN, so you will not find them here. ${guide('proxmox', '', 'Step-by-step guide')}`]),
+    linux: L([`Per Debian e Ubuntu con systemd. Se il container o la macchina virtuale devi ancora crearli, segui ${guide('server-da-zero', 'Container o VM fatti da te', '')}.`,
+      `For Debian and Ubuntu with systemd. If you still have to create the container or virtual machine, follow ${guide('server-da-zero', '', 'this guide')}.`]),
+    docker: L([`Docker dev'essere già installato, con Compose 2. ${guide('installare-server', 'Guida passo passo', '')} · ${guide('backup', 'Backup e ripristino', '')}`,
+      `Docker must already be installed, with Compose 2. ${guide('installare-server', '', 'Step-by-step guide')} · ${guide('backup', '', 'Backup and restore')}`]),
     tv: '',
   }[S.target]}</p>`;
   if (keep && document.activeElement?.id !== keep) $(keep)?.focus();
@@ -920,7 +924,7 @@ const copyButton = (u) => `<button type="button" class="plain" data-copy="${esc(
 const typed = (u) => `<div class="address">${esc(u.replace(/^https?:\/\//, ''))}</div>`;
 const list = (x) => `<ol>${x.map((s) => `<li>${L(s)}</li>`).join('')}</ol>`;
 const qrBox = (u, pair) => `<div class="qr"><canvas data-qr="${esc(u)}" role="img" aria-label="${L(['Codice QR', 'QR code'])}"></canvas><p>${L(pair)}</p></div>`;
-const GUIDES = { fire: 'fire-tv.md', android: 'android-tv.md', lg: 'tv-lg.md', phone: 'installare-su-tv.md', other: 'collegare-tutto.md' };
+const GUIDES = { fire: 'fire-tv', android: 'android-tv', lg: 'tv-lg', phone: 'installare-su-tv', other: 'collegare-tutto' };
 const PREPARE = {
   fire: [['Sulla TV: ingranaggio › <b>La mia Fire TV</b> › <b>Informazioni</b>. Sulla prima voce premi <b>OK sette volte</b>.', 'On the TV: gear › <b>My Fire TV</b> › <b>About</b>. On the first item press <b>OK seven times</b>.'],
     ['Torna indietro di uno, entra in <b>Opzioni sviluppatore</b> e accendi <b>Debug ADB</b>.', 'Go back once, open <b>Developer options</b> and turn on <b>ADB debugging</b>.']],
@@ -974,7 +978,7 @@ function drawTv(s) {
 function tvSteps(x, noWay) {
   const home = x.home || L(['http://INDIRIZZO-DEL-SERVER:8750', 'http://SERVER-ADDRESS:8750']), real = !!x.home;
   const title = (pair) => `<h2>${L(pair)}</h2>`, notice = (html) => `<div class="notice">${html}</div>`;
-  const foot = `<p class="note">${L(['Queste installazioni sono provate con TV simulate, non ancora su TV vere: se qualcosa è diverso, ', 'These installs are tested on simulated TVs, not on real ones yet: if something differs, '])}<a href="${REPO}/issues">${L(['diccelo', 'tell us'])}</a>. <a href="${GUIDE}${GUIDES[x.d]}">${L(['Guida passo passo', 'Step-by-step guide (in Italian)'])}</a></p><div class="actions"><button type="button" class="plain" id="tv-link">${L(TEXT.link)}</button></div>`;
+  const foot = `<p class="note">${L(['Queste installazioni sono provate con TV simulate, non ancora su TV vere: se qualcosa è diverso, ', 'These installs are tested on simulated TVs, not on real ones yet: if something differs, '])}<a href="${REPO}/issues">${L(['diccelo', 'tell us'])}</a>. <a href="${guideUrl(GUIDES[x.d])}">${L(['Guida passo passo', 'Step-by-step guide'])}</a></p><div class="actions"><button type="button" class="plain" id="tv-link">${L(TEXT.link)}</button></div>`;
   if (noWay) return title(['Qui l\'app non si può installare', 'The app cannot be installed here']) + `<p>${L(x.no)}</p>` + foot;
   if (x.via === 'browser') {
     const u = home + '/tv';
@@ -1243,13 +1247,15 @@ zones.id = 'zones';
 zones.append(...(Intl.supportedValuesOf?.('timeZone') || ['Europe/Rome']).map((z) => new Option(z)));
 document.body.append(zones);
 
-lang = /^it\b/i.test(navigator.language || '') ? 0 : 1;
+// English, unless the browser is in Italian. The guides link the page with ?lang=, which wins over the saved choice.
+const urlLang = new URLSearchParams(location.search).get('lang');
+lang = /^it\b/i.test(urlLang || navigator.language || '') ? 0 : 1;
 if (!fromHash(location.hash)) {
   try {
     const old = JSON.parse(localStorage.getItem(KEY));
     if (old && known(TARGETS, old.target) && known(ACTIONS, old.action)) {
       const s = fresh();
-      lang = old.lang ? 1 : 0;
+      if (!urlLang) lang = old.lang ? 1 : 0;
       S = s;
       Object.assign(s, { target: old.target, action: old.action, ids: String(old.ids || '') });
       for (const t in FIELDS) { s.modes[t] = old.modes?.[t]; for (const f of FIELDS[t]) if (old.values?.[t]?.[f.k] !== undefined) put(t, f, old.values[t][f.k]); }

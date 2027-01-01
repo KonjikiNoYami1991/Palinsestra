@@ -158,7 +158,7 @@ You need Proxmox VE 8 or later; 9 is recommended. Version 8 has no longer receiv
 | “has … GB left and … are needed” | add `--disk 12`, or `--storage` with another name |
 | The disk with that UUID is not found | check that it is plugged in and on, then make [the list](mount-points.md#finding-the-uuid-of-a-usb-disk) again |
 | “The server could not write to …” | [the permissions](mount-points.md#-the-permissions) |
-| It ended well, but the page does not open | the computer must be in the [same network](words.md#finding-out-whether-two-devices-are-on-the-same-network). If you use Proxmox's firewall: [the rule](server-from-scratch.md#proxmoxs-firewall) |
+| It ended well, but the page does not open | the computer must be in the [same network](words.md#telling-whether-two-devices-are-on-the-same-network). If you use Proxmox's firewall: [the rule](server-from-scratch.md#proxmoxs-firewall) |
 | After restarting Proxmox the container stays off | often the NAS connects later: [how to fix it](mount-points.md#if-the-nas-is-off) |
 | You lost the token | `pct exec 100 -- cat /var/lib/palinsestra/server-token`, with your number in place of 100 |
 

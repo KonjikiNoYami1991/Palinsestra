@@ -73,7 +73,7 @@ ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
-The number in the file's name is that of the version you created. To have the [VPN](#-vpn-on-the-tv) too you need **Go** (`go.dev/dl`) and it
+The number in the file's name is that of the version you created. To have the [VPN](#️-vpn-on-the-tv) too you need **Go** (`go.dev/dl`) and it
 has to be created on Linux or macOS: Windows does not keep the permission to start the component, and the ipk comes out without it. On Windows
 use the **Command Prompt**: PowerShell may block the commands installed with npm.
 
@@ -250,7 +250,7 @@ example with your subscription while travelling: if one does not open, the TV tr
   measurements of the encryption alone: with your service they may be lower.
 - **File, keys and password** stay in the app's memory on the TV, unencrypted, like those of the lists. Whoever manages the TV from the phone
   cannot read them back.
-- **With the server** the VPN is the server's: see [Using the server](using-the-server.md#-the-servers-vpn).
+- **With the server** the VPN is the server's: see [Using the server](using-the-server.md#️-the-servers-vpn).
 
 ## 🎮 Remote control
 
