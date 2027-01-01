@@ -28,6 +28,9 @@ final class _Source {
 
   /// Segments the audio has still to publish.
   int late = 0;
+
+  /// The segments of the video last twice as long as those of the audio.
+  bool long = false;
   String extra = '';
   final missing = <String>{};
   final asked = <String>[];
@@ -109,7 +112,10 @@ final class _Source {
       if (key != null && !mp4) '#EXT-X-KEY:METHOD=AES-128,URI="key"',
       if (mp4) '#EXT-X-MAP:URI="$track-init.mp4"',
       if (key != null && mp4) '#EXT-X-KEY:METHOD=AES-128,URI="key"',
-      for (var i = from; i < ready; i++) ...['#EXTINF:2,', '$track$i.$tail'],
+      for (var i = from; i < ready; i++) ...[
+        '#EXTINF:${long && track == 'v' ? 4 : 2},', //
+        '$track$i.$tail',
+      ],
       if (ended) '#EXT-X-ENDLIST',
       '',
     ].join('\n');
@@ -636,6 +642,39 @@ void main() {
     // A segment already received is not written twice.
     m.add(v, _Clock.at(5000, 3));
     expect(m.take(all: true).map((b) => b.first), [4]);
+  });
+
+  test('segments cut at different points: the end is the same', () async {
+    if (!tools) return;
+    final s = _Source(false)
+      ..long = true
+      ..window = 6
+      ..ready = 1
+      ..late = -2;
+    Uint8List read(int i) => File('$_root/ts/v$i.ts').readAsBytesSync();
+    for (var i = 0; i < 3; i++) {
+      s.replaced['v$i.ts'] = [...read(i * 2), ...read(i * 2 + 1)];
+    }
+    await s.start();
+    final r = recorder(s);
+    final now = DateTime.now();
+    final x = await r.add(
+      channelId: 'c',
+      channel: 'Uno',
+      title: 'Prova',
+      start: now,
+      stop: now.add(const Duration(seconds: 2)),
+    );
+    await until(() => s.asked.contains('a2.ts'));
+    await until(() => DateTime.now().isAfter(x.to));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    // The sound was ahead of the video, which now ends after it.
+    s.ready = 2;
+    await until(() => x.state == RecordingState.done);
+    final file = r.fileOf(x)!.path;
+    final end = packets(file, 'v:0').last.$1;
+    expect(end, closeTo(8, 0.2));
+    expect(packets(file, 'a:0').last.$1, closeTo(end, 0.3));
   });
 
   test('a track still on its way is waited for, one given up is not', () {

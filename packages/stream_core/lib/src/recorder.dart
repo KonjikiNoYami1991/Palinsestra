@@ -1079,41 +1079,54 @@ final class _Job {
     if (merger == null) return;
     final source = _Source(const Duration(seconds: 5));
     final until = DateTime.now().add(Duration(seconds: wait ? 15 : 3));
-    final goal = merger.tracks.map(merger.reached).nonNulls.fold(0, max<int>);
-    bool isBehind(MergeTrack t) {
-      final at = merger.reached(t);
-      return at != null && goal - at > TrackMerger.second ~/ 2;
+    Future<void> reach(Iterable<_Rendition> those, int goal) async {
+      bool isBehind(MergeTrack t) {
+        final at = merger.reached(t);
+        return at != null && goal - at > TrackMerger.second ~/ 2;
+      }
+
+      try {
+        await Future.wait([
+          for (final x in those)
+            () async {
+              while (isBehind(x.track) &&
+                  !owner._closed &&
+                  DateTime.now().isBefore(until)) {
+                final p = MediaPlaylist.parse(await source.text(x.at));
+                final next = (x.last ?? -1) + 1 - p.first;
+                if (next < 0 || p.unsupported != null) return;
+                if (next >= p.segments.length) {
+                  if (!wait || p.ended) return;
+                  await Future<void>.delayed(const Duration(seconds: 1));
+                  continue;
+                }
+                final s = p.segments[next];
+                if (s.map != x.map) return;
+                final data = await source.segment(x.at, s);
+                merger.add(
+                  x.track,
+                  data,
+                  jump: s.jump,
+                  number: x.last = p.first + next,
+                );
+              }
+            }(),
+        ]).timeout(until.difference(DateTime.now()));
+      } on Object {
+        // What has arrived is enough.
+      }
     }
 
+    int? furthest(Iterable<MergeTrack> those) => those
+        .map(merger.reached)
+        .nonNulls
+        .fold<int?>(null, (a, b) => max(a ?? b, b));
     try {
-      await Future.wait([
-        for (final x in _renditions.values)
-          () async {
-            while (isBehind(x.track) &&
-                !owner._closed &&
-                DateTime.now().isBefore(until)) {
-              final p = MediaPlaylist.parse(await source.text(x.at));
-              final next = (x.last ?? -1) + 1 - p.first;
-              if (next < 0 || p.unsupported != null) return;
-              if (next >= p.segments.length) {
-                if (!wait || p.ended) return;
-                await Future<void>.delayed(const Duration(seconds: 1));
-                continue;
-              }
-              final s = p.segments[next];
-              if (s.map != x.map) return;
-              final data = await source.segment(x.at, s);
-              merger.add(
-                x.track,
-                data,
-                jump: s.jump,
-                number: x.last = p.first + next,
-              );
-            }
-          }(),
-      ]).timeout(until.difference(DateTime.now()));
-    } on Object {
-      // What has arrived is enough.
+      // First the video gets to where the sound is, then the sound to where the
+      // video ends: their segments may be cut at different points.
+      final all = _renditions.values;
+      await reach(all.take(1), furthest(merger.tracks) ?? 0);
+      await reach(all.skip(1), furthest(merger.tracks.take(1)) ?? 0);
     } finally {
       source.close();
     }
