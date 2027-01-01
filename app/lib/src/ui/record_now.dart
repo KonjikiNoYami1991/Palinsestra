@@ -26,6 +26,9 @@ Future<void> toggleRecording(
   ChannelNode channel,
 ) async {
   final messenger = ScaffoldMessenger.maybeOf(context);
+  // The button may be rebuilt or hidden (the player's bar) while the server
+  // answers: the questions belong to the page.
+  context = Navigator.of(context).context;
   void say(String text) => messenger
     ?..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(text)));
@@ -50,6 +53,8 @@ Future<void> toggleRecording(
           ?.where((r) => r.recording && r.channelId == target.channelId)
           .firstOrNull;
       if (running != null) {
+        // The button cannot know it: perhaps another device started it.
+        if (!context.mounted || !await _stopOnServer(context, running)) return;
         await server!.cancel(running.id);
         say(
           tr(
@@ -73,7 +78,11 @@ Future<void> toggleRecording(
   final now = recorder.library.nowNext(channel.primary)?.now;
   final stop = await showDialog<DateTime>(
     context: context,
-    builder: (_) => _UntilDialog(channel: channel, now: now),
+    builder: (_) => _UntilDialog(
+      channel: channel,
+      now: now,
+      onServer: target == null ? null : server != null,
+    ),
   );
   if (stop == null) return;
   if (server != null) {
@@ -121,11 +130,53 @@ Future<void> toggleRecording(
   }
 }
 
+/// The server is already recording this channel: stop it?
+Future<bool> _stopOnServer(
+  BuildContext context,
+  ServerRecording running,
+) async {
+  final until = formatTime(running.stop.toLocal());
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(
+        tr('The server is already recording', 'Il server sta già registrando'),
+      ),
+      content: Text(
+        tr(
+          '“${running.title}”, until $until.',
+          '"${running.title}", fino alle $until.',
+        ),
+      ),
+      actions: [
+        TextButton(
+          key: const Key('record-stop-server'),
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(tr('Stop the recording', 'Ferma la registrazione')),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(tr('Let it record', 'Lascia registrare')),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}
+
 class _UntilDialog extends StatelessWidget {
-  const _UntilDialog({required this.channel, required this.now});
+  const _UntilDialog({
+    required this.channel,
+    required this.now,
+    required this.onServer,
+  });
 
   final ChannelNode channel;
   final EpgProgramme? now;
+
+  /// For a channel of a server: recorded by it, or by this device because the
+  /// server does not allow it or does not answer. `null` = not of a server.
+  final bool? onServer;
 
   static List<(int, String)> get _lengths => [
     (30, tr('30 minutes', '30 minuti')),
@@ -142,6 +193,24 @@ class _UntilDialog extends StatelessWidget {
     return SimpleDialog(
       title: Text(tr('Record ${channel.name}', 'Registra ${channel.name}')),
       children: [
+        if (onServer case final onServer?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+            child: Text(
+              onServer
+                  ? tr(
+                      'The server records it: you can also close the app.',
+                      "Lo registra il server: puoi anche chiudere l'app.",
+                    )
+                  : tr(
+                      'This device records it, not the server, which does '
+                          'not allow you to or does not answer: keep the '
+                          'app open.',
+                      'Lo registra questo dispositivo, non il server, che non '
+                          "te lo permette o non risponde: tieni aperta l'app.",
+                    ),
+            ),
+          ),
         if (end != null && end.isAfter(at))
           SimpleDialogOption(
             key: const Key('record-programme'),

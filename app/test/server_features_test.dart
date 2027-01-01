@@ -11,10 +11,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
+import 'package:palinsestra/src/local_recorder.dart';
 import 'package:palinsestra/src/media_library.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/server_recorder.dart';
 import 'package:palinsestra/src/settings.dart';
+import 'package:palinsestra/src/ui/record_now.dart';
 import 'package:palinsestra/src/ui/server_recordings.dart';
 
 import 'helpers.dart';
@@ -309,6 +311,60 @@ void main() {
     await tester.tap(find.byKey(const Key('server-recording-delete-confirm')));
     await settle(() => !shown('Trasmissione 1'));
     expect(server.asked.last, endsWith('Bearer registra'));
+
+    // "Record" in the player: the question comes even if the button has gone
+    // while the server was answering (the bar hides by itself).
+    final root = Directory.systemTemp.createTempSync('palinsestra');
+    final recorder = (await tester.runAsync(
+      () => LocalRecorder.start(
+        library: d.lib,
+        settings: d.settings,
+        root: root.path,
+        directory: root.path,
+      ),
+    ))!;
+    Future<void> press() async {
+      final bar = ValueNotifier(true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: ValueListenableBuilder(
+              valueListenable: bar,
+              builder: (_, visible, _) => !visible
+                  ? const SizedBox()
+                  : Builder(
+                      builder: (context) => TextButton(
+                        onPressed: () {
+                          toggleRecording(
+                            context,
+                            recorder,
+                            d.lib.library!.allChannels.first,
+                          );
+                          bar.value = false;
+                        },
+                        child: const Text('rec'),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('rec'));
+    }
+
+    // Started elsewhere: it asks before stopping it.
+    await press();
+    await settle(() => shown('Il server sta già registrando'));
+    await tester.tap(find.text('Lascia registrare'));
+    await tester.pumpAndSettle();
+    expect(server.asked.last, startsWith('GET /v1/recordings'));
+    await tester.pumpWidget(const SizedBox());
+    server.recordings = [];
+    await press();
+    await settle(() => shown('Un\'ora'));
+    expect(find.textContaining('Lo registra il server'), findsOneWidget);
+    await tester.runAsync(recorder.close);
+    root.deleteSync(recursive: true);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(() => server.http.close(force: true));
   });

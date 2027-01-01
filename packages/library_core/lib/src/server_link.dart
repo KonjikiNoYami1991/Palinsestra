@@ -13,12 +13,19 @@ import 'sync.dart';
 /// Failed link to a Palinsestra server, with a message already suitable for the
 /// user (never tokens or addresses).
 final class ServerLinkException implements Exception {
-  const ServerLinkException(this.message, {this.unauthorized = false});
+  const ServerLinkException(
+    this.message, {
+    this.unauthorized = false,
+    this.expired = false,
+  });
 
   final String message;
 
   /// The token is not good (any more): it must be asked for again.
   final bool unauthorized;
+
+  /// The code to link with has expired: waiting any longer is useless.
+  final bool expired;
 
   @override
   String toString() => message;
@@ -235,6 +242,7 @@ final class ServerPairing {
           'The code has expired: ask for another one',
           'Il codice è scaduto: chiedine un altro',
         ),
+        expired: true,
       );
     }
     if (status != HttpStatus.ok || data is! Map) {

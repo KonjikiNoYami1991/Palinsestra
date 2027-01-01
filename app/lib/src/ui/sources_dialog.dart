@@ -121,7 +121,7 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     } on ServerLinkException catch (e) {
       // A network hiccup passes by itself: it only stops if the code has
       // expired.
-      if (e.message.contains('scaduto')) error = e.message;
+      if (e.expired) error = e.message;
     } on Object {
       error = tr('Connection failed', 'Collegamento non riuscito');
     } finally {
