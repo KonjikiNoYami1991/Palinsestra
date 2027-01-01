@@ -186,6 +186,13 @@ class Vpn {
     return null;
   }
 
+  /** Why a channel cannot start, if its VPN does not connect and it must not go around it. */
+  trouble(route) {
+    const p = this.data.on ? this.chosen(route) : null, r = p && this.runners.get(p.id);
+    if (!p || !p.block || (r && (r.state === 'up' || r.state === 'idle'))) return null;
+    return T('The VPN “', 'La VPN «') + p.name + T('” does not connect, and this channel must go through it.', '» non si collega, e questo canale deve passare da lì.');
+  }
+
   /** Connects the VPN and runs `body(via)`, whatever the choices are. */
   async through(id, body) {
     const p = this.profile(id);

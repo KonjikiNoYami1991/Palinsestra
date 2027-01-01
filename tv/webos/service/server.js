@@ -954,7 +954,7 @@ class LocalServer {
         const e = entry();
         if (e.official) { reply(res, 200, { official: e.official }); return; }
         // The page says how many times it did not start: it may be blocked here.
-        let note = u.searchParams.get('failed') ? await this.rescue(e) : null;
+        let note = u.searchParams.get('failed') ? await this.rescue(e) || this.vpn.trouble(this.wayOf(e)) : null;
         if (!e.kind) {
           const look = async () => { e.kind = await probe(e, await this.vpn.via(this.wayOf(e))); };
           try { await look(); } catch (error) {

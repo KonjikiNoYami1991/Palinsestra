@@ -621,7 +621,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
       const u = new URL(req.url);
       http.get({ host: '127.0.0.1', port: PORT_HERE, path: u.pathname, headers: Object.assign({}, req.headers, { 'x-vpn': 'si' }) }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res); });
     });
-    p.listen(0, '127.0.0.1', () => say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] }));
+    p.listen(0, '127.0.0.1', () => { say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] }); if (m.config.includes('FERMA')) say({ event: 'status', state: 'down', problem: 'ferma' }); });
   } else if (m.connect) say({ event: 'status', state: 'up' });
 }).on('close', () => process.exit());
 `;
@@ -725,6 +725,18 @@ test('VPN: choices, blocking, file from the phone and channels blocked by countr
     // With the VPN removed its choices disappear.
     await s.changeVpn({ do: 'remove', vpn: broken });
     assert.strictEqual(s.vpn.data.rules.length, 1);
+    // It started but does not connect: the page says why the channel stays black, only if it must
+    // go through there and only after it did not start.
+    await s.changeVpn({ do: 'add', name: 'Ferma', config: 'BUONA FERMA' });
+    const stuck = s.vpn.data.profiles[1].id;
+    await s.changeVpn({ do: 'rule', of: 'channel', id, group: 'G', key: uno.id, vpn: stuck });
+    while ((s.vpn.runners.get(stuck) || {}).state !== 'down') await wait(20);
+    assert.strictEqual((await tv('GET', base + '&failed=1')).note, null);
+    await s.changeVpn({ do: 'set', vpn: stuck, block: true });
+    while ((s.vpn.runners.get(stuck) || {}).state !== 'down') await wait(20);
+    assert.strictEqual((await tv('GET', base)).note, null);
+    assert.ok((await tv('GET', base + '&failed=1')).note.includes('Ferma'));
+    await s.changeVpn({ do: 'remove', vpn: stuck });
   } finally { following = false; s.close(); up.close(); await follow; fs.unlinkSync(helper); fs.rmdirSync(dir); }
 });
 
