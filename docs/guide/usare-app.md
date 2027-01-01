@@ -243,7 +243,7 @@ riuscite; prima di cancellare i file ti dice quanti sono e quanto spazio liberi.
 
 Sotto i 5 GB liberi non si comincia, e una registrazione in corso si ferma **tenendo il file**. Guardare e registrare lo
 **stesso** canale usa un solo collegamento; registrarne un altro ne usa un secondo, che il tuo abbonamento potrebbe non
-permettere. Non si registrano i canali protetti (DRM) o DASH: se non stai guardando altro, l'app controlla il canale
+permettere. Non si registrano i canali protetti (DRM): se non stai guardando altro, l'app controlla il canale
 prima dell'ora e ti avvisa accanto alla registrazione. Registra solo quello che la legge e
 il tuo contratto ti permettono.
 

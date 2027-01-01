@@ -107,7 +107,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
     final sets = _sets;
     final certain = [
       for (final d in sets ?? const <DuplicateView>[])
-        if (d.reason.isCertain) d,
+        if (d.isCertain) d,
     ];
     final body = sets == null
         ? const Center(child: CircularProgressIndicator())
@@ -255,7 +255,7 @@ class _DuplicateCard extends StatelessWidget {
                 FilledButton.tonal(
                   onPressed: set.extras.isEmpty ? null : onHide,
                   child: Text(
-                    set.reason.isCertain
+                    set.isCertain
                         ? tr('Hide duplicates', 'Nascondi doppioni')
                         : tr(
                             'They are the same: hide',

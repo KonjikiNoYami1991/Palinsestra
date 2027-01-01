@@ -29,7 +29,11 @@ final class XtreamMedia {
 
   /// Opened only if needed: many people have no Xtream Codes login.
   XtreamCatalog get catalog => _catalog ??= switch (path) {
-    final p? => XtreamCatalog.open(p),
+    final p? => openOrRepair<XtreamCatalog>(
+      p,
+      () => XtreamCatalog.open(p),
+      log: stderr.writeln,
+    ),
     _ => XtreamCatalog.inMemory(),
   };
   XtreamCatalog? _catalog;

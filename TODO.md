@@ -985,9 +985,10 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [x] App: "Link a Palinsestra server" (address and token); only the players' token stays in the app
 - [x] The guides declared by the playlists (`url-tvg`) update again by themselves every 3-12 hours (before, only once)
 - [x] Page for watching: sleep timer, picture format, full technical information (`server/web/watch.js`, 01/01/2027)
-- [ ] Clean-up of duplicates, derived playlists and editor in the administration: the engine is already in `backend_core`
-      (`duplicates`, `createDerived`, `updateDerived`, `editorView`, `editDerived`); missing are the API (the edits are closures
-      today: they need a list of operations that can travel as JSON) and the pages. In this order, each one useful by itself
+- [x] Clean-up of duplicates and derived playlists in the administration (`server/lib/src/tidy.dart`, `server/web/tidy.js`, 01/01/2027).
+      Regional editions and `+1` with the same `tvg-id` or address no longer count as certain duplicates, in the app too
+- [ ] Editor in the administration: the engine is in `backend_core` (`editorView`, `editDerived`), but the edits are closures: they need
+      a list of operations that can travel as JSON, and a page that holds huge lists. To be decided by the user
 - [x] The server also acts as a client (user request): `/` to watch from any browser, `/admin` in sections with search
 - [x] Conversion with ffmpeg for browsers, only if needed (AAC audio, H.264 video by the processor, 2 videos together at most)
 - [ ] User's test: update the LXC, watch from PC, phone and tablet (Safari and iPhone never tested)
@@ -1000,7 +1001,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       after. With rules for series. HLS with separate audio too (tested on
       Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
       user's choice of 01/01/2027, never DRM). The same channel in several playlists: always from the unprotected
-      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Missing: DASH
+      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Live DASH without
+      protection too (`dash_reader.dart`; tried from the cloud on four free channels and on the DASH-IF live simulator)
 - [x] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server; what is wrong with the stream is in the alerts
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 

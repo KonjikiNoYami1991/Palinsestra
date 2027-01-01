@@ -177,6 +177,8 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(720px, calc(100v
 dialog::backdrop { background: #000b }
 dialog form { padding: 24px; position: relative }
 #card-in { display: grid; gap: 14px } #card-title { padding-inline-end: 44px; overflow-wrap: anywhere }
+dialog form.rule { padding: 0; display: grid; gap: 14px } .rule .field { display: grid; gap: 6px } .rule details { border-top: 1px solid var(--line) } .rule details > * + * { margin-top: 14px } .rule summary { cursor: pointer; padding: 12px 0; font-weight: 650 } .rule fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px } .rule legend { padding: 0; margin-bottom: 4px }
+.rule textarea { font: inherit; color: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); width: 100%; resize: vertical } .tick { display: flex; align-items: center; gap: 8px; min-height: 40px } .tick input { width: 22px; height: 22px; accent-color: var(--accent); flex: none }
 dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; background: none; border-radius: 99px; display: grid; place-items: center } dialog .close:hover { background: var(--hover) }
 .film { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px } .film > div { display: grid; gap: 12px; align-content: start }
 .episode { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); min-height: 50px; padding: 6px 4px } .episode:hover { background: var(--hover) }

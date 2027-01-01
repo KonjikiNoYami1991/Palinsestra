@@ -148,7 +148,18 @@ bool isProtectedInit(Uint8List init) => _readInit(init).any((t) {
 });
 
 final class _Fragment extends MergeUnit {
-  _Fragment(super.at, super.end, this.data, this.moof, this.from, this.to);
+  _Fragment(
+    super.at,
+    super.end,
+    this.data,
+    this.moof,
+    this.from,
+    this.to,
+    this.shift,
+  );
+
+  /// Already counted in the times ([MergeTrack.shift]).
+  final int shift;
 
   final Uint8List data;
   final _Box moof;
@@ -311,13 +322,17 @@ final class Mp4Merger extends TrackMerger {
               ..setUint32(at, d[x.body] << 24 | (main ? 7 : 6))
               ..setUint32(at + (v1 ? 20 : 12), id)
               ..setUint16(at + (v1 ? 46 : 34), sound ? 1 : 0);
+            // The length of the original says nothing about this file.
+            c.fillRange(at + (v1 ? 28 : 20), at + (v1 ? 36 : 24), 0);
             return c;
           }(),
           'edts' => _edits(d, x, k.scale, _movies[t] ?? 1000),
           'mdia' => _box('mdia', inside(x)),
           'mdhd' => () {
             final c = copy(x);
-            final at = x.body - x.start + (d[x.body] == 1 ? 32 : 20);
+            final v1 = d[x.body] == 1;
+            final at = x.body - x.start + (v1 ? 32 : 20);
+            c.fillRange(at - (v1 ? 8 : 4), at, 0);
             final code = t.iso639;
             if (sound && code != null) {
               final v = code.codeUnits.fold(0, (v, u) => v << 5 | u - 0x60);
@@ -373,7 +388,9 @@ final class Mp4Merger extends TrackMerger {
       moof = from = null;
       if (m == null || f == null) return;
       final t = _times(segment, m, traks);
-      if (t != null) out.add(_Fragment(t.$1, t.$2, segment, m, f, to));
+      if (t == null) return;
+      final s = track.shift;
+      out.add(_Fragment(t.$1 + s, t.$2 + s, segment, m, f, to, s));
     }
 
     for (final x in _boxes(segment, 0, segment.length)) {
@@ -417,7 +434,8 @@ final class Mp4Merger extends TrackMerger {
       final k = traks.where((t) => t.id == f.id).firstOrNull;
       final id = _ids[(unit.track, f.id)], time = f.time;
       if (k == null || id == null || time == null) continue;
-      final at = time - _scale(offset, TrackMerger.second, k.scale);
+      final at =
+          time - _scale(offset - unit.shift, TrackMerger.second, k.scale);
       if (at >= 0) {
         kept.add((f, id, at, null));
       } else if (k.kind == 'soun') {

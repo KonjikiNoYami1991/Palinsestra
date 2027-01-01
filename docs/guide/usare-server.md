@@ -119,6 +119,20 @@ In **Altri lettori: Kodi, VLC…** trovi i due link da dare ai lettori:
 > [!WARNING]
 > Anche questi link sono riservati: chi li ha può guardare i tuoi canali.
 
+### Togliere i doppioni
+
+**Amministrazione › Doppioni** elenca i canali ripetuti fra le tue playlist. Quelli **certi** si nascondono in blocco con **Nascondi
+tutti i certi**; gli altri, come i nomi simili, le edizioni regionali e i **+1**, si guardano uno per uno: **Nascondi** se sono lo
+stesso, **Tieni separati** se non lo sono. Le playlist originali non cambiano: con **Annulla**, o da **Voci nascoste**, torna tutto.
+
+### Unire le playlist in una sola
+
+In **Amministrazione › Playlist derivate** crei una **figlia**: una copia di una o più playlist, le **madri**, che continua ad
+aggiornarsi. Per ogni madre scegli che cosa fare dei canali nuovi: includerli, ignorarli o approvarli tu. Le madri di solito si
+spengono, altrimenti vedresti i canali due volte: aggiornano la figlia anche da spente. Se poi elimini una madre, i suoi canali
+restano nella figlia come copie ferme. Per cambiare i singoli canali serve ancora l'[editor dell'app](playlist.md#creare-una-figlia-e-modificarla),
+che lavora sulle playlist dell'app e non su quelle del server.
+
 ### Il link di un canale solo
 
 In **Canali e link** cerca il canale e premi **Link**. Per ogni versione trovi due indirizzi da copiare:
@@ -302,7 +316,7 @@ se è una regola a sceglierla. Una versione «DRM?» si usa solo se non ce n'è 
 leggi da quale playlist viene. Contano come lo stesso canale quelli con lo stesso nome (Rai 1, RAI 1 HD) e `tvg-id` e Paese che non si
 contraddicono: edizioni regionali e +1 restano separati. Chi ha gruppi nascosti usa solo le versioni che vede.
 
-**Non si possono registrare** i canali protetti (DRM) o DASH. Quelli cifrati in modo semplice (AES-128), con la chiave data a
+**Non si possono registrare** i canali protetti (DRM). Quelli cifrati in modo semplice (AES-128), con la chiave data a
 qualunque lettore insieme al flusso, si registrano come gli altri. Il server dà un'occhiata al canale quando programmi e di
 nuovo dieci minuti prima dell'inizio, se in quel momento non c'è altro aperto: se non si può registrare te lo dice subito, se è
 solo spento lo scrive accanto alla registrazione e all'ora giusta riprova. Quelle andate male stanno a parte, in **Non riuscite**. Registra solo quello che la legge e il tuo contratto ti permettono.

@@ -983,21 +983,31 @@ final class AutoRecorder {
   }
 
   void _store() {
-    file.parent.createSync(recursive: true);
-    File('${file.path}.tmp')
-      ..writeAsStringSync(
-        jsonEncode({
-          'rules': [for (final r in _rules) r.toJson()],
-          'seen': {
-            for (final MapEntry(:key, :value) in _seen.entries)
-              key: {
-                'recording': value.recording,
-                'at': value.at.toUtc().toIso8601String(),
-              },
-          },
-        }),
-        flush: true,
-      )
-      ..renameSync(file.path);
+    try {
+      file.parent.createSync(recursive: true);
+      File('${file.path}.tmp')
+        ..writeAsStringSync(
+          jsonEncode({
+            'rules': [for (final r in _rules) r.toJson()],
+            'seen': {
+              for (final MapEntry(:key, :value) in _seen.entries)
+                key: {
+                  'recording': value.recording,
+                  'at': value.at.toUtc().toIso8601String(),
+                },
+            },
+          }),
+          flush: true,
+        )
+        ..renameSync(file.path);
+    } on FileSystemException catch (e) {
+      // Full disk: the rules go on from memory, and the next change saves them.
+      log(
+        tr(
+          'The recording rules cannot be saved for now: ${e.osError?.message ?? e.message}',
+          'Per ora le regole di registrazione non si possono salvare: ${e.osError?.message ?? e.message}',
+        ),
+      );
+    }
   }
 }

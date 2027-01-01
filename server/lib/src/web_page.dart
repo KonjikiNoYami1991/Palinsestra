@@ -293,6 +293,8 @@ dialog { border: 0; border-radius: 16px; padding: 0; width: min(720px, calc(100v
 dialog::backdrop { background: #000b }
 dialog form { padding: 24px; position: relative }
 #card-in { display: grid; gap: 14px } #card-title { padding-inline-end: 44px; overflow-wrap: anywhere }
+dialog form.rule { padding: 0; display: grid; gap: 14px } .rule .field { display: grid; gap: 6px } .rule details { border-top: 1px solid var(--line) } .rule details > * + * { margin-top: 14px } .rule summary { cursor: pointer; padding: 12px 0; font-weight: 650 } .rule fieldset { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 4px 16px } .rule legend { padding: 0; margin-bottom: 4px }
+.rule textarea { font: inherit; color: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); width: 100%; resize: vertical } .tick { display: flex; align-items: center; gap: 8px; min-height: 40px } .tick input { width: 22px; height: 22px; accent-color: var(--accent); flex: none }
 dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border: 0; background: none; border-radius: 99px; display: grid; place-items: center } dialog .close:hover { background: var(--hover) }
 .film { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 20px } .film > div { display: grid; gap: 12px; align-content: start }
 .episode { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; text-align: start; background: none; border: 0; border-top: 1px solid var(--line); min-height: 50px; padding: 6px 4px } .episode:hover { background: var(--hover) }
@@ -1701,6 +1703,131 @@ const webLibraryJs = r'''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+// The options of an automatic recording rule: names, choices, how they are written and read. The same
+// for the TV and for the server's page for watching, which puts it in front of library.js (see
+// tools/embed_tv.dart). Needs `T`.
+'use strict';
+const ruleForm = (() => {
+  const two = (n) => String(n).padStart(2, '0');
+  const days = [T('Monday', 'Lunedì'), T('Tuesday', 'Martedì'), T('Wednesday', 'Mercoledì'), T('Thursday', 'Giovedì'), T('Friday', 'Venerdì'), T('Saturday', 'Sabato'), T('Sunday', 'Domenica')];
+  const places = { title: T('title', 'titolo'), subtitle: T('subtitle', 'sottotitolo'), description: T('plot', 'trama') };
+  // Both languages are read, whatever the page's.
+  const placeOf = { titolo: 'title', title: 'title', sottotitolo: 'subtitle', subtitle: 'subtitle', trama: 'description', plot: 'description' };
+
+  /// Ways of writing a value: `write` gives the text to edit, `read` the value (or throws).
+  const kinds = {
+    text: { write: (v) => v || '', read: (t) => t.trim() },
+    number: {
+      write: (v) => (v === undefined || v === null ? '' : String(v)),
+      read(t, f) {
+        if (!t.trim()) return f.empty;
+        const n = Number(t);
+        if (!Number.isInteger(n) || n < 0 || n > f.max) throw new Error(T('Type a number from 0 to ', 'Scrivi un numero da 0 a ') + f.max + '.');
+        return n;
+      },
+    },
+    time: {
+      write: (v) => (v === undefined || v === null ? '' : two(Math.floor(v / 60)) + ':' + two(v % 60)),
+      read(t) {
+        if (!t.trim()) return null;
+        const m = /^(\d{1,2})(?:\s*[:.]?\s*(\d{2}))?$/.exec(t.trim());
+        if (!m || m[1] > 23 || (m[2] || 0) > 59) throw new Error(T('Type the time like this: 20:30.', 'Scrivi l\'ora così: 20:30.'));
+        return Number(m[1]) * 60 + Number(m[2] || 0);
+      },
+    },
+    date: {
+      write: (v) => (v ? v.split('-').reverse().join('/') : ''),
+      read(t) {
+        if (!t.trim()) return null;
+        // From the browser's own box it comes the other way round.
+        const own = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.trim()), m = own ? [0, own[3], own[2], own[1]] : /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/.exec(t.trim());
+        const text = m && m[3] + '-' + two(Number(m[2])) + '-' + two(Number(m[1])), d = m && new Date(text + 'T00:00:00Z');
+        if (!m || isNaN(d) || d.toISOString().slice(0, 10) !== text) throw new Error(T('Type the date like this: 31/01/2027.', 'Scrivi la data così: 31/01/2027.'));
+        return text;
+      },
+    },
+    filters: {
+      write: (v, line) => (v || []).map((f) => (places[f.where] ? places[f.where] + ': ' : '') + f.text).join(line ? '; ' : '\n'),
+      read: (t) => t.split(/[\n;]/).map((l) => l.trim()).filter(Boolean).map((l) => {
+        const m = /^(titolo|sottotitolo|trama|title|subtitle|plot)\s*:\s*(.+)$/i.exec(l);
+        return m ? { where: placeOf[m[1].toLowerCase()], text: m[2] } : { where: 'any', text: l };
+      }),
+    },
+  };
+
+  const asSettings = T('as in the settings', 'come nelle impostazioni');
+  /// `none` is what is shown when there is no value; `more`: among the advanced ones.
+  const fields = [
+    { key: 'text', kind: 'text', length: 200, name: T('Title to look for', 'Titolo da cercare'), none: T('to be written', 'da scrivere') },
+    { key: 'match', kind: 'choice', name: T('The title', 'Il titolo'), first: 'contains', options: [['exact', T('is exactly this', 'è proprio questo')], ['startsWith', T('starts like this', 'comincia così')], ['contains', T('contains these words', 'contiene queste parole')], ['regex', T('matches a regular expression', 'corrisponde a un\'espressione regolare')]] },
+    { key: 'everywhere', kind: 'flag', name: T('Search subtitle and plot too', 'Cerca anche in sottotitolo e trama') },
+    { key: 'where', kind: 'places', name: T('Channels and groups', 'Canali e gruppi'), none: T('all channels', 'tutti i canali') },
+    { key: 'days', kind: 'days', name: T('Days', 'Giorni'), none: T('every day', 'tutti i giorni') },
+    { key: 'fromMinute', kind: 'time', name: T('It starts from', 'Comincia dalle'), none: T('any time', 'qualsiasi ora'), hint: T('For example 20:30. Empty: any time.', 'Per esempio 20:30. Vuoto: qualsiasi ora.') },
+    { key: 'toMinute', kind: 'time', name: T('It starts by', 'Comincia entro le'), none: T('any time', 'qualsiasi ora'), hint: T('For example 23:00. Empty: any time.', 'Per esempio 23:00. Vuoto: qualsiasi ora.') },
+    { key: 'keep', kind: 'choice', number: true, name: T('To keep', 'Da conservare'), first: 0, options: [[0, T('all', 'tutte')], [1, T('only the last one (deletes the others)', 'solo l\'ultima (elimina le altre)')], ...[3, 5, 10, 20, 50].map((n) => [n, T('the last ', 'le ultime ') + n + T(' (deletes the others)', ' (elimina le altre)')])] },
+    { key: 'label', kind: 'text', more: true, length: 100, name: T('Name of the rule', 'Nome della regola'), none: T('the title searched', 'il titolo cercato') },
+    { key: 'caseSensitive', kind: 'flag', more: true, name: T('Match case', 'Distingui maiuscole e minuscole') },
+    { key: 'include', kind: 'filters', more: true, name: T('Must contain one of these', 'Deve contenere una di queste'), none: T('nothing in particular', 'niente di particolare'), hint: T('For example: first showing; title: special', 'Per esempio: prima visione; titolo: speciale') },
+    { key: 'exclude', kind: 'filters', more: true, name: T('Must not contain', 'Non deve contenere'), none: T('nothing to leave out', 'niente da escludere'), hint: T('For example: repeat; plot: summary', 'Per esempio: replica; trama: riassunto') },
+    { key: 'repeats', kind: 'choice', more: true, name: T('If an episode is shown again', 'Se una puntata torna in onda'), first: 'skip', options: [['skip', T('record it only once', 'registrala una volta sola')], ['perChannel', T('once for each channel', 'una volta per ogni canale')], ['all', T('record every showing', 'registra ogni messa in onda')]] },
+    { key: 'fromDate', kind: 'date', more: true, name: T('It applies from', 'Vale dal'), none: T('always', 'sempre'), hint: T('For example 31/01/2027. Empty: always.', 'Per esempio 31/01/2027. Vuoto: sempre.') },
+    { key: 'toDate', kind: 'date', more: true, name: T('It applies until', 'Vale fino al'), none: T('always', 'sempre'), hint: T('For example 31/01/2027. Empty: always.', 'Per esempio 31/01/2027. Vuoto: sempre.') },
+    { key: 'minMinutes', kind: 'number', more: true, max: 1440, empty: 0, name: T('Minimum length', 'Durata minima'), none: T('any', 'qualsiasi'), unit: 'min' },
+    { key: 'maxMinutes', kind: 'number', more: true, max: 1440, empty: 0, name: T('Maximum length', 'Durata massima'), none: T('any', 'qualsiasi'), unit: 'min' },
+    { key: 'before', kind: 'number', more: true, max: 120, empty: null, name: T('Extra minutes before', 'Minuti in più prima'), none: asSettings, unit: 'min' },
+    { key: 'after', kind: 'number', more: true, max: 240, empty: null, name: T('Extra minutes after', 'Minuti in più dopo'), none: asSettings, unit: 'min' },
+    { key: 'folder', kind: 'text', more: true, length: 200, name: T('Subfolder', 'Sottocartella'), none: T('none', 'nessuna'), hint: T('For example: Series/Montalbano', 'Per esempio: Serie/Montalbano') },
+    { key: 'fileName', kind: 'text', more: true, length: 120, name: T('File name', 'Nome dei file'), none: T('date-time-channel-programme', 'data-ora-canale-trasmissione'), hint: T('You can use {title}, {channel}, {date} and {time}.', 'Puoi usare {title}, {channel}, {date} e {time}.') },
+    { key: 'limit', kind: 'number', more: true, max: 10000, empty: 0, name: T('Stop after', 'Fermati dopo'), none: T('never', 'mai'), unit: T('recordings', 'registrazioni') },
+    { key: 'priority', kind: 'choice', number: true, more: true, name: T('If the provider has no free connections', 'Se il fornitore non ha collegamenti liberi'), first: 1, options: [[2, T('this rule goes first', 'questa regola passa davanti')], [1, T('first come, first served', 'vale chi è arrivato prima')], [0, T('this rule gives way', 'questa regola lascia il posto')]] },
+  ];
+
+  const groupName = (g) => T('Group: ', 'Gruppo: ') + g.join(' › ');
+  const chosen = (r) => [
+    ...(r.groups || []).map((group) => ({ key: 'g ' + group.join('\n'), name: groupName(group), group })),
+    ...(r.channelIds || []).map((id, i) => ({ key: id, name: (r.channelNames || [])[i] || id, id })),
+  ];
+  /// The value of a field, to show.
+  function shown(f, r) {
+    const v = r[f.key];
+    if (f.kind === 'flag') return v ? T('yes', 'sì') : 'no';
+    if (f.kind === 'days') return (v || []).length ? v.map((d) => days[d - 1]).join(', ') : f.none;
+    if (f.kind === 'places') return chosen(r).map((p) => p.name).join(', ') || f.none;
+    if (f.kind === 'choice') {
+      const now = v === undefined || v === null ? f.first : v, o = f.options.find((x) => x[0] === now);
+      return o ? o[1] : String(now);
+    }
+    const text = kinds[f.kind].write(v, true);
+    return !text || (f.kind === 'number' && v === f.empty) ? f.none : text + (f.unit ? ' ' + f.unit : '');
+  }
+
+  return {
+    days, fields, shown, chosen,
+    fresh: () => ({ text: '', match: 'contains', days: [], channelIds: [], channelNames: [], groups: [], keep: 0, enabled: true }),
+    /// The text of a value to edit; [line]: on a single line.
+    write: (f, r, line) => (f.kind === 'number' && r[f.key] === f.empty ? '' : kinds[f.kind].write(r[f.key], line)),
+    read: (f, text) => kinds[f.kind].read(text, f),
+    /// Everything that can be chosen: the groups with their subgroups, then the channels.
+    places(channels) {
+      const groups = new Map();
+      for (const c of channels) for (let i = 1; i <= (c.group || []).length; i++) { const group = c.group.slice(0, i), key = 'g ' + group.join('\n'); if (!groups.has(key)) groups.set(key, { key, name: groupName(group), group }); }
+      return [...groups.values(), ...channels.filter((c) => !c.again).map((c) => ({ key: c.id, name: c.name, text: (c.group || []).join(' › '), id: c.id }))];
+    },
+    choose(r, list) {
+      r.groups = list.filter((p) => p.group).map((p) => p.group);
+      const own = list.filter((p) => p.id);
+      r.channelIds = own.map((p) => p.id);
+      r.channelNames = own.map((p) => p.name);
+      // What an older client reads in their place.
+      delete r.channelId;
+      delete r.channel;
+    },
+  };
+})();
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
 // Everything that is not live: grid guide, programme pages, catch-up, recordings, films and series,
 // search. It uses the building blocks of app.js.
 'use strict';
@@ -1884,6 +2011,54 @@ const library = (() => {
     url: () => 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), request: () => ({ kind: 'recording', id: r.id }),
   });
 
+  // --------------------------------------------------- automatic rules
+
+  /// Every option of a rule, the advanced ones behind a line of their own; [done] once it is saved.
+  function ruleCard(rule, done) {
+    const r = JSON.parse(JSON.stringify(rule)), inputs = [];
+    const field = (f) => {
+      const id = 'rule-' + f.key;
+      if (f.kind === 'flag') { const box = make('input', { type: 'checkbox', id, checked: !!r[f.key] }); inputs.push(() => { r[f.key] = box.checked; }); return make('label', { class: 'tick' }, box, f.name); }
+      if (f.kind === 'days') {
+        const boxes = ruleForm.days.map((name, i) => [make('input', { type: 'checkbox', checked: (r.days || []).includes(i + 1) }), name]);
+        inputs.push(() => { r.days = boxes.flatMap(([b], i) => (b.checked ? [i + 1] : [])); });
+        return make('fieldset', null, make('legend', null, f.name + ' (' + T('none = ', 'nessuno = ') + f.none + ')'), boxes.map(([b, name]) => make('label', { class: 'tick' }, b, name)));
+      }
+      if (f.kind === 'places') {
+        const all = ruleForm.places(channels), byName = new Map(all.map((x) => [x.name + (x.text ? ' — ' + x.text : ''), x]));
+        let list = ruleForm.chosen(r);
+        const chips = make('div', { class: 'actions' }), box = make('input', { id, list: id + '-all', autocomplete: 'off', placeholder: T('Write the name and choose it', 'Scrivi il nome e sceglilo') });
+        const draw = () => chips.replaceChildren(...(list.length ? list.map((x) => button(x.name + ' ✕', () => { list = list.filter((y) => y !== x); draw(); box.focus(); }, 'plain', { 'aria-label': T('Remove ', 'Togli ') + x.name })) : [make('small', null, f.none)]));
+        const add = () => { const x = byName.get(box.value.trim()); if (!x) return false; if (!list.some((y) => y.key === x.key)) list.push(x); box.value = ''; draw(); return true; };
+        box.oninput = add;
+        inputs.push(() => { if (box.value.trim() && !add()) throw new Error(T('Channel not found: choose it from the list.', 'Canale non trovato: sceglilo dall\'elenco.')); ruleForm.choose(r, list); });
+        draw();
+        // A long list would weigh the page down: only what matches is offered.
+        const offers = make('datalist', { id: id + '-all' });
+        box.addEventListener('input', () => { const t = box.value.trim().toLowerCase(); offers.replaceChildren(...(t ? [...byName.keys()].filter((n) => n.toLowerCase().includes(t)).slice(0, 50).map((value) => make('option', { value })) : [])); });
+        return make('div', { class: 'field' }, make('label', { for: id }, f.name), chips, box, offers);
+      }
+      const now = r[f.key];
+      const input = f.kind === 'choice'
+        ? make('select', { id }, f.options.map(([value, name]) => make('option', { value: String(value), selected: value === (now === undefined || now === null ? f.first : now) }, name)))
+        : f.kind === 'filters' ? make('textarea', { id, rows: 2, value: ruleForm.write(f, r), placeholder: f.hint })
+          : make('input', { id, autocomplete: 'off', type: { number: 'number', time: 'time', date: 'date' }[f.kind] || 'text', min: f.kind === 'number' && 0, max: f.max, maxlength: f.length, value: f.kind === 'date' ? now || '' : ruleForm.write(f, r), placeholder: f.hint || f.none });
+      // A number not among the usual ones stays.
+      if (f.kind === 'choice' && now !== undefined && now !== null && !f.options.some((o) => o[0] === now)) input.append(make('option', { value: String(now), selected: true }, String(now)));
+      inputs.push(() => { r[f.key] = f.kind === 'choice' ? (f.number ? Number(input.value) : input.value) : ruleForm.read(f, input.value); });
+      return make('div', { class: 'field' }, make('label', { for: id }, f.name + (f.unit && !f.name.includes(T('minutes', 'Minuti')) ? ' (' + f.unit + ')' : '')), input);
+    };
+    const found = make('div', { role: 'status' });
+    const read = () => { for (const i of inputs) i(); if (!r.text) throw new Error(T('Write the title to look for first.', 'Scrivi prima il titolo da cercare.')); return r; };
+    const more = ruleForm.fields.filter((f) => f.more), used = more.some((f) => ruleForm.shown(f, r) !== ruleForm.shown(f, ruleForm.fresh()));
+    openCard(r.id ? T('Edit the rule', 'Modifica la regola') : T('New rule', 'Nuova regola'), make('form', { class: 'rule', onsubmit: (e) => { e.preventDefault(); attempt(async () => { await api(r.id ? 'PUT' : 'POST', 'v1/rules' + (r.id ? '/' + r.id : ''), read(), true); closeCard(); say(T('Rule saved.', 'Regola salvata.')); await done(); }); } },
+      ruleForm.fields.filter((f) => !f.more).map(field), make('details', { open: used }, make('summary', null, T('Advanced options', 'Opzioni avanzate')), more.map(field)), found,
+      make('div', { class: 'actions' }, make('button', { class: 'main' }, T('Save', 'Salva')), button(T('What would it record?', 'Che cosa registrerebbe?'), () => attempt(async () => {
+        const all = await api('POST', 'v1/rules/preview', read(), true);
+        found.replaceChildren(make('p', { class: 'note' }, all.length ? T('In the next 7 days:', 'Nei prossimi 7 giorni:') : T('Nothing for now: the rule applies to the guide to come.', 'Per ora niente: la regola vale per la guida che arriverà.')), ...all.slice(0, 8).map((x) => make('p', null, x.title + ' · ' + x.channel + ' · ' + span(x))), ...(all.length > 8 ? [make('p', null, T('… and more: ', '… e altre: ') + (all.length - 8))] : []));
+      })), button(T('Cancel', 'Annulla'), closeCard))));
+  }
+
   let pageTimer;
   async function recordingsPage() {
     clearTimeout(pageTimer);
@@ -1904,9 +2079,9 @@ const library = (() => {
       [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Failed', 'Non riuscite'), by('failed').sort(newest).map((r) => row(r, features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
-        button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
+        button(T('Edit', 'Modifica'), () => ruleCard(r, again)), button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
-    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
+    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, features.record && make('div', { class: 'actions' }, button(T('New automatic rule…', 'Nuova regola automatica…'), () => ruleCard(ruleForm.fresh(), again))), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
       !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet. You can watch the recordings, not make them: whoever manages the server decides it, under “Users”.', 'Ancora niente da vedere. Puoi guardare le registrazioni ma non farne: lo decide chi amministra il server, in «Utenti».'))));
     const later = () => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement) && !$('page').querySelector('.item input:checked')) again(); else pageTimer = setTimeout(later, 10000); };
     pageTimer = setTimeout(later, 10000);
@@ -2350,6 +2525,37 @@ const adminHtml = r'''
     <ul id="channels"></ul>
     <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
   </section>
+  <section id="doppioni" aria-labelledby="h-duplicates" hidden>
+    <h2 id="h-duplicates">Doppioni</h2>
+    <p>Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.</p>
+    <p id="dup-count" role="status"></p>
+    <p class="row"><button type="button" id="dup-all" hidden></button> <button type="button" id="dup-undo" class="plain" hidden></button></p>
+    <ul id="dups"></ul>
+    <button type="button" id="dup-more" class="plain" hidden>Mostra altri</button>
+    <details class="add" id="dup-hidden-box" hidden><summary id="dup-hidden-title">Voci nascoste</summary>
+      <p>Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.</p>
+      <label for="dup-find">Cerca tra le voci nascoste</label>
+      <input id="dup-find" type="search" autocomplete="off">
+      <ul id="dup-hidden"></ul>
+      <button type="button" id="dup-hidden-more" class="plain" hidden>Mostra altri</button>
+    </details>
+  </section>
+  <section id="derivate" aria-labelledby="h-derived" hidden>
+    <h2 id="h-derived">Playlist derivate</h2>
+    <p>Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.</p>
+    <ul id="children"></ul>
+    <details class="add"><summary>Crea una figlia</summary><form id="add-child">
+      <fieldset id="child-mothers" aria-describedby="child-mothers-help"></fieldset>
+      <p id="child-mothers-help" class="hint">Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.</p>
+      <label for="child-name">Nome della figlia</label>
+      <input id="child-name" required maxlength="200" autocomplete="off">
+      <label class="check"><input type="checkbox" id="child-follow" checked aria-describedby="child-follow-help"> Segue le madri</label>
+      <p id="child-follow-help" class="hint">Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.</p>
+      <label class="check"><input type="checkbox" id="child-off" checked aria-describedby="child-off-help"> Spegni le madri</label>
+      <p id="child-off-help" class="hint">Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.</p>
+      <button>Crea la figlia</button>
+    </form></details>
+  </section>
   <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
     <h2 id="h-recordings">Registrazioni</h2>
     <p id="space"></p>
@@ -2638,6 +2844,7 @@ const adminHtml = r'''
 </div>
 </main>
 <script src="admin.js"></script>
+<script src="tidy.js"></script>
 </body>
 </html>
 ''';
@@ -2703,6 +2910,7 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
 .chips { margin: .25rem 0 0; } .chips li { padding: .3rem 0; border: 0; } .chips button { margin: 0; }
 details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
 p.row { flex-wrap: wrap; margin: .75rem 0 0; }
+.set small.stays { color: var(--text); font-weight: 600; } .child { display: block; } .child h3 { margin: 0; } .child li { padding: .6rem 0; } .policy { display: flex; align-items: center; gap: .5rem; flex: 0 1 24rem; } .policy span { flex: none; } fieldset .policy { margin: 0 0 .5rem 2.25rem; } p.row select { width: auto; }
 textarea { display: block; resize: vertical; }
 .several { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; } .several[hidden] { display: none; } .several label { display: flex; align-items: center; gap: .5rem; margin: 0 .5rem 0 0; } .several button { margin: 0; }
 ''';
@@ -2833,6 +3041,15 @@ if (T(true, false)) {
     'Resta collegato su questo browser': 'Stay signed in on this browser', 'Entra': 'Sign in', 'Sezioni': 'Sections',
     'Cerca tra le impostazioni': 'Search the settings', 'Cerca un\'impostazione': 'Search a setting', 'Panoramica': 'Overview',
     'In visione adesso': 'Now watching', 'Aggiorna tutte': 'Update all', 'Gruppi e ordine dei canali': 'Groups and channel order',
+    'Doppioni': 'Duplicates', 'Voci nascoste': 'Hidden entries', 'Cerca tra le voci nascoste': 'Search the hidden entries',
+    'Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.': 'Repeated entries are only hidden: the original playlists do not change, and you can show them again whenever you like. It applies to everyone who watches from the server.',
+    'Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.': 'The channels left out when you chose what to import are here too.',
+    'Playlist derivate': 'Derived playlists', 'Crea una figlia': 'Create a child', 'Crea la figlia': 'Create the child', 'Nome della figlia': 'Name of the child',
+    'Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.': 'A child is a copy of one or more playlists, its parents: you can join them in a single list and decide what to do with the new channels. The parents are never changed.',
+    'Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.': 'With “You choose” the channels of that parent get in only when you approve them: until you do, the parent stays on.',
+    'Segue le madri': 'Follow the parents', 'Spegni le madri': 'Turn off the parents',
+    'Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.': 'On: the changes of the parents arrive here by themselves. Off: it is a frozen copy, which updates only when you ask.',
+    'Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.': 'With parent and child both on every channel would appear twice. Even when off, the parents keep updating the child.',
     'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name',
     'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
@@ -3801,7 +4018,7 @@ function showSources(sources) {
     tick: tickSources.tick(s),
     title: s.name,
     lines: [
-      [s.location],
+      [s.kind === 'derived' ? T('Derived playlist', 'Playlist derivata') : s.location],
       [(s.enabled ? '' : T('Off · ', 'Spenta · ')) + (s.entries ?? 0) + T(' entries · checked: ', ' voci · controllata: ') + when(s.checkedAt)],
       ...(s.pending ? [[T('Waiting: no channel gets in until you choose what to import.', 'In attesa: non entra nessun canale finché non scegli che cosa importare.'), true]] : []),
       ...(s.error ? [[T('Error: ', 'Errore: ') + s.error, true]] : []),
@@ -3826,6 +4043,7 @@ async function load() {
   showInstaller(installing);
   showSettings(settings);
   showSources(sources);
+  dispatchEvent(new Event('palinsestra-loaded'));
   await loadAlerts();
   const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
   tickGuides.draw(ownGuides);
@@ -3867,6 +4085,7 @@ async function enter() {
     await load();
     $('login').hidden = true;
     $('panel').hidden = $('logout').hidden = false;
+    dispatchEvent(new Event('palinsestra-loaded'));
     if (!$('aggiornamenti').hidden) loadAddon();
     say('');
     clearInterval(timer);
@@ -4326,4 +4545,197 @@ $('find').oninput = () => {
 };
 
 if (admin) enter();
+''';
+
+const tidyJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Administration: clean-up of duplicates and derived playlists. It uses the tools of admin.js.
+// Nothing here runs until its section is open: looking for duplicates reads the whole library.
+'use strict';
+{
+  const PAGE = 50;
+  const el = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside.filter((x) => x !== null)); return e; };
+  const channelsOf = (n) => n + (n === 1 ? T(' channel', ' canale') : T(' channels', ' canali'));
+  const act = (name, label, work, style) => {
+    const b = plainButton(name, name + ' ' + label, null);
+    b.onclick = () => run(b, work);
+    if (style) b.className = style;
+    return b;
+  };
+  const open = (id) => !$(id).hidden && !$('panel').hidden;
+
+  // -------------------------------------------------------------- duplicates
+
+  const REASONS = {
+    sameUrl: T('Same address', 'Stesso indirizzo'), sameTvgId: T('Same channel in several groups', 'Stesso canale in più gruppi'),
+    similarName: T('Similar name: to be checked', 'Nome simile: da verificare'),
+  };
+  let sets = [], hidden = [], shownSets = PAGE, shownHidden = PAGE, undo = null;
+  const change = (body) => api('POST', 'duplicates', body);
+
+  async function hide(body) {
+    const done = (await change(body)).hidden;
+    undo = { text: T('Undo: show them again', 'Annulla: rimostrali') + ' (' + done.length + ')', body: { show: done } };
+    return T('Hidden: ', 'Nascosti: ') + channelsOf(done.length) + T('. The playlists have not been changed.', '. Le playlist non sono state modificate.');
+  }
+
+  function drawDuplicates() {
+    const certain = sets.filter((d) => d.certain), entries = certain.reduce((n, d) => n + d.members.filter((m) => m.extra).length, 0);
+    $('dup-count').textContent = !sets.length ? T('No duplicates found.', 'Nessun doppione trovato.')
+      : sets.length + (sets.length === 1 ? T(' group of duplicates, ', ' gruppo di doppioni, ') : T(' groups of duplicates, ', ' gruppi di doppioni, ')) + (certain.length === 1 ? T('1 certain.', '1 certo.') : certain.length + T(' certain.', ' certi.'));
+    $('dup-all').hidden = !entries;
+    $('dup-all').textContent = T('Hide all the certain ones', 'Nascondi tutti i certi') + ' (' + entries + ')';
+    $('dup-undo').hidden = !undo;
+    if (undo) $('dup-undo').textContent = undo.text;
+    $('dups').replaceChildren(...sets.slice(0, shownSets).map((d) => {
+      const first = d.members[0].title, extras = d.members.filter((m) => m.extra).length;
+      return el('li', { className: 'set' },
+        el('div', {}, el('strong', { textContent: d.reason === 'sameUrl' && !d.certain ? T('Same address, different names: to be checked', 'Stesso indirizzo, nomi diversi: da verificare') : REASONS[d.reason] }),
+          ...d.members.map((m) => el('small', { className: m.extra ? '' : 'stays' }, (m.extra ? T('Duplicate: ', 'Doppione: ') : T('Stays: ', 'Resta: ')) + [m.title, m.group, m.source, m.url].filter(Boolean).join(' · ')))),
+        ...(extras ? [act(d.certain ? T('Hide duplicates', 'Nascondi doppioni') : T('They are the same: hide', 'Sono lo stesso: nascondi'), first, () => hide({ hide: [d.id] }))] : []),
+        act(T('Keep separate', 'Tieni separati'), first, async () => {
+          await change({ separate: d.id });
+          undo = { text: T('Undo: suggest again ', 'Annulla: riproponi ') + first, body: { together: d.id } };
+          return T('Kept separate: they will not be suggested again.', 'Tenuti separati: non verranno più proposti.');
+        }));
+    }));
+    $('dup-more').hidden = sets.length <= shownSets;
+    const words = $('dup-find').value.trim().toLowerCase(), found = hidden.filter((h) => !words || (h.title + ' ' + h.from).toLowerCase().includes(words));
+    $('dup-hidden-box').hidden = !hidden.length;
+    $('dup-hidden-title').textContent = T('Hidden entries', 'Voci nascoste') + ' (' + hidden.length + ')';
+    $('dup-hidden').replaceChildren(...found.slice(0, shownHidden).map((h) => el('li', {}, el('div', {}, h.title, el('small', { textContent: h.from })),
+      act(T('Show again', 'Rimostra'), h.title, async () => { await change({ show: [h] }); return T('It is back in the list.', 'È di nuovo in elenco.'); }))));
+    $('dup-hidden-more').hidden = found.length <= shownHidden;
+  }
+  async function loadDuplicates() {
+    ({ sets, hidden } = await api('GET', 'duplicates'));
+    drawDuplicates();
+  }
+  $('dup-all').onclick = () => run($('dup-all'), () => hide({ certain: true }));
+  $('dup-undo').onclick = () => run($('dup-undo'), async () => { const { body } = undo; undo = null; await change(body); return T('Undone.', 'Annullato.'); });
+  $('dup-more').onclick = () => { shownSets += PAGE; drawDuplicates(); };
+  $('dup-hidden-more').onclick = () => { shownHidden += PAGE; drawDuplicates(); };
+  $('dup-find').oninput = () => { shownHidden = PAGE; drawDuplicates(); };
+
+  // ------------------------------------------------------- derived playlists
+
+  const NEW = { include: T('Include them', 'Includili'), ignore: T('Ignore them', 'Ignorali'), review: T('You choose (to be approved)', 'Scegli tu (da approvare)') };
+  let sources = [], family = {}, mothers = new Map(), typed = false;
+  const nameOf = (id) => (sources.find((s) => s.id === id) || { name: id }).name;
+  const path = (id, more) => 'derived/' + encodeURIComponent(id) + (more || '');
+  const policy = (value, label, change) => {
+    const s = el('select', { onchange: () => change(s.value, s) }, ...Object.entries(NEW).map(([k, v]) => new Option(v, k, false, k === value)));
+    s.setAttribute('aria-label', label);
+    return s;
+  };
+
+  function suggestName() {
+    if (typed) return;
+    const names = [...mothers.keys()].map(nameOf);
+    $('child-name').value = (!names.length ? '' : names.length === 1 ? T('Copy of ', 'Copia di ') + names[0] : 'Mix: ' + names.join(' + ')).slice(0, 200);
+  }
+  function drawMothers() {
+    for (const id of [...mothers.keys()]) if (!sources.some((s) => s.id === id)) mothers.delete(id);
+    $('child-mothers').replaceChildren(el('legend', { textContent: T('Parents', 'Madri') }), ...sources.flatMap((s) => {
+      const box = el('input', { type: 'checkbox', checked: mothers.has(s.id) });
+      box.onchange = () => { if (box.checked) mothers.set(s.id, 'include'); else mothers.delete(s.id); suggestName(); drawMothers(); };
+      const row = [el('label', { className: 'check' }, box, ' ' + s.name + (family[s.id] ? T(' (derived)', ' (derivata)') : ''))];
+      if (mothers.has(s.id)) row.push(el('div', { className: 'policy' }, el('span', { textContent: T('New channels: ', 'Canali nuovi: ') }), policy(mothers.get(s.id), T('New channels of ', 'Canali nuovi di ') + s.name, (v) => mothers.set(s.id, v))));
+      return row;
+    }));
+  }
+
+  /// A part of a child that asks for a decision, closed if it is long.
+  const shownParts = new Map();
+  const part = (key, title, help, rows, buttons) => {
+    const many = shownParts.get(key) || { open: rows.length <= 10, n: PAGE }, box = el('details', { className: 'more', open: many.open });
+    shownParts.set(key, many);
+    box.ontoggle = () => { many.open = box.open; };
+    const ul = el('ul', {}, ...rows.slice(0, many.n).map((r) => r()));
+    box.append(el('summary', { textContent: title + ' (' + rows.length + ')' }), el('p', { textContent: help }), ...(buttons || []), ul);
+    if (rows.length > many.n) { const more = el('button', { type: 'button', className: 'plain', textContent: T('Show more', 'Mostra altri') }); more.onclick = () => { many.n += PAGE; drawFamily(); }; box.append(more); }
+    return box;
+  };
+
+  function child(id, d) {
+    const name = nameOf(id), me = sources.find((s) => s.id === id) || {};
+    const save = (body, said) => () => api('PATCH', path(id), body).then(() => said);
+    const links = d.parents.map((p) => ({ id: p.id, newChannels: p.newChannels }));
+    const pending = (entries, approve) => () => api('POST', path(id, '/pending'), { approve, entries: entries.map(({ index, title }) => ({ index, title })) }).then(() => (approve ? T('Approved: ', 'Approvati: ') : T('Ignored: ', 'Ignorati: ')) + channelsOf(entries.length) + '.');
+    const box = el('li', { className: 'child' }, el('h3', { textContent: name }),
+      el('small', { textContent: (me.enabled === false ? T('Off · ', 'Spenta · ') : '') + channelsOf(d.entries) + (d.independent ? ' · ' + d.independent + T(' independent', ' autonomi') : '') }));
+    box.append(el('ul', {}, ...(d.parents.length ? d.parents.map((p) => {
+      const parent = sources.find((s) => s.id === p.id), twice = parent && parent.enabled && me.enabled && p.entries > 0;
+      const pick = policy(p.newChannels, T('New channels of ', 'Canali nuovi di ') + nameOf(p.id), (v, s) => run(s, save({ parents: links.map((x) => (x.id === p.id ? { ...x, newChannels: v } : x)) }, T('Saved.', 'Salvato.'))));
+      return el('li', {}, el('div', {}, T('From “', 'Da «') + nameOf(p.id) + T('”', '»'), el('small', { textContent: channelsOf(p.entries) }),
+        ...(twice ? [el('small', { className: 'bad', textContent: T('Parent and child are both on: the channels appear twice.', 'Madre e figlia sono accese insieme: i canali si vedono due volte.') })] : [])),
+      el('div', { className: 'policy' }, el('span', { textContent: T('New channels: ', 'Canali nuovi: ') }), pick),
+      ...(twice ? [act(T('Turn off the parent', 'Spegni la madre'), nameOf(p.id), () => api('PATCH', 'sources/' + encodeURIComponent(p.id), { enabled: false }).then(() => T('Done: the child keeps updating.', 'Fatto: la figlia continua ad aggiornarsi.')))] : []),
+      act(T('Detach', 'Stacca'), nameOf(p.id) + ' · ' + name, () => (confirm(T('Detach “', 'Staccare «') + nameOf(p.id) + T('”? Its channels stay here, but no longer update.', '»? I suoi canali restano qui, ma non si aggiornano più.')) ? save({ parents: links.filter((x) => x.id !== p.id) }, T('Detached.', 'Staccata.'))() : T('Nothing has changed.', 'Non è cambiato nulla.'))));
+    }) : [el('li', { textContent: T('No parents: all the channels are independent copies.', 'Nessuna madre: tutti i canali sono copie autonome.') })])));
+    const follow = el('input', { type: 'checkbox', checked: d.follow });
+    follow.onchange = () => run(follow, save({ follow: follow.checked }, T('Saved.', 'Salvato.')));
+    box.append(el('label', { className: 'check' }, follow, ' ' + T('Follow the parents', 'Segue le madri')));
+    const others = sources.filter((s) => s.id !== id && !links.some((x) => x.id === s.id)), line = el('p', { className: 'row' });
+    line.append(act(T('Update from the parents now', 'Aggiorna dalle madri ora'), name, () => api('POST', 'refresh?source=' + encodeURIComponent(id)).then(() => T('Updated.', 'Aggiornata.')), 'plain'));
+    if (others.length) {
+      const add = el('select', {}, new Option(T('Add a parent…', 'Aggiungi una madre…'), ''), ...others.map((s) => new Option(s.name, s.id)));
+      add.setAttribute('aria-label', T('Add a parent to ', 'Aggiungi una madre a ') + name);
+      add.onchange = () => { if (add.value) run(add, save({ parents: [...links, { id: add.value, newChannels: 'include' }] }, T('Parent added.', 'Madre aggiunta.'))); };
+      line.append(add);
+    }
+    box.append(line);
+    if (d.pending.length) {
+      const groups = new Map();
+      for (const p of d.pending) { const g = p.group || T('No group', 'Senza gruppo'); groups.set(g, (groups.get(g) || []).concat(p)); }
+      const rows = [...groups].flatMap(([g, all]) => [
+        () => el('li', {}, el('div', {}, el('strong', { textContent: g + ' (' + all.length + ')' })), act(T('Approve the group', 'Approva il gruppo'), g, pending(all, true)), act(T('Ignore the group', 'Ignora il gruppo'), g, pending(all, false))),
+        ...all.map((p) => () => el('li', {}, el('div', {}, p.title, el('small', { textContent: T('from ', 'da ') + nameOf(p.parent) })), act(T('Approve', 'Approva'), p.title, pending([p], true)), act(T('Ignore', 'Ignora'), p.title, pending([p], false)))),
+      ]);
+      const all = part(id + 'p', T('To be approved', 'Da approvare'), T('You choose which channels get in: one by one or by group.', 'Scegli tu quali canali entrano: uno per uno o a gruppi.'), rows, [
+        act(T('Approve all', 'Approva tutti'), name, pending(d.pending, true), 'plain'), ' ', act(T('Ignore all', 'Ignora tutti'), name, pending(d.pending, false), 'plain')]);
+      all.querySelector('summary').textContent = T('To be approved', 'Da approvare') + ' (' + d.pending.length + ')';
+      box.append(all);
+    }
+    if (d.conflicts.length) {
+      box.append(part(id + 'c', T('Changed by you and by the parent', 'Modificati da te e dalla madre'), T('For now your change applies; you can take the parent\'s one.', 'Per ora vale la tua modifica; puoi prendere quella della madre.'),
+        d.conflicts.map((c) => () => el('li', {}, el('div', {}, c.title, el('small', { textContent: c.fields.join(', ') })), act(T('Use the parent', 'Usa la madre'), c.title, () => api('POST', path(id, '/conflict'), { index: c.index, title: c.title }).then(() => T('Done.', 'Fatto.')))))));
+    }
+    if (d.missing.length) box.append(part(id + 'm', T('Gone from the parents', 'Spariti dalle madri'), T('They stay here until you remove them, with the editor of the app.', 'Restano qui finché non li togli tu, con l\'editor dell\'app.'), d.missing.map((t) => () => el('li', { textContent: t }))));
+    return box;
+  }
+  function drawFamily() {
+    const ids = sources.filter((s) => family[s.id]).map((s) => s.id);
+    $('children').replaceChildren(...(ids.length ? ids.map((id) => child(id, family[id])) : [el('li', { textContent: T('No derived playlists yet.', 'Ancora nessuna playlist derivata.') })]));
+    $('add-child').parentElement.hidden = !sources.length;
+    drawMothers();
+  }
+  async function loadFamily() {
+    [sources, family] = await Promise.all([api('GET', 'sources'), api('GET', 'derived')]);
+    drawFamily();
+  }
+  $('child-name').oninput = () => { typed = !!$('child-name').value.trim(); };
+  $('add-child').onsubmit = (e) => {
+    e.preventDefault();
+    run(e.submitter, async () => {
+      const made = await api('POST', 'derived', {
+        name: $('child-name').value, parents: [...mothers].map(([id, newChannels]) => ({ id, newChannels })), follow: $('child-follow').checked, parentsOff: $('child-off').checked,
+      });
+      mothers = new Map();
+      typed = false;
+      $('child-name').value = '';
+      $('add-child').parentElement.open = false;
+      return T('Created: “', 'Creata: «') + made.name + T('”, with ', '», con ') + channelsOf(made.entries || 0) + '.';
+    });
+  };
+
+  const look = () => {
+    const work = open('doppioni') ? loadDuplicates : open('derivate') ? loadFamily : null;
+    if (work) work().catch((e) => say(e.message, true));
+  };
+  addEventListener('hashchange', look);
+  addEventListener('palinsestra-loaded', look);
+}
 ''';

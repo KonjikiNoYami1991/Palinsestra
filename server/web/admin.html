@@ -96,6 +96,37 @@
     <ul id="channels"></ul>
     <button type="button" id="channel-more" class="plain" hidden>Mostra altri</button>
   </section>
+  <section id="doppioni" aria-labelledby="h-duplicates" hidden>
+    <h2 id="h-duplicates">Doppioni</h2>
+    <p>Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.</p>
+    <p id="dup-count" role="status"></p>
+    <p class="row"><button type="button" id="dup-all" hidden></button> <button type="button" id="dup-undo" class="plain" hidden></button></p>
+    <ul id="dups"></ul>
+    <button type="button" id="dup-more" class="plain" hidden>Mostra altri</button>
+    <details class="add" id="dup-hidden-box" hidden><summary id="dup-hidden-title">Voci nascoste</summary>
+      <p>Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.</p>
+      <label for="dup-find">Cerca tra le voci nascoste</label>
+      <input id="dup-find" type="search" autocomplete="off">
+      <ul id="dup-hidden"></ul>
+      <button type="button" id="dup-hidden-more" class="plain" hidden>Mostra altri</button>
+    </details>
+  </section>
+  <section id="derivate" aria-labelledby="h-derived" hidden>
+    <h2 id="h-derived">Playlist derivate</h2>
+    <p>Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.</p>
+    <ul id="children"></ul>
+    <details class="add"><summary>Crea una figlia</summary><form id="add-child">
+      <fieldset id="child-mothers" aria-describedby="child-mothers-help"></fieldset>
+      <p id="child-mothers-help" class="hint">Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.</p>
+      <label for="child-name">Nome della figlia</label>
+      <input id="child-name" required maxlength="200" autocomplete="off">
+      <label class="check"><input type="checkbox" id="child-follow" checked aria-describedby="child-follow-help"> Segue le madri</label>
+      <p id="child-follow-help" class="hint">Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.</p>
+      <label class="check"><input type="checkbox" id="child-off" checked aria-describedby="child-off-help"> Spegni le madri</label>
+      <p id="child-off-help" class="hint">Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.</p>
+      <button>Crea la figlia</button>
+    </form></details>
+  </section>
   <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
     <h2 id="h-recordings">Registrazioni</h2>
     <p id="space"></p>
@@ -384,5 +415,6 @@
 </div>
 </main>
 <script src="admin.js"></script>
+<script src="tidy.js"></script>
 </body>
 </html>

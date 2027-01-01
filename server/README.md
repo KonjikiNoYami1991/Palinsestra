@@ -149,6 +149,10 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET sources` · `POST sources` | elenco · aggiungi (`location`, oppure `server`, `username`, `password` per Xtream Codes; volendo `name`, `id`, `refreshHours`, `userAgent`; con `choose: true` resta in attesa, `pending`, finché non si sceglie che cosa importare) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
 | `POST refresh[?source=<id>]` | aggiorna subito |
+| `GET duplicates` · `POST duplicates` | doppioni (`sets`) e voci nascoste · `certain: true` o `hide` (id) per nascondere, `show` (voci) per rimostrare, `separate` / `together` (id) |
+| `GET derived` · `POST derived` | playlist derivate, per id · crea (`name`, `parents`: `id` e `newChannels` = `include`, `ignore` o `review`; volendo `follow`, `parentsOff`) |
+| `PATCH derived/<id>` | `parents`, `follow` (per il resto vale `sources/<id>`) |
+| `POST derived/<id>/pending` · `POST derived/<id>/conflict` | `approve` ed `entries` (`index`, `title`) · prende il valore della madre (`index`, `title`) |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch e non c'è una sua versione libera in un'altra playlist; `playlist` nella risposta dice da quale viene |
@@ -233,7 +237,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - Dal browser: niente DRM, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.
-- Registrazioni: non si registrano stream protetti (DRM, SAMPLE-AES) o DASH; l'HLS con AES-128 e chiave nel flusso sì. Gli HLS con l'audio separato diventano un file solo (TS o MP4), senza ffmpeg.
+- Registrazioni: non si registrano stream protetti (DRM, SAMPLE-AES); l'HLS con AES-128 e chiave nel flusso sì. HLS con l'audio separato e DASH dal vivo in MP4 (segmenti numerati o con l'orario, più periodi) diventano un file solo, senza ffmpeg.
 - Manca la sincronizzazione delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

@@ -142,8 +142,9 @@ scegli **Usa il valore della madre**.
 
 ### Togliere i doppioni
 
-Nella scheda **Doppioni**, o con l'icona della scopa per tutte le playlist insieme. Quelli **certi** (stesso indirizzo) si
-nascondono in blocco; quelli con un **nome simile** vanno guardati uno per uno. Si nasconde soltanto: dalla scheda
+Nella scheda **Doppioni**, o con l'icona della scopa per tutte le playlist insieme. Quelli **certi** (stesso indirizzo o stesso
+codice, e lo stesso nome) si nascondono in blocco; quelli con un **nome simile**, le edizioni regionali e i **+1** vanno guardati uno
+per uno. Si nasconde soltanto: dalla scheda
 **Nascosti** recuperi tutto.
 
 ### Controllare i canali

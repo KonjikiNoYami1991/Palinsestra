@@ -10,6 +10,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart' show isDiskFull;
 
 import 'access.dart';
 import 'backup.dart';
@@ -20,11 +21,13 @@ import 'films.dart';
 import 'hls_js.dart';
 import 'protected.dart';
 import 'shaka_js.dart';
+import 'json_file.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'parental.dart';
 import 'settings.dart';
 import 'shared_state.dart';
+import 'tidy.dart';
 import 'tv.dart';
 import 'tv_page.dart';
 import 'updates.dart';
@@ -350,6 +353,8 @@ final class PalinsestraServer {
     }
   }
 
+  late final tidy = Tidy(backend, _apply);
+
   void _apply(LibraryUpdate u) {
     if (_latest case final old? when u.seq <= old.seq) return;
     _latest = u;
@@ -448,6 +453,24 @@ final class PalinsestraServer {
     } on VaultReadOnlyException catch (e) {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
+      if (e is FileSystemException && isDiskFull(e)) {
+        _log(
+          tr(
+            'Disk full: a ${req.method} request was not saved',
+            'Disco pieno: una richiesta ${req.method} non è stata salvata',
+          ),
+        );
+        await _error(
+          res,
+          HttpStatus.insufficientStorage,
+          'disk_full',
+          tr(
+            'The server\'s disk is full: free some space and try again',
+            'Il disco del server è pieno: libera un po\' di spazio e riprova',
+          ),
+        );
+        return;
+      }
       // Only the type: the text could contain addresses.
       _log(
         tr(
@@ -562,6 +585,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
         return _asset(req, 'text/javascript', adminJs);
+      case ['tidy.js']:
+        return _asset(req, 'text/javascript', tidyJs);
       case ['lists', ...final rest]:
         return _lists(req, rest);
       case ['tv']:
@@ -574,6 +599,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', tvCss);
       case ['tv', 'tv.js']:
         return _asset(req, 'text/javascript', tvJs);
+      case ['tv', 'rules.js']:
+        return _asset(req, 'text/javascript', tvRulesJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
       case ['tv', 'probe.js']:
@@ -2223,6 +2250,27 @@ final class PalinsestraServer {
         _checkFilms();
         res.statusCode = HttpStatus.created;
         return _json(res, await _source(id));
+      case ('GET', ['duplicates']):
+        return _json(res, await tidy.duplicates());
+      case ('POST', ['duplicates']):
+        return _json(res, await tidy.changeDuplicates(await _body(req)));
+      case ('GET', ['derived']):
+        return _json(res, await tidy.derived());
+      case ('POST', ['derived']):
+        final id = await tidy.create(
+          await _body(req, max: 1024 * 1024),
+          await _readSources(backend),
+        );
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _source(id));
+      case ('PATCH', ['derived', final id]):
+        await tidy.change(id, await _body(req), await _readSources(backend));
+        return _json(res, await _source(id));
+      case ('POST', ['derived', final id, 'pending']):
+        final body = await _body(req, max: 4 * 1024 * 1024);
+        return _json(res, await tidy.resolvePending(id, body));
+      case ('POST', ['derived', final id, 'conflict']):
+        return _json(res, await tidy.takeParent(id, await _body(req)));
       case ('GET', ['worldlive']):
         return _json(res, {
           'lists': [
@@ -3487,7 +3535,7 @@ final class PalinsestraServer {
       id = await _addSource({'name': 'WorldLiveTV', 'location': url});
     }
     all[id] = {for (final e in picks.entries) e.key: e.value.toList()};
-    _worldLiveFile.writeAsStringSync(jsonEncode(all));
+    writeJsonFile(_worldLiveFile, all);
     return id;
   }
 

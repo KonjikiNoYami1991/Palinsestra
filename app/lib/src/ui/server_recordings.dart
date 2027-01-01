@@ -14,6 +14,7 @@ import 'alert_tile.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
 import 'record_section.dart';
 import 'recordings_page.dart' show formatSize;
+import 'rule_dialog.dart';
 import 'several_dialog.dart';
 
 /// Recordings and rules of the linked Palinsestra servers, in the recordings
@@ -321,10 +322,22 @@ class _ServerPanelState extends State<_ServerPanel> {
     );
   }
 
+  Future<void> _editRule([ServerRule? rule]) => showServerRuleDialog(
+    context,
+    _admin!,
+    rule: rule,
+    onSaved: (rules) {
+      if (!mounted) return;
+      _rules = rules;
+      unawaited(_run(() async => _all = await _admin!.recordings()));
+    },
+  );
+
   Widget _ruleTile(ServerRule rule) => ListTile(
     key: Key('server-rule-${rule.id}'),
     leading: const Icon(Icons.repeat),
     title: Text(rule.text),
+    onTap: _busy ? null : () => _editRule(rule),
     subtitle: Text(
       tr(
         '${rule.channel ?? 'All channels'} · ${rule.planned} scheduled',
@@ -345,6 +358,11 @@ class _ServerPanelState extends State<_ServerPanel> {
                     _all = await _admin!.recordings();
                   }),
           ),
+        ),
+        IconButton(
+          tooltip: tr('Edit ${rule.text}', 'Modifica ${rule.text}'),
+          onPressed: _busy ? null : () => _editRule(rule),
+          icon: const Icon(Icons.edit_outlined),
         ),
         IconButton(
           tooltip: tr(
@@ -452,6 +470,21 @@ class _ServerPanelState extends State<_ServerPanel> {
           ),
         ...sorted.map(_tile),
         ..._rules.map(_ruleTile),
+        if (_admin != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: const Key('server-rule-new'),
+                onPressed: _busy ? null : _editRule,
+                icon: const Icon(Icons.add),
+                label: Text(
+                  tr('New automatic rule…', 'Nuova regola automatica…'),
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
