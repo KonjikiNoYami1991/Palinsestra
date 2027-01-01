@@ -39,7 +39,7 @@ final class ParentalRules {
   }
 
   /// Words that identify an adult group (lower case, whole words: "Hotel" is
-  /// not "hot", "Sussex" is not "sex"). `tv/ui/parental.js` has the same ones.
+  /// not "hot", "Sussex" is not "sex"). `tv/webos/service/parental.js` has the same ones.
   static const adultKeywords = [
     'adult',
     'adults',

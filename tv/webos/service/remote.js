@@ -19,6 +19,8 @@ const { UserError } = require('./http');
 const LOOKS = ['groups', 'channels', 'settings', 'guideSources', 'guideCheck', 'history', 'compare', 'export', 'worldlive', 'addon', 'import'], CHANGES = ['add', 'choose', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep', 'worldliveSet'];
 // Operations that have another name in server.js.
 const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
+// Parental control (parental.js).
+const PIN = ['unlock', 'lock', 'parental'];
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;
 
 const hash = (s) => crypto.createHash('sha256').update(String(s)).digest('hex');
@@ -177,7 +179,7 @@ class Remote {
       await this.route(req, res, device);
     } catch (e) {
       if (res.headersSent) res.destroy();
-      else reply(res, e instanceof UserError ? 400 : 500, { message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') });
+      else reply(res, e.data ? e.status : e instanceof UserError ? 400 : 500, Object.assign({ message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') }, e.data));
     }
   }
 
@@ -210,7 +212,8 @@ class Remote {
 
   async route(req, res, device) {
     const action = req.url.startsWith('/api/') ? req.url.slice(5) : '';
-    if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state()); return; }
+    if (req.method === 'GET' && action === 'state') { reply(res, 200, this.library.state(device.hash)); return; }
+    if (req.method === 'POST' && PIN.includes(action)) { await this.parental(action, req, res, device); return; }
     const look = LOOKS.includes(action) || action === 'pull';
     if (req.method !== 'POST' || !(look || CHANGES.includes(action) || ['leave', 'put', 'order'].includes(action))) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
     const data = await body(req, 4000000);
@@ -218,6 +221,7 @@ class Remote {
     if (action === 'pull' || action === 'put' || action === 'order') {
       if (!device.app) throw new UserError(T('Only a linked Palinsestra app can synchronise', 'Solo un\'app Palinsestra collegata può sincronizzare'));
     }
+    else if (action !== 'leave') this.library.gate(action, device.hash);
     // A list exported with the passwords inside: as above.
     if (action === 'export') Object.assign(data, { credentials: data.credentials === true && !!device.app, full: !!device.app });
     if (look) { reply(res, 200, await this.library[action](data)); return; }
@@ -229,7 +233,14 @@ class Remote {
       return;
     }
     await this.run(action, data, device.name);
-    reply(res, 200, this.library.state());
+    reply(res, 200, this.library.state(device.hash));
+  }
+
+  /** PIN and blocks: each device unlocks only itself. `parental` without data to change only reads. */
+  async parental(action, req, res, device) {
+    const data = await body(req, 4000000), who = device.hash;
+    if (action === 'unlock') reply(res, 200, await this.library.unlock(who, data));
+    else if (action === 'lock') { this.library.parental.lock(who); reply(res, 200, {}); } else reply(res, 200, await this.library.parentalRules(who, Object.keys(data).length ? data : undefined));
   }
 
   /** Makes an edit, one at a time: from outside (`by` is the device) or from the remote

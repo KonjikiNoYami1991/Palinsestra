@@ -689,6 +689,113 @@ test('management from the phone', async () => {
   } finally { following = false; s.close(); up.close(); await follow; }
 });
 
+test('parental control: PIN, blocks, phone and attempt limit', async () => {
+  let cut = false;
+  const up = http.createServer((req, res) => {
+    const at = 'http://' + req.headers.host;
+    if (req.url === '/l.m3u') res.end(['Uno|News', 'Due|News', 'Tre|Bambini', 'Notte|Adulti', 'Uno|Altri'].map((x, i) => '#EXTINF:-1 tvg-id="' + (x.startsWith('Uno') ? 'uno.it' : '') + '" group-title="' + x.split('|')[1] + '",' + x.split('|')[0] + '\n' + at + '/' + i + '.ts\n').join('').replace(/^/, '#EXTM3U\n'));
+    else { res.setHeader('Content-Type', 'video/mp2t'); res.write(Buffer.alloc(376, 0x47)); res.on('close', () => { cut = true; }); }
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), { port, token } = await s.listen(), base = 'http://127.0.0.1:' + port + '/';
+  const tv = (method, p, data) => ask(base + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
+  const saved = { rev: 0, lists: [], devices: [] };
+  let following = true;
+  const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) Object.assign(saved, r); } })().catch(() => {});
+  const list = { id: 'abababababababab', type: 'm3u', name: 'Mia', url: 'http://127.0.0.1:' + up.address().port + '/l.m3u' };
+  const channels = async () => { for (let i = 0; i < 100; i++) { const r = await tv('GET', 'tv/channels'); if (r.status === 200) return r.json; await wait(20); } throw new Error('no channels'); };
+  const names = (found) => found.channels.map((c) => c.name + (c.pin === undefined ? '' : c.pin ? ' chiuso' : ' aperto'));
+  try {
+    saved.lists = [list];
+    await tv('POST', 'lists', { rev: 0, lists: [list], devices: [], load: true });
+    // Without a PIN nothing changes.
+    const before = await channels(), [uno, due, tre, notte] = before.channels;
+    assert.deepStrictEqual(names(before), ['Uno', 'Due', 'Tre', 'Notte', 'Uno']);
+    assert.strictEqual(before.parental, undefined);
+    assert.strictEqual((await tv('GET', 'parental')).json.state, null);
+    assert.strictEqual((await tv('PATCH', 'v1/parental', { hideAdult: true })).status, 502, 'prima il PIN');
+
+    let r = await tv('PATCH', 'v1/parental', { pin: '2468', items: [{ kind: 'channel', id: uno.id, on: true }, { kind: 'group', id: 'Bambini', on: true }] });
+    assert.strictEqual(r.status, 200, r.text);
+    assert.deepStrictEqual(r.json.groups.map((g) => [g.name, g.locked, g.adult]), [['News', false, false], ['Bambini', true, false], ['Adulti', false, true], ['Altri', false, false]]);
+    assert.deepStrictEqual(r.json.channels.map((c) => [c.name, c.ids.length]), [['Uno', 2]]);
+    assert.ok(Date.parse(r.json.until) > Date.now());
+    assert.ok(saved.parental.pinHash && !/2468/.test(JSON.stringify(Object.assign({}, saved.parental, { pinHash: '', pinSalt: '' }))));
+    assert.deepStrictEqual(names(await channels()), ['Uno aperto', 'Due', 'Tre aperto', 'Notte aperto', 'Uno aperto']);
+
+    // A stream under way stops as soon as it is locked.
+    const req = http.get(base + 'relay?id=' + uno.id + '&token=' + token);
+    req.on('error', () => {});
+    await new Promise((done) => req.on('response', (res) => { res.on('error', () => {}); res.once('data', done); }));
+    await tv('POST', 'parental/lock', {});
+    for (let i = 0; i < 100 && !cut; i++) await wait(20);
+    assert.ok(cut);
+    assert.deepStrictEqual(names(await channels()), ['Uno chiuso', 'Due', 'Tre chiuso', 'Uno chiuso']);
+    // No address gets around it.
+    for (const p of ['tv/source?id=', 'tv/link?channel=', 'relay?id=', 'fetch?u=x&id=']) for (const c of [uno, tre]) assert.strictEqual((await tv('GET', p + c.id)).status, 423, p + c.name);
+    assert.strictEqual((await tv('GET', 'tv/link?channel=' + due.id + '&follow=' + uno.id)).status, 423);
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + notte.id)).status, 502, 'non c\'è');
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + due.id)).status, 200);
+    for (const [m, p, d] of [['GET', 'v1/parental'], ['PATCH', 'v1/parental', { items: [] }], ['POST', 'manage/groups', { id: list.id }], ['POST', 'manage/export', { id: list.id }], ['POST', 'manage/add', list]]) assert.strictEqual((await tv(m, p, d)).status, 423, p);
+    assert.strictEqual((await tv('GET', 'manage/state')).json.parental.locked, true);
+
+    r = await tv('POST', 'parental/unlock', { pin: '2468', minutes: 60 });
+    assert.strictEqual(r.status, 200, r.text);
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + uno.id)).status, 200);
+    assert.strictEqual((await tv('POST', 'parental/unlock', { pin: '1111', check: true })).status, 403);
+    assert.strictEqual((await tv('PATCH', 'v1/parental', { pin: '1357' })).status, 403, 'serve il PIN di adesso');
+    // The app opened again: locked again, and the blocks are those saved by the TV.
+    await tv('POST', 'lists', Object.assign({}, saved, { load: true, fresh: true }));
+    assert.strictEqual((await tv('GET', 'tv/source?id=' + uno.id)).status, 423);
+
+    // The phone has its own unlock, and manages the blocks.
+    const pair = await tv('POST', 'pair');
+    if (pair.status === 200) {
+      const home = 'http://127.0.0.1:' + new URL(pair.json.urls[0]).port + '/', key = (await ask(home + 'login', { method: 'POST', body: JSON.stringify({ code: pair.json.code }) })).json.token;
+      const phone = (p, data) => ask(home + 'api/' + p, { method: data ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + key }, body: data && JSON.stringify(data) });
+      assert.strictEqual((await phone('channels', { id: list.id, group: 'News' })).status, 423);
+      assert.strictEqual((await phone('parental', {})).status, 423);
+      assert.strictEqual((await phone('unlock', { pin: '2468' })).status, 200);
+      assert.strictEqual((await phone('channels', { id: list.id, group: 'News' })).status, 200);
+      assert.strictEqual((await phone('state')).json.parental.locked, false);
+      assert.strictEqual((await tv('GET', 'manage/state')).json.parental.locked, true, 'la TV resta bloccata');
+      r = await phone('parental', { hideAdult: false, items: [{ kind: 'title', id: 'Bambini', on: false }, { kind: 'url', id: 'http://altrove/x', on: true }] });
+      assert.strictEqual(r.status, 200, r.text);
+      assert.deepStrictEqual(names(await channels()), ['Uno chiuso', 'Due', 'Tre', 'Notte chiuso', 'Uno chiuso']);
+    }
+
+    // Wrong PINs: after five one waits, even with the right one and after a restart.
+    for (let i = 0; i < 5; i++) r = await tv('POST', 'parental/unlock', { pin: '0000' });
+    assert.strictEqual(r.status, 429, r.text);
+    assert.ok(r.json.wait > 50 && r.json.wait <= 60);
+    assert.strictEqual((await tv('POST', 'parental/unlock', { pin: '2468' })).status, 429);
+    for (let i = 0; i < 100 && !(saved.parental.attempts && saved.parental.attempts.failures >= 5); i++) await wait(20);
+    const other = new LocalServer(), again = await other.listen();
+    try {
+      await ask('http://127.0.0.1:' + again.port + '/lists', { method: 'POST', headers: { Authorization: 'Bearer ' + again.token }, body: JSON.stringify(Object.assign({}, saved, { rev: 0 })) });
+      assert.strictEqual((await ask('http://127.0.0.1:' + again.port + '/parental/unlock', { method: 'POST', headers: { Authorization: 'Bearer ' + again.token }, body: '{"pin":"2468"}' })).status, 429);
+    } finally { other.close(); }
+
+    // Turned off with the PIN: as if it had never been there.
+    s.parental.data.attempts.until = 0;
+    await tv('POST', 'parental/unlock', { pin: '2468' });
+    assert.strictEqual((await tv('PATCH', 'v1/parental', { off: true, current: '2468' })).status, 200);
+    assert.strictEqual(saved.parental, null);
+    assert.deepStrictEqual(names(await channels()), ['Uno', 'Due', 'Tre', 'Notte', 'Uno']);
+  } finally { following = false; s.close(); up.close(); up.closeAllConnections && up.closeAllConnections(); await follow; }
+});
+
+test('parental control: the PIN saved by the app and the server is the same record', async () => {
+  const { Parental, cleanParental } = require('../service/parental');
+  // PBKDF2-HMAC-SHA256 of "2468" with the salt 00…0f, as ParentalPin writes it.
+  const salt = Buffer.from([...Array(16).keys()]), hash = require('crypto').pbkdf2Sync('2468', salt, 120000, 32, 'sha256');
+  const p = new Parental(() => Promise.resolve(), () => {});
+  p.set(cleanParental({ pinHash: hash.toString('base64'), pinSalt: salt.toString('base64'), kdf: 'pbkdf2-hmac-sha256:120000', extraKeywords: ['Notturni'] }));
+  await p.check('2468');
+  await assert.rejects(p.check('8642'));
+  for (const [name, adult] of [['XXX', true], ['Film +18', false], ['18+ VOD', true], ['Sussex', false], ['Per Adulti', true], ['canali notturni', true], ['Hotel', false]]) assert.strictEqual(p.isAdult(name), adult, name);
+});
+
 // A fake VPN component, but with a real proxy: it adds a header from which the site can tell that
 // the traffic goes through there.
 const FAKE_VPN = `#!${process.execPath}
@@ -1028,6 +1135,19 @@ test('what to import: chosen after adding and later, without changing anything b
     assert.ok(!(await manage('state')).json.lists[1].pending);
     assert.deepStrictEqual(await seen(two), ['Nuovo', 'Uno']);
   } finally { follow.on = false; service.close(); site.close(); }
+});
+
+test('symbols: those the TV fonts may lack are all drawn', () => {
+  const folder = path.join(__dirname, '..', '..', 'ui'), read = (f) => fs.readFileSync(f, 'utf8');
+  const source = read(path.join(folder, 'tv.js')), icons = source.slice(source.indexOf('const ICONS = {'), source.indexOf('const SVG ='));
+  const drawn = new Set([...icons.matchAll(/^  '(.)': /gmu)].map((m) => m[1]));
+  const files = [...fs.readdirSync(folder).map((f) => path.join(folder, f)), path.join(__dirname, '..', 'app', 'manage.js')].filter((f) => f.endsWith('.js'));
+  for (const f of files) {
+    const code = read(f).split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
+    // Arrows, mathematics, shapes, pictures and wide signs; the minus sign is in every font.
+    const missing = [...new Set(code.match(/[\u2190-\u2bff\uff00-\uffef]|[\u{1f000}-\u{1faff}]/gu) || [])].filter((c) => c !== '\u2212' && !drawn.has(c));
+    assert.deepStrictEqual(missing, [], path.basename(f));
+  }
 });
 
 test('settings of a list: update, User-Agent, login, rules, numbers and hidden channels', async () => {

@@ -147,6 +147,13 @@ const ICONS = {
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
   '↓': ['M12 3v17M5 14l7 7 7-7'],
+  '▸': ['M8 5l9 7-9 7z', true],
+  '▾': ['M5 8h14l-7 9z', true],
+  '◪': ['M4 4h16v16H4zM8 12h8'],
+  '⚠': ['M12 4l9.5 16h-19zM12 10v4.5M12 17v.5'],
+  '＋': ['M12 4v16M4 12h16'],
+  '－': ['M4 12h16'],
+  '✎': ['M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5'],
 };
 const SVG = 'http://www.w3.org/2000/svg', SYMBOLS = new RegExp('([' + Object.keys(ICONS).join('') + '])');
 function icon(symbol) {
@@ -230,6 +237,7 @@ async function get(path) {
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
+  if (r.status === 423) throw refusal(((await r.json().catch(() => ({}))).message || '') + '.');
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
@@ -1264,7 +1272,10 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 // Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
-  if (change.lists || change.vpn) await start();
+  if (change.lists || change.vpn || change.parental) await start();
+  // Just blocked, while it was being watched.
+  const on = playing && channels.find((c) => c.id === playing.id);
+  if (change.parental && on && on.pin === true) { stop(); show('browse'); say(T('Blocked: the PIN is needed.', 'Bloccato: serve il PIN.')); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;

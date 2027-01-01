@@ -79,6 +79,7 @@ const remoteHtml = r'''
     <a id="add" class="button main" href="#new">Aggiungi playlist</a>
     <button id="refresh">Aggiorna tutte</button>
     <a id="vpn-link" class="button" href="#vpn">VPN</a>
+    <a id="parental-link" class="button" href="#parental">Controllo parentale</a>
     <a id="addon-link" class="button" href="#addon" hidden>Addon WorldLiveTV</a>
     <a id="order-past" class="button" href="#past">Cronologia dell'ordine</a>
   </div>
@@ -241,6 +242,62 @@ const remoteHtml = r'''
   </form>
 </section>
 
+<section id="parental" hidden>
+  <form id="pin-new" hidden>
+    <p>Scegli un PIN. I gruppi per adulti si bloccano da soli; poi scegli altri gruppi, canali o playlist intere. Il PIN servirà per guardarli e per cambiare le playlist, da qui e dalla TV.</p>
+    <p class="info">Chi ha in mano la TV può sempre togliere l'app o aprire la playlist altrove.</p>
+    <label for="pin-one">PIN, da 4 a 8 cifre</label>
+    <input id="pin-one" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required>
+    <label for="pin-two">Scrivilo di nuovo</label>
+    <input id="pin-two" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required>
+    <div class="row"><button class="main">Accendi</button></div>
+  </form>
+  <div id="locks" hidden>
+    <div class="row"><button id="locks-close">Richiudi adesso</button></div>
+    <h2>Gruppi da bloccare</h2>
+    <label for="locks-find" class="hidden">Cerca un gruppo</label>
+    <input id="locks-find" type="search" autocomplete="off" placeholder="Cerca un gruppo">
+    <ul id="locks-groups"></ul>
+    <p id="locks-more" class="info" hidden>Ce ne sono altri: cerca per restringere.</p>
+    <h2>Playlist intere</h2>
+    <ul id="locks-lists"></ul>
+    <h2>Canali singoli</h2>
+    <p id="locks-none" class="info">Nessuno. Per bloccarne uno aprilo dall'elenco: tocca ⠿ accanto al nome, poi «Blocca con il PIN».</p>
+    <ul id="locks-channels"></ul>
+    <h2>Gruppi per adulti</h2>
+    <label class="check"><input id="locks-hide" type="checkbox" class="switch" role="switch"> Nascondili del tutto finché non c'è il PIN</label>
+    <p class="info">Si riconoscono da queste parole nel nome: <span id="locks-keywords"></span></p>
+    <form id="locks-words">
+      <label for="locks-extra">Altre parole, separate da virgole</label>
+      <input id="locks-extra" maxlength="2000" autocapitalize="none" autocomplete="off">
+      <div class="row"><button>Salva le parole</button></div>
+    </form>
+    <h2>Cambia il PIN o spegni</h2>
+    <form id="pin-change">
+      <label for="pin-now">PIN attuale</label>
+      <input id="pin-now" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <label for="pin-next">PIN nuovo</label>
+      <input id="pin-next" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <label for="pin-next-two">Scrivilo di nuovo</label>
+      <input id="pin-next-two" type="password" inputmode="numeric" autocomplete="off" maxlength="8">
+      <div class="row"><button>Cambia il PIN</button><button id="pin-off" type="button">Spegni il controllo parentale</button></div>
+    </form>
+    <p class="info">Chi ha in mano la TV può sempre togliere l'app o aprire la playlist altrove.</p>
+  </div>
+</section>
+
+<dialog id="pin-box" aria-labelledby="pin-title">
+  <form id="pin-form">
+    <h2 id="pin-title">Serve il PIN</h2>
+    <label for="pin-input">PIN, da 4 a 8 cifre</label>
+    <input id="pin-input" type="password" inputmode="numeric" autocomplete="off" maxlength="8" required autofocus>
+    <label for="pin-for">Sblocca per</label>
+    <select id="pin-for"><option value="30">30 minuti</option><option value="60">1 ora</option><option value="120">2 ore</option><option value="240">4 ore</option></select>
+    <p id="pin-error" class="bad" role="alert"></p>
+    <div class="row"><button class="main">Sblocca</button><button id="pin-cancel" type="button">Annulla</button></div>
+  </form>
+</dialog>
+
 <section id="past" hidden>
   <div id="past-of" class="row">
     <a id="past-settings" class="button">Impostazioni</a>
@@ -345,6 +402,13 @@ summary { padding: .8rem 0; cursor: pointer; }
 .importing #message { bottom: 4.6rem; }
 .several[hidden] { display: none; } .several label { display: flex; align-items: center; gap: .5rem; margin: 0 .5rem 0 0; }
 .several input, li > input[type=checkbox]:not(.switch) { width: 1.5rem; height: 1.5rem; margin: 0 .6rem; flex: none; }
+#parental li { padding-left: .9rem; }
+#parental label.name { margin: 0; cursor: pointer; }
+#parental #locks-groups { max-height: 24rem; overflow-y: auto; }
+dialog { width: min(24rem, calc(100vw - 2rem)); padding: 1rem 1.2rem; border: 1px solid #8fa39a; border-radius: .9rem; background: #17211d; color: inherit; }
+dialog::backdrop { background: #000a; }
+dialog h2 { margin-top: 0; }
+dialog .row > * { flex: 1; margin-top: 0; width: auto; }
 ''';
 
 const remoteJs = r'''
@@ -510,6 +574,15 @@ if (T(true, false)) {
     'Per una sola playlist, gruppo o canale: aprilo dall\'elenco delle playlist, o tocca ⠿ accanto al nome.': 'For a single playlist, group or channel: open it from the list of playlists, or tap ⠿ next to the name.',
     'Se un canale non è disponibile da qui, cerca da sola la VPN giusta': 'If a channel is not available from here, find the right VPN by itself',
     'Usala solo per i canali che hai il diritto di vedere anche da qui, per esempio con il tuo abbonamento mentre sei in viaggio.': 'Use it only for channels you have the right to watch from here too, for example with your subscription while you are travelling.',
+    'Controllo parentale': 'Parental control', 'Serve il PIN': 'The PIN is needed', 'Sblocca per': 'Unlock for', '30 minuti': '30 minutes', '1 ora': '1 hour', '2 ore': '2 hours', '4 ore': '4 hours',
+    'PIN, da 4 a 8 cifre': 'PIN, 4 to 8 digits', 'Sblocca': 'Unlock', 'Scrivilo di nuovo': 'Type it again', 'Accendi': 'Turn on',
+    'Scegli un PIN. I gruppi per adulti si bloccano da soli; poi scegli altri gruppi, canali o playlist intere. Il PIN servirà per guardarli e per cambiare le playlist, da qui e dalla TV.': 'Choose a PIN. The groups for adults are blocked by themselves; then you choose other groups, channels or whole playlists. The PIN will be needed to watch them and to change the playlists, from here and from the TV.',
+    'Chi ha in mano la TV può sempre togliere l\'app o aprire la playlist altrove.': 'Whoever owns the TV can always remove the app or open the playlist elsewhere.',
+    'Richiudi adesso': 'Lock again now', 'Gruppi da bloccare': 'Groups to block', 'Cerca un gruppo': 'Search a group', 'Ce ne sono altri: cerca per restringere.': 'There are more: search to narrow them down.',
+    'Playlist intere': 'Whole playlists', 'Canali singoli': 'Single channels',
+    'Nessuno. Per bloccarne uno aprilo dall\'elenco: tocca ⠿ accanto al nome, poi «Blocca con il PIN».': 'None. To block one open its group from the list: tap ⠿ next to the name, then “Block with the PIN”.',
+    'Gruppi per adulti': 'Groups for adults', 'Nascondili del tutto finché non c\'è il PIN': 'Hide them completely until the PIN is typed', 'Si riconoscono da queste parole nel nome:': 'They are recognised by these words in the name:',
+    'Altre parole, separate da virgole': 'Other words, separated by commas', 'Salva le parole': 'Save the words', 'Cambia il PIN o spegni': 'Change the PIN or turn it off', 'PIN attuale': 'Current PIN', 'PIN nuovo': 'New PIN', 'Cambia il PIN': 'Change the PIN', 'Spegni il controllo parentale': 'Turn parental control off',
     'Scelte fatte': 'Choices made', 'Aggiungi una VPN': 'Add a VPN',
     'Tutti i canali passano da una VPN, che resta collegata qualunque cosa guardi.': 'All channels go through a VPN, which stays connected whatever you watch.',
     'Solo per ciò che scelgo io': 'Only for what I choose',
@@ -565,10 +638,12 @@ function say(text, bad, ms) {
  */
 async function ask(path, data, wait) {
   const body = data ? JSON.stringify(Object.assign({ op: Date.now().toString(36) + Math.random().toString(36).slice(2) }, data)) : undefined;
-  const tries = path === 'login' ? 1 : data ? 30 : 3;
+  // A PIN sent twice would count as two attempts.
+  const once = path === 'login' || path === 'api/unlock' || (path === 'api/parental' && !!data && ('pin' in data || 'current' in data));
+  const tries = once ? 1 : data ? 30 : 3;
   let r, answer;
   for (let i = 1; !answer; i++) {
-    const stop = new AbortController(), late = setTimeout(() => stop.abort(), path === 'login' ? 15000 : wait || 4000);
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), once ? 15000 : wait || 4000);
     try {
       r = await fetch(path, { method: data ? 'POST' : 'GET', headers: token ? { Authorization: 'Bearer ' + token } : {}, body, signal: stop.signal });
       answer = await r.json();
@@ -579,8 +654,34 @@ async function ask(path, data, wait) {
     } finally { clearTimeout(late); }
   }
   if (r.status === 401 && token) { token = null; store.set(null); showLogin(); }
+  // Parental control is on, there: the PIN, and then the same request again.
+  if (r.status === 423) { await unlock(); return ask(path, data, wait); }
   if (!r.ok) throw new Error(answer.message);
   return answer;
+}
+
+/** Asks for the PIN. Together, several requests ask for it only once. */
+let unlocking = null;
+function unlock() {
+  if (!unlocking) {
+    unlocking = new Promise((done, failed) => {
+      const box = $('pin-box'), input = $('pin-input');
+      input.value = $('pin-error').textContent = '';
+      let busy = false, open = false;
+      $('pin-form').onsubmit = async (e) => {
+        e.preventDefault();
+        if (busy) return;
+        busy = true;
+        try { await ask('api/unlock', { pin: input.value.trim(), minutes: Number($('pin-for').value) }); open = true; box.close(); } catch (error) { $('pin-error').textContent = error.message; input.value = ''; input.focus(); }
+        busy = false;
+      };
+      box.onclose = () => { input.value = ''; if (open) { done(); if (state && state.parental) state.parental = Object.assign({}, state.parental, { locked: false }); } else failed(new Error(T('The PIN is needed.', 'Serve il PIN.'))); };
+      box.showModal();
+    });
+    const free = () => { unlocking = null; };
+    unlocking.then(free, free);
+  }
+  return unlocking;
 }
 
 /** Sends the edits one at a time, in the order in which they are made. */
@@ -601,7 +702,7 @@ const link = (parts) => '#' + Object.keys(parts).map((k) => k + '=' + encodeURIC
 function showLogin() {
   visit++;
   clearTimeout(timer);
-  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('past').hidden = $('import').hidden = $('back').hidden = true;
+  $('view').hidden = $('edit').hidden = $('settings').hidden = $('vpn').hidden = $('parental').hidden = $('past').hidden = $('import').hidden = $('back').hidden = true;
   document.body.className = '';
   $('login').hidden = false;
   $('title').textContent = 'Palinsestra';
@@ -612,7 +713,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past') || p.get('import'), import: p.has('import'), admin: p.has('back'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn'), addon: p.has('addon') };
+  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past') || p.get('import'), import: p.has('import'), admin: p.has('back'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn'), parental: p.has('parental'), addon: p.has('addon') };
   $('search').value = '';
   $('export-choice').hidden = true;
   try {
@@ -624,7 +725,7 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.addon && !state.worldlive) || (place.past && !state.history) || (place.import && !state.import)) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.parental && !state.parental) || (place.addon && !state.worldlive) || (place.past && !state.history) || (place.import && !state.import)) { location.replace('#'); return; }
   // Nothing of this list has come in yet: first you choose.
   if (place.list && listNow().pending && state.import && !place.form && !place.settings && !place.past && !place.import) { location.replace(link({ import: place.list })); return; }
   $('login').hidden = true;
@@ -633,15 +734,16 @@ async function go() {
   $('edit').hidden = !place.form;
   $('settings').hidden = !place.settings;
   $('addon').hidden = !place.addon;
-  $('view').hidden = place.form || place.vpn || place.addon || place.settings || place.past || place.import;
+  $('parental').hidden = !place.parental;
+  $('view').hidden = place.form || place.vpn || place.parental || place.addon || place.settings || place.past || place.import;
   $('past').hidden = !place.past;
   $('vpn').hidden = !place.vpn;
-  $('back').hidden = !(place.form || place.list || place.vpn || place.addon || place.past);
+  $('back').hidden = !(place.form || place.list || place.vpn || place.parental || place.addon || place.past);
   $('back').href = place.import ? importBack() : (place.form || place.settings || place.past) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.import) await openImport(); else if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.addon) { $('title').textContent = T('WorldLiveTV add-on', 'Addon WorldLiveTV'); addon = null; drawAddon(); await runAddon({}); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
+  if (place.import) await openImport(); else if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.parental) { $('title').textContent = T('Parental control', 'Controllo parentale'); await openParental(); } else if (place.addon) { $('title').textContent = T('WorldLiveTV add-on', 'Addon WorldLiveTV'); addon = null; drawAddon(); await runAddon({}); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -687,6 +789,7 @@ function frame() {
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
   $('vpn-link').hidden = !state.vpn;
+  $('parental-link').hidden = !state.parental;
   $('addon-link').hidden = !state.worldlive;
   $('order-past').hidden = !state.history || !state.lists.length;
   $('list-past').hidden = !state.history;
@@ -952,9 +1055,78 @@ function drag(li, handle, r) {
       label.append(select);
       bar.append(label);
     }
+    // Only where there is parental control, in the app's service for LG TVs.
+    if (state.parental) {
+      const b = element('button', '', T('⚿ Block with the PIN', '⚿ Blocca con il PIN'));
+      b.onclick = async () => {
+        if (state.parental.off) { location.hash = '#parental'; return; }
+        if (await block({ kind: place.group !== null ? 'channel' : place.list ? 'group' : 'source', id: r.key, on: true })) { bar.remove(); say(T('“', '«') + r.name + T('” now takes the PIN. All the blocks: Parental control.', '» adesso chiede il PIN. Tutti i blocchi: Controllo parentale.')); }
+      };
+      bar.append(b);
+    }
     li.append(bar);
   };
 }
+
+// ---------------------------------------------------------- parental control
+
+let locks = null;
+/** Sends a change of the blocks; the answer is how they are now. */
+async function saveLocks(data, done) {
+  try { locks = await ask('api/parental', data); say(done || T('Saved.', 'Salvato.')); state.parental = locks.enabled ? { locked: false, until: state.parental.until } : { off: true }; return true; } catch (e) { say(e.message, true); return false; } finally { if (place.parental && locks) drawParental(); }
+}
+const block = (item) => saveLocks({ items: [item] });
+
+async function openParental() {
+  const mine = visit;
+  locks = null;
+  $('locks').hidden = true;
+  for (const f of ['pin-new', 'pin-change', 'locks-words']) $(f).reset();
+  $('locks-find').value = '';
+  try { const found = await ask('api/parental', {}); if (mine !== visit) return; locks = found; } catch (e) { if (mine === visit) say(e.message, true); return; }
+  drawParental();
+}
+
+function drawParental() {
+  const on = locks.enabled, words = $('locks-find').value.trim().toLowerCase();
+  $('pin-new').hidden = on;
+  $('locks').hidden = !on;
+  if (!on) return;
+  const line = (kind, x, is, note) => {
+    const li = element('li'), name = element('label', 'name', x.name), box = element('input', 'switch');
+    box.type = 'checkbox';
+    box.setAttribute('role', 'switch');
+    box.checked = is;
+    box.id = name.htmlFor = 'lock-' + kind + '-' + x.id;
+    box.onchange = () => block({ kind, id: x.id, on: box.checked });
+    if (note) name.append(element('small', '', note));
+    li.append(name, box);
+    return li;
+  };
+  const focused = document.activeElement && document.activeElement.id, groups = locks.groups.filter((g) => !words || g.name.toLowerCase().includes(words));
+  $('locks-groups').replaceChildren(...groups.slice(0, 300).map((g) => line('group', g, g.locked, g.adult ? T('For adults: already blocked', 'Per adulti: già bloccato') : '')));
+  $('locks-more').hidden = groups.length <= 300;
+  $('locks-lists').replaceChildren(...locks.sources.map((x) => line('source', x, x.locked)));
+  $('locks-channels').replaceChildren(...locks.channels.map((x) => line('channel', x, true)));
+  $('locks-none').hidden = locks.channels.length > 0;
+  $('locks-hide').checked = locks.hideAdult;
+  $('locks-keywords').textContent = locks.keywords.join(', ');
+  if (document.activeElement !== $('locks-extra')) $('locks-extra').value = locks.extraKeywords.join(', ');
+  const same = focused && $(focused);
+  if (same) same.focus();
+}
+$('locks-find').oninput = drawParental;
+$('locks-hide').onchange = () => saveLocks({ hideAdult: $('locks-hide').checked });
+$('locks-words').onsubmit = (e) => { e.preventDefault(); saveLocks({ extraKeywords: $('locks-extra').value.split(',') }); };
+$('locks-close').onclick = async () => { try { await ask('api/lock', {}); state = null; location.hash = '#'; say(T('Locked again.', 'Di nuovo bloccato.')); } catch (e) { say(e.message, true); } };
+const samePin = (one, two) => { const a = $(one).value.trim(); if (!/^\d{4,8}$/.test(a)) say(T('The PIN has 4 to 8 digits', 'Il PIN ha da 4 a 8 cifre') + '.', true); else if (a !== $(two).value.trim()) say(T('The two PINs are different.', 'I due PIN sono diversi.'), true); else return a; return null; };
+$('pin-new').onsubmit = async (e) => { e.preventDefault(); const pin = samePin('pin-one', 'pin-two'); if (pin && await saveLocks({ pin }, T('Parental control on.', 'Controllo parentale acceso.'))) $('pin-new').reset(); };
+$('pin-change').onsubmit = async (e) => { e.preventDefault(); const pin = samePin('pin-next', 'pin-next-two'); if (pin && await saveLocks({ pin, current: $('pin-now').value.trim() }, T('PIN changed.', 'PIN cambiato.'))) $('pin-change').reset(); };
+$('pin-off').onclick = async () => {
+  if (!$('pin-now').value.trim()) { say(T('Type the current PIN first.', 'Prima scrivi il PIN attuale.'), true); $('pin-now').focus(); return; }
+  if (confirm(T('Turn parental control off? The PIN and all the blocks go.', 'Spegnere il controllo parentale? Spariscono il PIN e tutti i blocchi.')) && await saveLocks({ off: true, current: $('pin-now').value.trim() }, T('Parental control off.', 'Controllo parentale spento.'))) $('pin-change').reset();
+};
+$('pin-cancel').onclick = () => $('pin-box').close();
 
 // ------------------------------------------------------------------------- VPN
 
@@ -1722,7 +1894,7 @@ function watch() {
           state = fresh;
           if ($('message').className === 'bad' && $('message').textContent.startsWith(T('Palinsestra does not answer', 'Palinsestra non risponde'))) say('');
           if (place.list && !listNow()) { location.replace('#'); return; }
-          if (changed && place.vpn) { if (state.vpn) drawVpn(); else location.replace('#'); } else if (changed && !place.settings) { frame(); await load(); }
+          if (changed && place.vpn) { if (state.vpn) drawVpn(); else location.replace('#'); } else if (changed && !place.settings && !place.parental) { frame(); await load(); }
         }
       } catch (e) { if (mine === visit) say(e.message, true); }
     }

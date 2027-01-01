@@ -257,6 +257,59 @@
       <button>Aggiungi utente</button>
     </form></details>
   </section>
+  <section id="parentale" aria-labelledby="h-parental" hidden>
+    <h2 id="h-parental">Controllo parentale</h2>
+    <p>Quello che blocchi chiede un PIN su TV, browser, app e ogni altro lettore collegato a questo server: è il server a non mandare il canale, quindi non basta conoscerne l'indirizzo.</p>
+    <form id="parental-new" hidden>
+      <p>Adesso è spento e non blocca nulla. Accendendolo si bloccano da soli i gruppi per adulti; il resto lo scegli dopo.</p>
+      <label for="parental-pin">Scegli un PIN, da 4 a 8 cifre</label>
+      <input id="parental-pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required>
+      <label for="parental-again">Scrivilo di nuovo</label>
+      <input id="parental-again" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required>
+      <button>Accendi il controllo parentale</button>
+    </form>
+    <form id="parental-open" hidden>
+      <label for="parental-code">È acceso: scrivi il PIN per vedere e cambiare i blocchi</label>
+      <div class="row"><input id="parental-code" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required><button>Sblocca</button></div>
+    </form>
+    <div id="parental-rules" hidden>
+      <p class="row"><span id="parental-until"></span><button type="button" id="parental-lock" class="plain">Richiudi adesso</button></p>
+      <label for="parental-find">Cerca un canale, un gruppo o una playlist da bloccare</label>
+      <input id="parental-find" type="search" autocomplete="off">
+      <ul id="parental-found" hidden></ul>
+      <h3>Bloccati adesso</h3>
+      <ul id="parental-list"></ul>
+      <h3>Gruppi per adulti</h3>
+      <label class="check"><input type="checkbox" id="parental-hide"> Non farli nemmeno comparire finché non c'è il PIN</label>
+      <p>Si riconoscono da queste parole nel nome: <span id="parental-words"></span></p>
+      <form id="parental-extra">
+        <label for="parental-more">Altre parole, separate da virgole</label>
+        <div class="row"><input id="parental-more" maxlength="2000" autocomplete="off"><button>Salva le parole</button></div>
+      </form>
+      <div id="parental-people">
+        <h3>Utenti senza blocchi</h3>
+        <p>Per loro il controllo parentale non vale: serve per chi guarda con Kodi, VLC e altri lettori, che non possono chiedere il PIN. Dai il loro indirizzo solo a chi può vedere tutto.</p>
+        <ul id="parental-users"></ul>
+      </div>
+      <h3>Cambia il PIN o spegni</h3>
+      <form id="parental-change">
+        <label for="parental-now">PIN attuale</label>
+        <input id="parental-now" type="password" inputmode="numeric" maxlength="8" autocomplete="off" required>
+        <label for="parental-next">PIN nuovo</label>
+        <input id="parental-next" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+        <label for="parental-next-again">Scrivilo di nuovo</label>
+        <input id="parental-next-again" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+        <button>Cambia il PIN</button>
+        <button type="button" id="parental-off" class="plain">Spegni il controllo parentale</button>
+      </form>
+    </div>
+    <details class="add"><summary>PIN dimenticato</summary>
+      <p>Il PIN non si può rileggere. Sul computer del server cancella il file <code>parental.json</code> nella cartella dei dati e riavvia il server: il controllo parentale si spegne, con tutti i suoi blocchi. Il resto non cambia.</p>
+    </details>
+    <details class="add"><summary>Che cosa non può fare</summary>
+      <p>Chi ha in mano un dispositivo può sempre togliere l'app o aprire la playlist originale altrove. Chi amministra il server può spegnere tutto come scritto qui sopra. Ai dispositivi associati arrivano le playlist con i loro indirizzi veri: lì vale il PIN dell'app, non questo.</p>
+    </details>
+  </section>
   <section id="lettori" aria-labelledby="h-links" hidden>
     <h2 id="h-links">Altri lettori: Kodi, VLC…</h2>
     <p>Incollali in Kodi, VLC o in qualsiasi lettore. Chi li ha può guardare i canali, ma non cambiare le impostazioni.</p>

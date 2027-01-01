@@ -21,7 +21,7 @@ const library = (() => {
       id: 'replay-' + c.id + '-' + start, stream: 'replay-' + c.id, name: p.title || c.name, about: T('Watch again · ', 'Da rivedere · ') + c.name + ' · ' + span(p), text: p.description, total: end - start,
       // To seek, the archive is reopened further on: it works with every provider.
       shift: true,
-      url: (at) => 'replay/' + c.id + '?token=' + encodeURIComponent(me.token) + '&start=' + (start + Math.floor(at)) + '&end=' + end,
+      url: (at) => 'replay/' + c.id + '?token=' + encodeURIComponent(bearer()) + '&start=' + (start + Math.floor(at)) + '&end=' + end,
       request: (at) => ({ kind: 'replay', id: c.id, start: start + Math.floor(at), end }),
     });
   }
@@ -181,7 +181,7 @@ const library = (() => {
   }
   const playRecording = (r) => playItem({
     id: 'recording-' + r.id, name: r.title, about: T('Recording · ', 'Registrazione · ') + r.channel + ' · ' + span(r), kind: 'file', format: r.mp4 || /\.mp4$/.test(r.file || '') ? 'mp4' : 'ts',
-    url: () => 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), request: () => ({ kind: 'recording', id: r.id }),
+    url: () => 'recordings/' + r.id + '?token=' + encodeURIComponent(bearer()), request: () => ({ kind: 'recording', id: r.id }), pin: r.pin,
   });
 
   // --------------------------------------------------- automatic rules
@@ -249,7 +249,7 @@ const library = (() => {
       [T('To know', 'Da sapere'), alerts.map(notice)],
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
-      [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
+      [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.pin && button([icon('lock'), T('Watch', 'Guarda')], () => attempt(async () => { await askPin(); await loadRecordings(); const open = recordings.find((x) => x.id === r.id); if (open && open.url) playRecording(open); }), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(bearer()), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Failed', 'Non riuscite'), by('failed').sort(newest).map((r) => row(r, features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
         button(T('Edit', 'Modifica'), () => ruleCard(r, again)), button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
@@ -351,7 +351,7 @@ const library = (() => {
         playItem({
           id: keyOf(entry), entry, next: next && entryOf(next), after: next && (() => start(next)), name: e ? t.name + ' · S' + e.season + ' E' + e.number : t.name, about: e ? e.title : facts({ ...t, ...d }), text: e ? '' : d.plot || d.description,
           kind: format === 'm3u8' ? 'hls' : 'file', format, total: (e ? e.duration : d.duration) || 0, at: !over && old && !old.watched ? Math.max(0, (old.position || 0) - 3) : 0,
-          url: () => entry.kind + '/web/' + encodeURIComponent(me.token) + '/' + entry.id + '.' + format,
+          url: () => entry.kind + '/web/' + encodeURIComponent(bearer()) + '/' + entry.id + '.' + format,
           request: () => ({ kind: entry.kind, id: String(entry.id), format }),
         });
       };

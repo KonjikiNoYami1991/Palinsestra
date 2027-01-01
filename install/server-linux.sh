@@ -418,8 +418,14 @@ build_vpn "$out/bundle/bin/palinsestra-vpn"
 
 say "4/4 · Installo e avvio" "4/4 · Installing and starting"
 step install
+PREVIOUS="$DEST.previous"
 if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
-run rm -rf "$DEST"
+# The version that works stays at hand until the new one answers.
+if [ -d "$DEST" ]; then
+  run rm -rf "$PREVIOUS"
+  run mv "$DEST" "$PREVIOUS"
+  [ "$DRY" = 1 ] || save_archives "$DATA"
+fi
 run mv "$out/bundle" "$DEST"
 run cp "$ROOT/LICENSE" "$DEST/"
 # Which version it is and how to update it: the administration page shows it.
@@ -529,8 +535,7 @@ fi
 run systemctl daemon-reload
 [ "$WLTV" = 0 ] || work "Avvio il componente WorldLiveTV" "Starting the WorldLiveTV component" systemctl enable --now palinsestra-wltv ||
   fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
-work "Avvio il server" "Starting the server" systemctl enable --now palinsestra ||
-  fail "Il server non si avvia." "The server does not start."
+work "Avvio il server" "Starting the server" systemctl enable --now palinsestra || true # checked below
 # A request left there from before must not start another update right away.
 if [ "$page_update" = 1 ]; then
   run rm -f "$REQUEST"
@@ -540,17 +545,38 @@ fi
   "This was only a dry run: nothing was changed."; exit 0; }
 
 read_port # only now is the service loaded with its changes
-ok=0
-for _ in $(seq 1 30); do
-  # The service must be exactly ours: something else might answer on the same port.
-  if systemctl is-active --quiet palinsestra && curl -fsS --noproxy '*' -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then ok=1; break; fi
-  sleep 1
-done
-if [ "$ok" = 0 ]; then
+# answers: waits for the server. Upgrading the archives can take a while: it gives up early only if the
+# server keeps falling.
+answers() {
+  local n
+  for n in $(seq 1 180); do
+    # The service must be exactly ours: something else might answer on the same port.
+    if systemctl is-active --quiet palinsestra && curl -fsS --noproxy '*' -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then return 0; fi
+    if systemctl is-failed --quiet palinsestra || [ "$(systemctl show -p NRestarts --value palinsestra)" -ge 3 ]; then return 1; fi
+    sleep 1
+  done
+  return 1
+}
+if ! answers; then
   journalctl -u palinsestra -n 20 --no-pager >&2 || true
+  if [ -d "$PREVIOUS" ]; then
+    say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
+    run systemctl stop palinsestra
+    run rm -rf "$DEST"
+    run mv "$PREVIOUS" "$DEST"
+    restore_archives "$DATA"
+    systemctl reset-failed palinsestra 2>/dev/null || true
+    run systemctl start palinsestra || true
+    if answers; then
+      die "Aggiornamento non riuscito, qui sopra c'è il motivo. Il server è di nuovo acceso con la versione di prima e i suoi dati." \
+        "Update failed, the reason is shown above. The server is running again with the previous version and its data."
+    fi
+  fi
   die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
     "The server is not responding: its last lines are shown above. See docs/guide/problemi.md (in Italian)"
 fi
+rm -rf "$PREVIOUS"
+drop_archives "$DATA"
 ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
 info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \

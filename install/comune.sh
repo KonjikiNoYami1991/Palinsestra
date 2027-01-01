@@ -141,6 +141,23 @@ ask() {
   case "$answer" in s|S|si|SI|Si|sì|Sì|y|Y|yes|Yes|YES) ;; *) return 1 ;; esac
 }
 
+# Before a new version of the server touches the archives (an upgraded one is not read by the previous
+# version), with the server stopped: save_archives DATA keeps a copy, restore_archives DATA puts it
+# back, drop_archives DATA throws it away.
+save_archives() {
+  rm -rf "$1/db.before-update"
+  [ -d "$1/db" ] || return 0
+  cp -a "$1/db" "$1/db.before-update" 2>/dev/null || {
+    rm -rf "$1/db.before-update"
+    info "! Non c'è posto per una copia degli archivi: proseguo senza" "! No room for a copy of the archives: going on without it"
+  }
+}
+restore_archives() {
+  [ -d "$1/db.before-update" ] || return 0
+  rm -rf "$1/db" && mv "$1/db.before-update" "$1/db"
+}
+drop_archives() { rm -rf "$1/db.before-update"; }
+
 # server_origin ROOT KIND COMMAND: which version the server comes from and how to update it by hand, in
 # JSON. The administration page reads it (server/lib/src/updates.dart). Nothing, if ROOT is not a clone.
 server_origin() {

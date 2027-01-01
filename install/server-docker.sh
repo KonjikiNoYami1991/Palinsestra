@@ -401,26 +401,57 @@ if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
 # Which version it is and how to update it: the administration page shows it (see server/Dockerfile).
 PALINSESTRA_INSTALL="$(server_origin "$ROOT" docker "$ROOT/install/server-docker.sh --update")"
 export PALINSESTRA_INSTALL
+# The version that works stays at hand until the new one answers.
+IMAGE=palinsestra-server
+previous=0
+if [ "$DRY" = 0 ] && docker image inspect "$IMAGE" >/dev/null 2>&1 && [ -n "$(docker compose ps -aq palinsestra 2>/dev/null)" ]; then
+  docker tag "$IMAGE" "$IMAGE:previous" && previous=1
+fi
 work "Costruisco il server" "Building the server" docker compose "$@" build --pull ||
   fail "La costruzione non è riuscita." "The build failed."
 import_volumes
-work "Avvio il server" "Starting the server" docker compose "$@" up -d ||
+if [ "$previous" = 1 ]; then
+  work "Metto da parte gli archivi" "Setting the archives aside" docker compose stop palinsestra || true
+  save_archives data
+fi
+work "Avvio il server" "Starting the server" docker compose "$@" up -d || [ "$previous" = 1 ] ||
   fail "Il server non si avvia." "The server does not start."
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
 say "3/3 · Controllo che risponda" "3/3 · Checking that it responds"
-ok=0
-for _ in $(seq 1 30); do
-  if docker compose exec -T palinsestra /opt/palinsestra/bin/palinsestra_server healthcheck >/dev/null 2>&1; then ok=1; break; fi
-  sleep 2
-done
-if [ "$ok" = 0 ]; then
+# answers: waits for the server. Upgrading the archives can take a while: it gives up early only if the
+# server keeps falling.
+answers() {
+  local n id
+  for n in $(seq 1 90); do
+    if docker compose exec -T palinsestra /opt/palinsestra/bin/palinsestra_server healthcheck >/dev/null 2>&1; then return 0; fi
+    id="$(docker compose ps -aq palinsestra 2>/dev/null)"
+    if [ "$n" -ge 15 ] && { [ -z "$id" ] || [ "$(docker inspect -f '{{.RestartCount}}' "$id")" -ge 3 ]; }; then return 1; fi
+    sleep 2
+  done
+  return 1
+}
+if ! answers; then
   docker compose logs --tail 20 palinsestra >&2 || true
+  if [ "$previous" = 1 ]; then
+    say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
+    docker compose stop palinsestra >/dev/null 2>&1 || true
+    restore_archives data
+    docker tag "$IMAGE:previous" "$IMAGE"
+    docker compose "$@" up -d >/dev/null 2>&1 || true
+    if answers; then
+      docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
+      die "Aggiornamento non riuscito, qui sopra c'è il motivo. Il server è di nuovo acceso con la versione di prima e i suoi dati." \
+        "Update failed, the reason is shown above. The server is running again with the previous version and its data."
+    fi
+  fi
   die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
     "The server is not responding: its last lines are shown above. See docs/guide/problemi.md (in Italian)"
 fi
 
+[ "$previous" = 0 ] || docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
+drop_archives data
 ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
 info "Apri dal browser:  http://${ip:-indirizzo-di-questo-computer}:$PORT" \
