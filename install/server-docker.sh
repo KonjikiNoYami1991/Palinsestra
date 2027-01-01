@@ -441,6 +441,7 @@ if ! answers; then
     docker tag "$IMAGE:previous" "$IMAGE"
     docker compose "$@" up -d >/dev/null 2>&1 || true
     if answers; then
+      docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
       die "Aggiornamento non riuscito, qui sopra c'è il motivo. Il server è di nuovo acceso con la versione di prima e i suoi dati." \
         "Update failed, the reason is shown above. The server is running again with the previous version and its data."
     fi
