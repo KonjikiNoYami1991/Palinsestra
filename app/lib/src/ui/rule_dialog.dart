@@ -24,22 +24,112 @@ Future<void> showRuleDialog(
 }) => showDialog<void>(
   context: context,
   builder: (_) => _RuleDialog(
-    recorder: recorder,
+    place: _OnDevice(recorder),
     rule: rule,
     title: title,
     channel: channel,
   ),
 );
 
+/// The same window for a rule of a server, new or to edit; [onSaved] gets the
+/// server's rules.
+Future<void> showServerRuleDialog(
+  BuildContext context,
+  ServerAdmin server, {
+  ServerRule? rule,
+  required ValueChanged<List<ServerRule>> onSaved,
+}) => showDialog<void>(
+  context: context,
+  builder: (_) => _RuleDialog(
+    place: _OnServer(server, rule, onSaved),
+    rule: rule == null ? null : RecordRule.fromJson(rule.json),
+    title: '',
+    channel: null,
+  ),
+);
+
+typedef _Channel = ({String id, String name, List<String> group});
+typedef _Found = ({
+  String title,
+  String channel,
+  DateTime start,
+  DateTime stop,
+});
+
+/// Who keeps the rule and records: this device or a server.
+abstract interface class _Keeper {
+  Future<List<_Channel>> channels();
+
+  /// [blocked]: the channels that cannot be recorded, with the reason.
+  Future<List<_Found>> preview(RecordRule rule, Map<String, String> blocked);
+
+  Future<void> save(RecordRule rule);
+}
+
+final class _OnDevice implements _Keeper {
+  const _OnDevice(this.recorder);
+
+  final LocalRecorder recorder;
+
+  @override
+  Future<List<_Channel>> channels() async => [
+    for (final c in recorder.index.channels)
+      (id: c.id, name: c.node.name, group: c.group),
+  ];
+
+  @override
+  Future<List<_Found>> preview(
+    RecordRule rule,
+    Map<String, String> blocked,
+  ) async => [
+    for (final f in await recorder.preview(rule, blocked: blocked))
+      (
+        title: f.programme.title,
+        channel: f.channel.node.name,
+        start: f.start,
+        stop: f.stop,
+      ),
+  ];
+
+  @override
+  Future<void> save(RecordRule rule) => recorder.saveRule(rule);
+}
+
+final class _OnServer implements _Keeper {
+  const _OnServer(this.server, this.rule, this.onSaved);
+
+  final ServerAdmin server;
+  final ServerRule? rule;
+  final ValueChanged<List<ServerRule>> onSaved;
+
+  @override
+  Future<List<_Channel>> channels() => server.channels();
+
+  @override
+  Future<List<_Found>> preview(RecordRule rule, Map<String, String> blocked) =>
+      server.previewRule(rule.toJson());
+
+  @override
+  Future<void> save(RecordRule changed) async => onSaved(
+    await server.saveRule({
+      // What a newer server may know and this app does not.
+      ...?rule?.json
+        ?..remove('channelId')
+        ..remove('channel'),
+      ...changed.toJson(),
+    }, id: rule?.id),
+  );
+}
+
 class _RuleDialog extends StatefulWidget {
   const _RuleDialog({
-    required this.recorder,
+    required this.place,
     required this.rule,
     required this.title,
     required this.channel,
   });
 
-  final LocalRecorder recorder;
+  final _Keeper place;
   final RecordRule? rule;
   final String title;
   final ChannelNode? channel;
@@ -87,7 +177,10 @@ class _RuleDialogState extends State<_RuleDialog> {
   late final _limit = _number(widget.rule?.limit, zeroIsEmpty: true);
   late int _priority = widget.rule?.priority ?? 1;
   String? _error;
-  List<FoundProgramme>? _found;
+  List<_Found>? _found;
+
+  /// A server is being waited for.
+  bool _busy = false;
 
   /// Channels the last preview could not record, with the reason.
   Map<String, String> _blocked = const {};
@@ -184,7 +277,10 @@ class _RuleDialogState extends State<_RuleDialog> {
         );
       }
     } else if (widget.channel case final node?) {
-      final id = widget.recorder.channelOf(node)?.id;
+      final id = switch (widget.place) {
+        _OnDevice(:final recorder) => recorder.channelOf(node)?.id,
+        _ => null,
+      };
       if (id != null) _places.add(_Place(node.name, id: id));
     }
   }
@@ -274,12 +370,25 @@ class _RuleDialogState extends State<_RuleDialog> {
     }
   }
 
+  /// The server's answer; `null`, with the reason in sight, if it refuses.
+  Future<T?> _wait<T>(Future<T> Function() ask) async {
+    setState(() => _busy = true);
+    try {
+      return await ask();
+    } on ServerLinkException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+      return null;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _preview() async {
     final rule = _rule();
     if (rule == null) return;
     final blocked = <String, String>{};
-    final found = await widget.recorder.preview(rule, blocked: blocked);
-    if (mounted) {
+    final found = await _wait(() => widget.place.preview(rule, blocked));
+    if (found != null && mounted) {
       setState(() {
         _found = found;
         _blocked = blocked;
@@ -291,20 +400,23 @@ class _RuleDialogState extends State<_RuleDialog> {
     final rule = _rule();
     if (rule == null) return;
     if (widget.channel case final c?
-        when !await allowedToRecord(widget.recorder, c)) {
+        when widget.place is _OnDevice &&
+            !await allowedToRecord((widget.place as _OnDevice).recorder, c)) {
       return;
     }
-    await widget.recorder.saveRule(rule);
-    if (mounted) Navigator.pop(context);
+    final saved = await _wait(() async {
+      await widget.place.save(rule);
+      return true;
+    });
+    if (saved != null && mounted) Navigator.pop(context);
   }
 
   Future<void> _addPlaces() async {
+    final channels = await _wait(widget.place.channels);
+    if (channels == null || !mounted) return;
     final picked = await showDialog<List<_Place>>(
       context: context,
-      builder: (_) => _PlacePicker(
-        channels: widget.recorder.index.channels,
-        chosen: _places,
-      ),
+      builder: (_) => _PlacePicker(channels: channels, chosen: _places),
     );
     if (picked != null && mounted) {
       setState(
@@ -706,7 +818,7 @@ class _RuleDialogState extends State<_RuleDialog> {
                   key: const Key('rule-places'),
                   avatar: const Icon(Icons.add, size: 18),
                   label: Text(tr('Channels or groups…', 'Canali o gruppi…')),
-                  onPressed: _addPlaces,
+                  onPressed: _busy ? null : _addPlaces,
                 ),
               ],
             ),
@@ -794,7 +906,7 @@ class _RuleDialogState extends State<_RuleDialog> {
             ),
             OutlinedButton.icon(
               key: const Key('rule-preview'),
-              onPressed: _preview,
+              onPressed: _busy ? null : _preview,
               icon: const Icon(Icons.search),
               label: Text(
                 tr('What would it record?', 'Che cosa registrerebbe?'),
@@ -822,8 +934,8 @@ class _RuleDialogState extends State<_RuleDialog> {
                       : [
                           for (final f in found.take(8))
                             '${formatDay(f.start)} ${formatSpan(f.start, f.stop)}'
-                                ' · ${f.channel.node.name} · '
-                                '${f.programme.title}',
+                                ' · ${f.channel} · '
+                                '${f.title}',
                           if (found.length > 8)
                             tr(
                               '… and ${found.length - 8} more',
@@ -842,7 +954,7 @@ class _RuleDialogState extends State<_RuleDialog> {
         ),
         FilledButton(
           key: const Key('rule-save'),
-          onPressed: _save,
+          onPressed: _busy ? null : _save,
           child: Text(tr('Save', 'Salva')),
         ),
       ],
@@ -866,7 +978,7 @@ final class _Place {
 class _PlacePicker extends StatefulWidget {
   const _PlacePicker({required this.channels, required this.chosen});
 
-  final List<ServedChannel> channels;
+  final List<_Channel> channels;
   final List<_Place> chosen;
 
   @override
@@ -889,7 +1001,7 @@ class _PlacePickerState extends State<_PlacePicker> {
     }
     return [
       ...groups.values,
-      for (final c in widget.channels) _Place(c.node.name, id: c.id),
+      for (final c in widget.channels) _Place(c.name, id: c.id),
     ];
   }();
   String _words = '';

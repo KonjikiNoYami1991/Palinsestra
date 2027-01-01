@@ -646,8 +646,8 @@ Only the idea comes from enigma2: names, code, artwork and layout are ours.
 - [x] Case-insensitive (see "Case ignored"); rules exportable like the playlist rules
 - [x] Also: include/exclude filters, reruns by choice, date range, minimum and maximum length, maximum number of recordings
 - [x] DRM, YouTube and Twitch channels: refused at once with the reason, skipped by the rules
-- [~] Interface on phone and TV too (remote control), like the playlist manager
-      On TV and phone: create, switch on and off, delete; the advanced options only from the app and the server page
+- [x] Interface on phone and TV too (remote control), like the playlist manager: every option, advanced ones included, from the
+      LG TV, the page for watching and the app (the server's rules too); tried in Chromium, never on the real TV
 - [ ] Not done: "only switch to the channel" instead of recording, defaults for new rules,
       import of the `autotimer.xml` of an enigma2 receiver (to be proposed)
 - Guide: `docs/guide/registrazioni-automatiche.md`

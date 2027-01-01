@@ -90,6 +90,7 @@ const tvHtml = r'''
 <p id="message" role="status" aria-live="polite" hidden></p>
 <script src="tv/tv.js"></script>
 <script src="tv/qr.js"></script>
+<script src="tv/rules.js"></script>
 <script src="tv/extra.js"></script>
 <script src="tv/parental.js"></script>
 <script src="tv/guide.js"></script>
@@ -463,6 +464,13 @@ const ICONS = {
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
   '↓': ['M12 3v17M5 14l7 7 7-7'],
+  '▸': ['M8 5l9 7-9 7z', true],
+  '▾': ['M5 8h14l-7 9z', true],
+  '◪': ['M4 4h16v16H4zM8 12h8'],
+  '⚠': ['M12 4l9.5 16h-19zM12 10v4.5M12 17v.5'],
+  '＋': ['M12 4v16M4 12h16'],
+  '－': ['M4 12h16'],
+  '✎': ['M4 20l1-4.5L16.5 4l3.5 3.5L8.5 19zM14 6.5l3.5 3.5'],
 };
 const SVG = 'http://www.w3.org/2000/svg', SYMBOLS = new RegExp('([' + Object.keys(ICONS).join('') + '])');
 function icon(symbol) {
@@ -546,6 +554,7 @@ async function get(path) {
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
+  if (r.status === 423) throw refusal(((await r.json().catch(() => ({}))).message || '') + '.');
   if (!r.ok) throw new Error('http ' + r.status);
   return r.json();
 }
@@ -1576,7 +1585,10 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 // Lists changed from the phone: the new channels are taken, without stopping the video.
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
-  if (change.lists || change.vpn) await start();
+  if (change.lists || change.vpn || change.parental) await start();
+  // Just blocked, while it was being watched.
+  const on = playing && channels.find((c) => c.id === playing.id);
+  if (change.parental && on && on.pin === true) { stop(); show('browse'); say(T('Blocked: the PIN is needed.', 'Bloccato: serve il PIN.')); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
@@ -1586,6 +1598,134 @@ if (host) host.onchange = async (change) => {
 if (moving) { /* the other address starts */ } else if (host || token) start(); else pair();
 // The service behind this address closes if nobody uses it for a while.
 if (!host && NEAR.test(location.origin)) setInterval(() => { fetch('health').catch(() => {}); }, 300000);
+''';
+
+const tvRulesJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// The options of an automatic recording rule: names, choices, how they are written and read. The same
+// for the TV and for the server's page for watching, which puts it in front of library.js (see
+// tools/embed_tv.dart). Needs `T`.
+'use strict';
+const ruleForm = (() => {
+  const two = (n) => String(n).padStart(2, '0');
+  const days = [T('Monday', 'Lunedì'), T('Tuesday', 'Martedì'), T('Wednesday', 'Mercoledì'), T('Thursday', 'Giovedì'), T('Friday', 'Venerdì'), T('Saturday', 'Sabato'), T('Sunday', 'Domenica')];
+  const places = { title: T('title', 'titolo'), subtitle: T('subtitle', 'sottotitolo'), description: T('plot', 'trama') };
+  // Both languages are read, whatever the page's.
+  const placeOf = { titolo: 'title', title: 'title', sottotitolo: 'subtitle', subtitle: 'subtitle', trama: 'description', plot: 'description' };
+
+  /// Ways of writing a value: `write` gives the text to edit, `read` the value (or throws).
+  const kinds = {
+    text: { write: (v) => v || '', read: (t) => t.trim() },
+    number: {
+      write: (v) => (v === undefined || v === null ? '' : String(v)),
+      read(t, f) {
+        if (!t.trim()) return f.empty;
+        const n = Number(t);
+        if (!Number.isInteger(n) || n < 0 || n > f.max) throw new Error(T('Type a number from 0 to ', 'Scrivi un numero da 0 a ') + f.max + '.');
+        return n;
+      },
+    },
+    time: {
+      write: (v) => (v === undefined || v === null ? '' : two(Math.floor(v / 60)) + ':' + two(v % 60)),
+      read(t) {
+        if (!t.trim()) return null;
+        const m = /^(\d{1,2})(?:\s*[:.]?\s*(\d{2}))?$/.exec(t.trim());
+        if (!m || m[1] > 23 || (m[2] || 0) > 59) throw new Error(T('Type the time like this: 20:30.', 'Scrivi l\'ora così: 20:30.'));
+        return Number(m[1]) * 60 + Number(m[2] || 0);
+      },
+    },
+    date: {
+      write: (v) => (v ? v.split('-').reverse().join('/') : ''),
+      read(t) {
+        if (!t.trim()) return null;
+        // From the browser's own box it comes the other way round.
+        const own = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.trim()), m = own ? [0, own[3], own[2], own[1]] : /^(\d{1,2})[/. -](\d{1,2})[/. -](\d{4})$/.exec(t.trim());
+        const text = m && m[3] + '-' + two(Number(m[2])) + '-' + two(Number(m[1])), d = m && new Date(text + 'T00:00:00Z');
+        if (!m || isNaN(d) || d.toISOString().slice(0, 10) !== text) throw new Error(T('Type the date like this: 31/01/2027.', 'Scrivi la data così: 31/01/2027.'));
+        return text;
+      },
+    },
+    filters: {
+      write: (v, line) => (v || []).map((f) => (places[f.where] ? places[f.where] + ': ' : '') + f.text).join(line ? '; ' : '\n'),
+      read: (t) => t.split(/[\n;]/).map((l) => l.trim()).filter(Boolean).map((l) => {
+        const m = /^(titolo|sottotitolo|trama|title|subtitle|plot)\s*:\s*(.+)$/i.exec(l);
+        return m ? { where: placeOf[m[1].toLowerCase()], text: m[2] } : { where: 'any', text: l };
+      }),
+    },
+  };
+
+  const asSettings = T('as in the settings', 'come nelle impostazioni');
+  /// `none` is what is shown when there is no value; `more`: among the advanced ones.
+  const fields = [
+    { key: 'text', kind: 'text', length: 200, name: T('Title to look for', 'Titolo da cercare'), none: T('to be written', 'da scrivere') },
+    { key: 'match', kind: 'choice', name: T('The title', 'Il titolo'), first: 'contains', options: [['exact', T('is exactly this', 'è proprio questo')], ['startsWith', T('starts like this', 'comincia così')], ['contains', T('contains these words', 'contiene queste parole')], ['regex', T('matches a regular expression', 'corrisponde a un\'espressione regolare')]] },
+    { key: 'everywhere', kind: 'flag', name: T('Search subtitle and plot too', 'Cerca anche in sottotitolo e trama') },
+    { key: 'where', kind: 'places', name: T('Channels and groups', 'Canali e gruppi'), none: T('all channels', 'tutti i canali') },
+    { key: 'days', kind: 'days', name: T('Days', 'Giorni'), none: T('every day', 'tutti i giorni') },
+    { key: 'fromMinute', kind: 'time', name: T('It starts from', 'Comincia dalle'), none: T('any time', 'qualsiasi ora'), hint: T('For example 20:30. Empty: any time.', 'Per esempio 20:30. Vuoto: qualsiasi ora.') },
+    { key: 'toMinute', kind: 'time', name: T('It starts by', 'Comincia entro le'), none: T('any time', 'qualsiasi ora'), hint: T('For example 23:00. Empty: any time.', 'Per esempio 23:00. Vuoto: qualsiasi ora.') },
+    { key: 'keep', kind: 'choice', number: true, name: T('To keep', 'Da conservare'), first: 0, options: [[0, T('all', 'tutte')], [1, T('only the last one (deletes the others)', 'solo l\'ultima (elimina le altre)')], ...[3, 5, 10, 20, 50].map((n) => [n, T('the last ', 'le ultime ') + n + T(' (deletes the others)', ' (elimina le altre)')])] },
+    { key: 'label', kind: 'text', more: true, length: 100, name: T('Name of the rule', 'Nome della regola'), none: T('the title searched', 'il titolo cercato') },
+    { key: 'caseSensitive', kind: 'flag', more: true, name: T('Match case', 'Distingui maiuscole e minuscole') },
+    { key: 'include', kind: 'filters', more: true, name: T('Must contain one of these', 'Deve contenere una di queste'), none: T('nothing in particular', 'niente di particolare'), hint: T('For example: first showing; title: special', 'Per esempio: prima visione; titolo: speciale') },
+    { key: 'exclude', kind: 'filters', more: true, name: T('Must not contain', 'Non deve contenere'), none: T('nothing to leave out', 'niente da escludere'), hint: T('For example: repeat; plot: summary', 'Per esempio: replica; trama: riassunto') },
+    { key: 'repeats', kind: 'choice', more: true, name: T('If an episode is shown again', 'Se una puntata torna in onda'), first: 'skip', options: [['skip', T('record it only once', 'registrala una volta sola')], ['perChannel', T('once for each channel', 'una volta per ogni canale')], ['all', T('record every showing', 'registra ogni messa in onda')]] },
+    { key: 'fromDate', kind: 'date', more: true, name: T('It applies from', 'Vale dal'), none: T('always', 'sempre'), hint: T('For example 31/01/2027. Empty: always.', 'Per esempio 31/01/2027. Vuoto: sempre.') },
+    { key: 'toDate', kind: 'date', more: true, name: T('It applies until', 'Vale fino al'), none: T('always', 'sempre'), hint: T('For example 31/01/2027. Empty: always.', 'Per esempio 31/01/2027. Vuoto: sempre.') },
+    { key: 'minMinutes', kind: 'number', more: true, max: 1440, empty: 0, name: T('Minimum length', 'Durata minima'), none: T('any', 'qualsiasi'), unit: 'min' },
+    { key: 'maxMinutes', kind: 'number', more: true, max: 1440, empty: 0, name: T('Maximum length', 'Durata massima'), none: T('any', 'qualsiasi'), unit: 'min' },
+    { key: 'before', kind: 'number', more: true, max: 120, empty: null, name: T('Extra minutes before', 'Minuti in più prima'), none: asSettings, unit: 'min' },
+    { key: 'after', kind: 'number', more: true, max: 240, empty: null, name: T('Extra minutes after', 'Minuti in più dopo'), none: asSettings, unit: 'min' },
+    { key: 'folder', kind: 'text', more: true, length: 200, name: T('Subfolder', 'Sottocartella'), none: T('none', 'nessuna'), hint: T('For example: Series/Montalbano', 'Per esempio: Serie/Montalbano') },
+    { key: 'fileName', kind: 'text', more: true, length: 120, name: T('File name', 'Nome dei file'), none: T('date-time-channel-programme', 'data-ora-canale-trasmissione'), hint: T('You can use {title}, {channel}, {date} and {time}.', 'Puoi usare {title}, {channel}, {date} e {time}.') },
+    { key: 'limit', kind: 'number', more: true, max: 10000, empty: 0, name: T('Stop after', 'Fermati dopo'), none: T('never', 'mai'), unit: T('recordings', 'registrazioni') },
+    { key: 'priority', kind: 'choice', number: true, more: true, name: T('If the provider has no free connections', 'Se il fornitore non ha collegamenti liberi'), first: 1, options: [[2, T('this rule goes first', 'questa regola passa davanti')], [1, T('first come, first served', 'vale chi è arrivato prima')], [0, T('this rule gives way', 'questa regola lascia il posto')]] },
+  ];
+
+  const groupName = (g) => T('Group: ', 'Gruppo: ') + g.join(' › ');
+  const chosen = (r) => [
+    ...(r.groups || []).map((group) => ({ key: 'g ' + group.join('\n'), name: groupName(group), group })),
+    ...(r.channelIds || []).map((id, i) => ({ key: id, name: (r.channelNames || [])[i] || id, id })),
+  ];
+  /// The value of a field, to show.
+  function shown(f, r) {
+    const v = r[f.key];
+    if (f.kind === 'flag') return v ? T('yes', 'sì') : 'no';
+    if (f.kind === 'days') return (v || []).length ? v.map((d) => days[d - 1]).join(', ') : f.none;
+    if (f.kind === 'places') return chosen(r).map((p) => p.name).join(', ') || f.none;
+    if (f.kind === 'choice') {
+      const now = v === undefined || v === null ? f.first : v, o = f.options.find((x) => x[0] === now);
+      return o ? o[1] : String(now);
+    }
+    const text = kinds[f.kind].write(v, true);
+    return !text || (f.kind === 'number' && v === f.empty) ? f.none : text + (f.unit ? ' ' + f.unit : '');
+  }
+
+  return {
+    days, fields, shown, chosen,
+    fresh: () => ({ text: '', match: 'contains', days: [], channelIds: [], channelNames: [], groups: [], keep: 0, enabled: true }),
+    /// The text of a value to edit; [line]: on a single line.
+    write: (f, r, line) => (f.kind === 'number' && r[f.key] === f.empty ? '' : kinds[f.kind].write(r[f.key], line)),
+    read: (f, text) => kinds[f.kind].read(text, f),
+    /// Everything that can be chosen: the groups with their subgroups, then the channels.
+    places(channels) {
+      const groups = new Map();
+      for (const c of channels) for (let i = 1; i <= (c.group || []).length; i++) { const group = c.group.slice(0, i), key = 'g ' + group.join('\n'); if (!groups.has(key)) groups.set(key, { key, name: groupName(group), group }); }
+      return [...groups.values(), ...channels.filter((c) => !c.again).map((c) => ({ key: c.id, name: c.name, text: (c.group || []).join(' › '), id: c.id }))];
+    },
+    choose(r, list) {
+      r.groups = list.filter((p) => p.group).map((p) => p.group);
+      const own = list.filter((p) => p.id);
+      r.channelIds = own.map((p) => p.id);
+      r.channelNames = own.map((p) => p.name);
+      // What an older client reads in their place.
+      delete r.channelId;
+      delete r.channel;
+    },
+  };
+})();
 ''';
 
 const tvExtraJs = r'''
@@ -1700,6 +1840,7 @@ function showPanel() {
   const p = panel();
   $('panel-list').replaceChildren();
   $('panel-find').hidden = !p.find;
+  $('panel-input').maxLength = p.length || 100;
   $('panel-input').value = p.text || '';
   $('panel-input').placeholder = p.placeholder || T('Channels, programmes, films and series', 'Canali, programmi, film e serie');
   show('panel');
@@ -2340,15 +2481,96 @@ function severalRecordings(all, done) {
   ]);
 }
 
+/// Writes one line, with the television's keyboard; [done] can refuse it by throwing.
+function typeIn(title, note, text, length, done) {
+  const write = (t) => { done(t); closePanel(); };
+  const p = {
+    title, note, text, length, filter: true, placeholder: title, count: () => 1,
+    row: () => ({ key: 'vuoto', name: T('Leave it empty', 'Lascia vuoto') }),
+    open: () => attempted(async () => write('')), find: write,
+  };
+  openPanel(p);
+  $('panel-input').focus();
+  drawPanel();
+}
+
+/// An automatic rule with all its options, one per row; [done] gets the rules once it is saved.
+function openRule(rule, done) {
+  const r = JSON.parse(JSON.stringify(rule)), before = JSON.stringify(r);
+  let saved = false;
+  const save = () => attempted(async () => {
+    if (!(r.text || '').trim()) throw new Error(T('Write the title to look for first.', 'Scrivi prima il titolo da cercare.'));
+    const rules = await recorder(r.id ? 'PUT' : 'POST', 'rules' + (r.id ? '/' + r.id : ''), r);
+    saved = true;
+    await loadRecordings();
+    if (panel() === p) closePanel();
+    done(rules);
+    say(T('Rule saved.', 'Regola salvata.'));
+  });
+  const edit = {
+    text: (f) => typeIn(f.name, f.hint || '', ruleForm.write(f, r, true), f.length || 100, (t) => { r[f.key] = ruleForm.read(f, t); }),
+    choice: (f) => choose(f.name, '', f.options.map(([value, name]) => [name, () => { r[f.key] = value; redraw(p); }]), Math.max(0, f.options.findIndex((o) => o[0] === (r[f.key] === undefined ? f.first : r[f.key])))),
+    flag: (f) => { r[f.key] = !r[f.key]; redraw(p); },
+    days: (f) => openPanel({
+      title: f.name, note: T('None ticked: every day', 'Nessuno spuntato: tutti i giorni'), count: () => 7,
+      row: (i) => ({ key: 'g' + i, name: ruleForm.days[i], right: (r.days || []).includes(i + 1) ? '✓' : '' }),
+      open(i) { const on = new Set(r.days); if (!on.delete(i + 1)) on.add(i + 1); r.days = [...on].sort(); drawPanel(); },
+      hints: () => T('OK ticks or unticks · Back when you have finished', 'OK spunta o toglie · Indietro quando hai finito'),
+    }),
+    places(f) {
+      const all = ruleForm.places(channels), on = new Map(ruleForm.chosen(r).map((x) => [x.key, x]));
+      // What is chosen stays at the top while the list is open, so it can be removed.
+      const first = [...on.values()];
+      let list = [...first, ...all.filter((x) => !on.has(x.key))];
+      openPanel({
+        title: f.name, note: T('None ticked: all channels', 'Nessuno spuntato: tutti i canali'), filter: true, placeholder: T('Channel or group', 'Canale o gruppo'), empty: T('Nothing found.', 'Non trovo niente.'), count: () => list.length,
+        row: (i) => { const x = list[i]; return { key: x.key, name: x.name, text: x.text, right: on.has(x.key) ? '✓' : '' }; },
+        open(i) { const x = list[i]; if (!on.delete(x.key)) on.set(x.key, x); ruleForm.choose(r, [...on.values()]); drawPanel(); },
+        find(text) { const words = text.toLowerCase().split(/\s+/).filter(Boolean); list = words.length ? all.filter((x) => words.every((w) => x.name.toLowerCase().includes(w))) : [...on.values(), ...all.filter((x) => !on.has(x.key))]; this.selected = 0; drawPanel(); },
+        hints: () => T('OK ticks or unticks · ↑ at the top to search · Back when you have finished', 'OK spunta o toglie · ↑ in cima per cercare · Indietro quando hai finito'),
+      });
+    },
+  };
+  const tops = [
+    [T('Save', 'Salva'), save],
+    [T('What would it record?', 'Che cosa registrerebbe?'), () => attempted(async () => {
+      const found = await recorder('POST', 'rules/preview', r);
+      openPanel({ title: T('What it would record', 'Che cosa registrerebbe'), note: T('In the next 7 days', 'Nei prossimi 7 giorni'), empty: T('Nothing for now: the rule applies to the guide to come.', 'Per ora niente: la regola vale per la guida che arriverà.'), count: () => found.length, row: (i) => ({ key: 'p' + i, name: found[i].title, text: found[i].channel + ' · ' + moment(found[i].start) + '–' + hour(found[i].stop) }), open() {} });
+    })],
+  ];
+  const p = {
+    title: r.id ? T('Rule “', 'Regola «') + (r.label || r.text) + T('”', '»') : T('New rule', 'Nuova regola'), count: () => tops.length + ruleForm.fields.length,
+    row(i) {
+      if (i < tops.length) return { key: '+' + i, name: tops[i][0] };
+      const f = ruleForm.fields[i - tops.length];
+      return { key: f.key, name: f.name, text: ruleForm.shown(f, r) };
+    },
+    open(i) {
+      if (i < tops.length) { tops[i][1](); return; }
+      const f = ruleForm.fields[i - tops.length];
+      (edit[f.kind] || edit.text)(f);
+    },
+    hints: () => T('OK changes · “Save” is at the top · Back returns', 'OK cambia · «Salva» è in cima · Indietro torna'),
+    closed() {
+      if (saved || JSON.stringify(r) === before) return;
+      // Back, or a save that was refused, lose nothing: the rule opens again.
+      let answered = false;
+      const back = () => { if (!saved) openPanel(p); }, answer = (act) => () => { answered = true; if (act) act(); };
+      setTimeout(() => choose(T('Save the changes to the rule?', 'Salvare le modifiche alla regola?'), '', [[T('Save', 'Salva'), answer(() => save().then(back))], [T('Keep editing', 'Continua a modificare'), answer(back)], [T('Throw them away', 'Buttale via'), answer()]], 0, { closed: () => setTimeout(() => { if (!answered) back(); }) }));
+    },
+  };
+  openPanel(p);
+}
+
 function openRecordings() {
-  let rules = [], alerts = [];
+  let rules = [], alerts = [], known = false;
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
   // With two recordings or more, and the permission, the first row is the one to choose several.
   const several = () => (store.get(CONTROL) && recordings.length > 1 ? 1 : 0), first = () => alerts.length + several();
   const p = {
-    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length,
+    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length + (store.get(CONTROL) && known ? 1 : 0),
     row(n) {
       const i = n - first(), a = alerts[n];
       if (a) return { key: '!' + a.id, name: (a.urgent ? '⚠ ' : '') + a.title, text: a.text + (a.at ? ' · ' + moment(a.at) : ''), right: T('To know', 'Da sapere') };
@@ -2356,7 +2578,8 @@ function openRecordings() {
       const r = sorted()[i];
       if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? T('Paused', 'In pausa') : states[r.state] };
       const x = rules[i - recordings.length];
-      return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned, right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
+      if (!x) return { key: '+regola', name: T('New automatic rule…', 'Nuova regola automatica…'), text: T('It records by itself every programme that matches', 'Registra da sola ogni programma che corrisponde') };
+      return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned + (x.blocked || []).map((b) => T(' · does not record on ', ' · non registra su ') + b.channel + ': ' + b.reason).join('') + (x.skipped ? T(' · skipped ', ' · saltate ') + x.skipped : ''), right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
     },
     open(n) {
       const i = n - first(), a = alerts[n];
@@ -2369,8 +2592,10 @@ function openRecordings() {
       if (i < 0) { severalRecordings(sorted(), () => redraw(p)); return; }
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });
       if (!r) {
-        const x = rules[i - recordings.length];
+        const x = rules[i - recordings.length], changed = (all) => { rules = all; redraw(p); };
+        if (!x) { openRule(ruleForm.fresh(), changed); return; }
         choose(T('Rule “', 'Regola «') + x.text + T('”', '»'), T('Record every new episode on ', 'Registra ogni nuova puntata su ') + (x.channel || T('all channels', 'tutti i canali')) + '.', [
+          [T('Edit…', 'Modifica…'), () => openRule(x, changed)],
           [x.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), again(async () => { rules = await recorder('PUT', 'rules/' + x.id, { ...x, enabled: !x.enabled }); await loadRecordings(); })],
           [T('Delete the rule', 'Elimina la regola'), again(async () => { rules = await recorder('DELETE', 'rules/' + x.id); await loadRecordings(); })], [T('Close', 'Chiudi'), null]]);
         return;
@@ -2388,6 +2613,7 @@ function openRecordings() {
     await loadRecordings();
     if (!store.get(CONTROL)) return;
     rules = await recorder('GET', 'rules');
+    known = true;
     // An older server has no alerts.
     alerts = await recorder('GET', 'alerts').catch(() => []);
   }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
@@ -2439,7 +2665,7 @@ extra = {
     const page = (name, open) => ({ name, list: [], open });
     return [
       page(T('Search…', 'Cerca…'), openSearch),
-      ...(features.films ? [page(T('► Films', '► Film'), () => openCatalogue('movie')), page(T('► TV series', '► Serie TV'), () => openCatalogue('series'))] : []),
+      ...(features.films ? [page(T('▶ Films', '▶ Film'), () => openCatalogue('movie')), page(T('▶ TV series', '▶ Serie TV'), () => openCatalogue('series'))] : []),
       ...(features.recordings ? [page(T('● Recordings', '● Registrazioni'), openRecordings)] : []),
       ...lists,
     ];
@@ -3726,7 +3952,7 @@ const tvParentalJs = r'''
     if (!pad || pad.busy) return;
     if (i === 9) { pad.digits = pad.digits.slice(0, -1); draw(); } else if (i === 11) submit();
     else if (i === TIME) { pad.length = (pad.length + 1) % LENGTHS.length; store.set(LENGTH, String(LENGTHS[pad.length][0])); draw(); }
-    else if (i === CLOSE) close();
+    else if (i === CLOSE) cancel();
     else add(PAD[i]);
   }
   async function submit() {
@@ -3744,6 +3970,7 @@ const tvParentalJs = r'''
     if (pad === p) close();
     if (p.then) p.then();
   }
+  function cancel() { const p = pad; close(); if (p.cancelled) p.cancelled(); }
   function close() {
     pad = null;
     draw();
@@ -3753,7 +3980,7 @@ const tvParentalJs = r'''
     if (digit >= 0) { pad.typed = true; add(String(digit)); return true; }
     const i = pad.at, time = pad.timed;
     if (name === 'ok') { if (pad.typed) submit(); else press(i); return true; }
-    if (name === 'back') { if (!pad.busy) close(); return true; }
+    if (name === 'back') { if (!pad.busy) cancel(); return true; }
     pad.typed = false;
     if (name === 'left') pad.at = i === CLOSE && time ? TIME : i < TIME && i % 3 ? i - 1 : i;
     else if (name === 'right') pad.at = i === TIME ? CLOSE : i < TIME && i % 3 < 2 ? i + 1 : i;
@@ -3791,8 +4018,9 @@ const tvParentalJs = r'''
   function lockNow() {
     return attempted(async () => { await send('POST', 'parental/lock', {}); expired(); say(T('Locked.', 'Bloccato.')); });
   }
-  function unlock(reason, then) {
+  function unlock(reason, then, cancelled) {
     askPin({
+      cancelled,
       text: reason || T('The PIN is needed.', 'Serve il PIN.'), timed: true, then,
       async done(pin, minutes) { opened(await send('POST', 'parental/unlock', { pin, minutes })); await start(); },
     });
@@ -3832,7 +4060,7 @@ const tvParentalJs = r'''
   /// From a channel: itself or its group.
   function menu(c, done) {
     withRules((rules) => {
-      const group = rules.groups.find((g) => g.name === c.group.join(' › ')), mine = rules.channels.some((x) => x.id === c.id);
+      const group = rules.groups.find((g) => g.name === c.group.join(' › ')), mine = rules.channels.some((x) => (x.ids || [x.id]).includes(c.id));
       const put = (kind, id, on, said) => () => attempted(async () => { await change({ items: [{ kind, id, on }] }); say(said); }).then(done);
       choose(NAME + ' · ' + c.name, T('What is blocked can only be watched after the PIN.', 'Quello che è bloccato si guarda solo dopo il PIN.') + (group && group.adult ? T('\nIts group is for adults: it is already blocked.', '\nIl suo gruppo è per adulti: è già bloccato.') : ''), [
         mine ? [T('Unblock this channel', 'Sblocca questo canale per sempre'), put('channel', c.id, false, T('No longer blocked.', 'Non è più bloccato.'))] : [T('Block this channel', 'Blocca questo canale'), put('channel', c.id, true, T('Blocked with the PIN.', 'Bloccato con il PIN.'))],

@@ -509,6 +509,9 @@ final class ServerRule {
   /// Just as it arrived: it is sent back whole.
   final Map<String, Object?> _json;
 
+  /// Every option, for the window that edits them.
+  Map<String, Object?> get json => Map.of(_json);
+
   String get id => _json['id']! as String;
   String get text => (_json['label'] ?? _json['text']) as String? ?? '';
   String? get channel => _json['channel'] as String?;
@@ -638,6 +641,55 @@ final class ServerAdmin {
         await _ask('PUT', 'rules/${rule.id}', {...rule._json, 'enabled': on}),
       );
 
+  /// Creates a rule or, with [id], changes it: [rule] holds every option.
+  Future<List<ServerRule>> saveRule(
+    Map<String, Object?> rule, {
+    String? id,
+  }) async => ServerRule._all(
+    await _ask(
+      id == null ? 'POST' : 'PUT',
+      id == null ? 'rules' : 'rules/$id',
+      rule,
+    ),
+  );
+
+  /// What [rule] would record in the coming days.
+  Future<List<({String title, String channel, DateTime start, DateTime stop})>>
+  previewRule(Map<String, Object?> rule) async => [
+    for (final j in await _ask('POST', 'rules/preview', rule))
+      if (j case {
+        'title': final String title,
+        'channel': final String channel,
+        'start': final String start,
+        'stop': final String stop,
+      })
+        (
+          title: title,
+          channel: channel,
+          start: DateTime.parse(start),
+          stop: DateTime.parse(stop),
+        ),
+  ];
+
+  /// The server's channels, each with its group, to choose those of a rule.
+  Future<List<({String id, String name, List<String> group})>>
+  channels() async {
+    final data = await _request('GET', 'tv/channels');
+    return [
+      if (data case {'channels': final List<Object?> all})
+        for (final j in all)
+          if (j case {'id': final String id, 'name': final String name})
+            (
+              id: id,
+              name: name,
+              group: [
+                if (j['group'] case final List<Object?> g)
+                  ...g.whereType<String>(),
+              ],
+            ),
+    ];
+  }
+
   Future<List<ServerRule>> deleteRule(String id) async =>
       ServerRule._all(await _ask('DELETE', 'rules/$id'));
 
@@ -649,7 +701,15 @@ final class ServerAdmin {
     for (final j in await _ask(method, path, body)) ?ServerRecording._of(j),
   ];
 
-  Future<List<Object?>> _ask(
+  Future<List<Object?>> _ask(String method, String path, [Object? body]) async {
+    final data = await _request(method, 'v1/$path', body);
+    if (data is List) return data;
+    throw ServerLinkException(
+      tr('Invalid answer from the server', 'Risposta del server non valida'),
+    );
+  }
+
+  Future<Object?> _request(
     String method,
     String path, [
     Object? body,
@@ -663,7 +723,7 @@ final class ServerAdmin {
     await _checkServer(client, base);
     final (code, data) = await _send(
       client,
-      base.resolve('v1/$path'),
+      base.resolve(path),
       token: token,
       method: method,
       body: body,
@@ -679,7 +739,7 @@ final class ServerAdmin {
         unauthorized: true,
       );
     }
-    if (code >= 200 && code < 300 && data is List) return data;
+    if (code >= 200 && code < 300) return data;
     final message = data is Map ? data['message'] : null;
     if (message is! String) {
       throw ServerLinkException(

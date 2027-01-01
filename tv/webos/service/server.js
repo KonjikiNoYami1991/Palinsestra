@@ -34,6 +34,7 @@ const { officialOf } = require('./official');
 const { Youtube, playerPage, playable } = require('./youtube');
 const twitch = require('./twitch');
 const { kindOf } = require('./m3u');
+const { Parental, LockedError, cleanParental, keyOf, KEYWORDS } = require('./parental');
 const drm = require('./drm');
 const multicast = require('./multicast');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
@@ -43,6 +44,8 @@ const EVERY = 720, RETRY = 60000, CHECK = 600000;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 // How long before looking for a VPN for the same channel again, and how many.
 const AGAIN = 600000, MOST = 3;
+// "Manage" without the PIN: what opens nothing and shows no channel.
+const HARMLESS = ['refresh', 'addon', 'guideSources', 'guideCheck', 'unpair'];
 
 async function loadLink(url, way) {
   const reader = new ListReader(url);
@@ -194,6 +197,9 @@ class LocalServer {
     this.byId = new Map();
     this.heads = new Map();  // id of a version → channel it sits under
     this.vpn = new Vpn();
+    this.parental = new Parental(() => this.changed(), () => this.locksChanged());
+    this.blocked = new Set(); // channels that take the PIN
+    this.watching = new Map(); // responses under way → channel
     this.wltv = new Wltv(() => this.compose());
     this.youtube = new Youtube();
     this.guideCache = new GuideCache();
@@ -238,6 +244,7 @@ class LocalServer {
     clearInterval(this.clock);
     this.remote.close();
     this.vpn.close();
+    this.parental.close();
     this.wltv.close();
     if (this.http) this.http.close();
     if (this.logoHttp) this.logoHttp.close();
@@ -339,7 +346,7 @@ class LocalServer {
       const d = this.data.get(l.id), rules = JSON.stringify(l.rules);
       if (d.raw && d.rules !== rules) { d.entries = ruled(d.raw, l.rules); d.rules = rules; }
     }
-    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.wltv.version, this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
+    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.wltv.version, this.parental.version, this.parental.state('tv'), this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
     if (this.answer && shown === this.shown) return;
     const byId = new Map(), heads = new Map(), errors = [], markOf = (e) => (isWltv(e.url) ? this.wltv.mark(e.url) : e.drm);
     let found = [];
@@ -365,12 +372,17 @@ class LocalServer {
       return first.length ? first.concat(all.filter((v) => !first.includes(v))) : all;
     };
     const known = new Set(), from = (e) => (active.length > 1 ? (active.find((l) => l.id === e.list) || {}).name : undefined);
+    const view = this.blocks(), versionsOf = (all) => [].concat(...all.map((f) => f.entry.variants || [f.entry])), locked = this.parental.locked('tv');
+    // Those for adults do not even appear.
+    if (locked) found = found.filter((all) => !versionsOf(all).some(view.hides));
     const channels = found.map((all) => {
-      const versions = openFirst(freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name)), e = versions[0], who = certain(e);
+      const versions = openFirst(freeFirst(versionsOf(all), (v) => v.name)), e = versions[0], who = certain(e);
       byId.set(e.id, e);
       const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logosOf(e).length ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
       if (vpn) c.vpn = vpn.name;
+      // `false`: blocked, but now unlocked.
+      if (versions.some(view.locks)) c.pin = locked;
       if (versions.length > 1) {
         // If one drops it switches to another by itself only if it is certainly the same channel;
         // the others are chosen by hand.
@@ -386,10 +398,80 @@ class LocalServer {
     const playlists = active.map((list) => this.everything(list, channels, found));
     this.byId = byId;
     this.heads = heads;
+    this.judge(view);
     this.shown = shown;
     // Ready before the first channel is opened; whoever has no WorldLiveTV channels never starts it.
     if ([...byId.values()].some((e) => isWltv(e.url))) this.wltv.start().then(() => this.wltv.learn(), () => {});
-    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0 });
+    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv') });
+  }
+
+  // ----------------------------------------------------- parental control
+
+  /** Every channel read, versions included. */
+  everyEntry() {
+    const all = [];
+    for (const d of this.data.values()) for (const e of d.entries) for (const v of e.variants || [e]) all.push(v);
+    return all;
+  }
+
+  blocks() { return this.parental.view(this.parental.on ? this.everyEntry().concat([...this.byId.values()]) : []); }
+
+  /** Writes down which channels take the PIN: all the versions, if one does. */
+  judge(view) {
+    this.blocked = new Set();
+    if (this.parental.on) for (const e of this.byId.values()) if (view.locks(e)) this.blocked.add(this.heads.get(e.id) || e.id);
+  }
+
+  /** PIN, blocks or an unlock that ended: what is open and may no longer be is closed. */
+  locksChanged() {
+    this.compose();
+    this.judge(this.blocks());
+    for (const [res, e] of [...this.watching]) if (this.locks(e)) res.destroy();
+  }
+
+  /** Does `e` take the PIN on the TV, now? */
+  locks(e) { return this.parental.locked('tv') && this.blocked.has(this.heads.get(e.id) || e.id); }
+
+  /** The same for a film or a series: its list and its category. */
+  locksFilm(list, category) { return this.parental.locked('tv') && this.parental.locksCategory(list, category); }
+
+  need(e) { if (this.locks(e)) throw new LockedError(); return e; }
+
+  /** Operations of "Manage" and of the phone: with the control on they take the PIN. */
+  gate(action, who) { if (!HARMLESS.includes(action)) this.parental.need(who); }
+
+  /** Unlock, lock again and blocks, for the TV and for each linked device. Same answers as the server. */
+  unlock(who, data) { return this.parental.unlock(who, data); }
+
+  async parentalRules(who, data) {
+    let granted = {};
+    if (data) granted = await this.parental.change(who, data, (i) => this.target(i)); else if (this.parental.on) this.parental.need(who);
+    const d = this.parental.data || cleanParental({ pinHash: '', pinSalt: '' }), groups = new Map(), single = new Map(d.lockedChannels.map((k) => [k, { id: k, name: '', ids: [] }]));
+    const names = new Set();
+    for (const e of this.everyEntry()) {
+      names.add(e.group).add(e.own);
+      if (!groups.has(e.group)) groups.set(e.group, { id: e.group, name: e.group || noGroup(), locked: d.lockedGroups.includes(e.group) || d.lockedGroups.includes(e.own), adult: this.parental.isAdult(e.group) || this.parental.isAdult(e.own) });
+      const c = single.size && single.get(keyOf(e));
+      if (c) { c.name = c.name || clean(e.name); c.ids.push(e.id); }
+    }
+    // Blocked, but not in the lists now: it can still be removed.
+    for (const g of d.lockedGroups) if (!names.has(g)) groups.set(g, { id: g, name: g || noGroup(), locked: true, adult: false });
+    for (const c of single.values()) if (!c.name) c.name = c.id.includes('\n') ? c.id.split('\n').pop() : c.id.slice(1);
+    return Object.assign({ enabled: this.parental.on, hideAdult: d.hideAdult, extraKeywords: d.extraKeywords, keywords: KEYWORDS, groups: [...groups.values()], channels: [...single.values()], sources: this.lists.map((l) => ({ id: l.id, name: l.name, locked: d.lockedSources.includes(l.id) })) }, granted);
+  }
+
+  /** What an element to block is called in the rules; `undefined` if it is not here. */
+  target(i) {
+    const d = this.parental.data || {}, there = (k) => (d[k] || []).includes(i.id);
+    if (i.kind === 'source') return this.lists.some((l) => l.id === i.id) || there('lockedSources') ? i.id : undefined;
+    const all = this.everyEntry();
+    if (i.kind === 'channel' || i.kind === 'url') {
+      const e = all.find((x) => (i.kind === 'url' ? x.url : x.id) === i.id);
+      return e ? keyOf(e) : there('lockedChannels') ? i.id : undefined;
+    }
+    // Blocked under the name it had before the rules of the list.
+    if (!i.on && !there('lockedGroups')) { const e = all.find((x) => x.group === i.id && (d.lockedGroups || []).includes(x.own)); if (e) return e.own; }
+    return all.some((x) => x.group === i.id) || there('lockedGroups') ? i.id : undefined;
   }
 
   /**
@@ -494,8 +576,9 @@ class LocalServer {
   // ---------------------------------------------------- edits from outside
 
   /** What the phone sees: never full addresses, users or passwords. */
-  state() {
+  state(who) {
     return {
+      parental: this.parental.state(who || 'tv') || { off: true },
       device: T('LG TV', 'TV LG'),
       guide: true,
       settings: true,
@@ -1013,7 +1096,7 @@ class LocalServer {
   }
 
   remoteState() {
-    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
+    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, parental: this.parental.data, urls: this.remote.urls(), code: this.remote.code };
   }
 
   // -------------------------------------------------------------- requests
@@ -1025,7 +1108,7 @@ class LocalServer {
     // not the origin.
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Headers', 'authorization, content-type, range');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, DELETE');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, PUT, PATCH, DELETE');
     res.setHeader('Access-Control-Expose-Headers', 'x-final-url, date, content-range, content-length');
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return; }
     try {
@@ -1035,7 +1118,7 @@ class LocalServer {
       await this.route(req, res, u);
     } catch (e) {
       if (res.headersSent) res.destroy();
-      else reply(res, e instanceof UserError ? 502 : 500, { message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') });
+      else reply(res, e.data ? e.status : e instanceof UserError ? 502 : 500, Object.assign({ message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') }, e.data));
     }
   }
 
@@ -1053,8 +1136,11 @@ class LocalServer {
           this.remote.devices = cleanDevices(data.devices);
           this.vpn.set(cleanVpn(data.vpn));
           this.past.set(data.history);
+          this.parental.set(cleanParental(data.parental));
           this.remote.update().catch(() => {});
         }
+        // The app was just opened: locked again.
+        if (data.fresh === true) this.parental.lock('tv');
         if (data.load) this.refresh();
         reply(res, 200, {});
         return;
@@ -1076,6 +1162,11 @@ class LocalServer {
         if (!gone) reply(res, 200, this.remoteState());
         return;
       }
+      case 'GET /parental': reply(res, 200, { state: this.parental.state('tv') || null }); return;
+      case 'POST /parental/unlock': reply(res, 200, await this.unlock('tv', await body(req))); return;
+      case 'POST /parental/lock': this.parental.lock('tv'); reply(res, 200, {}); return;
+      case 'GET /v1/parental': reply(res, 200, await this.parentalRules('tv')); return;
+      case 'PATCH /v1/parental': reply(res, 200, await this.parentalRules('tv', await body(req, 4000000))); return;
       case 'GET /tv/channels':
         if (!this.answer) { reply(res, 503, { message: T('The lists are loading', 'Le liste si stanno caricando') }); return; }
         res.setHeader('Content-Type', 'application/json');
@@ -1105,7 +1196,7 @@ class LocalServer {
       case 'GET /tv/source': {
         // Just restarted, the lists will arrive shortly.
         for (let i = 0; i < 150 && !this.answer && this.loading; i++) await new Promise((done) => setTimeout(done, 100));
-        const e = entry();
+        const e = this.need(entry());
         if (e.official) { reply(res, 200, { official: e.official }); return; }
         if (isWltv(e.url)) { await this.worldSource(res, e, u.searchParams.get('failed')); return; }
         const closed = impossible(e);
@@ -1149,7 +1240,9 @@ class LocalServer {
         // with `follow` (it opens the connection and closes it).
         const head = u.searchParams.get('channel'), one = this.byId.get(head);
         if (!one) throw new UserError(T('Channel not found', 'Canale non trovato'));
+        this.need(one);
         const asked = this.byId.get(u.searchParams.get('follow'));
+        if (asked) this.need(asked);
         if (asked) {
           const via = await this.vpn.via(this.wayOf(asked)), to = await this.located(asked, via);
           const up = await open(to.url, { headers: to.headers || {}, via });
@@ -1168,11 +1261,19 @@ class LocalServer {
       }
       case 'GET /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel')); return;
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
-      case 'HEAD /fetch': case 'GET /fetch': await this.fetch(req, res, entry(), u); return;
-      case 'POST /license': await this.license(req, res, entry()); return;
-      case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
+      case 'HEAD /fetch': case 'GET /fetch': await this.fetch(req, res, this.watched(res, entry()), u); return;
+      case 'POST /license': await this.license(req, res, this.need(entry())); return;
+      case 'GET /relay': await this.relay(req, res, this.watched(res, entry()), id, u.searchParams.get('u')); return;
       default: reply(res, 404, { message: T('Not found', 'Non trovato') });
     }
+  }
+
+  /** The channel of a response that stops if it is blocked meanwhile. */
+  watched(res, e) {
+    this.need(e);
+    this.watching.set(res, e);
+    res.on('close', () => this.watching.delete(res));
+    return e;
   }
 
   /** `GET /tv/source` of a WorldLiveTV channel: its site is asked every time, addresses expire. */
@@ -1268,6 +1369,7 @@ class LocalServer {
    * what is only done from here (devices, VPN from an address).
    */
   async manage(req, res, action) {
+    if (action !== 'state') this.gate(action, 'tv');
     if (req.method === 'POST' && LOOKS.includes(action)) { reply(res, 200, await this[action](await body(req))); return; }
     if (req.method === 'POST') {
       const data = await body(req);

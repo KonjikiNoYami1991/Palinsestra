@@ -25,6 +25,7 @@ const ICONS = {
   up: 'M5 15l7-7 7 7', down: 'M5 9l7 7 7-7', loud: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12', mute: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   pip: 'M3 5h18v14H3zM12 12h7v5h-7z', full: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18',
   fit: 'M3 5h18v14H3zM7 12h10M9.5 9.5L7 12l2.5 2.5M14.5 9.5L17 12l-2.5 2.5', moon: 'M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z', info: 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 11v5.5M12 7.5v.5',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   star: 'M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', link: 'M10 13.5a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10.5a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5', check: 'M4 12.5l5.5 5.5L20 6.5', shield: 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6z',
 };
 function icon(name, full) {
@@ -63,11 +64,18 @@ function say(text, act) {
   toastTimer = setTimeout(() => { $('toast').hidden = true; }, act ? 30000 : 5000);
 }
 
+/// What the requests are signed with: for as long as the PIN has unlocked, a temporary token.
+let lent = null;
+const bearer = (control) => lent || (control && me.control) || me.token;
+
 /// Request to the server. With [control] the recording permission applies.
 async function api(method, path, body, control) {
-  const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + (control && me.control ? me.control : me.token) }, body: body === undefined ? undefined : JSON.stringify(body) })
+  const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + bearer(control) }, body: body === undefined ? undefined : JSON.stringify(body) })
     .catch(() => { throw new Error(T('The server does not answer.', 'Il server non risponde.')); });
   const data = await r.json().catch(() => null);
+  // The unlock is over, or the server has restarted: back to one's own.
+  if (r.status === 401 && lent) { lockedAgain(); return api(method, path, body, control); }
+  if (r.status === 423) { await askPin(data.message + '.'); return api(method, path, body, control); }
   if (r.status === 401 && !control) { leave(); throw new Error(T('Your login is no longer valid: sign in again.', 'Il tuo accesso non vale più: entra di nuovo.')); }
   if (!r.ok && !(r.status === 409 && data && data.state)) throw new Error((data && data.message) || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ').');
   // Another device got there first: `data` is the current state.
@@ -113,6 +121,66 @@ function logo(c) {
   }
   return e;
 }
+
+// ---------------------------------------------------------- parental control
+
+let pin = null;            // { locked, until }; null = off, or not for this user
+let pinTimer, asking = null;
+
+/// Asks for the PIN and unlocks; it fails if the card is closed without it.
+function askPin(why) {
+  return asking ||= new Promise((done, failed) => {
+    const box = make('input', { type: 'password', inputmode: 'numeric', id: 'pin', maxlength: '8', autocomplete: 'off' }), bad = make('p', { class: 'bad', role: 'alert' });
+    const length = make('select', { id: 'pin-for' }, [[30, T('30 minutes', '30 minuti')], [60, T('1 hour', '1 ora')], [120, T('2 hours', '2 ore')], [240, T('4 hours', '4 ore')], [720, T('12 hours', '12 ore')]].map(([m, name]) => new Option(name, m, false, m === 60)));
+    let busy = false, open = false;
+    const send = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        const ask = (t) => fetch('parental/unlock', { method: 'POST', headers: { Authorization: 'Bearer ' + t }, body: JSON.stringify({ pin: box.value.trim(), minutes: Number(length.value) }) });
+        let r = await ask(me.control || me.token);
+        if (r.status === 401 && me.control) r = await ask(me.token);
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error((data.message || T('The server answers with an error (', 'Il server risponde con un errore (') + r.status + ')') + '.');
+        if (data.token) {
+          lent = player.token = data.token;
+          clearTimeout(pinTimer);
+          pinTimer = setTimeout(() => lockedAgain(T('Locked again: the PIN is needed.', 'Di nuovo bloccato: serve il PIN.')), Date.parse(data.until) - Date.now());
+        }
+        open = true;
+        closeCard();
+      } catch (e) { bad.textContent = e instanceof TypeError ? T('The server does not answer.', 'Il server non risponde.') : e.message; box.value = ''; box.focus(); }
+      busy = false;
+    };
+    box.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
+    openCard(T('Parental control', 'Controllo parentale'), make('p', null, why || T('What is blocked can be watched until the time you choose.', 'Quello che è bloccato si può guardare fino all\'ora che scegli.')),
+      make('label', { for: 'pin' }, 'PIN'), box, make('label', { for: 'pin-for' }, T('Unlock for', 'Sblocca per')), length, bad, make('div', { class: 'actions' }, button([icon('lock'), T('Unlock', 'Sblocca')], send, 'main'), button(T('Cancel', 'Annulla'), closeCard)));
+    box.focus();
+    $('card').addEventListener('close', () => { asking = null; if (open) { shownPath = ''; loadChannels().then(done, done); } else failed(new Error(T('The PIN is needed.', 'Serve il PIN.'))); }, { once: true });
+  });
+}
+/// The temporary token is over: what is blocked closes.
+function lockedAgain(text) {
+  clearTimeout(pinTimer);
+  lent = null;
+  player.token = bearer();
+  const c = player.item && player.item.channel, was = player.item && (c ? c.pin !== undefined : player.item.pin !== undefined);
+  if (was) stop();
+  shownPath = '';
+  loadChannels().then(() => { if (text) say(text); });
+}
+function drawPin() {
+  $('pin-button').hidden = !pin;
+  if (!pin) return;
+  $('pin-button').replaceChildren(icon('lock'), make('span', null, pin.locked ? T('Unlock', 'Sblocca') : T('Lock again', 'Richiudi')));
+  $('pin-button').title = pin.locked ? T('Blocked by parental control: the PIN is needed', 'Bloccato dal controllo parentale: serve il PIN') : T('Unlocked until ', 'Sbloccato fino alle ') + hour(pin.until);
+}
+$('pin-button').onclick = () => attempt(async () => {
+  if (pin && pin.locked) { await askPin(); return; }
+  await api('POST', 'parental/lock', {});
+  lockedAgain(T('Locked.', 'Bloccato.'));
+});
+const pinMark = (c) => (c.pin === undefined ? '' : make('span', { class: 'drm pin', role: 'img', 'aria-label': c.pin ? T('Blocked: the PIN is needed', 'Bloccato: serve il PIN') : T('Blocked, now open', 'Bloccato, adesso aperto'), title: c.pin ? T('Blocked: the PIN is needed', 'Bloccato: serve il PIN') : T('Blocked, now open', 'Bloccato, adesso aperto') }, icon('lock')));
 
 // --------------------------------------------------------------------- login
 
@@ -212,7 +280,7 @@ $('search').onsubmit = (e) => {
 
 let loadTimer;
 async function begin() {
-  player.token = me.token;
+  player.token = bearer();
   $('login').hidden = true;
   for (const id of ['top', 'nav', 'app']) $(id).hidden = false;
   $('who').textContent = me.name || '';
@@ -250,6 +318,8 @@ async function loadChannels(first) {
     channels = data.channels;
     playlists = data.playlists || [];
     numbered = data.numbered;
+    pin = data.parental || null;
+    drawPin();
     features = { ...data.features, record: !!me.control };
     byId = new Map(channels.map((c) => [c.id, c]));
     for (const c of channels) { c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo'); c.find = plain(c.name); }
@@ -366,7 +436,7 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c || e.drm !== c.drm) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c), sourceMarks(c)[0]), make('div', { class: 'below' }, make('div', { class: 'now' }), sourceMarks(c)[1]), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), pinMark(c), drmMark(c), vpnMark(c), sourceMarks(c)[0]), make('div', { class: 'below' }, make('div', { class: 'now' }), sourceMarks(c)[1]), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.drm = c.drm;
@@ -477,6 +547,8 @@ const versionOf = (c) => (c.variants && (c.variants.find((v) => v.id === chosen(
 
 /// Watch a channel.
 function play(c, quiet) {
+  // At the start nothing is asked: it is opened when it is chosen.
+  if (c.pin) { if (!quiet) attempt(async () => { await askPin(T('“', '«') + c.name + T('” is blocked. Type the PIN to watch it.', '» è bloccato. Scrivi il PIN per guardarlo.')); play(byId.get(c.id) || c); }); return; }
   if (!quiet) store.set(LAST, c.id);
   $('stage').hidden = false;
   if (c.blocked || c.official) {
@@ -494,7 +566,7 @@ function play(c, quiet) {
   const v = versionOf(c);
   player.open({
     id: c.id, stream: v.id, channel: c, live: v.kind !== 'file', kind: v.kind, name: c.name,
-    url: () => 'stream/' + encodeURIComponent(v.id) + '?token=' + encodeURIComponent(me.token),
+    url: () => 'stream/' + encodeURIComponent(v.id) + '?token=' + encodeURIComponent(bearer()),
     request: () => ({ kind: 'channel', id: v.id }),
   });
   opened();
@@ -529,7 +601,7 @@ function zap(step) {
   const on = player.item || blocked, at = shown.findIndex((c) => on && c.id === on.id);
   for (let i = 1; i <= shown.length; i++) {
     const c = shown[(((at < 0 ? cursor : at) + step * i) % shown.length + shown.length) % shown.length];
-    if (!c.blocked && (!c.official || (inside(c.official) && agreed(c.official)))) { play(c); revealPlaying(); return; }
+    if (!c.blocked && !c.pin && (!c.official || (inside(c.official) && agreed(c.official)))) { play(c); revealPlaying(); return; }
   }
 }
 
@@ -586,7 +658,7 @@ async function showOfficial(o, c) {
   notice('', T('Opening the official player…', 'Apro il lettore ufficiale…'));
   let { embed } = o;
   if (!embed) {
-    const r = await fetch('web/youtube?' + new URLSearchParams(o.user ? { user: o.user } : { name: o.name, title: c ? c.name : '' }), { headers: { Authorization: 'Bearer ' + me.token } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    const r = await fetch('web/youtube?' + new URLSearchParams(o.user ? { user: o.user } : { name: o.name, title: c ? c.name : '' }), { headers: { Authorization: 'Bearer ' + bearer() } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
     if (frame !== mine) return;
     if (!r) { frame = null; notice(T('YouTube does not say which channel this is: it opens in a tab of its own.', 'YouTube non dice di quale canale si tratta: si apre in una scheda a parte.'), '', [openOn(o)]); return; }
     embed = { kind: 'live', id: r.id };
@@ -621,6 +693,7 @@ addEventListener('message', (e) => {
 player.listen({
   notice,
   official: (o) => offer(o),
+  locked: (text, again) => notice(text, '', [[T('Unlock with the PIN', 'Sblocca con il PIN'), () => attempt(async () => { await askPin(text); again(); })]]),
   change: () => { playsFreely(); drawControls(); watching.drawFacts(); },
   progress: () => { drawTime(); library.save(false); },
   ended: () => library.ended(),
@@ -644,7 +717,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
-  if (c) $('about-name').append(drmMark(c), vpnMark(c), ...sourceMarks(c));
+  if (c) $('about-name').append(pinMark(c), drmMark(c), vpnMark(c), ...sourceMarks(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';

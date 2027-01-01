@@ -37,7 +37,11 @@ counters and tables; `Mp4Merger` rewrites the headers of fragmented MP4, with a 
 share the clock of the source (RFC 8216), so they are never shifted with respect to each other. The file only grows: after a
 restart `Recording.position` says from which segment to go on, so what the source still has is not lost; at the end `finish` adds length and index. `Recorder.check`
 reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
-another one is open.
+another one is open. `DashReader` lists the segments of an unprotected DASH manifest in the same form, so DASH takes the same road;
+a manifest that declares any protection is refused.
+
+The options of a rule are described once for the web pages, in `tv/ui/rules.js` (names, choices, reading and writing): the TV's panel
+and the watch page's window are drawn from it. The app uses one window (`rule_dialog.dart`) for its own rules and a server's.
 
 A recording is taken from `ChannelIndex.forRecording`: the channel and the same one in other playlists and groups (`sameChannel`),
 first those without protection, then those for which it is only known by opening them, never the protected ones. `Recording.channelId`
