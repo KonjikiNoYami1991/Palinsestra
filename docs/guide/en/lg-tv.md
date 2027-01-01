@@ -402,10 +402,11 @@ they start by themselves. The keys stay the usual ones: arrows to change channel
 
 - The player cannot be covered: when the bar or the list opens it shrinks to make room, and when the guide takes the whole screen it stops.
 - Its buttons, such as “Skip ad”, are pressed with the **pointer** of the remote (Magic Remote). Without a pointer the advert ends by itself.
-- **Twitch** without a server takes up a page of its own: ↑ ↓ change channel, OK or Back return to the list. With the server you need the app for LG TVs, not the browser.
+- **Twitch** without a server takes up a page of its own: ↑ ↓ change channel, OK or Back return to the list. With the server Twitch's video is started with the pointer if it stands still, and you need the app for LG TVs, not the browser.
 - The VPN, recording and the choice of audio and subtitles do not apply there. A channel with a VPN chosen asks for OK every time.
 - If the same channel also exists in an open version (same `tvg-id` and same name), that one starts; the other is in “Version”.
-- **When it does not work**, the reason is written there and with OK the YouTube app or the TV's browser opens. It happens if the broadcaster does not allow it, if it is not live, or if
+- **If the video stands still**, a message says so and OK starts it. If that is not enough, or if YouTube asks to sign in to confirm that you are not a bot, OK opens the YouTube or Twitch app. The sign-in cannot be done inside Palinsestra.
+- **When it does not work**, the reason is written there and with OK the service's app or the TV's browser opens. It happens if the broadcaster does not allow it, if it is not live, or if
   the link has only a name (`youtube.com/@name`, `youtube.com/c/name`) that YouTube does not tie to a channel with certainty: with the channel's code (`youtube.com/channel/UC…`) it always works.
 
 Tried in a browser that imitates the TV, with the real France 24; not yet on a real TV.

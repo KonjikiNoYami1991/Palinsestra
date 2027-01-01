@@ -408,10 +408,12 @@ volta premi **OK** per accettarlo, poi partono da soli. I tasti restano quelli d
 
 - Il lettore non si può coprire: quando si apre la barra o l'elenco si stringe per fare posto, e quando la guida occupa tutto lo schermo si ferma.
 - I suoi pulsanti, come «Salta annuncio», si premono col **puntatore** del telecomando (Magic Remote). Senza puntatore l'annuncio finisce da solo.
-- **Twitch** senza server occupa una pagina sua: ↑ ↓ cambiano canale, OK o Indietro tornano all'elenco. Col server serve l'app per TV LG, non il browser.
+- **Twitch** senza server occupa una pagina sua: ↑ ↓ cambiano canale, OK o Indietro tornano all'elenco. Col server il video di Twitch, se resta fermo, si avvia col puntatore, e serve l'app per TV LG, non il browser.
 - Lì non valgono la VPN, la registrazione e la scelta di audio e sottotitoli. Un canale con una VPN scelta chiede OK ogni volta.
 - Se lo stesso canale c'è anche in versione aperta (stesso `tvg-id` e stesso nome), parte quella; l'altra è in «Versione».
-- **Quando non si riesce**, c'è scritto il motivo e con OK si apre l'app di YouTube o il browser della TV. Succede se chi trasmette non lo permette,
+- **Se il video resta fermo**, un messaggio lo dice e OK lo avvia. Se non basta, o se YouTube chiede di accedere per confermare che non sei un bot,
+  OK apre l'app di YouTube o di Twitch. L'accesso dentro Palinsestra non si può fare.
+- **Quando non si riesce**, c'è scritto il motivo e con OK si apre l'app del servizio o il browser della TV. Succede se chi trasmette non lo permette,
   se non è in diretta, o se il link ha solo un nome (`youtube.com/@nome`, `youtube.com/c/nome`) che YouTube non lega con certezza a un canale:
   con il codice del canale (`youtube.com/channel/UC…`) funziona sempre.
 

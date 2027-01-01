@@ -17,6 +17,10 @@
   const hostable = () => !!host || (['127.0.0.1', 'localhost'].includes(location.hostname) || (location.protocol === 'https:' && !/^[\d.]+$|:/.test(location.hostname)));
   const inside = (o) => !!(o.embed || o.user || o.name) && (o.service === 'YouTube' || hostable());
 
+  // How long a player may take to start, and then to obey OK.
+  const LATE = 15000, LAST_TRY = 10000;
+  let warned = false;
+
   /// { frame, service, channel, stream, o, video, state, duration, held, timers }
   let now = null;
 
@@ -47,7 +51,7 @@
       if (!found) { outside(channel, o, T('YouTube does not say for certain which channel this link leads to. With the channel\'s code in the list (youtube.com/channel/UC…) it opens here.', 'YouTube non dice con certezza a quale canale porta questo link. Col codice del canale nella lista (youtube.com/channel/UC…) si apre qui.'), stream); return; }
       embed = { kind: 'live', id: found.id };
     }
-    if (host && o.service === 'Twitch') { leave(channel, embed); return; }
+    if (host && o.service === 'Twitch') { leave(channel, o, embed, stream); return; }
     close();
     say('');
     const live = embed.kind === 'live', frame = element('iframe');
@@ -69,7 +73,11 @@
       here.src = host ? at('youtube?' + new URLSearchParams({ kind: embed.kind, id: embed.id, token }))
         : YOUTUBE + '/embed/' + (live ? 'live_stream' : encodeURIComponent(embed.id)) + '?' + q;
       here.timers.push(setTimeout(() => { if (now === here && !here.ready) failed(T('The player of YouTube does not answer.', 'Il lettore di YouTube non risponde.')); }, 30000));
-    } else here.src = twitch(embed, location.hostname);
+    } else {
+      here.src = twitch(embed, location.hostname);
+      // A plain frame does not say whether it plays: the way out is told once.
+      if (!warned) here.timers.push(setTimeout(() => { if (now === here) { warned = true; say(T('If Twitch stands still, start it with the pointer, or press → and choose “⇄ Twitch”.', 'Se Twitch resta fermo, avvialo col puntatore, oppure premi → e scegli «⇄ Twitch».')); } }, LATE));
+    }
     // A click of the pointer inside the player takes the keys along: they come back at once.
     here.timers.push(setInterval(keepKeys, 1000));
     if (!here.held) load(here);
@@ -78,14 +86,17 @@
     : 'https://player.twitch.tv/?' + new URLSearchParams({ [embed.kind === 'live' ? 'channel' : 'video']: embed.id, parent, autoplay: 'true' }));
 
   // The page of the service with Twitch's player (service/twitch.js) takes the place of this one. It
-  // comes back here with the history, which already has what to do written in: the channel before, the
-  // one after, or just the list.
-  const BACK = /^#back=(prev|next|list):(.+)$/;
-  function leave(channel, embed) {
+  // comes back here with the history, which already has what to do written in: open Twitch's
+  // own app, the channel before, the one after, or just the list.
+  const BACK = /^#back=(open|prev|next|list):(.+)$/;
+  async function leave(channel, o, embed, stream) {
+    const mine = attempt;
     const ends = [playback.minutes() * 60000, channel.pin === undefined ? 0 : parental.left()].filter((ms) => ms > 0);
-    const to = at('twitch?' + new URLSearchParams(Object.assign({ kind: embed.kind, id: embed.id, name: channel.name, token }, ends.length ? { end: String(Math.min(...ends)) } : {})));
-    for (const [i, way] of ['prev', 'next', 'list'].entries()) history[i ? 'pushState' : 'replaceState'](null, '', '#back=' + way + ':' + encodeURIComponent(channel.id));
-    location.href = to;
+    const to = await get('twitch?' + new URLSearchParams(Object.assign({ kind: embed.kind, id: embed.id, name: channel.name }, ends.length ? { end: String(Math.min(...ends)) } : {}))).catch(() => null);
+    if (mine !== attempt || !playing || playing.id !== channel.id) return;
+    if (!to) { outside(channel, o, T('The player of Twitch does not open.', 'Il lettore di Twitch non si apre.'), stream); return; }
+    for (const [i, way] of ['open', 'prev', 'next', 'list'].entries()) history[i ? 'pushState' : 'replaceState'](null, '', '#back=' + way + ':' + encodeURIComponent(channel.id));
+    location.href = at(to.page);
   }
   /// Coming back from there, once the channels are ready.
   function resume() {
@@ -97,7 +108,12 @@
     openGroup(group, id);
     if (shown[selected].id !== id) openGroup(groups.findIndex((g) => g.key === ALL), id);
     stop();
-    if (m[1] === 'list') { show('browse'); return; }
+    if (m[1] === 'list' || m[1] === 'open') {
+      show('browse');
+      const o = c.official || ((c.variants || []).find((v) => v.official) || {}).official;
+      if (m[1] === 'open' && o) launch(o);
+      return;
+    }
     playing = c;
     zap(m[1] === 'next' ? 1 : -1);
   }
@@ -138,20 +154,43 @@
     if (d.event === 'onReady' || d.event === 'initialDelivery') {
       if (!now.ready) {
         now.ready = true;
-        // Some TVs do not let a video start by itself.
-        const here = now;
-        here.timers.push(setTimeout(() => { if (now === here && !here.held && !here.begun) { paused = true; say(T('If the video does not start by itself, press OK.', 'Se il video non parte da solo, premi OK.')); } }, 15000));
+        expect(now, LATE, stuck);
       }
     }
     const i = d.info && typeof d.info === 'object' ? d.info : {};
     if (i.duration) now.duration = i.duration;
     if (i.videoData && /^[\w-]{6,20}$/.test(i.videoData.video_id || '')) now.video = i.videoData.video_id;
+    // YouTube wants whoever watches to sign in, for example to show they are not a bot: that cannot be
+    // done in here, and must not be got round. It says so only in this field, which is not documented:
+    // if it changes, the wait above still applies.
+    if (i.videoData && i.videoData.errorCode === 'auth' && !now.begun) { failed(T('YouTube asks to sign in before showing it, and in here that is not possible.', 'YouTube chiede di accedere prima di mostrarlo, e qui dentro non si può.')); return; }
     if (typeof i.playerState === 'number' && i.playerState !== now.state) changed(i.playerState);
   });
+
+  /// Calls [late] if the video has not started after [ms] in which it could be seen.
+  function expect(here, ms, late) {
+    here.timers.push(setTimeout(() => {
+      if (now !== here || here.begun) return;
+      if (here.held || (here.state === 3 && !here.slow)) { here.slow = !here.held; expect(here, ms, late); } else late(here);
+    }, ms));
+  }
+  /// Some TVs do not let a video start by itself: OK starts it, and if that is not enough leads outside.
+  function stuck(here) {
+    official = () => {
+      official = null;
+      paused = false;
+      command('playVideo');
+      say(T('Starting the video…', 'Avvio il video…'), false, true);
+      expect(here, LAST_TRY, () => failed(T('The YouTube player does not start.', 'Il lettore di YouTube non parte.')));
+    };
+    say(T('The video has not started. OK starts it, ↑ ↓ change channel, Back returns to the list.', 'Il video non è partito. OK lo avvia, ↑ ↓ cambiano canale, Indietro torna all\'elenco.'), false, true);
+  }
 
   function changed(state) {
     now.state = state;
     if (state === 1) {
+      // The message about the start is no longer true.
+      if (!now.begun) { official = null; say(''); }
       now.begun = true;
       failures = 0;
       // Something covers the place meanwhile.
@@ -187,8 +226,9 @@
   function launch(o) {
     if (!window.PalmServiceBridge) { window.open(o.url, '_blank', 'noopener'); return; }
     const start = (id, params, otherwise) => {
-      const bridge = new PalmServiceBridge();
+      const bridge = new PalmServiceBridge(), silent = setTimeout(() => { if (!document.hidden) otherwise(); }, 8000);
       bridge.onservicecallback = (text) => {
+        clearTimeout(silent);
         let done = false;
         try { done = JSON.parse(text).returnValue; } catch (e) { /* not open */ }
         if (!done) otherwise();
@@ -196,8 +236,9 @@
       bridge.call('luna://com.webos.applicationManager/launch', JSON.stringify({ id, params }));
     };
     const browser = () => start('com.webos.app.browser', { target: o.url }, () => say(T('Cannot open ', 'Non riesco ad aprire ') + o.service + T(' on this TV.', ' su questa TV.'), true, true));
-    // The YouTube app is on almost every TV; without it, or for the rest, the browser.
+    // The YouTube app is on almost every TV, Twitch's on some; without it, or for the rest, the browser.
     if (o.video) start('youtube.leanback.v4', { contentTarget: 'https://www.youtube.com/tv?v=' + o.video }, browser);
+    else if (o.service === 'Twitch') start('tv.twitch.tv.starshot.lg', {}, browser);
     else browser();
   }
 

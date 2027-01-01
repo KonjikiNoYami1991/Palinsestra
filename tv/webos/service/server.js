@@ -45,6 +45,15 @@ const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require(
 
 // How many minutes between reads of a list, if not chosen.
 const EVERY = 720, RETRY = 60000, CHECK = 600000;
+// Without a sign from Twitch's page for this long, it has been closed.
+const AWAY = 90000;
+/** Of the pages that hold a player of others. */
+function playerHeaders(res, nonce, rules) {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Content-Security-Policy', 'default-src \'none\'; base-uri \'none\'; style-src \'nonce-' + nonce + '\'; ' + rules);
+}
 // With data saving lists and guides update by themselves at most once a day.
 const SAVING = 1440;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
@@ -1159,6 +1168,7 @@ class LocalServer {
     if (req.method === 'OPTIONS') { res.statusCode = 204; res.end(); return; }
     try {
       const u = new URL(req.url, 'http://tv');
+      if (this.away && u.pathname.startsWith(this.away.path)) { this.elsewhere(req, res, u.pathname.slice(this.away.path.length)); return; }
       const given = (req.headers.authorization || '').replace(/^bearer /i, '') || u.searchParams.get('token') || '';
       if (!sameText(given, this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
       await this.route(req, res, u);
@@ -1167,6 +1177,20 @@ class LocalServer {
       else reply(res, e.data ? e.status : e instanceof UserError ? 502 : 500, Object.assign({ message: e instanceof UserError ? e.message : T('Internal error', 'Errore interno') }, e.data));
     }
   }
+
+  /** The page with Twitch's player (`GET /tv/twitch`), and the sign it gives that it is still open. */
+  elsewhere(req, res, what) {
+    const a = this.away;
+    a.at = Date.now();
+    if (req.method === 'POST' && what === '/here') { res.statusCode = 204; res.end(); return; }
+    if (req.method !== 'GET' || what) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+    const nonce = crypto.randomBytes(16).toString('base64');
+    playerHeaders(res, nonce, 'frame-src https://player.twitch.tv https://clips.twitch.tv; connect-src \'self\'; script-src https://player.twitch.tv \'nonce-' + nonce + '\'');
+    res.end(twitch.twitchPage(a.kind, a.id, a.name, a.end, nonce));
+  }
+
+  /** The app's page has given way to that one: everything stays ready for when it comes back. */
+  get awaited() { return !!this.away && Date.now() - this.away.at < AWAY; }
 
   async route(req, res, u) {
     const id = u.searchParams.get('id');
@@ -1273,14 +1297,21 @@ class LocalServer {
         if (found) reply(res, 200, { id: found }); else reply(res, 404, { message: T('Not found', 'Non trovato') });
         return;
       }
-      case 'GET /youtube': case 'GET /twitch': {
-        const kind = u.searchParams.get('kind'), nonce = crypto.randomBytes(16).toString('base64'), tube = u.pathname === '/youtube';
-        if (!(tube ? playable : twitch.playable)(kind, id)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.setHeader('Cache-Control', 'no-store');
-        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-        res.setHeader('Content-Security-Policy', 'default-src \'none\'; frame-src ' + (tube ? 'https://www.youtube.com' : 'https://player.twitch.tv https://clips.twitch.tv') + '; base-uri \'none\'; script-src \'nonce-' + nonce + '\'; style-src \'nonce-' + nonce + '\'');
-        res.end(tube ? playerPage(kind, id, nonce) : twitch.twitchPage(kind, id, u.searchParams.get('name') || '', Math.min(2e9, Math.max(0, Math.floor(Number(u.searchParams.get('end'))) || 0)), nonce));
+      case 'GET /tv/twitch': {
+        // The page is asked for here and opened at an address of its own, without the token: Twitch's
+        // script runs in it.
+        const kind = u.searchParams.get('kind');
+        if (!twitch.playable(kind, id)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+        const page = 'twitch/' + crypto.randomBytes(16).toString('hex');
+        this.away = { path: '/' + page, at: Date.now(), kind, id, name: u.searchParams.get('name') || '', end: Math.min(2e9, Math.max(0, Math.floor(Number(u.searchParams.get('end'))) || 0)) };
+        reply(res, 200, { page });
+        return;
+      }
+      case 'GET /youtube': {
+        const kind = u.searchParams.get('kind'), nonce = crypto.randomBytes(16).toString('base64');
+        if (!playable(kind, id)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+        playerHeaders(res, nonce, 'frame-src https://www.youtube.com; script-src \'nonce-' + nonce + '\'');
+        res.end(playerPage(kind, id, nonce));
         return;
       }
       case 'GET /tv/link': {

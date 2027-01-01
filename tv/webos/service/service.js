@@ -25,8 +25,29 @@ service.register('start', (message) => {
   );
 }, (message) => {
   clients.delete(message.uniqueToken);
-  if (clients.size === 0 && server) { server.close(); server = null; }
+  if (clients.size === 0) rest();
 });
+
+/**
+ * Nobody is asking any more: it closes. Not while the page with Twitch's player is in the app's place:
+ * coming back, the lists would have to be read all over again.
+ */
+let resting = null;
+function rest() {
+  if (!server || resting) return;
+  if (!server.awaited) { server.close(); server = null; return; }
+  let held = null, over = false;
+  const finish = () => { if (held) service.activityManager.complete(held, {}, () => {}); held = null; };
+  service.activityManager.create('twitch', (a) => { held = a; if (over) finish(); });
+  resting = setInterval(() => {
+    if (clients.size === 0 && server.awaited) return;
+    clearInterval(resting);
+    resting = null;
+    over = true;
+    finish();
+    if (clients.size === 0) rest();
+  }, 10000);
+}
 
 // `{ server }`: the page of a Palinsestra server from this TV's own address (tunnel.js). Whoever asks
 // goes away at once, towards that page: an activity of its own keeps the service open.

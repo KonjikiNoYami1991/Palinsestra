@@ -239,8 +239,13 @@ the ads. So the stream is never extracted and the path of the protected channels
 - LG TV (`tv/ui/official.js`): the player takes the largest free 16:9 part of the screen, measured on what is open, and is paused and
   hidden where there is none, so nothing new can ever cover it. The keys stay with the page, which takes the focus back after a click.
   The app's pages are files, without a `Referer`: YouTube goes in `/youtube` of the internal service, which passes on the messages.
-  Twitch also checks every page around its player (`frame-ancestors`): `/twitch` of the service takes the place of the whole page and
-  comes back through the history, where the three ways (channel before, after, list) are written before leaving.
+  Twitch also checks every page around its player (`frame-ancestors`): a page of the service (`service/twitch.js`) takes the place of the whole page and
+  comes back through the history, where the ways back (Twitch's own app, channel before, after, list) are written before leaving. Twitch's
+  script runs there, so its address does not contain the token. As long as it is open (`/here`) the service stays as it is, even with the
+  app's page gone: otherwise coming back would read all the lists again.
+- LG TV, when a player does not start: YouTube's request to sign in is recognised at once (`errorCode` in `videoData`, not documented) and
+  never got round; for everything else there is a limit of time, then OK starts the video and, if that is not enough, opens the
+  service's app or the browser. The `Referer` is always 127.0.0.1, so `widget_referrer` says which app it is.
 - The same channel as an open stream (same `tvg-id` and name) comes first: `twin` in `/tv/channels` when it is in another group.
 - `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
 - The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and

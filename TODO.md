@@ -809,7 +809,9 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
       Twitch only in HTTPS or on localhost
 - [x] LG TV, with and without a server: official players inside the app, keys included, and the open stream of the same channel first
-      (user's request of 01/01/2027; real YouTube in Chromium only, never on a real TV)
+      (user's request of 01/01/2027). On the real TV with 0.10.0: keys, list and Back work; YouTube asked to sign in, Twitch stood still
+- [x] LG TV: a player that does not start says so and leaves a way out, OK starts it, quicker return from Twitch (real services in
+      Chromium only). To be tried on the real TV, with the Twitch app's identifier (`tv.twitch.tv.starshot.lg`) too
 - [x] `@name`, `/c/<name>` and `/<name>/live` inside the page when YouTube's public feed leads to a channel called like that (about 1 in 3
       of Free-TV's). The others need the YouTube API (a key)
 - [ ] User's rule (01/01/2027): every source is watched inside the program. Still outside: Android TV and Fire TV (YouTube app), Mac and

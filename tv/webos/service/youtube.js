@@ -65,10 +65,12 @@ class Youtube {
 /**
  * The page with YouTube's player inside. The app's pages are files, and YouTube wants to know who
  * hosts its player (`Referer`): this one has an address. It only passes on the messages between the
- * player and the app's page, which controls it with YouTube's public API.
+ * player and the app's page, which controls it with YouTube's public API. Every TV has the same
+ * address here, so `widget_referrer` adds which app it is, in the form YouTube asks for.
  */
+const APP = 'https://org.palinsestra.tv';
 function playerPage(kind, id, nonce) {
-  const q = new URLSearchParams({ autoplay: '1', playsinline: '1', enablejsapi: '1' });
+  const q = new URLSearchParams({ autoplay: '1', playsinline: '1', enablejsapi: '1', widget_referrer: APP });
   if (kind === 'live') q.set('channel', id);
   const url = 'https://www.youtube.com/embed/' + (kind === 'live' ? 'live_stream' : id) + '?' + q;
   return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>YouTube</title>'

@@ -154,9 +154,45 @@ test('YouTube: the open stream of the same channel comes first, in another group
     assert.deepStrictEqual(playlists[0].channels[0].variants.map((v) => !!v.official), [false, true]);
     const page = await ask(base + 'youtube?kind=live&id=UCabcdefghijklmnopqrstuv&token=' + token), no = await ask(base + 'youtube?kind=live&id=x&token=' + token);
     assert.deepStrictEqual([page.status, page.text.includes('live_stream?autoplay=1'), no.status], [200, true, 404]);
-    const tw = await ask(base + 'twitch?kind=live&id=bobross&name=%3Cb%3E&token=' + token);
-    assert.ok(tw.text.includes('parent=127.0.0.1') && !tw.text.includes('<b><b>'));
+    assert.ok(page.text.includes('widget_referrer=https%3A%2F%2Forg.palinsestra.tv'));
+    // Twitch's page has an address of its own, which does not say the token, and keeps the service open.
+    assert.strictEqual(server.awaited, false);
+    assert.strictEqual((await ask(base + 'tv/twitch?kind=live&id=a%2Fb', { headers })).status, 404);
+    const given = JSON.parse((await ask(base + 'tv/twitch?kind=live&id=bobross&name=%3Cb%3E', { headers })).text).page, tw = await ask(base + given);
+    assert.ok(server.awaited && tw.text.includes('parent=127.0.0.1') && !tw.text.includes('<b><b>') && !tw.text.includes(token));
+    server.away.at -= 100000;
+    assert.strictEqual(server.awaited, false);
+    assert.deepStrictEqual([(await ask(base + given + '/here', { method: 'POST' })).status, server.awaited, (await ask(base + given + '/x')).status, (await ask(base + 'twitch/x')).status], [204, true, 404, 401]);
   } finally { server.close(); web.close(); }
+});
+
+test('the service stays as it is while Twitch has the place of the app', async () => {
+  const Module = require('module'), load = Module._load, file = require.resolve('../service/service.js');
+  let begin, cancel, held = 0;
+  class Service {
+    constructor() { this.activityManager = { create: (name, done) => { held++; done({ name }); }, complete: (a, o, done) => { held--; done(); } }; }
+    register(name, on, off) { if (name === 'start') { begin = on; cancel = off; } }
+  }
+  Module._load = function (name, ...rest) { return name === 'webos-service' ? Service : load.call(this, name, ...rest); };
+  try { require(file); } finally { Module._load = load; delete require.cache[file]; }
+  const start = (uniqueToken) => new Promise((respond) => begin({ isSubscription: true, uniqueToken, respond }));
+  const first = await start('a'), base = (r) => 'http://127.0.0.1:' + r.port + '/', every = global.setInterval;
+  let look;
+  await ask(base(first) + 'tv/twitch?kind=live&id=bobross', { headers: { Authorization: 'Bearer ' + first.token } });
+  global.setInterval = (run) => { look = run; };
+  try { cancel({ uniqueToken: 'a' }); } finally { global.setInterval = every; }
+  assert.strictEqual(held, 1);
+  const second = await start('b');
+  assert.deepStrictEqual([second.port, second.token], [first.port, first.token]);
+  look();
+  assert.strictEqual(held, 0);
+  // A while after that page has closed, as always: everything stops.
+  const now = Date.now;
+  Date.now = () => now() + 100000;
+  try { cancel({ uniqueToken: 'b' }); } finally { Date.now = now; }
+  const third = await start('c');
+  assert.notStrictEqual(third.token, first.token);
+  cancel({ uniqueToken: 'c' });
 });
 
 test('DRM mark from the playlist of the Palinsestra server', () => {
