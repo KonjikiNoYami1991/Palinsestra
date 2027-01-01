@@ -73,7 +73,7 @@
     if (!pad || pad.busy) return;
     if (i === 9) { pad.digits = pad.digits.slice(0, -1); draw(); } else if (i === 11) submit();
     else if (i === TIME) { pad.length = (pad.length + 1) % LENGTHS.length; store.set(LENGTH, String(LENGTHS[pad.length][0])); draw(); }
-    else if (i === CLOSE) close();
+    else if (i === CLOSE) cancel();
     else add(PAD[i]);
   }
   async function submit() {
@@ -91,6 +91,7 @@
     if (pad === p) close();
     if (p.then) p.then();
   }
+  function cancel() { const p = pad; close(); if (p.cancelled) p.cancelled(); }
   function close() {
     pad = null;
     draw();
@@ -100,7 +101,7 @@
     if (digit >= 0) { pad.typed = true; add(String(digit)); return true; }
     const i = pad.at, time = pad.timed;
     if (name === 'ok') { if (pad.typed) submit(); else press(i); return true; }
-    if (name === 'back') { if (!pad.busy) close(); return true; }
+    if (name === 'back') { if (!pad.busy) cancel(); return true; }
     pad.typed = false;
     if (name === 'left') pad.at = i === CLOSE && time ? TIME : i < TIME && i % 3 ? i - 1 : i;
     else if (name === 'right') pad.at = i === TIME ? CLOSE : i < TIME && i % 3 < 2 ? i + 1 : i;
@@ -138,8 +139,9 @@
   function lockNow() {
     return attempted(async () => { await send('POST', 'parental/lock', {}); expired(); say(T('Locked.', 'Bloccato.')); });
   }
-  function unlock(reason, then) {
+  function unlock(reason, then, cancelled) {
     askPin({
+      cancelled,
       text: reason || T('The PIN is needed.', 'Serve il PIN.'), timed: true, then,
       async done(pin, minutes) { opened(await send('POST', 'parental/unlock', { pin, minutes })); await start(); },
     });
@@ -179,7 +181,7 @@
   /// From a channel: itself or its group.
   function menu(c, done) {
     withRules((rules) => {
-      const group = rules.groups.find((g) => g.name === c.group.join(' › ')), mine = rules.channels.some((x) => x.id === c.id);
+      const group = rules.groups.find((g) => g.name === c.group.join(' › ')), mine = rules.channels.some((x) => (x.ids || [x.id]).includes(c.id));
       const put = (kind, id, on, said) => () => attempted(async () => { await change({ items: [{ kind, id, on }] }); say(said); }).then(done);
       choose(NAME + ' · ' + c.name, T('What is blocked can only be watched after the PIN.', 'Quello che è bloccato si guarda solo dopo il PIN.') + (group && group.adult ? T('\nIts group is for adults: it is already blocked.', '\nIl suo gruppo è per adulti: è già bloccato.') : ''), [
         mine ? [T('Unblock this channel', 'Sblocca questo canale per sempre'), put('channel', c.id, false, T('No longer blocked.', 'Non è più bloccato.'))] : [T('Block this channel', 'Blocca questo canale'), put('channel', c.id, true, T('Blocked with the PIN.', 'Bloccato con il PIN.'))],

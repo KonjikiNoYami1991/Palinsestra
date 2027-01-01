@@ -41,6 +41,17 @@
 
   // ------------------------------------------------------------ requests
 
+  /** With parental control on, what opens or shows channels takes the PIN first. */
+  let unlocking = null;
+  async function manage(action, data) {
+    try { return await host.manage(action, data); } catch (e) {
+      if (!e.locked) throw e;
+      if (!unlocking) unlocking = new Promise((done, failed) => parental.unlock(T('The PIN is needed to manage the playlists.', 'Serve il PIN per gestire le playlist.'), done, () => failed(e)));
+      try { await unlocking; } finally { unlocking = null; }
+      return host.manage(action, data);
+    }
+  }
+
   const reason = (e) => (e.status ? e.message : T('The app\'s internal service does not start: close and reopen Palinsestra.', 'Il servizio interno dell\'app non parte: chiudi e riapri Palinsestra.'));
 
   /** The new state. The rows may change: the selection follows its own. */
@@ -58,7 +69,7 @@
     pending++;
     if (wait) say(wait, false, true);
     const mine = queue.then(async () => {
-      try { adopt(await host.manage(action, data)); say(done || ''); return true; } catch (e) { say(reason(e), true); return false; } finally { pending--; }
+      try { adopt(await manage(action, data)); say(done || ''); return true; } catch (e) { say(reason(e), true); return false; } finally { pending--; }
     });
     queue = mine;
     return mine.then((ok) => { if (!pending) refresh(); return ok; });
@@ -79,7 +90,7 @@
     if (!panels.some((p) => p.managed)) return;
     if (!pending && view === 'panel' && !document.hidden) {
       try {
-        const now = await host.manage('state');
+        const now = await manage('state');
         if (!pending && JSON.stringify(now) !== JSON.stringify(state)) { adopt(now); refresh(); }
       } catch (e) { if (!state) say(reason(e), true); }
     }
@@ -238,6 +249,7 @@
         ...(state.lists.length > 1 ? [{ key: 'più', name: T('Select several playlists', 'Scegli più playlist'), text: T('To turn them on or off or remove them together', 'Per accenderle, spegnerle o toglierle insieme'), open: severalLists }] : []),
         ...(state.vpn ? [{ key: 'vpn', name: '⇄ VPN', right: hasVpn() ? (state.vpn.on ? T('On', 'Accese') : T('Off', 'Spente')) : '', open: vpnPage }] : []),
         ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: T('History of the order of the playlists', 'Cronologia dell\'ordine delle playlist'), open: () => pastPage() }] : []),
+        { key: 'parentale', name: '⚿ ' + T('Parental control', 'Controllo parentale'), text: T('Channels, groups and playlists that take a PIN', 'Canali, gruppi e playlist che chiedono un PIN'), right: state.parental.off ? '' : T('On', 'Acceso'), open: () => parental.open() },
         { key: 'dispositivi', name: T('Manage from your phone or computer', 'Gestisci dal telefono o dal computer'), right: state.devices.length ? count(state.devices.length, T('linked', 'collegato'), T('linked', 'collegati')) : '', open: () => (state.devices.length ? devicesPage() : pair()) },
         { key: 'tasti', name: T('Keys of the remote control', 'Tasti del telecomando'), text: T('What OK, the arrows and the others do while you watch a channel', 'Che cosa fanno OK, le frecce e gli altri mentre guardi un canale'), open: () => remote.page() },
         { key: 'server', name: T('Use a Palinsestra server', 'Usa un server Palinsestra'), open: () => { stop(); host.settings(); } },
@@ -321,9 +333,9 @@
       clearTimeout(again);
       busy = true;
       if (wait) say(wait, false, true);
-      try { now = await host.manage('addon', data); if (wait) say(done ? done() : ''); } catch (e) {
+      try { now = await manage('addon', data); if (wait) say(done ? done() : ''); } catch (e) {
         // The failed check is written down: version and time are still shown.
-        if (data.do) try { now = await host.manage('addon', {}); } catch (x) { /* the reason is said below */ }
+        if (data.do) try { now = await manage('addon', {}); } catch (x) { /* the reason is said below */ }
         say(reason(e), true);
       }
       busy = false;
@@ -400,7 +412,7 @@
       hints: () => T('OK choose · at the bottom “', 'OK scegli · in fondo «') + (id ? T('Save the choices', 'Salva le scelte') : T('Add the chosen lists', 'Aggiungi le liste scelte')) + T('” · Back returns', '» · Indietro torna'),
     });
     say(T('Asking WorldLiveTV for its lists: the first time it takes up to a minute…', 'Chiedo le liste a WorldLiveTV: la prima volta ci vuole fino a un minuto…'), false, true);
-    try { all = (await host.manage('worldlive', {})).lists; say(''); } catch (e) { say(reason(e), true); all = []; }
+    try { all = (await manage('worldlive', {})).lists; say(''); } catch (e) { say(reason(e), true); all = []; }
     if (panels.includes(p)) drawPanel();
   }
 
@@ -472,7 +484,7 @@
 
   function settingsPage(id) {
     let s = null;
-    const read = async () => { try { s = await host.manage('settings', { id }); p.empty = ''; } catch (e) { p.empty = ''; say(reason(e), true); } refresh(); };
+    const read = async () => { try { s = await manage('settings', { id }); p.empty = ''; } catch (e) { p.empty = ''; say(reason(e), true); } refresh(); };
     const send = async (action, data, done, wait) => { const ok = await change(action, Object.assign({ id }, data), done || T('Saved.', 'Salvato.'), wait); if (ok) await read(); return ok; };
     const login = (key, name) => ({ name, text: T('It stays as it was, if you do not change it', 'Resta com\'era, se non lo cambi'), open: () => type({ name, secret: key !== 'username', max: 200 }, (text) => { if (text) send('edit', { [key]: text }, '', T('Checking the list…', 'Controllo la lista…')); }) });
     const p = page({
@@ -508,7 +520,7 @@
         note: T('Guides made by others, not by Palinsestra', 'Guide fatte da altri, non da Palinsestra'),
         rows: () => (countries || []).map((c) => ({ key: c.code, name: c.name, right: String(c.choices.length), open: () => ofCountry(c) })),
       });
-      host.manage('guideSources', { id }).then((r) => { countries = r.countries; }, (e) => { all.empty = ''; say(reason(e), true); }).then(refresh);
+      manage('guideSources', { id }).then((r) => { countries = r.countries; }, (e) => { all.empty = ''; say(reason(e), true); }).then(refresh);
 
       function ofCountry(c) {
         const text = (g, now) => (g.added ? T('Already added', 'Già aggiunta') : !now ? T('Checking whether it answers…', 'Controllo se risponde…') : now.ok ? join(now.host, now.bytes && (now.bytes / 1e6).toLocaleString(T('en-GB', 'it-IT'), { maximumFractionDigits: 1 }) + ' MB') : T('Not usable now: ', 'Ora non si può usare: ') + now.why);
@@ -520,7 +532,7 @@
           })),
         });
         const ids = c.choices.map((g) => g.id).filter((x) => !(states[x] || {}).ok);
-        if (ids.length) host.manage('guideCheck', { id, ids }).then((r) => { Object.assign(states, r.states); }, (e) => say(reason(e), true)).then(refresh);
+        if (ids.length) manage('guideCheck', { id, ids }).then((r) => { Object.assign(states, r.states); }, (e) => say(reason(e), true)).then(refresh);
       }
     }
 
@@ -607,7 +619,7 @@
         const ask = Object.assign({ id, q, channels, count: Math.max(MORE, size + (data && data.more ? MORE : 0)) }, now ? { draft: now.draft } : {}, data);
         delete ask.more;
         const was = to || (p.row(p.selected) || {}).key;
-        try { now = Object.assign(await host.manage('import', ask), { q, channels }); } catch (e) { if (!over) { p.empty = ''; say(reason(e), true); } return; }
+        try { now = Object.assign(await manage('import', ask), { q, channels }); } catch (e) { if (!over) { p.empty = ''; say(reason(e), true); } return; }
         p.find = search;
         if (panel() === p) $('panel-find').hidden = false;
         const all = commands(), at = all.findIndex((c) => c.key === was), row = now.items.findIndex((r) => r.row === was);
@@ -704,7 +716,7 @@
       if (again) visit++; else asked.add(n);
       const mine = visit;
       let answer;
-      try { answer = await host.manage(channels ? 'channels' : 'groups', where({ q, from: n * PAGE })); } catch (e) {
+      try { answer = await manage(channels ? 'channels' : 'groups', where({ q, from: n * PAGE })); } catch (e) {
         asked.delete(n);
         if (mine === visit) { p.empty = ''; say(reason(e), true); redraw(p); }
         return;
@@ -731,7 +743,7 @@
       const all = [];
       try {
         for (let total = 1; all.length < total;) {
-          const answer = await host.manage('groups', where({ from: all.length }));
+          const answer = await manage('groups', where({ from: all.length }));
           if (!answer.items.length) break;
           all.push(...answer.items);
           total = answer.total;
@@ -958,7 +970,7 @@
     const of = (data) => Object.assign(id ? { id } : {}, data);
     let items = null;
     async function load() {
-      try { items = (await host.manage('history', of())).items; } catch (e) { say(reason(e), true); items = items || []; }
+      try { items = (await manage('history', of())).items; } catch (e) { say(reason(e), true); items = items || []; }
       p.empty = T('No changes yet: from now on every version is kept.', 'Ancora nessuna modifica: da qui in poi si tiene ogni versione.');
       redraw(p);
     }
@@ -988,7 +1000,7 @@
 
     async function diff(v) {
       let answer;
-      try { answer = await host.manage('compare', of({ version: v.id })); } catch (e) { say(reason(e), true); return; }
+      try { answer = await manage('compare', of({ version: v.id })); } catch (e) { say(reason(e), true); return; }
       const signs = { added: '＋ ', removed: '－ ', changed: '✎ ', moved: '⇅ ' };
       page({
         title: T('What changed', 'Che cosa è cambiato'), note: T('From the version of ', 'Dalla versione di ') + when(v.at).toLowerCase() + T(' to the current one', ' a quella di adesso'), empty: T('It is the same as the current one.', 'È uguale a quella di adesso.'),

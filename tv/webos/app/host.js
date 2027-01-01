@@ -26,7 +26,7 @@ if (T(true, false)) {
   walk(document.documentElement);
 }
 (() => {
-  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
+  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn', PARENTAL = 'palinsestra-parental';
   // Version history (service/history.js): only in IndexedDB, because in localStorage it would take
   // the room of the lists.
   let past = [];
@@ -49,7 +49,7 @@ if (T(true, false)) {
     } catch (e) { done(null); }
   });
   function backup() {
-    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN) };
+    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN), [PARENTAL]: localStorage.getItem(PARENTAL) };
     localStorage.setItem(AT, String(at));
     return database.then((db) => new Promise((done) => {
       if (!db) { done(); return; }
@@ -67,7 +67,7 @@ if (T(true, false)) {
     get.onsuccess = () => {
       const copy = get.result;
       if (copy && copy.at > Number(localStorage.getItem(AT) || 0)) {
-        for (const key of [LISTS, DEVICES, VPN]) if (copy[key]) localStorage.setItem(key, copy[key]);
+        for (const key of [LISTS, DEVICES, VPN, PARENTAL]) if (copy[key]) localStorage.setItem(key, copy[key]);
         localStorage.setItem(AT, String(copy.at));
       } else if (!copy && localStorage.getItem(LISTS)) backup();
       done();
@@ -82,9 +82,14 @@ if (T(true, false)) {
     return all;
   }
 
-  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), history: past, load });
+  // The page was just opened: what takes the PIN is locked again (service/parental.js).
+  let fresh = true;
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), parental: loadParental(), history: past, load, fresh }).then((r) => { fresh = false; return r; });
   const loadDevices = () => load(DEVICES);
   const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
+  const loadParental = () => { try { return JSON.parse(localStorage.getItem(PARENTAL)); } catch (e) { return null; } };
+  /** The blocks, without the count of the wrong PINs. */
+  const blocks = () => JSON.stringify(Object.assign({}, loadParental(), { attempts: undefined }));
   const hasVpn = () => ((loadVpn() || {}).profiles || []).length > 0;
 
   /** Keeps the request open: as long as it is there, webOS does not close the service. */
@@ -115,7 +120,7 @@ if (T(true, false)) {
   async function call(method, path, data) {
     const r = await fetch(address.base + path, { method, headers: { Authorization: 'Bearer ' + address.token }, body: data ? JSON.stringify(data) : undefined });
     const answer = await r.json();
-    if (!r.ok) { const e = new Error(answer.message); e.status = r.status; throw e; }
+    if (!r.ok) throw Object.assign(new Error(answer.message), { status: r.status, locked: r.status === 423 });
     return answer;
   }
 
@@ -129,33 +134,39 @@ if (T(true, false)) {
       return send();
     }
   }
-  const ask = (method, path, data) => trying(() => call(method, path, data));
+  const ask = async (method, path, data) => {
+    // These answer once saved here.
+    const saves = /^(v1\/)?parental/.test(path) && method !== 'GET';
+    if (saves) { managing++; follow(); }
+    try { return await trying(() => call(method, path, data)); } finally { if (saves) managing--; }
+  };
 
   /**
    * Follows the edits made from phones and computers: it saves them here and,
    * with the next request, confirms this to the service. Only if there is
-   * someone linked, or a VPN: the remote control can choose it too.
+   * someone linked, a VPN or parental control: the remote control can choose it too.
    */
   async function follow() {
     if (following) return;
     following = true;
     // Even with the last device removed the service still needs the confirmation.
     let unconfirmed = false;
-    while (pairing || managing || unconfirmed || loadDevices().length || hasVpn()) {
+    while (pairing || managing || unconfirmed || loadDevices().length || hasVpn() || loadParental()) {
       try {
         // With the app hidden webOS may close the service: it must not be reopened.
         if (document.hidden) { await new Promise((done) => setTimeout(done, 1000)); continue; }
         const r = await ask('GET', 'remote?rev=' + rev);
         unconfirmed = r.rev !== rev;
         if (!unconfirmed) continue;
-        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN);
+        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN), locks = blocks();
         past = r.history || past;
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
         keep(VPN, r.vpn);
+        keep(PARENTAL, r.parental);
         await backup();
         rev = r.rev;
-        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn });
+        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn, parental: blocks() !== locks });
       } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
     }
     following = false;
