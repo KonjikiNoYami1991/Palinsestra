@@ -24,6 +24,7 @@ import 'lists.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
 import 'shared_state.dart';
+import 'tidy.dart';
 import 'tv.dart';
 import 'tv_page.dart';
 import 'updates.dart';
@@ -342,6 +343,8 @@ final class PalinsestraServer {
     }
   }
 
+  late final tidy = Tidy(backend, _apply);
+
   void _apply(LibraryUpdate u) {
     if (_latest case final old? when u.seq <= old.seq) return;
     _latest = u;
@@ -551,6 +554,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
         return _asset(req, 'text/javascript', adminJs);
+      case ['tidy.js']:
+        return _asset(req, 'text/javascript', tidyJs);
       case ['lists', ...final rest]:
         return _lists(req, rest);
       case ['tv']:
@@ -1742,6 +1747,27 @@ final class PalinsestraServer {
         _checkFilms();
         res.statusCode = HttpStatus.created;
         return _json(res, await _source(id));
+      case ('GET', ['duplicates']):
+        return _json(res, await tidy.duplicates());
+      case ('POST', ['duplicates']):
+        return _json(res, await tidy.changeDuplicates(await _body(req)));
+      case ('GET', ['derived']):
+        return _json(res, await tidy.derived());
+      case ('POST', ['derived']):
+        final id = await tidy.create(
+          await _body(req, max: 1024 * 1024),
+          await _readSources(backend),
+        );
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _source(id));
+      case ('PATCH', ['derived', final id]):
+        await tidy.change(id, await _body(req), await _readSources(backend));
+        return _json(res, await _source(id));
+      case ('POST', ['derived', final id, 'pending']):
+        final body = await _body(req, max: 4 * 1024 * 1024);
+        return _json(res, await tidy.resolvePending(id, body));
+      case ('POST', ['derived', final id, 'conflict']):
+        return _json(res, await tidy.takeParent(id, await _body(req)));
       case ('GET', ['worldlive']):
         return _json(res, {
           'lists': [

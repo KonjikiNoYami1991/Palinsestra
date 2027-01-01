@@ -149,6 +149,10 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET sources` · `POST sources` | elenco · aggiungi (`location`, oppure `server`, `username`, `password` per Xtream Codes; volendo `name`, `id`, `refreshHours`, `userAgent`; con `choose: true` resta in attesa, `pending`, finché non si sceglie che cosa importare) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |
 | `POST refresh[?source=<id>]` | aggiorna subito |
+| `GET duplicates` · `POST duplicates` | doppioni (`sets`) e voci nascoste · `certain: true` o `hide` (id) per nascondere, `show` (voci) per rimostrare, `separate` / `together` (id) |
+| `GET derived` · `POST derived` | playlist derivate, per id · crea (`name`, `parents`: `id` e `newChannels` = `include`, `ignore` o `review`; volendo `follow`, `parentsOff`) |
+| `PATCH derived/<id>` | `parents`, `follow` (per il resto vale `sources/<id>`) |
+| `POST derived/<id>/pending` · `POST derived/<id>/conflict` | `approve` ed `entries` (`index`, `title`) · prende il valore della madre (`index`, `title`) |
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch e non c'è una sua versione libera in un'altra playlist; `playlist` nella risposta dice da quale viene |

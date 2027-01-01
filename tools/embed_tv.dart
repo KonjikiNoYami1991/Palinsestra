@@ -60,6 +60,7 @@ library;
     ('adminHtml', 'admin.html'),
     ('adminCss', 'admin.css'),
     ('adminJs', 'admin.js'),
+    ('tidyJs', 'tidy.js'),
   ]) {
     final text =
         (name == 'webAppJs' || name == 'adminJs' ? several : '') +

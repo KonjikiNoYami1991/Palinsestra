@@ -18,6 +18,15 @@ if (T(true, false)) {
     'Resta collegato su questo browser': 'Stay signed in on this browser', 'Entra': 'Sign in', 'Sezioni': 'Sections',
     'Cerca tra le impostazioni': 'Search the settings', 'Cerca un\'impostazione': 'Search a setting', 'Panoramica': 'Overview',
     'In visione adesso': 'Now watching', 'Aggiorna tutte': 'Update all', 'Gruppi e ordine dei canali': 'Groups and channel order',
+    'Doppioni': 'Duplicates', 'Voci nascoste': 'Hidden entries', 'Cerca tra le voci nascoste': 'Search the hidden entries',
+    'Le voci ripetute si nascondono soltanto: le playlist originali non cambiano, e puoi rimostrarle quando vuoi. Vale per tutti quelli che guardano dal server.': 'Repeated entries are only hidden: the original playlists do not change, and you can show them again whenever you like. It applies to everyone who watches from the server.',
+    'Ci sono anche i canali lasciati fuori quando hai scelto che cosa importare.': 'The channels left out when you chose what to import are here too.',
+    'Playlist derivate': 'Derived playlists', 'Crea una figlia': 'Create a child', 'Crea la figlia': 'Create the child', 'Nome della figlia': 'Name of the child',
+    'Una figlia è una copia di una o più playlist, le madri: puoi unirle in una lista sola e decidere che cosa fare dei canali nuovi. Le madri non vengono mai modificate.': 'A child is a copy of one or more playlists, its parents: you can join them in a single list and decide what to do with the new channels. The parents are never changed.',
+    'Con «Scegli tu» i canali di quella madre entrano solo quando li approvi: finché non lo fai, la madre resta accesa.': 'With “You choose” the channels of that parent get in only when you approve them: until you do, the parent stays on.',
+    'Segue le madri': 'Follow the parents', 'Spegni le madri': 'Turn off the parents',
+    'Accesa: le modifiche delle madri arrivano qui da sole. Spenta: è una copia ferma, che si aggiorna solo quando lo chiedi.': 'On: the changes of the parents arrive here by themselves. Off: it is a frozen copy, which updates only when you ask.',
+    'Con madre e figlia accese insieme ogni canale si vedrebbe due volte. Anche da spente continuano ad aggiornare la figlia.': 'With parent and child both on every channel would appear twice. Even when off, the parents keep updating the child.',
     'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name',
     'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
@@ -986,7 +995,7 @@ function showSources(sources) {
     tick: tickSources.tick(s),
     title: s.name,
     lines: [
-      [s.location],
+      [s.kind === 'derived' ? T('Derived playlist', 'Playlist derivata') : s.location],
       [(s.enabled ? '' : T('Off · ', 'Spenta · ')) + (s.entries ?? 0) + T(' entries · checked: ', ' voci · controllata: ') + when(s.checkedAt)],
       ...(s.pending ? [[T('Waiting: no channel gets in until you choose what to import.', 'In attesa: non entra nessun canale finché non scegli che cosa importare.'), true]] : []),
       ...(s.error ? [[T('Error: ', 'Errore: ') + s.error, true]] : []),
@@ -1011,6 +1020,7 @@ async function load() {
   showInstaller(installing);
   showSettings(settings);
   showSources(sources);
+  dispatchEvent(new Event('palinsestra-loaded'));
   await loadAlerts();
   const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
   tickGuides.draw(ownGuides);
@@ -1052,6 +1062,7 @@ async function enter() {
     await load();
     $('login').hidden = true;
     $('panel').hidden = $('logout').hidden = false;
+    dispatchEvent(new Event('palinsestra-loaded'));
     if (!$('aggiornamenti').hidden) loadAddon();
     say('');
     clearInterval(timer);
