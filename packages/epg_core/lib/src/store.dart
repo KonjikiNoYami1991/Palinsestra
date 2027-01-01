@@ -187,6 +187,16 @@ final class EpgStore {
 
   final Database _db;
 
+  /// True if the content of the file is whole (slow on a large guide).
+  bool get sound => isSound(_db);
+
+  /// Starts again empty, configuration included: for a damaged file.
+  void reset() {
+    resetDatabase(_db);
+    _forgetIds();
+    _migrate();
+  }
+
   /// Clock for `checkedAt`, `importedAt` and errors (replaceable in tests).
   DateTime Function() clock = DateTime.now;
 

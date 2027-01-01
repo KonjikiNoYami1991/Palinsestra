@@ -14,7 +14,7 @@ Future<void> main(List<String> args) async {
   try {
     switch (args) {
       case [] || ['serve']:
-        await _serve();
+        await _guarded(_serve);
       case ['healthcheck']:
         exit(await _healthy() ? 0 : 1);
       default:
@@ -48,6 +48,30 @@ Future<void> main(List<String> args) async {
   }
 }
 
+/// An error nobody was waiting for (a disk that fills up, a connection that
+/// drops at a bad moment) must not switch the server off for everyone: it goes
+/// in the log. Those of [body] itself, such as a port in use, come out of here.
+Future<void> _guarded(Future<void> Function() body) {
+  final end = Completer<void>();
+  runZonedGuarded(
+    () async {
+      try {
+        await body();
+        end.complete();
+      } on Object catch (e, trace) {
+        end.completeError(e, trace);
+      }
+    },
+    (e, trace) => _log(
+      tr(
+        'Unexpected error, the server goes on: $e\n$trace',
+        'Errore imprevisto, il server continua: $e\n$trace',
+      ),
+    ),
+  );
+  return end.future;
+}
+
 void _log(String message) =>
     print('${DateTime.now().toIso8601String().substring(0, 19)} $message');
 
@@ -57,10 +81,11 @@ Future<void> _serve() async {
   final tokenFile = File('${config.dataDir.root}/server-token');
   final tokens = AccessTokens.load(config.token, tokenFile);
   final backend = await Backend.spawn(
-    AppServices.open,
+    _opening(config.backupDir),
     credentials: ServerVault.fromEnvironment(),
     log: _log,
   );
+  (await backend.notices()).forEach(_log);
   final server = await PalinsestraServer.start(
     config,
     backend: backend,
@@ -95,6 +120,10 @@ Future<void> _serve() async {
   await server.close();
   exit(0);
 }
+
+/// Outside [_serve], so the function sent to the isolate carries only the path.
+ServicesFactory _opening(String backups) =>
+    (vault) => AppServices.open(vault, copies: [backups]);
 
 /// WorldLiveTV sidecar already started elsewhere (usually another container).
 PluginResolver? _resolver() {

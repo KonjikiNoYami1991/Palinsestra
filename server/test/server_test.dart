@@ -575,6 +575,7 @@ $b/page
   test('the JavaScript of the pages is valid', () async {
     for (final path in [
       '/admin.js',
+      '/tidy.js',
       '/web/app.js',
       '/web/player.js',
       '/web/library.js',
@@ -597,6 +598,141 @@ $b/page
       expect(r.exitCode, 0, reason: '$path: ${r.stderr}');
     }
   }, skip: hasNode ? false : 'serve Node.js');
+
+  test('duplicates: only hidden, in bulk only the certain ones', () async {
+    up.playlist =
+        '#EXTM3U\n'
+        '#EXTINF:-1 tvg-id="r3" group-title="TV",Rai 3\nhttp://a/u:segreto@x/3\n'
+        '#EXTINF:-1 tvg-id="r3" group-title="HD",Rai 3 HD\nhttp://a/3hd\n'
+        '#EXTINF:-1 tvg-id="r3" group-title="Regionali",Rai 3 Lazio\nhttp://a/3l\n'
+        '#EXTINF:-1 group-title="TV",La7\nhttp://a/7?password=segreto\n'
+        '#EXTINF:-1 group-title="Altri",La7 +1\nhttp://a/7?password=segreto\n';
+    await addList();
+    Future<Map<String, Object?>> ask([Object? body]) async =>
+        await api(body == null ? 'GET' : 'POST', 'duplicates', body: body)
+            as Map<String, Object?>;
+    Future<List<String>> names() async => [
+      for (final c in await api('GET', 'channels') as List)
+        '${(c as Map)['name']}',
+    ];
+    final before = await ask();
+    final sets = (before['sets'] as List).cast<Map<String, Object?>>();
+    expect(
+      {for (final d in sets) d['reason']: d['certain']},
+      {'sameUrl': false, 'sameTvgId': true},
+    );
+    expect('$before', isNot(contains('password=segreto')));
+    final done = await ask({'certain': true});
+    expect(done['hidden'], [
+      {'playlist': 'p', 'title': 'Rai 3 HD', 'ordinal': 0},
+    ]);
+    expect(await names(), ['Rai 3', 'La7', 'Rai 3 Lazio', 'La7 +1']);
+    // Nothing certain is left.
+    await api('POST', 'duplicates', body: {'certain': true}, status: 409);
+    await ask({'show': done['hidden']});
+    expect(await names(), contains('Rai 3 HD'));
+
+    final same = sets.firstWhere((d) => d['certain'] == false)['id'];
+    await ask({'separate': same});
+    expect((await ask())['sets'], hasLength(1));
+    await ask({'together': same});
+    await ask({
+      'hide': [same],
+    });
+    expect(await names(), isNot(contains('La7 +1')));
+  });
+
+  test('derived playlists: create, new channels, parents', () async {
+    up.playlist =
+        '#EXTM3U\n#EXTINF:-1 group-title="TV",Uno\nhttp://a/1\n'
+        '#EXTINF:-1 group-title="TV",Due\nhttp://a/2\n';
+    await addList();
+    final made = await api(
+      'POST',
+      'derived',
+      status: 201,
+      body: {
+        'name': 'Figlia',
+        'parents': [
+          {'id': 'p', 'newChannels': 'ignore'},
+        ],
+        'parentsOff': true,
+      },
+    ) as Map;
+    final id = made['id'] as String;
+    Future<Map<String, Object?>> child() async =>
+        (await api('GET', 'derived') as Map)[id] as Map<String, Object?>;
+    expect((await child())['entries'], 2);
+    expect(
+      {
+        for (final s in await api('GET', 'sources') as List)
+          s['id']: s['enabled'],
+      },
+      {'p': false, id: true},
+    );
+
+    // Those there were are in; from now on they are to be approved.
+    await api(
+      'PATCH',
+      'derived/$id',
+      body: {
+        'parents': [
+          {'id': 'p', 'newChannels': 'review'},
+        ],
+      },
+    );
+    // Off, the parent still brings the new channels.
+    up.playlist += '#EXTINF:-1 group-title="TV",Tre\nhttp://a/3\n';
+    await api('POST', 'refresh?source=p');
+    await api('POST', 'refresh?source=$id');
+    final pending = (await child())['pending'] as List;
+    expect(pending.single, containsPair('title', 'Tre'));
+    await api(
+      'POST',
+      'derived/$id/pending',
+      status: 409,
+      body: {
+        'approve': true,
+        'entries': [
+          {'index': 0, 'title': 'Altro'},
+        ],
+      },
+    );
+    await api(
+      'POST',
+      'derived/$id/pending',
+      body: {'approve': true, 'entries': pending},
+    );
+    expect((await child())['entries'], 3);
+
+    // A playlist cannot come from its own child.
+    final nephew = await api(
+      'POST',
+      'derived',
+      status: 201,
+      body: {
+        'name': 'Nipote',
+        'parents': [
+          {'id': id},
+        ],
+      },
+    ) as Map;
+    await api(
+      'PATCH',
+      'derived/$id',
+      status: 400,
+      body: {
+        'parents': [
+          {'id': nephew['id']},
+        ],
+      },
+    );
+    await api('PATCH', 'derived/$id', body: {'parents': [], 'follow': false});
+    final alone = await child();
+    expect(alone['independent'], 3);
+    expect(alone['follow'], isFalse);
+    await api('PATCH', 'derived/none', status: 404, body: {'follow': true});
+  });
 
   test('groups and order of the server: page and playlists', () async {
     await addList();

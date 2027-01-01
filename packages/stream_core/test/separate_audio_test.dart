@@ -251,6 +251,33 @@ void main() {
     );
   }
 
+  test('a full disk does not stop who is recording, and the list is saved as '
+      'soon as there is room', () async {
+    final s = _Source(false)..single = true;
+    await s.start();
+    final r = recorder(s);
+    // A folder in its place: writing fails, as on a full disk.
+    final block = Directory('${tmp.path}/index.json.tmp')..createSync();
+    final x = await add(r);
+    await until(() => r.sizeOf(x) > 0);
+    expect(x.state, RecordingState.recording);
+    expect(File('${tmp.path}/index.json').existsSync(), isFalse);
+    block.deleteSync();
+    await until(() => File('${tmp.path}/index.json').existsSync());
+  });
+
+  test('a damaged list of recordings is set aside', () async {
+    final s = _Source(false);
+    await s.start();
+    for (final text in ['', '[{"id": "1"', '[{"id": 7}]']) {
+      File('${tmp.path}/index.json').writeAsStringSync(text);
+      final r = recorder(s);
+      expect(r.all, isEmpty);
+      expect(File('${tmp.path}/index.json.rotto').readAsStringSync(), text);
+      await r.close();
+    }
+  });
+
   final tools = () {
     try {
       return Process.runSync('ffprobe', ['-version']).exitCode == 0 &&
@@ -505,6 +532,38 @@ void main() {
       expect(x.health.holeCount, 1);
       expect(x.health.lost.inSeconds, inInclusiveRange(2, 3));
       if (tools) faithful(s, again.fileOf(x)!.path, whole: false);
+    });
+
+    test('restart, $kind, audio inside the video: nothing twice, and what is '
+        'gone is counted', () async {
+      final s = _Source(mp4)..single = true;
+      await s.start();
+      final first = recorder(s);
+      await add(first);
+      await until(() => first.all.single.position?['segment'] == 2);
+      await first.close();
+      // 2 was already written, 3 and 4 came out while it was off.
+      s
+        ..window = 3
+        ..ready = 5;
+      s.asked.clear();
+      final again = recorder(s);
+      await until(() => again.all.single.position?['segment'] == 4);
+      expect(s.asked, isNot(contains('v2.${s.tail}')));
+      expect(again.all.single.health.holeCount, 0);
+      await again.close();
+      s
+        ..window = 2
+        ..ready = 8
+        ..ended = true;
+      for (final n in [6, 7]) {
+        s.replaced['v$n.${s.tail}'] = File('$_root/${s.kind}/v5.${s.tail}')
+            .readAsBytesSync();
+      }
+      final last = recorder(s);
+      final x = last.all.single;
+      await until(() => x.state == RecordingState.done);
+      expect(x.health.holeCount, 1, reason: 'segment 5');
     });
 
     test('AES-128 with the key in the stream, $kind', () async {

@@ -119,6 +119,20 @@ In **Altri lettori: Kodi, VLC…** trovi i due link da dare ai lettori:
 > [!WARNING]
 > Anche questi link sono riservati: chi li ha può guardare i tuoi canali.
 
+### Togliere i doppioni
+
+**Amministrazione › Doppioni** elenca i canali ripetuti fra le tue playlist. Quelli **certi** si nascondono in blocco con **Nascondi
+tutti i certi**; gli altri, come i nomi simili, le edizioni regionali e i **+1**, si guardano uno per uno: **Nascondi** se sono lo
+stesso, **Tieni separati** se non lo sono. Le playlist originali non cambiano: con **Annulla**, o da **Voci nascoste**, torna tutto.
+
+### Unire le playlist in una sola
+
+In **Amministrazione › Playlist derivate** crei una **figlia**: una copia di una o più playlist, le **madri**, che continua ad
+aggiornarsi. Per ogni madre scegli che cosa fare dei canali nuovi: includerli, ignorarli o approvarli tu. Le madri di solito si
+spengono, altrimenti vedresti i canali due volte: aggiornano la figlia anche da spente. Se poi elimini una madre, i suoi canali
+restano nella figlia come copie ferme. Per cambiare i singoli canali serve ancora l'[editor dell'app](playlist.md#creare-una-figlia-e-modificarla),
+che lavora sulle playlist dell'app e non su quelle del server.
+
 ### Il link di un canale solo
 
 In **Canali e link** cerca il canale e premi **Link**. Per ogni versione trovi due indirizzi da copiare:

@@ -152,6 +152,32 @@ class _HomePageState extends State<HomePage> {
 
   ParentalControl get parental => widget.parental;
 
+  /// An archive that was damaged and has been replaced at the opening.
+  Future<void> _tellNotices() async {
+    final List<String> notices;
+    try {
+      notices = await lib.backend.notices();
+    } on Object {
+      return;
+    }
+    if (notices.isEmpty || !mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          tr('An archive was repaired', 'Un archivio è stato riparato'),
+        ),
+        content: SelectableText(notices.join('\n\n')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('OK'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -185,6 +211,7 @@ class _HomePageState extends State<HomePage> {
     widget.tools?.vpn?.found.addListener(_onVpnFound);
     widget.toOpen?.addListener(_openPlaylist);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPlaylist());
+    unawaited(_tellNotices());
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
     _followGuide();

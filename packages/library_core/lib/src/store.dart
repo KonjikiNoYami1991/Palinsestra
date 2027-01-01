@@ -43,7 +43,7 @@ final class FavoriteList {
 /// Credentials do **not** go here (see TODO "Playlist credentials"):
 /// `PlaylistSource.location` must be a path or a URL without secrets.
 final class LibraryStore {
-  LibraryStore._(this._db) {
+  LibraryStore._(this._db, [this._path]) {
     _db.execute('PRAGMA foreign_keys = ON');
     _migrate();
     _tracking = true;
@@ -56,7 +56,7 @@ final class LibraryStore {
   factory LibraryStore.open(
     String path, {
     DatabaseOptions options = const DatabaseOptions(),
-  }) => LibraryStore._(openDatabase(path, options: options));
+  }) => LibraryStore._(openDatabase(path, options: options), path);
 
   /// Opens the database in the databases folder of [dir] (`PALINSESTRA_DB_DIR`,
   /// default `<data>/db`), as [fileName].
@@ -76,6 +76,9 @@ final class LibraryStore {
 
   final Database _db;
 
+  /// File of the database (`null` = in memory).
+  final String? _path;
+
   /// Version history of playlists, choices and orders.
   late final history = HistoryStore(_db, _now);
 
@@ -93,6 +96,15 @@ final class LibraryStore {
       );
     }
     if (version == schemaVersion) return;
+    // A previous version of the program does not open the new archive: whoever
+    // goes back to it finds here the archive as it was.
+    if (_path case final path? when version > 0) {
+      try {
+        keepCopy(_db, '$path.v$version', now: true);
+      } on Exception {
+        // No room for it: the upgrade itself is a single transaction.
+      }
+    }
     _transaction(() {
       if (version < 1) _createV1();
       if (version < 2) _migrateToV2();
@@ -1756,6 +1768,22 @@ final class LibraryStore {
     "INSERT OR REPLACE INTO setting VALUES ('group_separators', ?)",
     [jsonEncode(value)],
   );
+
+  /// EPG guides chosen by the user, as JSON. They live in the guide's database,
+  /// which is in no backup because it is downloaded again: this is the copy to
+  /// start from (`null` = never written).
+  String? get guides {
+    final r = _db.select("SELECT value FROM setting WHERE key = 'guides'");
+    return r.isEmpty ? null : r.first.columnAt(0) as String;
+  }
+
+  set guides(String? value) => _db.execute(
+    "INSERT OR REPLACE INTO setting VALUES ('guides', ?)",
+    [value ?? '[]'],
+  );
+
+  /// Copy to go back to if the file gets damaged, at most one a day.
+  void keepSafeCopy(String path) => keepCopy(_db, path);
 
   /// Sets (or removes, with `null`) a channel's preferred variant.
   void setPreferredVariant(ChannelKey channel, VariantKey? variant) {
