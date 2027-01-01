@@ -78,6 +78,7 @@ let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.
 let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
+let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
 const programmes = new Map();
@@ -132,6 +133,7 @@ const ICONS = {
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
@@ -196,7 +198,7 @@ function logoOf(c) {
 let messageTimer;
 function say(text, bad, stay) {
   clearTimeout(messageTimer);
-  $('message').textContent = text || '';
+  write($('message'), text || '');
   $('message').className = bad ? 'bad' : '';
   $('message').hidden = !text;
   if (text && !stay) messageTimer = setTimeout(() => say(''), 5000);
@@ -786,7 +788,7 @@ function open(channel, index) {
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
     failures = final ? 4 : started ? 1 : failures + 1;
-    if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('→ and “Version” for another one, ', '→ e «Versione» per un\'altra, ') : '') + T('↑ ↓ to change channel.', '↑ ↓ per cambiare canale.'), true, true); return; }
+    if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('“Version” in the bar (', '«Versione» nella barra (') + (remote.keyOf('bar') || remote.keyOf('menu')) + T(') for another one, ', ') per un\'altra, ') : '') + T('or change channel.', 'oppure cambia canale.'), true, true); return; }
     say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
   };
@@ -910,6 +912,7 @@ function actions() {
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
     technical,
+    [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
   ];
 }
 
@@ -968,7 +971,7 @@ function drawBar() {
     if (p.now) left = T('', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + T(' min left', ' min');
     next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? T('→ guide and controls · ↑ ↓ channel · OK list', '→ guida e comandi · ↑ ↓ canale · OK elenco') : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
+    hints = action < 0 ? remote.hints() : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
   }
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
@@ -978,6 +981,7 @@ function drawBar() {
   $('bar-next').textContent = next;
   $('bar-progress').parentNode.hidden = done === null;
   $('bar-progress').style.width = done || 0;
+  $('bar-buttons').classList.toggle('many', actions().length > 9);
   $('bar-buttons').replaceChildren(...actions().map(([name], i) => {
     const e = element('button', i === action ? 'selected' : '', name);
     e.type = 'button';
@@ -1029,12 +1033,18 @@ function numberOf(c) {
   return i < 0 ? '' : i + 1;
 }
 
+/// To the channel watched before this one, if there is one.
+function goBack() {
+  if (previous) play(channels.find((c) => c.id === previous.id) || previous);
+  return !!previous;
+}
+
 /// First in the open group, then in the whole list.
 function goToNumber() {
   const number = Number(digits), back = digits === '0';
   clearDigits();
   // Zero on its own goes back to the previous channel.
-  if (back && previous && view !== 'guide') { play(channels.find((c) => c.id === previous.id) || previous); return; }
+  if (back && view !== 'guide' && goBack()) return;
   // With several channels on the same number the real one (LCN) wins, then the one in the current
   // group: in "All channels", the group of the chosen channel.
   const here = shown[selected] && shown[selected].groupName, same = shown.filter((x) => x.number === number);
@@ -1163,7 +1173,8 @@ document.addEventListener('keydown', (e) => {
   const key = names[e.key] || keys[code];
   held = e.repeat ? held + 1 : 0;
   let used = false;
-  if (extra && extra.modal()) used = extra.choiceKey(key);
+  if (remote && remote.down(key, code, e.repeat)) used = true;
+  else if (extra && extra.modal()) used = extra.choiceKey(key);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
   else if (d >= 0) { if (channels.length) digit(d); used = true; }
@@ -1173,7 +1184,7 @@ document.addEventListener('keydown', (e) => {
   if (used) e.preventDefault();
 });
 
-document.addEventListener('keyup', () => { held = 0; });
+document.addEventListener('keyup', (e) => { held = 0; if (remote) remote.up(e.keyCode); });
 
 // The remote control's pointer: click on a row, wheel to scroll.
 for (const id of ['groups', 'channels']) {
@@ -1186,7 +1197,7 @@ for (const id of ['groups', 'channels']) {
   });
   $(id).addEventListener('wheel', (e) => { column = id; move(e.deltaY > 0 ? 3 : -3); }, { passive: true });
 }
-$('stage').addEventListener('click', () => { if (view === 'watch') watchKey('ok'); });
+$('stage').addEventListener('click', () => { if (view === 'watch') remote.click(); });
 $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY > 0 ? -1 : 1); }, { passive: true });
 
 // Home key: the connection is freed, on return it resumes.

@@ -90,7 +90,8 @@ function choiceKey(key) {
 // Pages with a list, one on top of another: Back returns to the previous one. A page has: title,
 // note, count(), row(i) (null = on its way), side(i), open(i), selected and, for the search,
 // find(text). Optional: placeholder, filter (the search narrows the list, even with one letter or
-// none), key(key) for keys of its own, hints(), shown() when you come back to it, closed(). A row
+// none), key(key) for keys of its own, hints(), shown() when you come back to it, closed(), over (at
+// the side of the video instead of in its place). A row
 // can be off or moving.
 const panels = [];
 let panelFrom = 'browse';
@@ -124,6 +125,7 @@ function drawPanel() {
   const typing = document.activeElement === $('panel-input');
   const count = p.count();
   p.selected = Math.max(0, Math.min(count - 1, p.selected));
+  $('panel').classList.toggle('over', !!p.over && !!playing);
   write($('panel-title'), p.title);
   write($('panel-note'), p.note || '');
   $('panel-list').setAttribute('aria-label', p.title);

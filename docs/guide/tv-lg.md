@@ -137,6 +137,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | Ogni quanto si aggiorna, gruppi nuovi, guida TV, User-Agent, utente e password, regole | lista → **Altre impostazioni** |
 | VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
 | Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
+| Scegliere che cosa fanno i tasti mentre guardi | **Tasti del telecomando** |
 | Passare a un server | **Usa un server Palinsestra** |
 
 Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta USB**, perché
@@ -223,6 +224,7 @@ sei, per esempio con il tuo abbonamento in viaggio: se uno non si apre, la TV pr
 | numeri | vai al canale | vai al canale |
 | 0 da solo | torna al canale di prima | torna al canale di prima |
 | OK | apre l'elenco | guarda |
+| OK tenuto premuto | menù con tutte le funzioni e i loro tasti | – |
 | ← | apre l'elenco (nei film: 30 secondi indietro) | gruppi |
 | → | barra coi comandi: guida TV, canali, versione, e col server registra e preferiti (nei film: 30 secondi avanti) | canali; su un canale: guida, VPN e link |
 | verde | guida TV | guida TV |
@@ -246,6 +248,25 @@ la rotella del telecomando.
 I numeri sono quelli del digitale terrestre se li hai scelti, altrimenti quelli della playlist (`tvg-chno`) o, se non ne ha
 nessuno, la posizione nell'elenco. Se più canali hanno lo stesso numero vince quello del gruppo in cui sei. Quelli scelti a mano
 nell'app sul computer non arrivano alla TV.
+
+### Scegliere che cosa fanno i tasti
+
+I tasti della colonna «Mentre guardi» li puoi cambiare, e la scelta resta su quella TV.
+
+1. Mentre guardi un canale tieni premuto **OK**: a sinistra si apre **Funzioni e tasti**, con tutto ciò che puoi fare e il tasto che lo
+   fa. Con **OK** lo esegui subito. Ci arrivi anche da **→** → **Tasti**.
+2. In fondo scegli **Cambia i tasti…** (senza server è anche in **Gestisci** → **Tasti del telecomando**).
+3. Scegli **Premi il tasto da cambiare…**, premilo sul telecomando e poi scegli la funzione. Se non succede niente, quel tasto la TV
+   lo tiene per sé.
+
+- **Tasti**: OK, ← e →, anche **a lungo** (tenuti premuti); ↑ ↓; i quattro colorati; Play, Pausa, Stop e quelli per andare avanti e
+  indietro. LG [elenca](https://webostv.developer.lge.com/develop/guides/magic-remote) quelli che arrivano alle app: Home, volume e
+  microfono no. Molti telecomandi non hanno i colorati o quelli di riproduzione.
+- **Funzioni**: barra dei comandi, gruppi e canali, guida TV, canale successivo e precedente, ultimo canale visto, versione, info
+  tecniche, VPN, link, pausa, chiudi, Gestisci. Con il server anche registra, preferiti, programmi del canale, registrazioni e cerca.
+- **Tornare indietro**: in fondo alla pagina c'è **Ripristina i tasti di partenza**; se ci ripensi, **Rimetti i miei tasti**.
+- **Indietro** e i numeri non si cambiano, e uno tra OK e le frecce deve sempre aprire la barra o il menù: così non resti mai bloccato.
+- Nei film e nei replay i tasti restano quelli della tabella.
 
 ### Gruppi e canali mentre guardi
 
