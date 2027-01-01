@@ -602,6 +602,19 @@ $b/page
     await ask('show', {'id': 'p', 'key': 'italia', 'shown': false});
     expect((await groups()).toSet(), {'Film', 'Altro'});
     expect((await groups()).first, 'Film');
+    // Several groups together.
+    await ask('show', {
+      'id': 'p',
+      'keys': ['film', 'altro'],
+      'shown': false,
+    });
+    expect(await groups(), isEmpty);
+    await ask('show', {
+      'id': 'p',
+      'keys': ['film', 'altro'],
+      'shown': true,
+    });
+    expect((await groups()).toSet(), {'Film', 'Altro'});
     expect(await streamOf('Tre'), stream, reason: 'identifier changed');
     expect(
       jsonDecode(File('${tmp.path}/lists.json').readAsStringSync()),
@@ -2228,7 +2241,7 @@ $b/page
     for (final (path, file) in [
       ('/', 'index.html'),
       ('/admin', 'admin.html'),
-      ('/web/app.js', 'app.js'),
+      ('/web/library.js', 'library.js'),
     ]) {
       expect(
         await text(await send('GET', path)),
@@ -2236,6 +2249,13 @@ $b/page
         reason: 'to be regenerated with tools/embed_tv.dart',
       );
     }
+    // app.js has the checkboxes of the lists in front, like admin.js.
+    expect(
+      await text(await send('GET', '/web/app.js')),
+      File('../tv/remote/several.js').readAsStringSync() +
+          File('web/app.js').readAsStringSync(),
+      reason: 'to be regenerated with tools/embed_tv.dart',
+    );
     Future<(int, Map<String, Object?>)> ask(
       String path,
       String? token, [

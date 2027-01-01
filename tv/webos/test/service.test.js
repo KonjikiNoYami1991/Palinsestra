@@ -481,6 +481,9 @@ test('groups and order from the phone, kept when the list changes', async () => 
     assert.deepStrictEqual(cleanList(JSON.parse(JSON.stringify(s.lists[0]))), s.lists[0]);
     await s.show({ id, q: '', shown: false });
     assert.deepStrictEqual(seen(), []);
+    await s.show({ id, keys: ['Sport', 'Extra', 'mai visto'], shown: true });
+    assert.deepStrictEqual(seen(), ['Gol', 'Altro']);
+    await s.show({ id, keys: ['Sport'], shown: false });
     await s.show({ id, q: 'extra', shown: true });
     await s.place({ id, reset: true });
     await s.sort({ id, sort: 'list' });

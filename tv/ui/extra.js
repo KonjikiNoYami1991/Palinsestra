@@ -391,6 +391,8 @@ const isLive = (p) => Date.parse(p.start) <= Date.now() && Date.parse(p.stop) > 
 
 let recordings = [];
 async function loadRecordings() { recordings = await read('tv/recordings', !!store.get(CONTROL)); }
+/// Keeps "● REC" true over the video: recordings start and end by themselves, or from elsewhere.
+const followRecordings = (shown) => { if (features && features.recordings && store.get(CONTROL) && !document.hidden) loadRecordings().then(() => { render(); if (shown === true && view === 'watch' && !choice) showBar(); else drawBar(); }).catch(() => {}); };
 /// The recording, scheduled or under way, of that programme.
 const recordingOf = (c, p) => recordings.find((r) => r.channelId === c.id && (r.state === 'scheduled' || r.state === 'recording')
   && Math.abs(Date.parse(r.stop) - Date.parse(p.stop)) < 60000 && Date.parse(r.start) >= Date.parse(p.start) - 60000 && Date.parse(r.start) < Date.parse(p.stop));
@@ -642,7 +644,7 @@ async function recorder(method, path, body) {
   if (!store.get(CONTROL)) throw new Error(ME);
   return (await ask(method, 'v1/' + path, body, true)).data;
 }
-const record = (body, name) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start)); say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : T('The server records “', 'Il server registra «') + (body.title || name || T('the channel', 'il canale')) + T('”.', '».')); });
+const record = (body, name) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); setTimeout(followRecordings, 1500, true); const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start)); say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : T('The server records “', 'Il server registra «') + (body.title || name || T('the channel', 'il canale')) + T('”.', '».')); });
 const recordAlways = (c, title) => attempted(async () => {
   await recorder('POST', 'rules', { text: title, match: 'exact', channelId: c.id });
   await loadRecordings();
@@ -650,6 +652,7 @@ const recordAlways = (c, title) => attempted(async () => {
 });
 const endRecording = (r) => attempted(async () => {
   recordings = r.state === 'recording' ? await recorder('POST', 'recordings/' + r.id + '/stop') : await recorder('DELETE', 'recordings/' + r.id);
+  drawBar();
   say(r.state === 'recording' ? T('Stopped: the recorded part stays.', 'Fermata: la parte registrata resta.') : T('Recording cancelled.', 'Registrazione annullata.'));
 });
 
@@ -668,20 +671,94 @@ async function recordNow(c, done) {
   ]);
 }
 
+/**
+ * Entries to tick and act on together: the one page for recordings, guides, playlists and groups.
+ * `items` are `{ id, name, text, all }` (`all: false` = "Select all" leaves it out); an action is
+ * `{ name, on, ask, act }`: `on(item)` says which entries it is for, `ask(items)` gives title and text
+ * of the confirmation (without it there is none), `act(items)` does it. `extra` adds fields to the panel.
+ */
+function openSeveral(title, items, actions, extra) {
+  const ticked = new Set(), easy = items.filter((x) => x.all !== false), every = () => easy.length > 0 && easy.every((x) => ticked.has(x.id));
+  const uses = actions.filter((a) => items.some((x) => !a.on || a.on(x)));
+  const chosen = (a) => items.filter((x) => ticked.has(x.id) && (!a.on || a.on(x)));
+  const p = Object.assign({
+    title, note: T('OK ticks an entry, the commands are at the top', 'OK spunta una voce, i comandi sono in cima'),
+    count: () => 1 + uses.length + items.length,
+    row(i) {
+      if (!i) return { key: '+tutte', name: T('Select all', 'Seleziona tutto'), right: every() ? '✓' : '', off: !easy.length };
+      const a = uses[i - 1], x = items[i - 1 - uses.length];
+      if (a) return { key: '+' + a.name, name: a.name, right: chosen(a).length ? String(chosen(a).length) : '', off: !chosen(a).length };
+      return { key: 'v ' + x.id, name: x.name, text: x.text, right: ticked.has(x.id) ? '✓' : '' };
+    },
+    open(i) {
+      const a = uses[i - 1], x = items[i - 1 - uses.length];
+      if (!i) { if (every()) ticked.clear(); else for (const y of easy) ticked.add(y.id); } else if (x) { if (!ticked.delete(x.id)) ticked.add(x.id); } else {
+        const now = chosen(a);
+        if (!now.length) return;
+        // Back to the list it came from, already up to date.
+        const go = () => Promise.resolve(a.act(now)).then(() => { if (panel() === p) closePanel(); });
+        if (!a.ask) { go(); return; }
+        const [question, text] = a.ask(now);
+        choose(question, text, [[T('Back', 'Indietro'), null], [a.name, go]], 0);
+        return;
+      }
+      drawPanel();
+    },
+    hints: () => T('OK choose · CH+ CH− page · Back returns', 'OK scegli · CH+ CH− pagina · Indietro torna'),
+  }, extra);
+  openPanel(p);
+  return p;
+}
+/** `act` on every entry, even if one fails; then it says how it went. */
+async function forEach(items, act, done) {
+  let n = 0, why = null;
+  for (const x of items) try { await act(x); n++; } catch (e) { why = why || e; }
+  if (why) await attempted(() => { throw why; }); else say(done + n + '.');
+}
+
+/** Recordings to delete, stop or cancel together. */
+function severalRecordings(all, done) {
+  const many = (n, one, more) => n + ' ' + (n === 1 ? one : more);
+  const each = (method, end, said) => (list) => forEach(list, async (r) => { recordings = await recorder(method, 'recordings/' + r.id + end); }, said).then(done);
+  openSeveral(T('Select several recordings', 'Scegli più registrazioni'), all.map((r) => Object.assign({}, r, {
+    name: r.title, all: r.state === 'done' || r.state === 'failed',
+    text: ({ recording: T('● In progress · ', '● In corso · '), scheduled: T('Scheduled · ', 'In programma · '), failed: T('Failed · ', 'Non riuscita · ') }[r.state] || '') + r.channel + ' · ' + moment(r.start) + (r.bytes ? ' · ' + gb(r.bytes) : ''),
+  })), [
+    {
+      name: T('Delete', 'Elimina'), on: (r) => r.state === 'done' || r.state === 'failed', act: each('DELETE', '', T('Recordings deleted: ', 'Registrazioni eliminate: ')),
+      ask: (l) => [T('Delete ', 'Eliminare ') + many(l.length, T('recording', 'registrazione'), T('recordings', 'registrazioni')) + '?', T('The files are deleted too, forever and for everyone. Space freed: ', 'Si eliminano anche i file, per sempre e per tutti. Spazio liberato: ') + gb(l.reduce((n, r) => n + (r.bytes || 0), 0)) + '.'],
+    },
+    {
+      name: T('Stop', 'Ferma'), on: (r) => r.state === 'recording', act: each('POST', '/stop', T('Recordings stopped: ', 'Registrazioni fermate: ')),
+      ask: (l) => [T('Stop ', 'Fermare ') + many(l.length, T('recording', 'registrazione'), T('recordings', 'registrazioni')) + '?', T('The recorded part stays.', 'La parte registrata resta.')],
+    },
+    {
+      name: T('Cancel the scheduled ones', 'Annulla quelle in programma'), on: (r) => r.state === 'scheduled', act: each('DELETE', '', T('Scheduled recordings cancelled: ', 'Registrazioni in programma annullate: ')),
+      ask: (l) => [T('Cancel ', 'Annullare ') + many(l.length, T('scheduled recording', 'registrazione in programma'), T('scheduled recordings', 'registrazioni in programma')) + '?', T('They will not be recorded.', 'Non si registreranno.')],
+    },
+  ]);
+}
+
 function openRecordings() {
   let rules = [];
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
+  // With two recordings or more, and the permission, the first row is the one to choose several.
+  const first = () => (store.get(CONTROL) && recordings.length > 1 ? 1 : 0);
   const p = {
-    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => recordings.length + rules.length,
-    row(i) {
+    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length,
+    row(n) {
+      const i = n - first();
+      if (i < 0) return { key: '+più', name: T('Select several', 'Scegli più voci'), text: T('To delete, stop or cancel them together', 'Per eliminarle, fermarle o annullarle insieme') };
       const r = sorted()[i];
       if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? T('Paused', 'In pausa') : states[r.state] };
       const x = rules[i - recordings.length];
       return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned, right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
     },
-    open(i) {
+    open(n) {
+      const i = n - first();
+      if (i < 0) { severalRecordings(sorted(), () => redraw(p)); return; }
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });
       if (!r) {
         const x = rules[i - recordings.length];
@@ -702,7 +779,7 @@ function openRecordings() {
   attempted(async () => {
     await loadRecordings();
     if (store.get(CONTROL)) rules = await recorder('GET', 'rules');
-  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); redraw(p); });
+  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (first()) p.selected = Math.max(p.selected, 1); redraw(p); });
 }
 
 // ------------------------------------------------------------------ search
@@ -757,7 +834,7 @@ extra = {
     ];
   },
   /// Channels arrived: [found] are the possibilities declared by the server.
-  ready(found) { features = found || null; if (features) loadShared().catch(() => {}); },
+  ready(found) { features = found || null; if (features) { loadShared().catch(() => {}); followRecordings(); } },
   paired(control) { store.set(CONTROL, control || null); },
   active: () => !!features,
   /// In the standalone app, of all this there is only the choice of the VPN.
@@ -820,4 +897,5 @@ $('panel-list').addEventListener('click', (e) => {
 $('panel-list').addEventListener('wheel', (e) => { const p = panel(); if (p) { p.selected += e.deltaY > 0 ? 3 : -3; drawPanel(); } }, { passive: true });
 $('ask-list').addEventListener('click', (e) => { const row = e.target.closest('.row'); if (row && choice) { choice.selected = Number(row.dataset.index); choiceKey('ok'); } });
 setInterval(checkReminders, 15000);
+setInterval(followRecordings, 30000);
 setInterval(() => { if (features && token && !document.hidden) loadShared().catch(() => {}); }, 300000);

@@ -202,3 +202,4 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
 }
 @media (max-width: 350px) { #nav a.admin span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+.several[hidden] { display: none } .several label { display: flex; align-items: center; gap: 8px } .several input, .item input[type=checkbox] { width: 22px; height: 22px } .item input[type=checkbox] { float: inline-start; margin: 0 12px 0 0 }

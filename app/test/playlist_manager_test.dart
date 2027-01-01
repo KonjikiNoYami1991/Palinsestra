@@ -160,6 +160,29 @@ void main() {
     expect(find.textContaining('derivata'), findsWidgets);
   });
 
+  testWidgets('turns off and deletes several playlists', (tester) async {
+    final lib = await setUpLibrary(tester);
+    await tester.pumpWidget(
+      MaterialApp(home: PlaylistManagerPage(library: lib)),
+    );
+    await settle(tester);
+    Future<void> act(String button, {bool sure = false}) async {
+      await tester.tap(find.byKey(const Key('playlists-several')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Seleziona tutto'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+      if (sure) await tester.tap(find.byKey(const Key('several-confirm')));
+      await settle(tester);
+    }
+
+    await act('Spegni (2)');
+    expect(lib.sources.map((s) => s.enabled), [false, false]);
+    await act('Elimina (2)', sure: true);
+    expect(lib.sources, isEmpty);
+  });
+
   testWidgets('phone: list, then full-page detail', (tester) async {
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;

@@ -314,9 +314,114 @@ dialog .close { position: absolute; top: 14px; right: 14px; width: 44px; height:
 }
 @media (max-width: 350px) { #nav a.admin span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+.several[hidden] { display: none } .several label { display: flex; align-items: center; gap: 8px } .several input, .item input[type=checkbox] { width: 22px; height: 22px } .item input[type=checkbox] { float: inline-start; margin: 0 12px 0 0 }
 ''';
 
 const webAppJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Entries of a list to act on together. The same code for the phone page and for the server's pages:
+// whoever prepares them puts it in front of the page's own (see tools/embed_tv.dart), which has `T`.
+'use strict';
+
+/**
+ * Fills `tools` with "Select all" and the buttons of `actions`, each with how many entries it is for:
+ * `{ name, on, ask, act }`, where `on(item)` says which entries it applies to, `ask(items)` the question
+ * to confirm (optional) and `act(items)` does it and says how it went. `run(button, work)` is how the
+ * page carries out a piece of work and shows its outcome.
+ *
+ * An entry is `{ id, name, all }`; with `all: false` "Select all" leaves it out.
+ */
+function several(tools, run, actions) {
+  const ticked = new Set(), all = Object.assign(document.createElement('input'), { type: 'checkbox' }), label = document.createElement('label');
+  let items = [], boxes = new Map();
+  const easy = () => items.filter((i) => i.all !== false);
+  const chosen = (a) => items.filter((i) => ticked.has(i.id) && (!a.on || a.on(i)));
+  const buttons = actions.map((a) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'plain' });
+    b.onclick = () => run(b, async () => {
+      const now = chosen(a);
+      if (a.ask && !confirm(a.ask(now))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+      const said = await a.act(now);
+      for (const i of now) ticked.delete(i.id);
+      return said;
+    }).then(count);
+    return b;
+  });
+  function count() {
+    const ours = easy(), n = ours.filter((i) => ticked.has(i.id)).length;
+    tools.hidden = items.length < 2;
+    all.disabled = !ours.length;
+    all.checked = n > 0 && n === ours.length;
+    all.indeterminate = ticked.size > 0 && !all.checked;
+    actions.forEach((a, k) => {
+      const now = chosen(a).length;
+      buttons[k].disabled = !now;
+      buttons[k].hidden = !items.some((i) => !a.on || a.on(i));
+      buttons[k].textContent = a.name + (now ? ' (' + now + ')' : '');
+    });
+  }
+  all.onchange = () => {
+    if (all.checked) for (const i of easy()) ticked.add(i.id); else ticked.clear();
+    for (const [id, box] of boxes) box.checked = ticked.has(id);
+    count();
+  };
+  label.append(all, ' ' + T('Select all', 'Seleziona tutto'));
+  tools.classList.add('several');
+  tools.replaceChildren(label, ...buttons);
+  return {
+    /** The entries there are now: the ticks of those still there stay. */
+    draw(now) {
+      items = now;
+      boxes = new Map();
+      for (const id of [...ticked]) if (!items.some((i) => i.id === id)) ticked.delete(id);
+      count();
+    },
+    /** The checkbox of an entry; null if there is nothing to choose among. */
+    tick(item) {
+      if (items.length < 2) return null;
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: ticked.has(item.id) });
+      box.setAttribute('aria-label', T('Select ', 'Seleziona ') + item.name);
+      box.onchange = () => { if (box.checked) ticked.add(item.id); else ticked.delete(item.id); count(); };
+      boxes.set(item.id, box);
+      return box;
+    },
+    clear() { ticked.clear(); count(); },
+  };
+}
+
+/** `act` on every entry, even if one fails; `done(n)` says how many worked. */
+async function each(items, act, done) {
+  let n = 0, why = '';
+  for (const i of items) try { await act(i); n++; } catch (e) { why = why || e.message; }
+  if (!n) throw new Error(why);
+  return done(n) + (why ? ' ' + T('Not done: ', 'Non riuscite: ') + (items.length - n) + '. ' + why : '');
+}
+
+/** "1 guide", "3 guides". */
+const howMany = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+/** The actions on recordings, the same wherever there are some. `call(method, path)` asks the server. */
+const recordingActions = (call, size) => [
+  {
+    name: T('Delete', 'Elimina'), on: (r) => r.state === 'done' || r.state === 'failed',
+    ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, T('recording', 'registrazione'), T('recordings', 'registrazioni')) + T('? The files disappear from the server, forever and for everyone. Space freed: ', '? I file spariscono dal server, per sempre e per tutti. Spazio liberato: ') + size(all.reduce((n, r) => n + (r.bytes || 0), 0)) + '.',
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Recordings deleted: ', 'Registrazioni eliminate: ') + n + '.'),
+  },
+  {
+    name: T('Stop', 'Ferma'), on: (r) => r.state === 'recording',
+    ask: (all) => T('Stop ', 'Fermare ') + howMany(all.length, T('recording in progress', 'registrazione in corso'), T('recordings in progress', 'registrazioni in corso')) + T('? The recorded part stays.', '? La parte registrata resta.'),
+    act: (all) => each(all, (r) => call('POST', 'recordings/' + r.id + '/stop'), (n) => T('Recordings stopped: ', 'Registrazioni fermate: ') + n + '.'),
+  },
+  {
+    name: T('Cancel the scheduled ones', 'Annulla quelle in programma'), on: (r) => r.state === 'scheduled',
+    ask: (all) => T('Cancel ', 'Annullare ') + howMany(all.length, T('scheduled recording?', 'registrazione in programma?'), T('scheduled recordings?', 'registrazioni in programma?')),
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Scheduled recordings cancelled: ', 'Registrazioni in programma annullate: ') + n + '.'),
+  },
+];
+/** As `several` wants them: those under way or still to come are not taken by "Select all". */
+const recordingItem = (r) => Object.assign({ name: r.title, all: r.state === 'done' || r.state === 'failed' }, r);
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
@@ -1748,7 +1853,9 @@ const library = (() => {
     await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
-    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const tools = make('div', { class: 'actions', hidden: true }), ticks = several(tools, (b, act) => attempt(async () => { const said = await act(); await again(); say(said); }), recordingActions((method, path) => api(method, 'v1/' + path, undefined, true), size));
+    ticks.draw(features.record ? recordings.map(recordingItem) : []);
+    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, ticks.tick(recordingItem(r)), make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
     const lists = [
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
@@ -1757,9 +1864,10 @@ const library = (() => {
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
         button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
-    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
+    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
       !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet. You can watch the recordings, not make them: whoever manages the server decides it, under “Users”.', 'Ancora niente da vedere. Puoi guardare le registrazioni ma non farne: lo decide chi amministra il server, in «Utenti».'))));
-    pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
+    const later = () => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement) && !$('page').querySelector('.item input:checked')) again(); else pageTimer = setTimeout(later, 10000); };
+    pageTimer = setTimeout(later, 10000);
   }
 
   // ----------------------------------------------------- films and series
@@ -1941,6 +2049,7 @@ const adminHtml = r'''
   </section>
   <section id="playlist" aria-labelledby="h-sources" data-group="Contenuti" hidden>
     <h2 id="h-sources">Playlist</h2>
+    <div id="sources-tools" hidden></div>
     <ul id="sources"></ul>
     <button type="button" id="refresh">Aggiorna tutte</button>
     <button type="button" id="open-lists" class="plain">Gruppi e ordine dei canali</button>
@@ -1971,10 +2080,7 @@ const adminHtml = r'''
   </section>
   <section id="guide" aria-labelledby="h-guides" hidden>
     <h2 id="h-guides">Guide EPG</h2>
-    <div id="guides-tools" hidden>
-      <label><input type="checkbox" id="guides-all"> Seleziona tutte</label>
-      <button type="button" id="guides-remove" class="plain" disabled>Elimina le selezionate</button>
-    </div>
+    <div id="guides-tools" hidden></div>
     <ul id="guides"></ul>
     <details class="add"><summary>Aggiungi una guida</summary><form id="add-guide">
       <label for="guide-name">Nome</label>
@@ -2008,6 +2114,7 @@ const adminHtml = r'''
   <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
     <h2 id="h-recordings">Registrazioni</h2>
     <p id="space"></p>
+    <div id="recordings-tools" hidden></div>
     <ul id="recordings"></ul>
     <details class="add"><summary>Registra un canale</summary><form id="add-recording">
       <p id="rec-margins"></p>
@@ -2349,9 +2456,114 @@ summary { cursor: pointer; min-height: 3rem; padding: .7rem 1.1rem; font-weight:
 details.more { margin: 1rem 0 0; padding: 0 .9rem .9rem; border: 1px solid var(--line); border-radius: .6rem; } details.more > summary { cursor: pointer; font-weight: 600; padding: .8rem 0; }
 p.row { flex-wrap: wrap; margin: .75rem 0 0; }
 textarea { display: block; resize: vertical; }
+.several { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin: 0 0 .5rem; } .several[hidden] { display: none; } .several label { display: flex; align-items: center; gap: .5rem; margin: 0 .5rem 0 0; } .several button { margin: 0; }
 ''';
 
 const adminJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Entries of a list to act on together. The same code for the phone page and for the server's pages:
+// whoever prepares them puts it in front of the page's own (see tools/embed_tv.dart), which has `T`.
+'use strict';
+
+/**
+ * Fills `tools` with "Select all" and the buttons of `actions`, each with how many entries it is for:
+ * `{ name, on, ask, act }`, where `on(item)` says which entries it applies to, `ask(items)` the question
+ * to confirm (optional) and `act(items)` does it and says how it went. `run(button, work)` is how the
+ * page carries out a piece of work and shows its outcome.
+ *
+ * An entry is `{ id, name, all }`; with `all: false` "Select all" leaves it out.
+ */
+function several(tools, run, actions) {
+  const ticked = new Set(), all = Object.assign(document.createElement('input'), { type: 'checkbox' }), label = document.createElement('label');
+  let items = [], boxes = new Map();
+  const easy = () => items.filter((i) => i.all !== false);
+  const chosen = (a) => items.filter((i) => ticked.has(i.id) && (!a.on || a.on(i)));
+  const buttons = actions.map((a) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'plain' });
+    b.onclick = () => run(b, async () => {
+      const now = chosen(a);
+      if (a.ask && !confirm(a.ask(now))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+      const said = await a.act(now);
+      for (const i of now) ticked.delete(i.id);
+      return said;
+    }).then(count);
+    return b;
+  });
+  function count() {
+    const ours = easy(), n = ours.filter((i) => ticked.has(i.id)).length;
+    tools.hidden = items.length < 2;
+    all.disabled = !ours.length;
+    all.checked = n > 0 && n === ours.length;
+    all.indeterminate = ticked.size > 0 && !all.checked;
+    actions.forEach((a, k) => {
+      const now = chosen(a).length;
+      buttons[k].disabled = !now;
+      buttons[k].hidden = !items.some((i) => !a.on || a.on(i));
+      buttons[k].textContent = a.name + (now ? ' (' + now + ')' : '');
+    });
+  }
+  all.onchange = () => {
+    if (all.checked) for (const i of easy()) ticked.add(i.id); else ticked.clear();
+    for (const [id, box] of boxes) box.checked = ticked.has(id);
+    count();
+  };
+  label.append(all, ' ' + T('Select all', 'Seleziona tutto'));
+  tools.classList.add('several');
+  tools.replaceChildren(label, ...buttons);
+  return {
+    /** The entries there are now: the ticks of those still there stay. */
+    draw(now) {
+      items = now;
+      boxes = new Map();
+      for (const id of [...ticked]) if (!items.some((i) => i.id === id)) ticked.delete(id);
+      count();
+    },
+    /** The checkbox of an entry; null if there is nothing to choose among. */
+    tick(item) {
+      if (items.length < 2) return null;
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: ticked.has(item.id) });
+      box.setAttribute('aria-label', T('Select ', 'Seleziona ') + item.name);
+      box.onchange = () => { if (box.checked) ticked.add(item.id); else ticked.delete(item.id); count(); };
+      boxes.set(item.id, box);
+      return box;
+    },
+    clear() { ticked.clear(); count(); },
+  };
+}
+
+/** `act` on every entry, even if one fails; `done(n)` says how many worked. */
+async function each(items, act, done) {
+  let n = 0, why = '';
+  for (const i of items) try { await act(i); n++; } catch (e) { why = why || e.message; }
+  if (!n) throw new Error(why);
+  return done(n) + (why ? ' ' + T('Not done: ', 'Non riuscite: ') + (items.length - n) + '. ' + why : '');
+}
+
+/** "1 guide", "3 guides". */
+const howMany = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+/** The actions on recordings, the same wherever there are some. `call(method, path)` asks the server. */
+const recordingActions = (call, size) => [
+  {
+    name: T('Delete', 'Elimina'), on: (r) => r.state === 'done' || r.state === 'failed',
+    ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, T('recording', 'registrazione'), T('recordings', 'registrazioni')) + T('? The files disappear from the server, forever and for everyone. Space freed: ', '? I file spariscono dal server, per sempre e per tutti. Spazio liberato: ') + size(all.reduce((n, r) => n + (r.bytes || 0), 0)) + '.',
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Recordings deleted: ', 'Registrazioni eliminate: ') + n + '.'),
+  },
+  {
+    name: T('Stop', 'Ferma'), on: (r) => r.state === 'recording',
+    ask: (all) => T('Stop ', 'Fermare ') + howMany(all.length, T('recording in progress', 'registrazione in corso'), T('recordings in progress', 'registrazioni in corso')) + T('? The recorded part stays.', '? La parte registrata resta.'),
+    act: (all) => each(all, (r) => call('POST', 'recordings/' + r.id + '/stop'), (n) => T('Recordings stopped: ', 'Registrazioni fermate: ') + n + '.'),
+  },
+  {
+    name: T('Cancel the scheduled ones', 'Annulla quelle in programma'), on: (r) => r.state === 'scheduled',
+    ask: (all) => T('Cancel ', 'Annullare ') + howMany(all.length, T('scheduled recording?', 'registrazione in programma?'), T('scheduled recordings?', 'registrazioni in programma?')),
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Scheduled recordings cancelled: ', 'Registrazioni in programma annullate: ') + n + '.'),
+  },
+];
+/** As `several` wants them: those under way or still to come are not taken by "Select all". */
+const recordingItem = (r) => Object.assign({ name: r.title, all: r.state === 'done' || r.state === 'failed' }, r);
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
@@ -2382,7 +2594,6 @@ if (T(true, false)) {
     'Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall\'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.': 'Free channels, chosen by lists and groups: no links to look for. WorldLiveTV is a project separate from Palinsestra and works from Italy. Its component is needed on the server: if it is missing, the button below tells how to add it.',
     'Scegli o cambia le liste di WorldLiveTV': 'Choose or change the WorldLiveTV lists',
     'Leggi gli elenchi': 'Read the lists',
-    'Seleziona tutte': 'Select all', 'Elimina le selezionate': 'Delete the selected ones',
     'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
     'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Aggiungi le liste scelte': 'Add the chosen lists', 'Guide EPG': 'EPG guides', 'Aggiungi una guida': 'Add a guide',
@@ -2726,7 +2937,9 @@ function health(r) {
 }
 
 function showRecordings(all) {
+  tickRecordings.draw(all.map(recordingItem));
   list('recordings', all.map((r) => ({
+    tick: tickRecordings.tick(recordingItem(r)),
     title: r.title,
     lines: [
       [states[r.state] + ' · ' + r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : '') + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
@@ -3288,7 +3501,9 @@ function showSources(sources) {
   alerts.sources = sources.filter((s) => s.enabled && s.error).map((s) => [T('The playlist “', 'La playlist «') + s.name + T('” does not update', '» non si aggiorna'), s.error, 'playlist']);
   if (!sources.length) $('add-source').parentElement.open = true;
   showAlerts();
+  tickSources.draw(sources);
   list('sources', sources.map((s) => ({
+    tick: tickSources.tick(s),
     title: s.name,
     lines: [
       [s.location],
@@ -3318,11 +3533,10 @@ async function load() {
   showSources(sources);
   alerts.guides = guides.filter((g) => g.error).map((g) => [T('A guide does not update', 'Una guida non si aggiorna') + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
   showAlerts();
-  ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => g.name);
-  for (const name of [...tickedGuides]) if (!ownGuides.includes(name)) tickedGuides.delete(name);
-  countGuides();
+  const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
+  tickGuides.draw(ownGuides);
   list('guides', guides.map((g) => ({
-    tick: g.fromPlaylist || ownGuides.length < 2 ? null : guideTick(g),
+    tick: g.fromPlaylist ? null : tickGuides.tick({ id: g.name, name: g.name }),
     title: g.fromPlaylist ? T('Declared by a playlist', 'Dichiarata da una playlist') : g.name,
     lines: [[g.location], [T('Imported: ', 'Importata: ') + when(g.importedAt)], ...(g.error ? [[T('Error: ', 'Errore: ') + g.error, true]] : [])],
     actions: g.fromPlaylist ? [] : [[T('Delete', 'Elimina'), () => remove(T('the guide “', 'la guida «') + g.name + T('”', '»'), 'guides/' + encodeURIComponent(g.name))]],
@@ -3336,35 +3550,23 @@ async function remove(what, path) {
   return T('Deleted.', 'Eliminata.');
 }
 
-// Guides to delete together: the names ticked, kept when the list is redrawn.
-let ownGuides = [];
-const tickedGuides = new Set();
-function guideTick(g) {
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: tickedGuides.has(g.name) });
-  box.dataset.guide = g.name;
-  box.setAttribute('aria-label', T('Select ', 'Seleziona ') + g.name);
-  box.onchange = () => { if (box.checked) tickedGuides.add(g.name); else tickedGuides.delete(g.name); countGuides(); };
-  return box;
-}
-function countGuides() {
-  const n = tickedGuides.size, all = $('guides-all');
-  $('guides-tools').hidden = ownGuides.length < 2;
-  all.checked = n > 0 && n === ownGuides.length;
-  all.indeterminate = n > 0 && n < ownGuides.length;
-  $('guides-remove').disabled = !n;
-  $('guides-remove').textContent = T('Delete the selected ones', 'Elimina le selezionate') + (n ? ' (' + n + ')' : '');
-}
-$('guides-all').onchange = (e) => {
-  for (const name of ownGuides) if (e.target.checked) tickedGuides.add(name); else tickedGuides.delete(name);
-  for (const box of $('guides').querySelectorAll('[data-guide]')) box.checked = e.target.checked;
-  countGuides();
-};
-$('guides-remove').onclick = (e) => run(e.target, async () => {
-  const names = [...tickedGuides], n = names.length;
-  if (!confirm((n === 1 ? T('Delete 1 guide', 'Eliminare 1 guida') : T('Delete ', 'Eliminare ') + n + T(' guides', ' guide')) + T(' and their programmes? Playlists and matches stay as they are.', ' con i loro programmi? Playlist e abbinamenti restano come sono.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
-  await api('POST', 'guides/remove', { names });
-  return n === 1 ? T('1 guide deleted.', '1 guida eliminata.') : n + T(' guides deleted.', ' guide eliminate.');
-}).then(countGuides);
+// Lists with checkboxes: see tv/remote/several.js.
+const tickGuides = several($('guides-tools'), run, [{
+  name: T('Delete', 'Elimina'),
+  ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, T('guide and its programmes', 'guida con i suoi programmi'), T('guides and their programmes', 'guide con i loro programmi')) + T('? Playlists and matches stay as they are.', '? Playlist e abbinamenti restano come sono.'),
+  act: (all) => api('POST', 'guides/remove', { names: all.map((g) => g.name) }).then(() => T('Guides deleted: ', 'Guide eliminate: ') + all.length + '.'),
+}]);
+const turnSources = (on) => (all) => each(all, (s) => api('PATCH', 'sources/' + encodeURIComponent(s.id), { enabled: on }), (n) => (on ? T('Playlists on: ', 'Playlist accese: ') : T('Playlists off: ', 'Playlist spente: ')) + n + '.');
+const tickSources = several($('sources-tools'), run, [
+  { name: T('Turn on', 'Accendi'), on: (s) => !s.enabled, act: turnSources(true) },
+  { name: T('Turn off', 'Spegni'), on: (s) => s.enabled, act: turnSources(false) },
+  {
+    name: T('Delete', 'Elimina'),
+    ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, 'playlist', T('playlists', 'playlist')) + T('? The choices made on groups and channels and the history go with them: they cannot be recovered.', '? Spariscono anche le scelte su gruppi e canali e la cronologia: non si recuperano.') + '\n\n' + all.map((s) => s.name).slice(0, 12).join(', ') + (all.length > 12 ? '…' : ''),
+    act: (all) => each(all, (s) => api('DELETE', 'sources/' + encodeURIComponent(s.id)), (n) => T('Playlists deleted: ', 'Playlist eliminate: ') + n + '.'),
+  },
+]);
+const tickRecordings = several($('recordings-tools'), run, recordingActions((method, path) => api(method, path), size));
 
 async function enter() {
   try {

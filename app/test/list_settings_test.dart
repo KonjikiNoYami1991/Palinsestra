@@ -171,14 +171,86 @@ void main() {
     await reachRow(tester, find.text('Togli più guide'));
     await tester.pumpAndSettle();
     expect(find.text('Dalla playlist Casa'), findsNothing);
-    await tester.tap(find.text('Seleziona tutte'));
+    await tester.tap(find.text('Seleziona tutto'));
     await tester.pumpAndSettle();
-    expect(find.text('Togli 2 guide'), findsOneWidget);
+    expect(find.text('Togli (2)'), findsOneWidget);
     await tester.tap(find.text('Mia'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Togli 1 guida'));
+    await tester.tap(find.text('Togli (1)'));
     await tester.pumpAndSettle();
     expect(device.sent.last.$2['remove'], ['Altra']);
+  });
+
+  testWidgets('hides groups and removes playlists together', (tester) async {
+    final sent = <(String, _Json)>[];
+    Future<_Json> call(String path, [_Json? data]) async {
+      if (path == 'groups') {
+        // Huge lists arrive in pieces.
+        final from = data!['from'] as int? ?? 0;
+        return {
+          'total': 300,
+          'of': 300,
+          'items': [
+            for (var n = from; n < 300 && n < from + 200; n++)
+              {'key': 'g$n', 'name': 'Gruppo $n', 'count': 1, 'shown': n != 1},
+          ],
+        };
+      }
+      if (path != 'state') sent.add((path, data!));
+      return {
+        'several': true,
+        'lists': [
+          for (final id in ['Uno', 'Due', 'Tre'])
+            {'id': id, 'name': id, 'type': 'm3u', 'enabled': id != 'Due'},
+        ],
+      };
+    }
+
+    tester.view
+      ..physicalSize = const Size(700, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DeviceListsPage(call: call, name: 'TV'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> tap(Finder f) async {
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Finder box(String name) => find.widgetWithText(CheckboxListTile, name);
+    final several = find.byKey(const Key('lists-several'));
+    await tap(several);
+    await tap(box('Seleziona tutto'));
+    // Each command counts only the entries it is for.
+    expect(find.text('Accendi (1)'), findsOneWidget);
+    expect(find.text('Spegni (2)'), findsOneWidget);
+    await tap(box('Tre'));
+    await tap(find.text('Togli (2)'));
+    expect(find.text('Togliere 2 playlist da TV?'), findsOneWidget);
+    expect(find.textContaining('loro cronologia'), findsOneWidget);
+    expect(sent, isEmpty);
+    await tap(find.byKey(const Key('several-confirm')));
+    expect(
+      [for (final (path, data) in sent) (path, data['id'])],
+      [('remove', 'Uno'), ('remove', 'Due')],
+    );
+
+    await tap(find.text('Uno'));
+    await tap(several);
+    await tap(box('Seleziona tutto'));
+    expect(find.text('Mostra (1)'), findsOneWidget);
+    expect(find.text('Nascondi (299)'), findsOneWidget);
+    await tap(box('Seleziona tutto'));
+    await tap(box('Gruppo 0'));
+    await tap(box('Gruppo 2'));
+    await tap(find.text('Nascondi (2)'));
+    expect(sent.last.$1, 'show');
+    expect(sent.last.$2['keys'], ['g0', 'g2']);
+    expect(sent.last.$2['shown'], false);
   });
 
   testWidgets('exports to file a playlist of another device', (tester) async {

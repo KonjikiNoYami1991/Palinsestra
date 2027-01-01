@@ -413,6 +413,7 @@ class LocalServer {
       device: T('LG TV', 'TV LG'),
       guide: true,
       settings: true,
+      several: true,
       history: true,
       export: true,
       loading: !!this.loading,
@@ -617,7 +618,7 @@ class LocalServer {
     }
     const known = view.known && new Set(view.known);
     const all = groupsOf(entries, view), hidden = new Set(view.hidden);
-    for (const g of typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || noGroup())) {
+    for (const g of Array.isArray(data.keys) ? all.filter((x) => data.keys.includes(x.name)) : typeof data.key === 'string' ? all.filter((x) => x.name === data.key) : matching(all, data.q, (x) => x.name || noGroup())) {
       for (const name of [g.name, ...g.own]) {
         if (known) known.add(name);
         if (data.shown) hidden.delete(name); else hidden.add(name);

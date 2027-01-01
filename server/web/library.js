@@ -192,7 +192,9 @@ const library = (() => {
     await Promise.all([loadRecordings(), features.record ? read('v1/rules', true).then((r) => { rules = r; }) : null]);
     if (location.hash !== '#/registrazioni') return;
     const by = (state) => recordings.filter((r) => r.state === state), newest = (a, b) => (a.start < b.start ? 1 : -1);
-    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
+    const tools = make('div', { class: 'actions', hidden: true }), ticks = several(tools, (b, act) => attempt(async () => { const said = await act(); await again(); say(said); }), recordingActions((method, path) => api(method, 'v1/' + path, undefined, true), size));
+    ticks.draw(features.record ? recordings.map(recordingItem) : []);
+    const row = (r, ...actions) => make('div', { class: 'item' }, make('div', null, ticks.tick(recordingItem(r)), make('b', null, r.state === 'recording' && make('span', { class: 'dot' }), r.title), make('small', null, [r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : ''), span(r), r.bytes ? size(r.bytes) : '', r.paused ? T('paused', 'in pausa') : ''].filter(Boolean).join(' · ')), r.error && make('small', { class: 'bad' }, ' ' + r.error)), make('div', { class: 'actions' }, actions));
     const lists = [
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
@@ -201,9 +203,10 @@ const library = (() => {
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
         button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
-    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
+    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
       !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet. You can watch the recordings, not make them: whoever manages the server decides it, under “Users”.', 'Ancora niente da vedere. Puoi guardare le registrazioni ma non farne: lo decide chi amministra il server, in «Utenti».'))));
-    pageTimer = setTimeout(() => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement)) again(); else pageTimer = setTimeout(again, 10000); }, 10000);
+    const later = () => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement) && !$('page').querySelector('.item input:checked')) again(); else pageTimer = setTimeout(later, 10000); };
+    pageTimer = setTimeout(later, 10000);
   }
 
   // ----------------------------------------------------- films and series

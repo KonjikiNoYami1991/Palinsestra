@@ -13,6 +13,7 @@ import 'app_menu.dart';
 import 'device_history_page.dart';
 import 'export_dialog.dart';
 import 'list_settings_page.dart';
+import 'several_dialog.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
 
@@ -791,6 +792,83 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     }
   }
 
+  /// Several playlists or groups together.
+  Future<void> _several() async {
+    final shown = <String, bool>{}, names = <String, String>{};
+    try {
+      if (_atLists) {
+        for (final r in _rows) {
+          names[r.key] = r.name;
+          shown[r.key] = r.on == true;
+        }
+      } else {
+        // All of them: the screen has only the first ones.
+        for (var total = 1, from = 0; from < total;) {
+          final answer = await _call('groups', _where({'from': from}));
+          final items = (answer['items'] as List? ?? const []).cast<_Json>();
+          if (items.isEmpty) break;
+          for (final i in items) {
+            names['${i['key']}'] = '${i['name']}';
+            shown['${i['key']}'] = i['shown'] == true;
+          }
+          from += items.length;
+          total = answer['total'] as int? ?? 0;
+        }
+      }
+    } on DeviceException catch (e) {
+      if (mounted) _say(e.message);
+      return;
+    }
+    if (!mounted) return;
+    bool on(String id) => shown[id]!;
+    final chosen = await chooseSeveral(
+      context,
+      title: _atLists
+          ? tr('Select playlists', 'Scegli le playlist')
+          : tr('Select groups', 'Scegli i gruppi'),
+      items: [
+        for (final MapEntry(:key, :value) in names.entries)
+          (
+            id: key,
+            name: value,
+            note: on(key)
+                ? ''
+                : _atLists
+                ? tr('Off', 'Spenta')
+                : tr('Hidden', 'Nascosto'),
+            easy: true,
+          ),
+      ],
+      actions: _atLists
+          ? playlistActions(
+              remove: tr('Remove', 'Togli'),
+              on: on,
+              ask: (ids) => askRemovePlaylists([
+                for (final id in ids) names[id]!,
+              ], from: widget.name ?? tr('this device', 'questo dispositivo')),
+            )
+          : [
+              SeveralAction(tr('Show', 'Mostra'), on: (id) => !on(id)),
+              SeveralAction(tr('Hide', 'Nascondi'), on: on),
+            ],
+    );
+    if (chosen == null || !mounted) return;
+    if (!_atLists) {
+      await _change(
+        'show',
+        _where({'keys': chosen.ids, 'shown': chosen.action == 0}),
+      );
+      return;
+    }
+    for (final id in chosen.ids) {
+      // The first failure already says why: the device may be gone.
+      final ok = await (chosen.action == 2
+          ? _change('remove', {'id': id})
+          : _change('edit', {'id': id, 'enabled': chosen.action == 0}));
+      if (!ok || !mounted) return;
+    }
+  }
+
   void _typed(String _) {
     _typing?.cancel();
     _typing = Timer(const Duration(milliseconds: 300), () {
@@ -804,6 +882,12 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     final list = _list;
     final q = _search.text.trim();
     final tv = TvScope.of(context);
+    final several = OutlinedButton.icon(
+      key: const Key('lists-several'),
+      onPressed: _several,
+      icon: const Icon(Icons.checklist),
+      label: Text(tr('Select several…', 'Scegli più voci…')),
+    );
     final page = Scaffold(
       appBar: AppBar(
         title: Text(
@@ -927,6 +1011,14 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 onChanged: _typed,
               ),
             ),
+          if (_atLists && _rows.length > 1)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: several,
+              ),
+            ),
           if (!_atLists && _of > 1)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
@@ -935,6 +1027,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 runSpacing: 8,
                 children: [
                   if (!_atChannels) ...[
+                    if (_state?['several'] == true) several,
                     OutlinedButton(
                       onPressed: () =>
                           _change('show', _where({'q': q, 'shown': true})),

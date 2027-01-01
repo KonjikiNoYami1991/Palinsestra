@@ -61,6 +61,9 @@
     <button id="reset">Ordine originale</button>
   </div>
   <p id="hint" class="info"></p>
+  <div class="row"><button id="pick" hidden>Scegli più voci</button></div>
+  <div id="lists-tools" class="row" hidden></div>
+  <div id="groups-tools" class="row" hidden></div>
   <ul id="rows"></ul>
   <button id="more" hidden>Mostra altri</button>
   <div id="home-buttons" class="row">
@@ -158,10 +161,7 @@
     <div class="row"><button>Salva l'accesso</button></div>
   </form>
   <h2>Guide TV</h2>
-  <div id="guides-tools" hidden>
-    <label class="check"><input type="checkbox" id="guides-all"> Seleziona tutte</label>
-    <div class="row"><button type="button" id="guides-remove" disabled>Togli le selezionate</button></div>
-  </div>
+  <div id="guides-tools" class="row" hidden></div>
   <ul id="set-guides"></ul>
   <form id="set-guide">
     <label for="set-guide-url">Aggiungi il link di una guida XMLTV</label>

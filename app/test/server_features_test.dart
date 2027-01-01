@@ -258,7 +258,12 @@ void main() {
     final now = DateTime.now().toUtc();
     server
       ..recordings = [
-        for (final (id, state) in [('1', 'done'), ('2', 'recording')])
+        for (final (id, state) in [
+          ('1', 'done'),
+          ('2', 'recording'),
+          ('3', 'done'),
+          ('4', 'failed'),
+        ])
           {
             'id': id,
             'channelId': _channel,
@@ -311,6 +316,19 @@ void main() {
     await tester.tap(find.byKey(const Key('server-recording-delete-confirm')));
     await settle(() => !shown('Trasmissione 1'));
     expect(server.asked.last, endsWith('Bearer registra'));
+
+    // Several together: the one in progress is left out of "Select all".
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('server-recordings-several')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Seleziona tutto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elimina (2)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Spazio liberato: 10 MB'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('several-confirm')));
+    await settle(() => !shown('Trasmissione 3') && !shown('Trasmissione 4'));
+    expect(shown('Trasmissione 2'), isTrue);
 
     // "Record" in the player: the question comes even if the button has gone
     // while the server was answering (the bar hides by itself).

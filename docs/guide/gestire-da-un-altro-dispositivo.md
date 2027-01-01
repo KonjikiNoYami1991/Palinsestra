@@ -48,6 +48,8 @@ insieme app e server sullo stesso dispositivo.
 - **Modificare, spegnere, spostare, togliere** le liste. Spenta vuol dire che resta lì ma non si vede.
 - **Scegliere i gruppi**: tocca una lista e usa gli interruttori. Con un listone fai prima così: **Nascondi tutti**, cerca
   «italia», **Mostra i trovati**.
+- **Scegliere più voci insieme**: **Scegli più voci** mette una casella accanto a ogni lista o gruppo. Le liste si accendono, si
+  spengono o si tolgono, i gruppi si mostrano o si nascondono. Sulla TV LG: **Scegli più playlist** e **Scegli più gruppi**.
 - **Cambiare l'ordine** di liste, gruppi e canali: trascina **⠿**, oppure toccalo per *In cima*, *Su*, *Giù*, *In fondo*. Hai
   sbagliato? **Annulla**.
 - **Usare una VPN**: con il pulsante **VPN** aggiungi il file `.ovpn` o `.conf` del tuo servizio, poi scegli che cosa ci passa: una

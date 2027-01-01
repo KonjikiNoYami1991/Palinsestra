@@ -40,12 +40,15 @@ function check(server) {
   });
 }
 
+/** Last address typed: if nobody answers it stays there to be corrected. */
+let typed = '';
+
 function show(name, message) {
   connecting++;
   page = name;
   for (const p of pages) $(p).hidden = p !== name;
   say(message);
-  if (name === 'server') $('address').value = localStorage.getItem(SERVER) || '';
+  if (name === 'server') $('address').value = typed || localStorage.getItem(SERVER) || '';
   const first = name && ($(name).querySelector('input') || $(name).querySelector('button'));
   if (first) first.focus();
 }
@@ -73,7 +76,8 @@ async function connect(server, pause) {
 
 $('server').onsubmit = (e) => {
   e.preventDefault();
-  const server = normalize($('address').value);
+  typed = $('address').value.trim();
+  const server = normalize(typed);
   if (server) connect(server, 0); else say(T('Type an address, for example 192.168.1.10', 'Scrivi un indirizzo, per esempio 192.168.1.10'));
 };
 $('mine').onclick = mine;

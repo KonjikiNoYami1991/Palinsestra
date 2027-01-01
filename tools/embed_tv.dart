@@ -36,6 +36,8 @@ library;
   }
   File('server/lib/src/tv_page.dart').writeAsStringSync('$page');
 
+  // In front of the pages that use it.
+  final several = File('tv/remote/several.js').readAsStringSync();
   final web = StringBuffer('''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
@@ -56,7 +58,9 @@ library;
     ('adminCss', 'admin.css'),
     ('adminJs', 'admin.js'),
   ]) {
-    final text = File('server/web/$file').readAsStringSync();
+    final text =
+        (name == 'webAppJs' || name == 'adminJs' ? several : '') +
+        File('server/web/$file').readAsStringSync();
     if (text.contains("'''")) throw StateError("$file contains '''");
     web.write("\nconst $name = r'''\n$text''';\n");
   }
@@ -76,7 +80,9 @@ library;
     ('remoteCss', 'remote.css'),
     ('remoteJs', 'remote.js'),
   ]) {
-    final text = File('tv/remote/$file').readAsStringSync();
+    final text =
+        (name == 'remoteJs' ? several : '') +
+        File('tv/remote/$file').readAsStringSync();
     if (text.contains("'''")) throw StateError("$file contains '''");
     remote.write("\nconst $name = r'''\n$text''';\n");
   }

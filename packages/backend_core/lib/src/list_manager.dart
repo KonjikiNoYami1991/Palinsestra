@@ -160,6 +160,8 @@ class ListManager {
     'orders': view.lcn.options(),
     'unnumbered': view.lcn.unnumbered,
     'history': view.history != null,
+    // `show` takes several groups together (`keys`).
+    'several': true,
     'export': true,
     'vpn': vpn?.call(),
     'lists': [

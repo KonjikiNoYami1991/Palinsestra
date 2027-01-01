@@ -220,6 +220,9 @@ telefono.
 
 ![L'elenco delle registrazioni](immagini/server-registrazioni.png)
 
+Con le caselle ne scegli più d'una e poi le elimini, le fermi o le annulli insieme. **Seleziona tutto** lascia fuori quelle in
+corso e in programma: quelle le spunti tu. Le stesse caselle ci sono nell'elenco delle **Playlist** e delle **Guide EPG**.
+
 In **Registrazioni › Registra un canale**:
 
 1. scegli il **canale**;

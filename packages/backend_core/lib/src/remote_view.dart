@@ -626,7 +626,8 @@ class RemoteView {
     );
   }
 
-  /// Shows or hides a group, all those found with `q`, or a channel of `group`.
+  /// Shows or hides a group, those in `keys`, all those found with `q`, or a
+  /// channel of `group`.
   Future<void> show(String id, Map<String, Object?> data) async {
     if (data['group'] case final String group) {
       return _showChannel(id, group, _text(data['key']), data['shown'] == true);
@@ -635,7 +636,13 @@ class RemoteView {
     final key = data['key'];
     final rows = key is String
         ? all.where((r) => r.key == key).toList()
-        : _matching(all, data, (r) => r.name);
+        : switch (data['keys']) {
+            final List<Object?> keys => () {
+              final wanted = keys.toSet();
+              return all.where((r) => wanted.contains(r.key)).toList();
+            }(),
+            _ => _matching(all, data, (r) => r.name),
+          };
     final old = await library.sourceFilter(id);
     final selection = ImportSelection(await _preview(id), old)
       ..apply(

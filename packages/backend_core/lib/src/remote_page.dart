@@ -70,6 +70,9 @@ const remoteHtml = r'''
     <button id="reset">Ordine originale</button>
   </div>
   <p id="hint" class="info"></p>
+  <div class="row"><button id="pick" hidden>Scegli più voci</button></div>
+  <div id="lists-tools" class="row" hidden></div>
+  <div id="groups-tools" class="row" hidden></div>
   <ul id="rows"></ul>
   <button id="more" hidden>Mostra altri</button>
   <div id="home-buttons" class="row">
@@ -167,10 +170,7 @@ const remoteHtml = r'''
     <div class="row"><button>Salva l'accesso</button></div>
   </form>
   <h2>Guide TV</h2>
-  <div id="guides-tools" hidden>
-    <label class="check"><input type="checkbox" id="guides-all"> Seleziona tutte</label>
-    <div class="row"><button type="button" id="guides-remove" disabled>Togli le selezionate</button></div>
-  </div>
+  <div id="guides-tools" class="row" hidden></div>
   <ul id="set-guides"></ul>
   <form id="set-guide">
     <label for="set-guide-url">Aggiungi il link di una guida XMLTV</label>
@@ -331,9 +331,115 @@ summary { padding: .8rem 0; cursor: pointer; }
 #imp-bar { position: sticky; bottom: 0; margin: 1rem 0 0; padding: .7rem 0; background: #0f1613; }
 #imp-bar .main { flex: 1; }
 .importing #message { bottom: 4.6rem; }
+.several[hidden] { display: none; } .several label { display: flex; align-items: center; gap: .5rem; margin: 0 .5rem 0 0; }
+.several input, li > input[type=checkbox]:not(.switch) { width: 1.5rem; height: 1.5rem; margin: 0 .6rem; flex: none; }
 ''';
 
 const remoteJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Entries of a list to act on together. The same code for the phone page and for the server's pages:
+// whoever prepares them puts it in front of the page's own (see tools/embed_tv.dart), which has `T`.
+'use strict';
+
+/**
+ * Fills `tools` with "Select all" and the buttons of `actions`, each with how many entries it is for:
+ * `{ name, on, ask, act }`, where `on(item)` says which entries it applies to, `ask(items)` the question
+ * to confirm (optional) and `act(items)` does it and says how it went. `run(button, work)` is how the
+ * page carries out a piece of work and shows its outcome.
+ *
+ * An entry is `{ id, name, all }`; with `all: false` "Select all" leaves it out.
+ */
+function several(tools, run, actions) {
+  const ticked = new Set(), all = Object.assign(document.createElement('input'), { type: 'checkbox' }), label = document.createElement('label');
+  let items = [], boxes = new Map();
+  const easy = () => items.filter((i) => i.all !== false);
+  const chosen = (a) => items.filter((i) => ticked.has(i.id) && (!a.on || a.on(i)));
+  const buttons = actions.map((a) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'plain' });
+    b.onclick = () => run(b, async () => {
+      const now = chosen(a);
+      if (a.ask && !confirm(a.ask(now))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+      const said = await a.act(now);
+      for (const i of now) ticked.delete(i.id);
+      return said;
+    }).then(count);
+    return b;
+  });
+  function count() {
+    const ours = easy(), n = ours.filter((i) => ticked.has(i.id)).length;
+    tools.hidden = items.length < 2;
+    all.disabled = !ours.length;
+    all.checked = n > 0 && n === ours.length;
+    all.indeterminate = ticked.size > 0 && !all.checked;
+    actions.forEach((a, k) => {
+      const now = chosen(a).length;
+      buttons[k].disabled = !now;
+      buttons[k].hidden = !items.some((i) => !a.on || a.on(i));
+      buttons[k].textContent = a.name + (now ? ' (' + now + ')' : '');
+    });
+  }
+  all.onchange = () => {
+    if (all.checked) for (const i of easy()) ticked.add(i.id); else ticked.clear();
+    for (const [id, box] of boxes) box.checked = ticked.has(id);
+    count();
+  };
+  label.append(all, ' ' + T('Select all', 'Seleziona tutto'));
+  tools.classList.add('several');
+  tools.replaceChildren(label, ...buttons);
+  return {
+    /** The entries there are now: the ticks of those still there stay. */
+    draw(now) {
+      items = now;
+      boxes = new Map();
+      for (const id of [...ticked]) if (!items.some((i) => i.id === id)) ticked.delete(id);
+      count();
+    },
+    /** The checkbox of an entry; null if there is nothing to choose among. */
+    tick(item) {
+      if (items.length < 2) return null;
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: ticked.has(item.id) });
+      box.setAttribute('aria-label', T('Select ', 'Seleziona ') + item.name);
+      box.onchange = () => { if (box.checked) ticked.add(item.id); else ticked.delete(item.id); count(); };
+      boxes.set(item.id, box);
+      return box;
+    },
+    clear() { ticked.clear(); count(); },
+  };
+}
+
+/** `act` on every entry, even if one fails; `done(n)` says how many worked. */
+async function each(items, act, done) {
+  let n = 0, why = '';
+  for (const i of items) try { await act(i); n++; } catch (e) { why = why || e.message; }
+  if (!n) throw new Error(why);
+  return done(n) + (why ? ' ' + T('Not done: ', 'Non riuscite: ') + (items.length - n) + '. ' + why : '');
+}
+
+/** "1 guide", "3 guides". */
+const howMany = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+
+/** The actions on recordings, the same wherever there are some. `call(method, path)` asks the server. */
+const recordingActions = (call, size) => [
+  {
+    name: T('Delete', 'Elimina'), on: (r) => r.state === 'done' || r.state === 'failed',
+    ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, T('recording', 'registrazione'), T('recordings', 'registrazioni')) + T('? The files disappear from the server, forever and for everyone. Space freed: ', '? I file spariscono dal server, per sempre e per tutti. Spazio liberato: ') + size(all.reduce((n, r) => n + (r.bytes || 0), 0)) + '.',
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Recordings deleted: ', 'Registrazioni eliminate: ') + n + '.'),
+  },
+  {
+    name: T('Stop', 'Ferma'), on: (r) => r.state === 'recording',
+    ask: (all) => T('Stop ', 'Fermare ') + howMany(all.length, T('recording in progress', 'registrazione in corso'), T('recordings in progress', 'registrazioni in corso')) + T('? The recorded part stays.', '? La parte registrata resta.'),
+    act: (all) => each(all, (r) => call('POST', 'recordings/' + r.id + '/stop'), (n) => T('Recordings stopped: ', 'Registrazioni fermate: ') + n + '.'),
+  },
+  {
+    name: T('Cancel the scheduled ones', 'Annulla quelle in programma'), on: (r) => r.state === 'scheduled',
+    ask: (all) => T('Cancel ', 'Annullare ') + howMany(all.length, T('scheduled recording?', 'registrazione in programma?'), T('scheduled recordings?', 'registrazioni in programma?')),
+    act: (all) => each(all, (r) => call('DELETE', 'recordings/' + r.id), (n) => T('Scheduled recordings cancelled: ', 'Registrazioni in programma annullate: ') + n + '.'),
+  },
+];
+/** As `several` wants them: those under way or still to come are not taken by "Select all". */
+const recordingItem = (r) => Object.assign({ name: r.title, all: r.state === 'done' || r.state === 'failed' }, r);
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
@@ -377,7 +483,7 @@ if (T(true, false)) {
     'Per cambiare utente, password o token senza riscrivere il link. Quelli salvati non si possono rileggere: lascia vuoto ciò che non cambia.': 'To change user, password or token without typing the link again. The saved ones cannot be read back: leave empty what does not change.',
     'Salva l\'accesso': 'Save the login', 'Guide TV': 'TV guides',
     'Aggiungi il link di una guida XMLTV': 'Add the link of an XMLTV guide', 'Aggiungi la guida': 'Add the guide',
-    'Seleziona tutte': 'Select all', 'Togli le selezionate': 'Remove the selected ones',
+    'Scegli più voci': 'Select several',
     'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
     'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Regole': 'Rules',
@@ -601,7 +707,8 @@ async function load(more) {
   } else {
     if (!rows.length) $('hint').textContent = T('One moment…', 'Un attimo…');
     // After an edit what was on screen is read again, not only the first part.
-    const want = more ? rows.length + 1 : Math.max(1, rows.length);
+    // To choose several all of them are needed: “Select all” must not stop at the first part.
+    const want = picking === visit ? Infinity : more ? rows.length + 1 : Math.max(1, rows.length);
     let next = more ? rows.slice() : [], answer;
     do {
       const data = { id: list.id, q, from: next.length };
@@ -638,7 +745,8 @@ async function load(more) {
 
 let drawn = '';
 function draw() {
-  const now = JSON.stringify([rows, visit, $('search').value, state.vpn && state.vpn.profiles.map((p) => p.name)]);
+  pickRows();
+  const now = JSON.stringify([rows, visit, picking, $('search').value, state.vpn && state.vpn.profiles.map((p) => p.name)]);
   if (now === drawn && $('rows').children.length === rows.length) return;
   drawn = now;
   const active = document.activeElement, at = active && active.closest && active.closest('li');
@@ -667,7 +775,8 @@ function row(r) {
   const name = element(r.href ? 'a' : 'div', 'name', r.name);
   if (r.href) name.href = r.href;
   if (r.note) name.append(element('small', r.bad ? 'bad' : '', r.note));
-  li.append(handle);
+  const tick = ticker();
+  li.append(tick ? tick.tick({ id: r.key, name: r.name }) : handle);
   if (r.number !== undefined && r.number !== null) li.append(element('span', 'number', String(r.number)));
   if (r.geo) name.append(element('small', '', T('Blocked by country', 'Bloccato per Paese')));
   if (r.drm) name.append(element('small', '', r.drm === 'yes' ? T('DRM: protected, not recorded', 'DRM: protetto, non si registra') : T('DRM? Perhaps protected', 'DRM? Forse protetto')));
@@ -1004,6 +1113,7 @@ function versionRow(v) {
 
 let searching = null;
 $('search').oninput = () => { clearTimeout(searching); searching = setTimeout(() => { rows = []; load(); }, 250); };
+$('pick').onclick = () => { picking = picking === visit ? -1 : visit; if (picking === visit && rows.length < total) load(); else draw(); };
 $('more').onclick = () => load(true);
 const showAll = async (shown) => { const q = $('search').value.trim(); await change('show', where({ q, shown })); settle(); };
 $('all').onclick = () => showAll(true);
@@ -1244,14 +1354,46 @@ const MODES = { contains: T('contains', 'contiene'), equals: T('is', 'è'), rege
 const everyText = (m) => (EVERY.find((x) => x[0] === m) || [0, T('Every ', 'Ogni ') + (m % 60 ? m + T(' minutes', ' minuti') : m / 60 + T(' hours', ' ore'))])[1];
 const onGroup = (action) => action === 'hideGroup' || action === 'renameGroup';
 const ruleText = (r) => ACTIONS[r.action] + T(': if the ', ': se il ') + (onGroup(r.action) ? T('group', 'gruppo') : T('name', 'nome')) + ' ' + MODES[r.mode] + T(' “', ' «') + r.pattern + T('”', '»') + (onGroup(r.action) && r.action !== 'renameGroup' || r.action === 'hideChannel' ? '' : ' → ' + (r.target || T('no group', 'nessun gruppo')));
-let ownGuides = [];
-const tickedGuides = new Set();
+// Lists with checkboxes: see several.js.
+const work = async (b, act) => { b.disabled = true; try { const said = await act(); if (said) say(said); } catch (e) { say(e.message, true); } finally { b.disabled = false; } };
+/** An edit that says why it does not work, for `several`. */
+const must = async (action, data) => { if (!await change(action, data)) throw new Error($('message').textContent); };
+const tickGuides = several($('guides-tools'), work, [{
+  name: T('Remove', 'Togli'),
+  ask: (all) => T('Remove ', 'Togliere ') + howMany(all.length, T('guide and its programmes?', 'guida con i suoi programmi?'), T('guides and their programmes?', 'guide con i loro programmi?')),
+  act: async (all) => { await must('guides', { id: place.list, remove: all.map((g) => g.name) }); await readSettings(); return T('Guides removed: ', 'Guide tolte: ') + all.length + '.'; },
+}]);
+const turnLists = (on) => async (all) => { const said = await each(all, (l) => must('edit', { id: l.id, enabled: on }), (n) => (on ? T('Playlists on: ', 'Playlist accese: ') : T('Playlists off: ', 'Playlist spente: ')) + n + '.'); settle(); return said; };
+const tickLists = several($('lists-tools'), work, [
+  { name: T('Turn on', 'Accendi'), on: (l) => !l.shown, act: turnLists(true) },
+  { name: T('Turn off', 'Spegni'), on: (l) => l.shown, act: turnLists(false) },
+  {
+    name: T('Remove', 'Togli'),
+    ask: (all) => T('Remove ', 'Togliere ') + howMany(all.length, 'playlist', T('playlists', 'playlist')) + T(' from ', ' da ') + state.device + T('? The choices made on groups and channels and the history go with them: they cannot be recovered.', '? Spariscono anche le scelte su gruppi e canali e la cronologia: non si recuperano.') + '\n\n' + all.map((l) => l.name).slice(0, 12).join(', ') + (all.length > 12 ? '…' : ''),
+    act: async (all) => { const said = await each(all, (l) => must('remove', { id: l.id }), (n) => T('Playlists removed: ', 'Playlist tolte: ') + n + '.'); settle(); return said; },
+  },
+]);
+const showGroups = (shown) => async (all) => { await must('show', where({ keys: all.map((g) => g.id), shown })); settle(); return (shown ? T('Groups visible: ', 'Gruppi mostrati: ') : T('Groups hidden: ', 'Gruppi nascosti: ')) + all.length + '.'; };
+const tickGroups = several($('groups-tools'), work, [
+  { name: T('Show', 'Mostra'), on: (g) => !g.shown, act: showGroups(true) },
+  { name: T('Hide', 'Nascondi'), on: (g) => g.shown, act: showGroups(false) },
+]);
+/** The visit in which entries are being chosen together, or -1. */
+let picking = -1;
+const ticker = () => (picking !== visit ? null : place.list ? tickGroups : tickLists);
+function pickRows() {
+  if (picking !== visit) for (const t of [tickLists, tickGroups]) t.clear();
+  $('pick').hidden = place.group !== null || rows.length < 2 || !state.several;
+  $('pick').textContent = picking === visit ? T('Done', 'Fine') : T('Select several', 'Scegli più voci');
+  const now = ticker();
+  for (const [t, id] of [[tickLists, 'lists-tools'], [tickGroups, 'groups-tools']]) if (t === now) t.draw(rows.map((r) => ({ id: r.key, name: r.name, shown: r.shown }))); else $(id).hidden = true;
+}
 let settings = null, editing = -1; // rule being edited
 
 async function openSettings() {
   $('title').textContent = T('Settings of “', 'Impostazioni di «') + listNow().name + T('”', '»');
   settings = null;
-  tickedGuides.clear();
+  tickGuides.clear();
   for (const f of ['set-agent-form', 'set-login', 'set-guide']) $(f).reset();
   $('guide-choices').hidden = true;
   editRule(-1);
@@ -1276,19 +1418,11 @@ function drawSettings() {
   $('set-agent-form').hidden = s.agent === undefined;
   if (document.activeElement !== $('set-agent')) $('set-agent').value = s.agent || '';
   $('set-login').hidden = !s.login;
-  ownGuides = s.guides.filter((g) => g.mine).map((g) => g.name);
-  for (const name of [...tickedGuides]) if (!ownGuides.includes(name)) tickedGuides.delete(name);
-  countGuides();
+  const guideItem = (g) => ({ id: g.name, name: g.name });
+  tickGuides.draw(s.guides.filter((g) => g.mine).map(guideItem));
   $('set-guides').replaceChildren(...s.guides.map((g) => {
-    const li = element('li', 'vpn'), several = g.mine && ownGuides.length > 1, text = element(several ? 'label' : 'div', several ? 'check' : '');
-    if (several) {
-      const box = element('input');
-      box.type = 'checkbox';
-      box.dataset.guide = g.name;
-      box.checked = tickedGuides.has(g.name);
-      box.onchange = () => { if (box.checked) tickedGuides.add(g.name); else tickedGuides.delete(g.name); countGuides(); };
-      text.append(box);
-    }
+    const box = g.mine && tickGuides.tick(guideItem(g)), li = element('li', 'vpn'), text = element(box ? 'label' : 'div', box ? 'check' : '');
+    if (box) text.append(box);
     text.append(element('span', '', g.name));
     if (g.error || g.updated) text.append(element('small', g.error ? 'bad' : '', g.error || T('Updated on ', 'Aggiornata il ') + date(g.updated)));
     li.append(text);
@@ -1360,25 +1494,6 @@ $('set-guide').onsubmit = async (e) => {
   if (await setting('guides', { url }, T('Guide added.', 'Guida aggiunta.'))) $('set-guide').reset();
 };
 // Guides by country: the server reads the lists, here you only tick.
-// Guides to remove together.
-function countGuides() {
-  const n = tickedGuides.size, all = $('guides-all');
-  $('guides-tools').hidden = ownGuides.length < 2;
-  all.checked = n > 0 && n === ownGuides.length;
-  all.indeterminate = n > 0 && n < ownGuides.length;
-  $('guides-remove').disabled = !n;
-  $('guides-remove').textContent = T('Remove the selected ones', 'Togli le selezionate') + (n ? ' (' + n + ')' : '');
-}
-$('guides-all').onchange = (e) => {
-  for (const name of ownGuides) if (e.target.checked) tickedGuides.add(name); else tickedGuides.delete(name);
-  for (const box of $('set-guides').querySelectorAll('[data-guide]')) box.checked = e.target.checked;
-  countGuides();
-};
-$('guides-remove').onclick = async () => {
-  const n = tickedGuides.size;
-  if (!confirm((n === 1 ? T('Remove 1 guide', 'Togliere 1 guida') : T('Remove ', 'Togliere ') + n + T(' guides', ' guide')) + T(' and their programmes?', ' con i loro programmi?'))) return;
-  await setting('guides', { remove: [...tickedGuides] }, n === 1 ? T('Guide removed.', 'Guida tolta.') : n + T(' guides removed.', ' guide tolte.'));
-};
 let guideCountries = [], guideStates = {}, guidePicks = new Set();
 $('guide-open').onclick = async (e) => {
   e.target.disabled = true;

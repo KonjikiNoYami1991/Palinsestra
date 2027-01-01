@@ -176,6 +176,20 @@ void main() {
       await check('regola');
       await tester.tap(find.text('Annulla'));
       await _wait(tester, 4);
+      // Several together: the finished ones go, the scheduled one stays.
+      await tester.tap(find.byKey(const Key('recordings-several')));
+      await _wait(tester, 4);
+      await tester.tap(find.text('Seleziona tutto'));
+      await _wait(tester, 4);
+      await check('più registrazioni');
+      await tester.tap(find.text('Elimina (2)'));
+      await _wait(tester, 4);
+      expect(find.textContaining('Spazio liberato: 2 MB'), findsOneWidget);
+      await check('conferma di più registrazioni');
+      await tester.tap(find.byKey(const Key('several-confirm')));
+      await _wait(tester);
+      expect(recorder.all.map((r) => r.id), ['1']);
+      expect(File('${t.dir.path}/prova.ts').existsSync(), isFalse);
       await tester.tap(find.byType(BackButton));
       await _wait(tester);
 

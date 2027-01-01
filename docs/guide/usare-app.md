@@ -233,7 +233,9 @@ quanto si è perso (la barra mostra dove), e per quanto tempo basta il disco. Co
 pubblicità: quel tratto non finisce nel file.
 
 Con **H** apri le **Registrazioni**: quelle in corso, programmate e finite, più le tue regole. Da lì le guardi (anche
-mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiare cartella: **Impostazioni › Registrazioni**.
+mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per
+eliminarne tante insieme: l'icona con le spunte, **Scegli più voci…**. **Seleziona tutto** prende solo quelle finite e non
+riuscite; prima di cancellare i file ti dice quanti sono e quanto spazio liberi. Per cambiare cartella: **Impostazioni › Registrazioni**.
 
 > [!IMPORTANT]
 > Il computer registra solo **con l'app aperta e il PC acceso**. Se chiudi mentre registra, l'app ti chiede conferma. Per
