@@ -702,7 +702,7 @@ final class _Job {
   RandomAccessFile? _out;
 
   /// Last HLS segment written, between one attempt and the next too.
-  int? _lastSegment;
+  final _sequence = _Sequence();
   String? _map;
   bool fatal = false;
 
@@ -833,12 +833,8 @@ final class _Job {
     while (!_end.isCompleted) {
       final p = MediaPlaylist.parse(playlist);
       if (p.unsupported case final why?) throw _Fatal(why);
-      final last = _lastSegment;
-      // Numbering restarted from scratch (failover or restart of the source).
-      final restarted = last != null && p.first + p.segments.length <= last;
-      final from = last == null || restarted
-          ? (p.ended ? 0 : max(0, p.segments.length - 3))
-          : max(0, last + 1 - p.first);
+      final last = _sequence.last;
+      final (:from, :restarted) = _sequence.next(p);
       // The source's window has moved on: those segments no longer exist. After
       // an interruption the clock already measures the gap.
       if (last != null && !restarted && !_broken && p.first > last + 1) {
@@ -865,7 +861,7 @@ final class _Job {
           r.error = _hole;
           _missing(p.target);
         }
-        _lastSegment = p.first + i;
+        _sequence.last = p.first + i;
       }
       if (p.ended) {
         r.endNow();
@@ -1026,16 +1022,8 @@ final class _Job {
   }) async {
     if (p.unsupported case final why?) throw _Fatal(why);
     final merger = _merger!;
-    final last = x.last;
-    final restarted = last != null && p.first + p.segments.length <= last;
+    final (:from, :restarted) = x.sequence.next(p, seconds: seconds);
     if (restarted) x.jump = true;
-    final from = last == null || restarted
-        ? p.ended
-              ? 0
-              : last == null && seconds != null
-              ? p.lastOf(seconds)
-              : max(0, p.segments.length - 3)
-        : max(0, last + 1 - p.first);
     for (var i = from; i < p.segments.length; i++) {
       while (merger.isAhead(x.track) && !_end.isCompleted && !stopped()) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -1185,6 +1173,46 @@ final class _Job {
   }
 }
 
+/// Which segments of a live playlist are still to be taken.
+final class _Sequence {
+  /// Last one taken.
+  int? last;
+
+  /// Since when the playlists end before [last].
+  DateTime? _back;
+
+  /// Index of the first segment to take from [p]. At first the last three, or
+  /// those of the last [seconds].
+  ({int from, bool restarted}) next(MediaPlaylist p, {double? seconds}) {
+    final size = p.segments.length, last = this.last;
+    int recent(double? s) => p.ended
+        ? 0
+        : s == null
+        ? max(0, size - 3)
+        : p.lastOf(s);
+    if (last == null) return (from: recent(seconds), restarted: false);
+    final behind = last + 1 - p.first - size;
+    if (behind <= 0) {
+      _back = null;
+      return (from: max(0, last + 1 - p.first), restarted: false);
+    }
+    // One node of a CDN can be a little behind the others: an older playlist
+    // for a moment does not mean that the numbering began again (failover or
+    // restart of the source). That one goes far back, or lasts.
+    final now = DateTime.now(), since = now.difference(_back ??= now);
+    if (!p.ended &&
+        behind <= max(10, size) &&
+        since < Duration(seconds: p.target * 3)) {
+      return (from: size, restarted: false);
+    }
+    _back = null;
+    return (
+      from: recent(p.lastSeconds(3) + since.inMilliseconds / 1000),
+      restarted: true,
+    );
+  }
+}
+
 /// A rendition being recorded.
 final class _Rendition {
   _Rendition(this.track);
@@ -1192,8 +1220,11 @@ final class _Rendition {
   final MergeTrack track;
   late Uri at;
 
+  final sequence = _Sequence();
+
   /// Last segment taken, between one attempt and the next too.
-  int? last;
+  int? get last => sequence.last;
+  set last(int? n) => sequence.last = n;
   String? map;
 
   /// The next segment may have another clock.

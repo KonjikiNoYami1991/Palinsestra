@@ -29,6 +29,9 @@ final class _Source {
   /// Segments the audio has still to publish.
   int late = 0;
 
+  /// The channel has the audio inside the video.
+  bool single = false;
+
   /// The segments of the video last twice as long as those of the audio.
   bool long = false;
   String extra = '';
@@ -76,7 +79,9 @@ final class _Source {
           ..write(refusal!.$2);
       } else if (name == 'x' || name.endsWith('.m3u8')) {
         res.headers.contentType = ContentType('application', 'x-mpegurl');
-        res.write(name == 'x' ? master : list(name[0]));
+        res.write(
+          name == 'x' && !single ? master : list(single ? 'v' : name[0]),
+        );
       } else if (name == 'key') {
         res.add(key!);
       } else if (key != null && !name.contains('init')) {
@@ -643,6 +648,43 @@ void main() {
     m.add(v, _Clock.at(5000, 3));
     expect(m.take(all: true).map((b) => b.first), [4]);
   });
+
+  for (final single in [true, false]) {
+    test('an older playlist for a moment repeats nothing, '
+        '${single ? 'audio inside' : 'audio apart'}', () async {
+      final s = _Source(false)
+        ..single = single
+        ..window = 4
+        ..ready = 4;
+      await s.start();
+      final r = recorder(s);
+      final x = await add(r);
+      final tracks = single ? ['v'] : ['v', 'a', 'b'];
+      Future<void> taken(int n) => until(
+        () => tracks.every((t) => s.asked.contains('$t$n.ts')),
+        'segment $n',
+      );
+      await taken(3);
+      // Another node of the CDN, one segment behind.
+      s.ready = 3;
+      s.asked.removeWhere((n) => n.length > 5 || n == 'x');
+      await until(
+        () =>
+            s.asked.where((n) => n == 'x' || n == 'v.m3u8').isNotEmpty &&
+            (single || s.asked.contains('b.m3u8')),
+      );
+      s.ready = 5;
+      await taken(4);
+      final segments = s.asked.where((n) => n.endsWith('.ts')).toList();
+      expect(segments.toSet(), hasLength(segments.length));
+      if (!single) return;
+      // The numbering really began again.
+      s.asked.clear();
+      s.ready = 2;
+      await until(() => s.asked.contains('v1.ts'), 'restart');
+      expect(x.state, RecordingState.recording);
+    });
+  }
 
   test('segments cut at different points: the end is the same', () async {
     if (!tools) return;
