@@ -477,6 +477,8 @@ class DeviceService {
       'api/edit',
       'api/put',
       'api/export',
+      'api/import',
+      'api/choose',
     }.contains(path);
     try {
       return await (() async {

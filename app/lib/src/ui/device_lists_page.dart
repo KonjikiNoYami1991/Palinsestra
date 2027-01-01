@@ -12,6 +12,7 @@ import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
 import 'device_history_page.dart';
 import 'export_dialog.dart';
+import 'list_import_page.dart';
 import 'list_settings_page.dart';
 import 'several_dialog.dart';
 import 'tv_menu.dart';
@@ -149,6 +150,10 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   static String _about(_Json list, bool loading) => switch (list) {
     {'enabled': false} => tr('Off', 'Spenta'),
     {'error': final String error} => error,
+    {'pending': true} => tr(
+      'Waiting: choose what to import',
+      'In attesa: scegli che cosa importare',
+    ),
     {'count': final int n} => _channels(n),
     _ =>
       loading
@@ -320,6 +325,27 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
           )
           .then((_) => mounted ? _load() : null),
     );
+  }
+
+  /// This device lets one choose groups and channels before they get in.
+  bool get _chooses => _state?['import'] == true;
+
+  Future<void> _import(_Json list) async {
+    final n = await Navigator.of(context).push(
+      MaterialPageRoute<int>(
+        builder: (_) => ListImportPage(
+          call: widget.call,
+          list: '${list['id']}',
+          name: '${list['name']}',
+          isNew: list['pending'] == true,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (n != null) {
+      _say(tr('Done: channels imported: $n', 'Fatto, canali importati: $n'));
+    }
+    await _load();
   }
 
   void _refresh(_Json list) => unawaited(
@@ -525,6 +551,11 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
             MenuCommand(tr('Number…', 'Numero…'), () => _number(row)),
           if (list != null) ...[
             if (_full) ...[
+              if (_chooses && row.on == true)
+                MenuCommand(
+                  tr('Choose what to import…', 'Scegli che cosa importare…'),
+                  () => _import(list),
+                ),
               if (row.on == true)
                 MenuCommand(
                   tr('Update now', 'Aggiorna adesso'),
@@ -697,7 +728,19 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     );
   }
 
-  void _open(_Row row) => unawaited(
+  void _open(_Row row) {
+    final list = _atLists
+        ? _lists.where((l) => l['id'] == row.key).firstOrNull
+        : null;
+    // Nothing of this playlist has come in yet: first you choose.
+    if (_chooses && list?['pending'] == true && list?['enabled'] == true) {
+      unawaited(_import(list!));
+    } else {
+      _enter(row);
+    }
+  }
+
+  void _enter(_Row row) => unawaited(
     Navigator.of(context)
         .push(
           MaterialPageRoute<void>(
@@ -742,16 +785,23 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
     );
     if (data == null || !mounted) return;
     _say(tr('Checking the list…', 'Controllo la lista…'));
-    await _change(
+    final choose = list == null && _chooses;
+    final before = {for (final l in _lists) l['id']};
+    final ok = await _change(
       list == null ? 'add' : 'edit',
-      {...data, 'id': ?list?['id']},
-      done: list == null
+      {...data, 'id': ?list?['id'], if (choose) 'choose': true},
+      done: choose
+          ? null
+          : list == null
           ? tr(
               'Added: open the list to choose the groups',
               'Aggiunta: apri la lista per scegliere i gruppi',
             )
           : tr('Saved', 'Salvato'),
     );
+    if (!ok || !choose || !mounted) return;
+    final added = _lists.where((l) => !before.contains(l['id'])).firstOrNull;
+    if (added != null) await _import(added);
   }
 
   Future<void> _remove(_Json list) async {
@@ -918,6 +968,15 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   : () => _change('refresh', {}),
             ),
           if (_atList && list != null) ...[
+            if (_chooses && list['enabled'] == true)
+              IconButton(
+                tooltip: tr(
+                  'Choose what to import',
+                  'Scegli che cosa importare',
+                ),
+                icon: const Icon(Icons.checklist),
+                onPressed: () => _import(list),
+              ),
             if (_full) ...[
               IconButton(
                 tooltip: tr('Update now', 'Aggiorna adesso'),
