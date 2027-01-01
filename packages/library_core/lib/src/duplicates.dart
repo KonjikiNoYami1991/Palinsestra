@@ -10,14 +10,15 @@ enum DuplicateReason {
   /// Same stream address: certainly the same thing.
   sameUrl,
 
-  /// Same `tvg-id` in different groups: certainly the same channel.
+  /// Same `tvg-id` and name that says the same thing, in different groups:
+  /// certainly the same channel.
   sameTvgId,
 
   /// Same normalised name, without a `tvg-id` to confirm it: **only a
   /// suggestion**, never to be merged without the user's confirmation.
   similarName;
 
-  /// Certain duplicates can be hidden in bulk; similar ones cannot.
+  /// For the single set see [DuplicateSet.isCertain].
   bool get isCertain => this != similarName;
 }
 
@@ -38,7 +39,13 @@ class DuplicateMember {
 /// A set of duplicate entries. The first is the one to keep (playlist order:
 /// source with the highest priority, then first appearance).
 class DuplicateSet {
-  DuplicateSet(this.reason, this.members);
+  DuplicateSet(this.reason, this.members, {bool sameNames = true})
+    : isCertain = reason.isCertain && sameNames;
+
+  /// Certain duplicates can be hidden in bulk; the others only one set at a
+  /// time. The same address under different names (a regional edition that now
+  /// carries the national one, a `+1`) is for the user to judge.
+  final bool isCertain;
 
   final DuplicateReason reason;
   final List<DuplicateMember> members;
@@ -76,6 +83,7 @@ class DuplicateSet {
 List<DuplicateSet> findDuplicates(
   ChannelLibrary library, {
   Set<String> dismissed = const {},
+  NameNormalizer names = const NameNormalizer(),
 }) {
   final all = <DuplicateMember>[];
   void walk(GroupNode g) {
@@ -107,7 +115,16 @@ List<DuplicateSet> findDuplicates(
     for (final members in buckets.values) {
       if (members.length < 2) continue;
       if (accept != null && !accept(members)) continue;
-      final set = DuplicateSet(reason, members);
+      final set = DuplicateSet(
+        reason,
+        members,
+        sameNames:
+            members
+                .map((m) => names.identityKey(m.variant.title))
+                .toSet()
+                .length ==
+            1,
+      );
       // Even if "kept separate", they are not suggested again for a weaker
       // reason: the user has already seen them.
       used.addAll(members.map((m) => m.key));
@@ -118,7 +135,11 @@ List<DuplicateSet> findDuplicates(
   collect(DuplicateReason.sameUrl, (m) => streamUrlKey(m.variant.entry.url));
   collect(
     DuplicateReason.sameTvgId,
-    (m) => m.variant.tvgId,
+    // Many lists repeat an id on regional editions and `+1`: those are other
+    // channels.
+    (m) => m.variant.tvgId == null
+        ? null
+        : '${m.variant.tvgId}\u0000${names.identityKey(m.variant.title)}',
     // Same id in the same node = failover variants, not duplicates.
     accept: (ms) => ms.map((m) => m.node).toSet().length > 1,
   );

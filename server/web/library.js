@@ -184,6 +184,54 @@ const library = (() => {
     url: () => 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), request: () => ({ kind: 'recording', id: r.id }),
   });
 
+  // --------------------------------------------------- automatic rules
+
+  /// Every option of a rule, the advanced ones behind a line of their own; [done] once it is saved.
+  function ruleCard(rule, done) {
+    const r = JSON.parse(JSON.stringify(rule)), inputs = [];
+    const field = (f) => {
+      const id = 'rule-' + f.key;
+      if (f.kind === 'flag') { const box = make('input', { type: 'checkbox', id, checked: !!r[f.key] }); inputs.push(() => { r[f.key] = box.checked; }); return make('label', { class: 'tick' }, box, f.name); }
+      if (f.kind === 'days') {
+        const boxes = ruleForm.days.map((name, i) => [make('input', { type: 'checkbox', checked: (r.days || []).includes(i + 1) }), name]);
+        inputs.push(() => { r.days = boxes.flatMap(([b], i) => (b.checked ? [i + 1] : [])); });
+        return make('fieldset', null, make('legend', null, f.name + ' (' + T('none = ', 'nessuno = ') + f.none + ')'), boxes.map(([b, name]) => make('label', { class: 'tick' }, b, name)));
+      }
+      if (f.kind === 'places') {
+        const all = ruleForm.places(channels), byName = new Map(all.map((x) => [x.name + (x.text ? ' — ' + x.text : ''), x]));
+        let list = ruleForm.chosen(r);
+        const chips = make('div', { class: 'actions' }), box = make('input', { id, list: id + '-all', autocomplete: 'off', placeholder: T('Write the name and choose it', 'Scrivi il nome e sceglilo') });
+        const draw = () => chips.replaceChildren(...(list.length ? list.map((x) => button(x.name + ' ✕', () => { list = list.filter((y) => y !== x); draw(); box.focus(); }, 'plain', { 'aria-label': T('Remove ', 'Togli ') + x.name })) : [make('small', null, f.none)]));
+        const add = () => { const x = byName.get(box.value.trim()); if (!x) return false; if (!list.some((y) => y.key === x.key)) list.push(x); box.value = ''; draw(); return true; };
+        box.oninput = add;
+        inputs.push(() => { if (box.value.trim() && !add()) throw new Error(T('Channel not found: choose it from the list.', 'Canale non trovato: sceglilo dall\'elenco.')); ruleForm.choose(r, list); });
+        draw();
+        // A long list would weigh the page down: only what matches is offered.
+        const offers = make('datalist', { id: id + '-all' });
+        box.addEventListener('input', () => { const t = box.value.trim().toLowerCase(); offers.replaceChildren(...(t ? [...byName.keys()].filter((n) => n.toLowerCase().includes(t)).slice(0, 50).map((value) => make('option', { value })) : [])); });
+        return make('div', { class: 'field' }, make('label', { for: id }, f.name), chips, box, offers);
+      }
+      const now = r[f.key];
+      const input = f.kind === 'choice'
+        ? make('select', { id }, f.options.map(([value, name]) => make('option', { value: String(value), selected: value === (now === undefined || now === null ? f.first : now) }, name)))
+        : f.kind === 'filters' ? make('textarea', { id, rows: 2, value: ruleForm.write(f, r), placeholder: f.hint })
+          : make('input', { id, autocomplete: 'off', type: { number: 'number', time: 'time', date: 'date' }[f.kind] || 'text', min: f.kind === 'number' && 0, max: f.max, maxlength: f.length, value: f.kind === 'date' ? now || '' : ruleForm.write(f, r), placeholder: f.hint || f.none });
+      // A number not among the usual ones stays.
+      if (f.kind === 'choice' && now !== undefined && now !== null && !f.options.some((o) => o[0] === now)) input.append(make('option', { value: String(now), selected: true }, String(now)));
+      inputs.push(() => { r[f.key] = f.kind === 'choice' ? (f.number ? Number(input.value) : input.value) : ruleForm.read(f, input.value); });
+      return make('div', { class: 'field' }, make('label', { for: id }, f.name + (f.unit && !f.name.includes(T('minutes', 'Minuti')) ? ' (' + f.unit + ')' : '')), input);
+    };
+    const found = make('div', { role: 'status' });
+    const read = () => { for (const i of inputs) i(); if (!r.text) throw new Error(T('Write the title to look for first.', 'Scrivi prima il titolo da cercare.')); return r; };
+    const more = ruleForm.fields.filter((f) => f.more), used = more.some((f) => ruleForm.shown(f, r) !== ruleForm.shown(f, ruleForm.fresh()));
+    openCard(r.id ? T('Edit the rule', 'Modifica la regola') : T('New rule', 'Nuova regola'), make('form', { class: 'rule', onsubmit: (e) => { e.preventDefault(); attempt(async () => { await api(r.id ? 'PUT' : 'POST', 'v1/rules' + (r.id ? '/' + r.id : ''), read(), true); closeCard(); say(T('Rule saved.', 'Regola salvata.')); await done(); }); } },
+      ruleForm.fields.filter((f) => !f.more).map(field), make('details', { open: used }, make('summary', null, T('Advanced options', 'Opzioni avanzate')), more.map(field)), found,
+      make('div', { class: 'actions' }, make('button', { class: 'main' }, T('Save', 'Salva')), button(T('What would it record?', 'Che cosa registrerebbe?'), () => attempt(async () => {
+        const all = await api('POST', 'v1/rules/preview', read(), true);
+        found.replaceChildren(make('p', { class: 'note' }, all.length ? T('In the next 7 days:', 'Nei prossimi 7 giorni:') : T('Nothing for now: the rule applies to the guide to come.', 'Per ora niente: la regola vale per la guida che arriverà.')), ...all.slice(0, 8).map((x) => make('p', null, x.title + ' · ' + x.channel + ' · ' + span(x))), ...(all.length > 8 ? [make('p', null, T('… and more: ', '… e altre: ') + (all.length - 8))] : []));
+      })), button(T('Cancel', 'Annulla'), closeCard))));
+  }
+
   let pageTimer;
   async function recordingsPage() {
     clearTimeout(pageTimer);
@@ -204,9 +252,9 @@ const library = (() => {
       [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Failed', 'Non riuscite'), by('failed').sort(newest).map((r) => row(r, features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
-        button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
+        button(T('Edit', 'Modifica'), () => ruleCard(r, again)), button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);
-    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
+    $('page').replaceChildren(make('div', { class: 'stack' }, make('h1', null, T('Recordings', 'Registrazioni')), tools, features.record && make('div', { class: 'actions' }, button(T('New automatic rule…', 'Nuova regola automatica…'), () => ruleCard(ruleForm.fresh(), again))), lists.map(([name, rows]) => section(name, make('div', { class: 'items' }, rows))),
       !lists.length && make('p', { class: 'note' }, features.record ? T('Nothing yet. To record open a programme from the guide, or press “Record” below a channel.', 'Ancora niente. Per registrare apri un programma dalla guida, o premi «Registra» sotto a un canale.') : T('Nothing to watch yet. You can watch the recordings, not make them: whoever manages the server decides it, under “Users”.', 'Ancora niente da vedere. Puoi guardare le registrazioni ma non farne: lo decide chi amministra il server, in «Utenti».'))));
     const later = () => { if (!document.hidden && !$('card').open && !$('page').contains(document.activeElement) && !$('page').querySelector('.item input:checked')) again(); else pageTimer = setTimeout(later, 10000); };
     pageTimer = setTimeout(later, 10000);

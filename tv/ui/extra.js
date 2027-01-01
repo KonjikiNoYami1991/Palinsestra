@@ -109,6 +109,7 @@ function showPanel() {
   const p = panel();
   $('panel-list').replaceChildren();
   $('panel-find').hidden = !p.find;
+  $('panel-input').maxLength = p.length || 100;
   $('panel-input').value = p.text || '';
   $('panel-input').placeholder = p.placeholder || T('Channels, programmes, films and series', 'Canali, programmi, film e serie');
   show('panel');
@@ -749,15 +750,96 @@ function severalRecordings(all, done) {
   ]);
 }
 
+/// Writes one line, with the television's keyboard; [done] can refuse it by throwing.
+function typeIn(title, note, text, length, done) {
+  const write = (t) => { done(t); closePanel(); };
+  const p = {
+    title, note, text, length, filter: true, placeholder: title, count: () => 1,
+    row: () => ({ key: 'vuoto', name: T('Leave it empty', 'Lascia vuoto') }),
+    open: () => attempted(async () => write('')), find: write,
+  };
+  openPanel(p);
+  $('panel-input').focus();
+  drawPanel();
+}
+
+/// An automatic rule with all its options, one per row; [done] gets the rules once it is saved.
+function openRule(rule, done) {
+  const r = JSON.parse(JSON.stringify(rule)), before = JSON.stringify(r);
+  let saved = false;
+  const save = () => attempted(async () => {
+    if (!(r.text || '').trim()) throw new Error(T('Write the title to look for first.', 'Scrivi prima il titolo da cercare.'));
+    const rules = await recorder(r.id ? 'PUT' : 'POST', 'rules' + (r.id ? '/' + r.id : ''), r);
+    saved = true;
+    await loadRecordings();
+    if (panel() === p) closePanel();
+    done(rules);
+    say(T('Rule saved.', 'Regola salvata.'));
+  });
+  const edit = {
+    text: (f) => typeIn(f.name, f.hint || '', ruleForm.write(f, r, true), f.length || 100, (t) => { r[f.key] = ruleForm.read(f, t); }),
+    choice: (f) => choose(f.name, '', f.options.map(([value, name]) => [name, () => { r[f.key] = value; redraw(p); }]), Math.max(0, f.options.findIndex((o) => o[0] === (r[f.key] === undefined ? f.first : r[f.key])))),
+    flag: (f) => { r[f.key] = !r[f.key]; redraw(p); },
+    days: (f) => openPanel({
+      title: f.name, note: T('None ticked: every day', 'Nessuno spuntato: tutti i giorni'), count: () => 7,
+      row: (i) => ({ key: 'g' + i, name: ruleForm.days[i], right: (r.days || []).includes(i + 1) ? '✓' : '' }),
+      open(i) { const on = new Set(r.days); if (!on.delete(i + 1)) on.add(i + 1); r.days = [...on].sort(); drawPanel(); },
+      hints: () => T('OK ticks or unticks · Back when you have finished', 'OK spunta o toglie · Indietro quando hai finito'),
+    }),
+    places(f) {
+      const all = ruleForm.places(channels), on = new Map(ruleForm.chosen(r).map((x) => [x.key, x]));
+      // What is chosen stays at the top while the list is open, so it can be removed.
+      const first = [...on.values()];
+      let list = [...first, ...all.filter((x) => !on.has(x.key))];
+      openPanel({
+        title: f.name, note: T('None ticked: all channels', 'Nessuno spuntato: tutti i canali'), filter: true, placeholder: T('Channel or group', 'Canale o gruppo'), empty: T('Nothing found.', 'Non trovo niente.'), count: () => list.length,
+        row: (i) => { const x = list[i]; return { key: x.key, name: x.name, text: x.text, right: on.has(x.key) ? '✓' : '' }; },
+        open(i) { const x = list[i]; if (!on.delete(x.key)) on.set(x.key, x); ruleForm.choose(r, [...on.values()]); drawPanel(); },
+        find(text) { const words = text.toLowerCase().split(/\s+/).filter(Boolean); list = words.length ? all.filter((x) => words.every((w) => x.name.toLowerCase().includes(w))) : [...on.values(), ...all.filter((x) => !on.has(x.key))]; this.selected = 0; drawPanel(); },
+        hints: () => T('OK ticks or unticks · ↑ at the top to search · Back when you have finished', 'OK spunta o toglie · ↑ in cima per cercare · Indietro quando hai finito'),
+      });
+    },
+  };
+  const tops = [
+    [T('Save', 'Salva'), save],
+    [T('What would it record?', 'Che cosa registrerebbe?'), () => attempted(async () => {
+      const found = await recorder('POST', 'rules/preview', r);
+      openPanel({ title: T('What it would record', 'Che cosa registrerebbe'), note: T('In the next 7 days', 'Nei prossimi 7 giorni'), empty: T('Nothing for now: the rule applies to the guide to come.', 'Per ora niente: la regola vale per la guida che arriverà.'), count: () => found.length, row: (i) => ({ key: 'p' + i, name: found[i].title, text: found[i].channel + ' · ' + moment(found[i].start) + '–' + hour(found[i].stop) }), open() {} });
+    })],
+  ];
+  const p = {
+    title: r.id ? T('Rule “', 'Regola «') + (r.label || r.text) + T('”', '»') : T('New rule', 'Nuova regola'), count: () => tops.length + ruleForm.fields.length,
+    row(i) {
+      if (i < tops.length) return { key: '+' + i, name: tops[i][0] };
+      const f = ruleForm.fields[i - tops.length];
+      return { key: f.key, name: f.name, text: ruleForm.shown(f, r) };
+    },
+    open(i) {
+      if (i < tops.length) { tops[i][1](); return; }
+      const f = ruleForm.fields[i - tops.length];
+      (edit[f.kind] || edit.text)(f);
+    },
+    hints: () => T('OK changes · “Save” is at the top · Back returns', 'OK cambia · «Salva» è in cima · Indietro torna'),
+    closed() {
+      if (saved || JSON.stringify(r) === before) return;
+      // Back, or a save that was refused, lose nothing: the rule opens again.
+      let answered = false;
+      const back = () => { if (!saved) openPanel(p); }, answer = (act) => () => { answered = true; if (act) act(); };
+      setTimeout(() => choose(T('Save the changes to the rule?', 'Salvare le modifiche alla regola?'), '', [[T('Save', 'Salva'), answer(() => save().then(back))], [T('Keep editing', 'Continua a modificare'), answer(back)], [T('Throw them away', 'Buttale via'), answer()]], 0, { closed: () => setTimeout(() => { if (!answered) back(); }) }));
+    },
+  };
+  openPanel(p);
+}
+
 function openRecordings() {
-  let rules = [], alerts = [];
+  let rules = [], alerts = [], known = false;
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
   // With two recordings or more, and the permission, the first row is the one to choose several.
   const several = () => (store.get(CONTROL) && recordings.length > 1 ? 1 : 0), first = () => alerts.length + several();
   const p = {
-    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length,
+    title: T('Recordings', 'Registrazioni'), empty: T('One moment…', 'Un momento…'), count: () => first() + recordings.length + rules.length + (store.get(CONTROL) && known ? 1 : 0),
     row(n) {
       const i = n - first(), a = alerts[n];
       if (a) return { key: '!' + a.id, name: (a.urgent ? '⚠ ' : '') + a.title, text: a.text + (a.at ? ' · ' + moment(a.at) : ''), right: T('To know', 'Da sapere') };
@@ -765,7 +847,8 @@ function openRecordings() {
       const r = sorted()[i];
       if (r) return { key: r.id, name: r.title, text: r.channel + ' · ' + moment(r.start) + '–' + hour(r.stop) + (r.bytes ? ' · ' + gb(r.bytes) : '') + (r.error ? ' · ' + r.error : ''), right: r.paused ? T('Paused', 'In pausa') : states[r.state] };
       const x = rules[i - recordings.length];
-      return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned, right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
+      if (!x) return { key: '+regola', name: T('New automatic rule…', 'Nuova regola automatica…'), text: T('It records by itself every programme that matches', 'Registra da sola ogni programma che corrisponde') };
+      return { key: x.id, name: T('Always: ', 'Sempre: ') + (x.label || x.text), text: (x.channel || T('All channels', 'Tutti i canali')) + T(' · scheduled ', ' · in programma ') + x.planned + (x.blocked || []).map((b) => T(' · does not record on ', ' · non registra su ') + b.channel + ': ' + b.reason).join('') + (x.skipped ? T(' · skipped ', ' · saltate ') + x.skipped : ''), right: x.enabled ? T('Rule', 'Regola') : T('Rule off', 'Regola spenta') };
     },
     open(n) {
       const i = n - first(), a = alerts[n];
@@ -778,8 +861,10 @@ function openRecordings() {
       if (i < 0) { severalRecordings(sorted(), () => redraw(p)); return; }
       const r = sorted()[i], again = (work) => () => attempted(work).then(() => { redraw(p); });
       if (!r) {
-        const x = rules[i - recordings.length];
+        const x = rules[i - recordings.length], changed = (all) => { rules = all; redraw(p); };
+        if (!x) { openRule(ruleForm.fresh(), changed); return; }
         choose(T('Rule “', 'Regola «') + x.text + T('”', '»'), T('Record every new episode on ', 'Registra ogni nuova puntata su ') + (x.channel || T('all channels', 'tutti i canali')) + '.', [
+          [T('Edit…', 'Modifica…'), () => openRule(x, changed)],
           [x.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), again(async () => { rules = await recorder('PUT', 'rules/' + x.id, { ...x, enabled: !x.enabled }); await loadRecordings(); })],
           [T('Delete the rule', 'Elimina la regola'), again(async () => { rules = await recorder('DELETE', 'rules/' + x.id); await loadRecordings(); })], [T('Close', 'Chiudi'), null]]);
         return;
@@ -797,6 +882,7 @@ function openRecordings() {
     await loadRecordings();
     if (!store.get(CONTROL)) return;
     rules = await recorder('GET', 'rules');
+    known = true;
     // An older server has no alerts.
     alerts = await recorder('GET', 'alerts').catch(() => []);
   }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });

@@ -27,6 +27,7 @@ import 'mpegts_js.dart';
 import 'parental.dart';
 import 'settings.dart';
 import 'shared_state.dart';
+import 'tidy.dart';
 import 'tv.dart';
 import 'tv_page.dart';
 import 'updates.dart';
@@ -352,6 +353,8 @@ final class PalinsestraServer {
     }
   }
 
+  late final tidy = Tidy(backend, _apply);
+
   void _apply(LibraryUpdate u) {
     if (_latest case final old? when u.seq <= old.seq) return;
     _latest = u;
@@ -582,6 +585,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', adminCss);
       case ['admin.js']:
         return _asset(req, 'text/javascript', adminJs);
+      case ['tidy.js']:
+        return _asset(req, 'text/javascript', tidyJs);
       case ['lists', ...final rest]:
         return _lists(req, rest);
       case ['tv']:
@@ -594,6 +599,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/css', tvCss);
       case ['tv', 'tv.js']:
         return _asset(req, 'text/javascript', tvJs);
+      case ['tv', 'rules.js']:
+        return _asset(req, 'text/javascript', tvRulesJs);
       case ['tv', 'extra.js']:
         return _asset(req, 'text/javascript', tvExtraJs);
       case ['tv', 'probe.js']:
@@ -1035,7 +1042,10 @@ final class PalinsestraServer {
         return _json(req.response, {'state': _parentalState(viewer)});
       case ('POST', ['unlock']):
         final body = await _body(req);
-        if (viewer.lock == null) {
+        // `check`: the PIN is asked for again, to confirm something.
+        final again =
+            viewer.grant != null && (_typed<bool>(body, 'check') ?? false);
+        if (viewer.lock == null && !again) {
           return _json(req.response, {'state': _parentalState(viewer)});
         }
         final minutes = _typed<num>(body, 'minutes') ?? 60;
@@ -1047,6 +1057,9 @@ final class PalinsestraServer {
           );
         }
         await parental.check(_typed<String>(body, 'pin')?.trim() ?? '');
+        if (again && viewer.lock == null) {
+          return _json(req.response, {'state': _parentalState(viewer)});
+        }
         return _json(
           req.response,
           _granted(req, Duration(seconds: (minutes * 60).round())),
@@ -2237,6 +2250,27 @@ final class PalinsestraServer {
         _checkFilms();
         res.statusCode = HttpStatus.created;
         return _json(res, await _source(id));
+      case ('GET', ['duplicates']):
+        return _json(res, await tidy.duplicates());
+      case ('POST', ['duplicates']):
+        return _json(res, await tidy.changeDuplicates(await _body(req)));
+      case ('GET', ['derived']):
+        return _json(res, await tidy.derived());
+      case ('POST', ['derived']):
+        final id = await tidy.create(
+          await _body(req, max: 1024 * 1024),
+          await _readSources(backend),
+        );
+        res.statusCode = HttpStatus.created;
+        return _json(res, await _source(id));
+      case ('PATCH', ['derived', final id]):
+        await tidy.change(id, await _body(req), await _readSources(backend));
+        return _json(res, await _source(id));
+      case ('POST', ['derived', final id, 'pending']):
+        final body = await _body(req, max: 4 * 1024 * 1024);
+        return _json(res, await tidy.resolvePending(id, body));
+      case ('POST', ['derived', final id, 'conflict']):
+        return _json(res, await tidy.takeParent(id, await _body(req)));
       case ('GET', ['worldlive']):
         return _json(res, {
           'lists': [
