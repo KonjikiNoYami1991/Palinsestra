@@ -52,6 +52,10 @@ summary { padding: .8rem 0; cursor: pointer; }
 .vpn { padding: .6rem .9rem; }
 .vpn > div { width: 100%; }
 .vpn small { display: block; }
+.inside { margin-left: 1.8rem; }
+#world-lists li { padding: 0 .9rem; }
+#world-lists label { margin: 0; min-height: 3rem; gap: .7rem; width: 100%; }
+#world-lists input { width: 1.5rem; height: 1.5rem; min-height: 0; margin: 0; accent-color: #7fdcc0; }
 .vpn .row { margin: .5rem 0 0; }
 .vpn .row button { flex: 1; }
 #imp-search { display: flex; gap: .6rem; margin: .8rem 0; }

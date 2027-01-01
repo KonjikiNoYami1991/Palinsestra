@@ -29,6 +29,7 @@ if (T(true, false)) {
     'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
     'Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.': 'Saved addresses and passwords cannot be read back: leave empty what does not change.',
+    'I canali sono del progetto WorldLiveTV, non di Palinsestra. Spunta le liste che vuoi; senza gruppi spuntati vale tutta la lista.': 'The channels are from the WorldLiveTV project, not from Palinsestra. Tick the lists you want; without ticked groups the whole list applies.',
     'Link della playlist': 'Playlist link', 'tv.esempio.it:8080': 'tv.example.com:8080', 'Utente': 'User', 'Nome': 'Name',
     '(facoltativo)': '(optional)',
     'Link della guida XMLTV (facoltativo: di solito lo dice la lista)': 'Link of the XMLTV guide (optional: usually the list says it)',
@@ -1048,11 +1049,45 @@ $('guide-choice').onsubmit = async (e) => {
 };
 $('refresh-one').onclick = async () => { await change('refresh', { id: place.list }); settle(); watch(); };
 
-const typeNow = () => (place.list ? listNow().type : $('type').value);
+const typeNow = () => (place.list ? (state.worldlive && listNow().worldlive ? 'worldlive' : listNow().type) : $('type').value);
+// WorldLiveTV: the device asks its component for the lists, here they are only ticked.
+let worldPicks = {}, worldLists = null;
+function drawWorld() {
+  const row = (name, on, flip, inside) => {
+    const li = element('li', 'vpn'), label = element('label', 'check'), box = element('input');
+    box.type = 'checkbox';
+    box.checked = on;
+    box.onchange = () => { flip(box.checked); drawWorld(); };
+    label.append(box, ' ' + name);
+    if (inside) li.className += ' inside';
+    li.append(label);
+    return li;
+  };
+  const all = [];
+  for (const l of worldLists || []) {
+    const picked = worldPicks[l.id];
+    all.push(row(l.name, !!picked, (on) => { if (on) worldPicks[l.id] = []; else delete worldPicks[l.id]; }));
+    if (picked && l.groups.length > 1) for (const g of l.groups) all.push(row(g.name, picked.includes(g.id), (on) => { worldPicks[l.id] = picked.filter((x) => x !== g.id).concat(on ? g.id : []); }, true));
+  }
+  $('world-lists').replaceChildren(...all);
+}
+async function loadWorld() {
+  const mine = visit;
+  if (!worldLists) {
+    say(T('Asking WorldLiveTV for its lists: the first time it takes up to a minute…', 'Chiedo le liste a WorldLiveTV: la prima volta ci vuole fino a un minuto…'));
+    clearTimeout(sayTimer);
+    try { worldLists = (await ask('api/worldlive', {}, 100000)).lists; } catch (e) { if (mine === visit) say(e.message, true); return; }
+    if (mine !== visit) return;
+    say(worldLists.length ? '' : T('WorldLiveTV offers no lists right now.', 'WorldLiveTV non offre liste in questo momento.'));
+  }
+  drawWorld();
+}
 function fields() {
   const type = typeNow();
   $('type-field').hidden = !!place.list;
-  $('keep').hidden = !place.list || type === 'other';
+  $('keep').hidden = !place.list || type === 'other' || type === 'worldlive';
+  $('world').hidden = type !== 'worldlive';
+  if (type === 'worldlive') loadWorld();
   $('name-note').hidden = !!place.list;
   $('choose-field').hidden = !!place.list || !state.import;
   $('m3u').hidden = type !== 'm3u';
@@ -1062,6 +1097,10 @@ function fields() {
 }
 function openForm() {
   $('edit').reset();
+  // Only devices that have the component offer it.
+  const offered = $('type').querySelector('[value=worldlive]');
+  if (state.worldlive && !offered) { const o = element('option', '', 'WorldLiveTV'); o.value = 'worldlive'; $('type').append(o); } else if (!state.worldlive && offered) offered.remove();
+  worldPicks = JSON.parse(JSON.stringify((place.list && listNow().worldlive) || {}));
   $('title').textContent = place.list ? T('Edit “', 'Modifica «') + listNow().name + T('”', '»') : T('Add a playlist', 'Aggiungi una playlist');
   if (place.list) $('name').value = listNow().name;
   fields();
@@ -1087,6 +1126,10 @@ $('edit').onsubmit = async (e) => {
   e.preventDefault();
   const type = typeNow(), data = place.list ? { id: place.list } : { type };
   const names = ['name'].concat(type === 'm3u' ? ['url'] : type === 'xtream' ? ['server', 'username', 'password'] : [], state.guide && type !== 'other' ? ['guide'] : []);
+  if (type === 'worldlive') {
+    if (!Object.keys(worldPicks).length) { say(T('Tick at least one list.', 'Spunta almeno una lista.'), true); return; }
+    data.picks = worldPicks;
+  }
   for (const f of names) if ($(f).value.trim()) data[f] = $(f).value.trim();
   if (data.url && !/^[a-z]+:\/\//i.test(data.url)) data.url = 'http://' + data.url;
   if (!place.list && state.import && $('choose').checked) data.choose = true;
@@ -1094,7 +1137,7 @@ $('edit').onsubmit = async (e) => {
   $('save').disabled = true;
   say(T('Checking the list…', 'Controllo la lista…'));
   clearTimeout(sayTimer);
-  const ok = await change(place.list ? 'edit' : 'add', data, place.list ? T('Saved.', 'Salvato.') : '');
+  const ok = await change(type === 'worldlive' ? 'worldliveSet' : place.list ? 'edit' : 'add', data, place.list ? T('Saved.', 'Salvato.') : '');
   $('save').disabled = false;
   if (!ok) return;
   $('edit').reset();

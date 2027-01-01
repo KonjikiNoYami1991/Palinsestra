@@ -1081,6 +1081,96 @@ test('QR code: structure and capacity', () => {
   assert.strictEqual(make('x'.repeat(2954)), null);
 });
 
+test('WorldLiveTV: choice, channels resolved by the component, VPN, protected ones and restarts', async () => {
+  const os = require('os'), dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wltv-')), fake = path.join(dir, 'python');
+  const seen = [], site = http.createServer((req, res) => {
+    if (req.url.startsWith('/list.m3u')) { res.end('#EXTM3U\n' + [['Uno', 'rai/Uno'], ['Chiuso', 'la7/Chiuso'], ['Tubo', 'yt/Tubo'], ['Estero', 'rai/Estero'], ['Spento', 'rai/Spento'], ['Fermo', 'rai/Fermo'], ['Dash', 'rai/Dash']].map(([n, p]) => '#EXTINF:-1 group-title="Italia",' + n + '\nplugin://plugin.video.wltvhelper/play/' + p).join('\n')); return; }
+    seen.push([req.url, req.headers.referer]);
+    res.setHeader('Content-Type', 'application/vnd.apple.mpegurl');
+    res.end('#EXTM3U\npart.ts\n');
+  });
+  await new Promise((done) => site.listen(0, '127.0.0.1', done));
+  const at = 'http://127.0.0.1:' + site.address().port;
+  // A component that answers like the real one: the add-on arrives after the first question.
+  fs.writeFileSync(fake, '#!' + process.execPath + `
+    const http = require('http'), fs = require('fs'), log = (x) => fs.appendFileSync(${JSON.stringify(path.join(dir, 'log'))}, x + '\\n');
+    if (process.argv.slice(2).join(' ') !== '-I -m wltv_resolver serve --until-eof') process.exit(3);
+    log('start'); let asked = 0;
+    process.stdin.resume(); process.stdin.on('end', () => process.exit(0));
+    http.createServer((req, res) => {
+      const u = new URL(req.url, 'http://x'), send = (s, d) => { res.statusCode = s; res.end(JSON.stringify(d)); };
+      if (req.headers.authorization !== 'Bearer ' + process.env.PALINSESTRA_WLTV_TOKEN) return send(401, {});
+      if (u.pathname === '/v1/unprotected') return send(200, { broadcasters: ['rai'] });
+      if (!asked++) return send(503, { error: 'not_installed' });
+      if (u.pathname === '/v1/lists') return send(200, { lists: [{ id: 'dtt', name: 'DTT', groups: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }] });
+      if (u.pathname === '/v1/lists/url') { log('pick ' + u.searchParams.getAll('pick').join(';')); return send(200, { url: '${at}/list.m3u' }); }
+      const name = u.searchParams.get('url').split('/').pop(); log(name + ' ' + u.searchParams.get('proxy'));
+      if (name === 'Uno') return send(200, { url: '${at}/uno', headers: { Referer: 'http://r/' }, manifest: 'hls', drm: null });
+      if (name === 'Chiuso') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: { system: 'widevine' } });
+      if (name === 'Dash') return send(200, { url: '${at}/x.mpd', headers: {}, manifest: 'dash', drm: null });
+      if (name === 'Tubo') return send(200, { url: 'plugin://plugin.video.youtube/play/?video_id=M7lc1UVf-VE', headers: {}, manifest: null, drm: null });
+      if (name === 'Estero') return send(451, { error: 'wrong_country' });
+      if (name === 'Fermo') process.exit(1);
+      send(404, { error: 'not_found' });
+    }).listen(0, '127.0.0.1', function () { console.log('a line of the add-on\\n' + JSON.stringify({ event: 'ready', port: this.address().port })); });
+  `);
+  fs.chmodSync(fake, 0o755);
+  // The module reads the variables only once: a fresh copy of the service, with the component.
+  const drop = () => { for (const k of Object.keys(require.cache)) if (k.includes(path.join('webos', 'service'))) delete require.cache[k]; };
+  Object.assign(process.env, { PALINSESTRA_WLTV_PYTHON: fake, PALINSESTRA_WLTV_DATA: path.join(dir, 'data') });
+  drop();
+  const fresh = require('../service/server'), server = new fresh.LocalServer();
+  delete process.env.PALINSESTRA_WLTV_PYTHON;
+  delete process.env.PALINSESTRA_WLTV_DATA;
+  drop();
+  try {
+    const { port, token } = await server.listen(), base = 'http://127.0.0.1:' + port + '/', headers = { Authorization: 'Bearer ' + token };
+    server.changed = async () => {};
+    const post = (action, data) => ask(base + 'manage/' + action, { method: 'POST', headers, body: JSON.stringify(data) });
+    assert.strictEqual((await ask(base + 'manage/state', { headers })).json.worldlive, true);
+    assert.ok(!fs.existsSync(path.join(dir, 'log')), 'it does not start until somebody uses it');
+    assert.deepStrictEqual((await post('worldlive', {})).json.lists.map((l) => [l.id, l.groups.length]), [['dtt', 2]]);
+    assert.ok((await post('worldliveSet', { picks: {} })).status >= 400);
+    let list = (await post('worldliveSet', { picks: { dtt: ['a'] } })).json.lists[0];
+    assert.deepStrictEqual([list.name, list.count, list.worldlive], ['WorldLiveTV', 7, { dtt: ['a'] }]);
+    list = (await post('worldliveSet', { id: list.id, picks: { dtt: [] } })).json.lists;
+    assert.deepStrictEqual(list.map((l) => l.worldlive), [{ dtt: [] }]);
+    for (let i = 0; i < 50 && !server.answer; i++) await wait(50);
+    const channels = JSON.parse(server.answer).channels, id = (name) => channels.find((c) => c.name === name).id;
+    const source = (name) => ask(base + 'tv/source?id=' + id(name), { headers });
+    const uno = (await source('Uno')).json;
+    assert.strictEqual(uno.kind, 'hls');
+    // It has a header: it goes through here, and so do the parts.
+    assert.ok(uno.url.startsWith(base + 'relay?'));
+    assert.ok((await ask(uno.url)).text.includes('&u=' + encodeURIComponent(at + '/part.ts')));
+    assert.deepStrictEqual(seen, [['/uno', 'http://r/']]);
+    assert.ok(/DRM/.test((await source('Chiuso')).json.refused));
+    assert.ok(/DASH/.test((await source('Dash')).json.refused));
+    assert.strictEqual((await source('Tubo')).json.official.video, 'M7lc1UVf-VE');
+    assert.ok(/suo Paese/.test((await source('Estero')).json.message));
+    assert.ok(/non è disponibile/.test((await source('Spento')).json.message));
+    for (let i = 0; i < 50 && !server.wltv.free.size; i++) await wait(20);
+    assert.deepStrictEqual(JSON.parse(server.answer).channels.map((c) => c.drm), [undefined, 'yes', undefined, undefined, undefined, undefined, undefined]);
+    // If it drops, the next channel starts it again.
+    assert.ok(/non risponde/.test((await source('Fermo')).json.message));
+    assert.strictEqual((await source('Uno')).json.kind, 'hls');
+    // With a VPN the component goes through it too.
+    server.vpn.via = async () => ({ id: 'x', port: 4321, private: [] });
+    await source('Uno');
+    const log = fs.readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n');
+    assert.deepStrictEqual(log.filter((l) => /start|pick/.test(l)), ['start', 'pick dtt:a', 'pick dtt:', 'start']);
+    assert.deepStrictEqual(log.filter((l) => l.startsWith('Uno')), ['Uno ', 'Uno ', 'Uno 127.0.0.1:4321']);
+    // Another link typed by hand: the choices are no longer true.
+    delete server.vpn.via;
+    await server.edit({ id: list[0].id, url: at + '/list.m3u?2' });
+    assert.strictEqual(server.lists[0].picks, undefined);
+  } finally {
+    server.close();
+    site.close();
+    fs.rmSync ? fs.rmSync(dir, { recursive: true, force: true }) : fs.rmdirSync(dir, { recursive: true });
+  }
+});
+
 test('the service answers in the language of the request, together too', async () => {
   const s = new LocalServer(), at = await s.listen();
   const say = async (lang) => (await ask('http://127.0.0.1:' + at.port + '/tv/niente', { headers: { 'Accept-Language': lang } })).json.message;

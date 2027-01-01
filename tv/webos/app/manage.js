@@ -242,7 +242,7 @@
     const ask = (field, key, wait) => type(field, (text) => { if (text && text !== field.value) edit({ [key]: text }, T('Saved.', 'Salvato.'), wait); });
     page({
       get title() { return (listOf(id) || {}).name || 'Playlist'; },
-      get note() { const l = listOf(id); return l ? join(l.type === 'xtream' ? 'Xtream Codes' : 'M3U', about(l), l.where) : ''; },
+      get note() { const l = listOf(id); return l ? join(l.type === 'xtream' ? 'Xtream Codes' : l.worldlive ? 'WorldLiveTV' : 'M3U', about(l), l.where) : ''; },
       rows() {
         const l = listOf(id);
         if (!l) return [];
@@ -258,6 +258,7 @@
           { name: T('Name', 'Nome'), right: l.name, open: () => ask({ name: T('Playlist name', 'Nome della playlist'), value: l.name, max: 60 }, 'name') },
           l.type === 'xtream'
             ? { name: T('Server, user and password', 'Server, utente e password'), text: T('The saved ones cannot be read back', 'Quelli salvati non si possono rileggere'), open: () => loginPage(id) }
+            : l.worldlive && state.worldlive ? { name: T('Lists and groups of WorldLiveTV', 'Liste e gruppi di WorldLiveTV'), text: T('Which ones are in this playlist', 'Quali stanno in questa playlist'), open: () => worldPage(null, id) }
             : { name: T('Playlist link', 'Link della playlist'), text: T('The saved one cannot be read back', 'Quello salvato non si può rileggere'), open: () => type({ name: T('New link of the playlist', 'Link nuovo della playlist'), help: T('Empty = the previous one stays. “https://” can be left out.', 'Vuoto = resta quello di prima. «https://» si può omettere.') }, (text) => { if (text) reach(text, (url, end) => quietly(end, () => edit({ url }, T('Saved.', 'Salvato.'), T('Checking the list…', 'Controllo la lista…')))); }) },
           ...(l.enabled ? [{ name: T('Update now', 'Aggiorna adesso'), off: state.loading, open: () => { if (!state.loading) change('refresh', { id }, T('Updating…', 'Aggiornamento in corso…')); } }] : []),
           { name: T('Other settings', 'Altre impostazioni'), text: T('Automatic update, guide, User-Agent, login, new groups and rules', 'Aggiornamento automatico, guida, User-Agent, accesso, gruppi nuovi e regole'), open: () => settingsPage(id) },
@@ -289,9 +290,55 @@
       rows: () => [
         { name: 'Link', text: T('A single address: M3U, JSON (W3U, JSPF) or XML (XSPF)', 'Un indirizzo solo: M3U, JSON (W3U, JSPF) o XML (XSPF)'), open: () => addForm(home, 'm3u') },
         { name: 'Xtream Codes', text: T('Server, user and password', 'Server, utente e password'), open: () => addForm(home, 'xtream') },
+        ...(state.worldlive ? [{ name: 'WorldLiveTV', text: T('The channels of the WorldLiveTV project: you only tick lists and groups', 'I canali del progetto WorldLiveTV: spunti soltanto liste e gruppi'), open: () => worldPage(home) }] : []),
         { name: T('From your phone or computer', 'Dal telefono o dal computer'), text: T('To paste a long address instead of typing it', 'Per incollare un indirizzo lungo invece di scriverlo'), open: pair },
       ],
     });
+  }
+
+  /** WorldLiveTV: its component gives the lists, here they are only ticked. `id`: a playlist already there. */
+  async function worldPage(home, id) {
+    let all = null, busy = false;
+    const was = (id && (listOf(id) || {}).worldlive) || {}, picks = new Map(Object.keys(was).map((k) => [k, new Set(was[k])]));
+    const mark = (l) => { const p = picks.get(l.id); return !p ? '' : !p.size || l.groups.length < 2 ? T('✓ Whole', '✓ Tutta') : '✓ ' + count(p.size, T('group', 'gruppo'), T('groups', 'gruppi')); };
+    const flip = (l) => { if (picks.has(l.id)) picks.delete(l.id); else picks.set(l.id, new Set()); drawPanel(); };
+    const groupsOf = (l) => page({
+      title: l.name, note: T('Whole, or only some groups', 'Tutta, o soltanto alcuni gruppi'),
+      rows: () => [{ key: '*', name: T('The whole list', 'Tutta la lista'), right: picks.has(l.id) && !picks.get(l.id).size ? '✓' : '', open: () => { if (picks.has(l.id) && picks.get(l.id).size) picks.set(l.id, new Set()); else flip(l); drawPanel(); } }]
+        .concat(l.groups.map((g) => ({
+          key: 'g' + g.id, name: g.name, right: picks.has(l.id) && picks.get(l.id).has(g.id) ? '✓' : '',
+          open: () => {
+            const p = picks.get(l.id) || new Set();
+            if (p.has(g.id)) p.delete(g.id); else p.add(g.id);
+            if (p.size) picks.set(l.id, p); else picks.delete(l.id);
+            drawPanel();
+          },
+        }))),
+    });
+    const save = async () => {
+      if (busy) return;
+      if (!picks.size) { say(T('Tick at least one list.', 'Spunta almeno una lista.'), true); return; }
+      busy = true;
+      const known = state.lists.map((l) => l.id), chosen = {};
+      for (const [k, v] of picks) chosen[k] = [...v];
+      const ok = await change('worldliveSet', { id, picks: chosen }, id ? T('Choices saved.', 'Scelte salvate.') : '', T('Reading the channels from WorldLiveTV…', 'Leggo i canali da WorldLiveTV…'));
+      busy = false;
+      if (!ok) return;
+      const added = state.lists.find((l) => !known.includes(l.id));
+      if (id) { backTo(p); closePanel(); return; }
+      backTo(home);
+      if (added) { home.selected = state.lists.indexOf(added); listPage(added.id); say(T('Added: ', 'Aggiunta: ') + about(added) + '.'); }
+    };
+    const p = page({
+      title: 'WorldLiveTV', note: T('Choose the lists. The channels are from the WorldLiveTV project, not from Palinsestra', 'Scegli le liste. I canali sono del progetto WorldLiveTV, non di Palinsestra'),
+      get empty() { return all ? T('WorldLiveTV offers no lists right now.', 'WorldLiveTV non offre liste in questo momento.') : T('One moment…', 'Un attimo…'); },
+      rows: () => (!all || !all.length ? [] : all.map((l) => ({ key: l.id, name: l.name, right: mark(l), open: () => (l.groups.length > 1 ? groupsOf(l) : flip(l)) }))
+        .concat({ key: '+', name: id ? T('Save the choices', 'Salva le scelte') : T('Add the chosen lists', 'Aggiungi le liste scelte'), open: save })),
+      hints: () => T('OK choose · at the bottom “', 'OK scegli · in fondo «') + (id ? T('Save the choices', 'Salva le scelte') : T('Add the chosen lists', 'Aggiungi le liste scelte')) + T('” · Back returns', '» · Indietro torna'),
+    });
+    say(T('Asking WorldLiveTV for its lists: the first time it takes up to a minute…', 'Chiedo le liste a WorldLiveTV: la prima volta ci vuole fino a un minuto…'), false, true);
+    try { all = (await host.manage('worldlive', {})).lists; say(''); } catch (e) { say(reason(e), true); all = []; }
+    if (panels.includes(p)) drawPanel();
   }
 
   function addForm(home, kind, given) {

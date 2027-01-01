@@ -537,6 +537,9 @@ async function locate(channel, alive) {
   if (host) {
     const found = await get('source?id=' + encodeURIComponent(channel.id) + (failures ? '&failed=1' : ''));
     if (found.note) note = found.note;
+    // WorldLiveTV: only by asking its site does one find out that it is on YouTube, or protected.
+    if (found.official) throw Object.assign(new Error('official'), { official: found.official });
+    if (found.refused) { note = found.refused; throw Object.assign(new Error('refused'), { refused: true }); }
     channel.via = found.vpn;
     channel.kind = found.kind;
     return { url: found.url, relay: at(found.relay) };
@@ -620,16 +623,17 @@ function open(channel, index) {
   let started = false, list = [null];
   const stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
   if (stream.official) { offer(channel, stream.official); return; }
-  const failed = () => {
+  const failed = (final) => {
     if (!alive()) return;
     close();
+    if (final === true) index = list.length;
     if (!started && index + 1 < list.length) { open(channel, index + 1); return; }
     // Dropped while playing, or never started: a few more attempts, further and further apart, then
     // the choice is left to the viewer.
     tried.add(stream.id);
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { detour = spare.id; open(channel); showBar(); return; }
-    failures = started ? 1 : failures + 1;
+    failures = final === true ? 4 : started ? 1 : failures + 1;
     if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('→ and “Version” for another one, ', '→ e «Versione» per un\'altra, ') : '') + T('↑ ↓ to change channel.', '↑ ↓ per cambiare canale.'), true, true); return; }
     say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
@@ -652,12 +656,15 @@ function open(channel, index) {
     video.addEventListener('timeupdate', () => { if (alive() && started && !video.seeking) extra.progress(channel, video); });
   }
   $('stage').append(video);
-  startTimer = setTimeout(failed, 20000);
+  // The first time on the TV the WorldLiveTV component takes a while to wake up.
+  const limit = (ms) => { clearTimeout(startTimer); startTimer = setTimeout(failed, ms); };
+  limit(host ? 45000 : 20000);
   watch(video, failed, alive, () => started);
   locate(stream, alive)
     .then((where) => {
       if (!alive()) return null;
       source = Object.assign({ kind: stream.kind, via: stream.via }, where);
+      if (host) limit(20000);
       list = ways(stream, where);
       return list[Math.min(index, list.length - 1)](video, alive);
     })
@@ -666,7 +673,7 @@ function open(channel, index) {
       if (!alive() || (e && e.name === 'AbortError')) return;
       if (e && e.official) { close(); offer(channel, e.official); return; }
       if (e && e.name === 'NotAllowedError') { clearTimeout(startTimer); say(T('Press OK to start the video.', 'Premi OK per far partire il video.'), false, true); paused = true; return; }
-      failed();
+      failed(!!(e && e.refused));
     });
 }
 

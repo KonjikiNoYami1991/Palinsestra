@@ -3,6 +3,7 @@
 'use strict';
 const { T } = require('./lang');
 const { officialOf } = require('./official');
+const { isWltv, available } = require('./wltv');
 const { StringDecoder } = require('string_decoder');
 
 // A TV has little memory: beyond this it is ignored, and it says so.
@@ -115,7 +116,8 @@ class M3uReader {
     }
     const i = this.info || { name: '', tvgId: '', tvgName: '', logo: '', chno: '', shift: 0, duration: -1 };
     const official = officialOf(url);
-    if (this.drm || (!official && !/^https?:\/\//i.test(url)) || /\.mpd$/i.test(url.split(/[?#]/)[0]) || this.entries.length >= MAX_CHANNELS) this.skipped++;
+    const world = isWltv(url) && available();
+    if (this.drm || (!official && !world && !/^https?:\/\//i.test(url)) || /\.mpd$/i.test(url.split(/[?#]/)[0]) || this.entries.length >= MAX_CHANNELS) this.skipped++;
     else {
       const chno = i.chno ? Number(i.chno.replace(',', '.')) : NaN;
       this.entries.push({

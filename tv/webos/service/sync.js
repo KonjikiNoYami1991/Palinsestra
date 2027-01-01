@@ -37,6 +37,8 @@ function patched(old, r) {
   if (r.link) {
     for (const k of ['url', 'server', 'username', 'password']) delete out[k];
     for (const k of ['type', 'url', 'server', 'username', 'password']) if (r.link[k] !== undefined) out[k] = r.link[k];
+    // Another address: the WorldLiveTV choices no longer say what is in it.
+    if (old && out.url !== old.url) delete out.picks;
   }
   for (const k of ['name', 'guide']) if (typeof r[k] === 'string') out[k] = r[k];
   if (typeof r.enabled === 'boolean') out.off = !r.enabled;
