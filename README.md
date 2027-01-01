@@ -2,12 +2,12 @@
 
 # 📺 Palinsestra
 
-**La regista dei tuoi canali.**
+**The director of your channels.**
 
-Lettore IPTV multipiattaforma per playlist **legali**: player completo, guida EPG, editor intelligente,
-registrazioni e un server facoltativo per l'homelab.
+Cross-platform IPTV player for **legal** playlists: full-featured player, EPG guide, smart editor,
+recordings and an optional homelab server.
 
-🇮🇹 Italiano · [🇬🇧 English](README.en.md)
+🇬🇧 English · [🇮🇹 Italiano](README.it.md)
 
 </div>
 
@@ -15,32 +15,32 @@ registrazioni e un server facoltativo per l'homelab.
 
 <div align="center">
 
-### 📖 [Guide passo passo](docs/guide/README.md)
+### 📖 [Step-by-step guides](docs/guide/README.md)
 
-**[Il percorso completo](docs/guide/percorso.md)** · [Le parole, spiegate](docs/guide/parole.md) · [Installare l'app](docs/guide/installare-app.md) · [Primi passi](docs/guide/primi-passi.md) ·
-[Usare l'app](docs/guide/usare-app.md) · [Playlist ed editor](docs/guide/playlist.md)<br>
-[Installare il server](docs/guide/installare-server.md) · [Usare il server](docs/guide/usare-server.md) ·
-[TV LG](docs/guide/tv-lg.md) · [Android TV](docs/guide/android-tv.md) · [Fire TV](docs/guide/fire-tv.md) ·
-[Legare tutto insieme](docs/guide/collegare-tutto.md)<br>
-[WorldLiveTV](docs/guide/worldlivetv.md) · [Problemi](docs/guide/problemi.md)
+**[The whole path](docs/guide/en/roadmap.md)** · [Glossary](docs/guide/en/words.md) · [Install the app](docs/guide/en/install-app.md) · [First steps](docs/guide/en/first-steps.md) ·
+[Use the app](docs/guide/en/using-the-app.md) · [Playlists and editor](docs/guide/en/playlists.md)<br>
+[Install the server](docs/guide/en/install-server.md) · [Use the server](docs/guide/en/using-the-server.md) ·
+[LG TV](docs/guide/en/lg-tv.md) · [Android TV](docs/guide/en/android-tv.md) · [Fire TV](docs/guide/en/fire-tv.md) ·
+[Tying it all together](docs/guide/en/connect-everything.md)<br>
+[WorldLiveTV](docs/guide/en/worldlivetv.md) · [Troubleshooting](docs/guide/en/troubleshooting.md)
 
-[![La finestra principale di Palinsestra](docs/guide/immagini/principale.webp)](docs/guide/README.md)
+[![Palinsestra main window](docs/guide/immagini/principale.webp)](docs/guide/README.md)
 
 </div>
 
-> ⚠️ **Stato (dicembre 2026):** in sviluppo. L'app per computer è completa per le prime prove: su Linux è stata compilata e
-> usata con flussi di prova, su macOS **parte e mostra canali veri**, su Windows **si installa e funziona**.
-> L'app Android si compila ma non è mai stata avviata su un dispositivo; quella per iPhone non è mai stata compilata. Il dettaglio è in [Che cosa è stato provato](#-che-cosa-è-stato-provato).
+> ⚠️ **Status (January 2027):** in development. The desktop app is complete enough for first trials: on Linux it has been
+> built and used with test streams, on macOS it **starts and plays real channels**, on Windows it **installs and works**.
+> The Android app builds but has never been started on a device; the iPhone one has never been built. Details in [What has been tried](#-what-has-been-tried).
 
-## 🚀 Per iniziare
+## 🚀 Getting started
 
-**Un solo comando** da copiare e incollare nel terminale: scarica Palinsestra, installa quello che manca e la compila sul tuo
-computer. **Lo stesso comando la aggiorna**; i tuoi dati restano.
+**A single command** to copy and paste into the terminal: it downloads Palinsestra, installs what is missing and builds it on
+your own computer. **The same command updates it**; your data stays. Script messages are in English, or in Italian if your system is.
 
 <details>
-<summary><b>🍎 App su macOS</b></summary>
+<summary><b>🍎 App on macOS</b></summary>
 
-Prima installa **Xcode** dall'App Store e aprilo una volta. Poi, nel Terminale:
+First install **Xcode** from the App Store and open it once. Then, in Terminal:
 
 ```sh
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
@@ -52,9 +52,9 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
 </details>
 
 <details>
-<summary><b>🪟 App su Windows 10/11</b></summary>
+<summary><b>🪟 App on Windows 10/11</b></summary>
 
-In **PowerShell** oppure nel **Prompt dei comandi**: va bene in tutti e due, e non serve aprirli come amministratore.
+In **PowerShell** or in the **Command Prompt**: it works in both, and there is no need to run them as administrator.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'), 'Process') }; if (-not (Test-Path Palinsestra)) { git clone https://github.com/KonjikiNoYami1991/Palinsestra.git Palinsestra }; powershell -NoProfile -ExecutionPolicy Bypass -File Palinsestra\install\app.ps1 -Update"
@@ -63,7 +63,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Comm
 </details>
 
 <details>
-<summary><b>🐧 App su Linux</b></summary>
+<summary><b>🐧 App on Linux</b></summary>
 
 ```sh
 { command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
@@ -71,14 +71,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Comm
 ~/Palinsestra/install/app.sh --update
 ```
 
-Per Debian e Ubuntu; per Fedora, Arch e openSUSE cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
+For Debian and Ubuntu; on Fedora, Arch and openSUSE the first line changes: see the [guide](docs/guide/en/install-app.md#-linux).
 
 </details>
 
 <details>
-<summary><b>🐳 Server con Docker</b></summary>
+<summary><b>🐳 Server with Docker</b></summary>
 
-Docker dev'essere già installato.
+Docker must already be installed.
 
 ```sh
 { command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
@@ -89,18 +89,18 @@ Docker dev'essere già installato.
 </details>
 
 <details>
-<summary><b>🧱 Server su Proxmox VE (crea da solo il container LXC)</b></summary>
+<summary><b>🧱 Server on Proxmox VE (creates the LXC container itself)</b></summary>
 
-Nella **Shell** dell'host Proxmox, come root. [Guida](docs/guide/proxmox.md)
+In the **Shell** of the Proxmox host, as root. [Guide](docs/guide/en/proxmox.md)
 
 ```sh
-bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh) --lang it
+bash <(curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh)
 ```
 
 </details>
 
 <details>
-<summary><b>🗄️ Server senza Docker (Debian o Ubuntu, anche LXC)</b></summary>
+<summary><b>🗄️ Server without Docker (Debian or Ubuntu, LXC too)</b></summary>
 
 ```sh
 { command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
@@ -110,216 +110,221 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 </details>
 
-🪄 Per il server c'è una [**pagina che scrive il comando**](https://konjikinoyami1991.github.io/Palinsestra/) (o il `docker-compose.yml`) con le tue scelte: Proxmox, Linux o Docker. Al container puoi collegare anche NAS e dischi USB, scegliendo dove compaiono.
+The scripts speak **English or Italian**, following your system language; to choose it: `--lang en` (`-Lang en` on Windows).
 
-I comandi del server vanno avanti da soli. Per un'installazione **guidata**, con una domanda alla volta, aggiungi ` --wizard` in fondo.
+🪄 For the server there is a [**page that writes the command**](https://konjikinoyami1991.github.io/Palinsestra/?lang=en#where=proxmox) (or the `docker-compose.yml`) with your choices: Proxmox, Linux or Docker. You can also link NAS folders and USB disks to the container, choosing where they appear.
 
-Non serve un account GitHub.
-Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lang it` (`-Lang it` su Windows).
+The server commands run on their own. For a **guided** install, one question at a time, add ` --wizard` at the end.
+You do not need a GitHub account.
 
-Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
-[server](docs/guide/installare-server.md). Android e iPhone non hanno ancora un comando:
-[ecco perché](docs/guide/installare-app.md#-android-android-tv-e-iphone-sperimentale). Dopo si passa ai
-[primi passi](docs/guide/primi-passi.md).
+Prefer to look first, or do it by hand? The guides explain every step: [app](docs/guide/en/install-app.md),
+[server](docs/guide/en/install-server.md). Then move on to the
+[first steps](docs/guide/en/first-steps.md).
 
-## ✅ Che cosa fa
+### 📱 On TVs and phones
 
-### 🎬 Guardare
-- **Lettore basato su libmpv**: decodifica hardware o software, header della playlist (`#EXTVLCOPT`, suffisso `|`), scelta
-  della qualità, buffer regolabile, **risparmio dati** (fino a 720p o 480p, anche
-  solo con i dati mobili; pure sulle TV LG) e **info tecniche** in un pannello a parte (I)
-- **Failover sicuro**: se un flusso cade passa a un'altra variante **dello stesso canale**. Se cadono tutte resta lì e
-  riprova da solo, mai zapping automatico
-- **Pausa della diretta**, con 10 secondi indietro o avanti e ritorno in diretta
-- **Replay** (catch-up): "Rivedi" un programma passato o "Dall'inizio" quello in onda, se la playlist lo dichiara (default,
+Here there is nothing to build: download the file and [send it to the TV over the home network](docs/guide/en/install-on-tv.md), without USB sticks.
+
+| Device | File | Guide |
+|---|---|---|
+| LG TV (webOS 22 and later) | [`palinsestra-tv-lg.ipk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-tv-lg.ipk) | [step by step](docs/guide/en/lg-tv.md) |
+| Android 10 and later, Android TV, Google TV, Fire OS 8 and 14 | [`palinsestra-standard.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-standard.apk) | [step by step](docs/guide/en/android-tv.md) |
+| Android 8 and 9, Fire OS 7 | [`palinsestra-legacy.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-legacy.apk) | [step by step](docs/guide/en/fire-tv.md) |
+
+Android and Fire TV are **experimental**: the app builds but has never been started on a real device. Fire TVs with Vega OS cannot run it. There is no file for iPhone.
+
+## ✅ What it does
+
+### 🎬 Watching
+- **libmpv-based player**: hardware or software decoding, the playlist's headers (`#EXTVLCOPT`, `|` suffix), quality choice,
+  adjustable buffer, **data saving** (up to 720p or 480p, on
+  mobile data only if you like; on LG TVs too) and a separate **technical info** panel (I)
+- **Safe failover**: if a stream drops it switches to another variant **of the same channel**. If they all fail it stays there
+  and retries by itself, never zapping on its own
+- **Live pause**, with 10 seconds back or forward and back to live
+- **Replay** (catch-up): "Rewatch" a past programme or "From the start" the one on air, when the playlist declares it (default,
   append, shift, Flussonic, Xtream, vod)
-- **Film e serie** dalle liste Xtream Codes (N): locandine, trame, stagioni ed episodi, ricerca, "Continua a guardare"
-- **Riquadri** (PiP, tasto Y): fino a 4 canali piccoli in un angolo sopra quello grande, da scambiare con un clic
-- **Multiview** fino a 4 canali (V), **finestre staccate** (W) con tutti i comandi e "sempre in primo piano" (A), **mini
-  lettore** (P)
-- **Audio, sottotitoli e immagine** (T): tracce, lingue preferite, formato, deinterlacciamento, volume livellato
-- **Uscita audio** automatica o a scelta: mono, stereo, 5.1, 7.1, oppure Dolby e DTS così come sono al sintoamplificatore
-- **Timer di spegnimento**, anche "a fine programma", e "Stai ancora guardando?" a scelta
-- **Schermo sempre acceso** durante la visione, fotogramma salvato come immagine (S), barra dei comandi discreta: compare
-  solo ai bordi del video e si chiude quando vuoi
+- **Movies and series** from Xtream Codes logins (N): posters, plots, seasons and episodes, search, "Continue watching"
+- **Picture-in-picture** (Y): up to 4 small channels in a corner over the big one, swapped with a click
+- **Multiview** up to 4 channels (V), **detached windows** (W) with full controls and "always on top" (A), **mini player** (P)
+- **Audio, subtitles and picture** (T): tracks, preferred languages, aspect ratio, deinterlacing, levelled volume
+- **Audio output**, automatic or chosen: mono, stereo, 5.1, 7.1, or Dolby and DTS untouched to an AV receiver
+- **Sleep timer**, also "at the end of the programme", and an optional "Still watching?"
+- **Screen stays on** while you watch, frame grab (S), an unobtrusive control bar:
+  it only shows near the edges of the video and closes when you want
 
-### 🗂️ Canali e playlist
-- **Playlist da file e link**, in M3U, JSON (JSPF, W3U) o XML (XSPF), accessi **Xtream Codes** (canali in diretta, guida, replay, film e serie), anche FTP, WebDAV e link di Google Drive, Dropbox, OneDrive e Nextcloud; credenziali nel portachiavi e
-  originali **mai modificati**
-- **Albero dei canali**: le varianti dello stesso canale in una voce sola, nell'ordine della playlist; ordine alfabetico, per
-  numero o personalizzato solo se lo scegli tu
-- **Ricerca** mentre scrivi, anche con refusi e senza accenti; filtri, più liste di preferiti, numero del canale da tastiera
-- **Importazione parziale** (scegli gruppi e canali) e **pulizia dei doppioni**
-- **Playlist figlie**: copie logiche di una o più playlist, da mischiare e modificare senza toccare le madri. Seguono i loro
-  aggiornamenti tenendo le tue modifiche, oppure restano ferme
-- **Editor**: annulla e ripeti illimitati, modifiche in massa, validatore con correzioni rapide, vista grezza del testo M3U,
-  **cronologia delle versioni** (chi, quando e che cosa; confronto, nomi e ripristino), esportazione su file (come la vedi o com'è scritta, da ogni app e dalla pagina web) in M3U, M3U per Kodi, JSON o CSV (senza credenziali, salvo tua richiesta)
-- **Gestore**: regole automatiche (nascondi, rinomina, sposta), cronologia, confronto, statistiche, copertura della guida,
-  salute degli stream, aggiornamento adattivo e profili come "Casa" e "Sport"
+### 🗂️ Channels and playlists
+- **Playlists from files and links**, in M3U, JSON (JSPF, W3U) or XML (XSPF), **Xtream Codes** logins (live channels, guide, catch-up, movies and series), including FTP, WebDAV and Google Drive, Dropbox, OneDrive and Nextcloud links; credentials in the
+  system keychain and originals **never modified**
+- **Channel tree**: variants of the same channel in a single entry, in playlist order; alphabetical, numeric or custom order
+  only if you choose it
+- **Search** as you type, even with typos and without accents; filters, several favourites lists, channel number from the keyboard
+- **Partial import** (pick groups and channels) and **duplicate cleanup**
+- **Child playlists**: logical copies of one or more playlists, to mix and edit without touching the parents. They follow
+  their parents' updates while keeping your edits, or stay frozen
+- **Editor**: unlimited undo and redo, bulk edits, validator with quick fixes, raw view of the M3U text, saved versions, export
+  as M3U, M3U for Kodi, JSON or CSV (without credentials, unless you ask)
+- **Manager**: automatic rules (hide, rename, move), history, comparison, statistics, guide coverage, stream health, adaptive
+  refresh and profiles such as "Home" and "Sports"
 
-### 📅 Guida TV
-- **XMLTV** `.xml` e `.xml.gz`, anche enormi, dalla playlist o aggiunta a mano da link o file; più guide con priorità
-- **Griglia** con il video in un riquadro e **ricerca** di un programma su tutti i canali
-- **Abbinamento** dei canali per `tvg-id`, senza badare alle maiuscole, o per nome con la tua conferma
-- **Promemoria** da 1 a 15 minuti prima, anche per tutte le puntate
+### 📅 TV guide
+- **XMLTV** `.xml` and `.xml.gz`, even huge ones, from the playlist or added by hand from a link or file; several guides with
+  priorities
+- **Grid** with a video inset and **search** for a programme across all channels
+- **Matching** of channels by `tvg-id`, ignoring case, or by name with your confirmation
+- **Reminders** 1 to 15 minutes before, also for every episode
 
-### ⏺️ Registrazioni
-- **Sul computer o sul server**: subito, dalla guida o con **regole automatiche** per le serie (repliche saltate, quante
-  conservarne). Sul computer si registra solo con l'app aperta
-- **Margini** regolabili prima e dopo, più canali insieme, un solo collegamento se guardi e registri lo stesso canale
-- **Controllo continuo dello spazio** e salute della registrazione, con le interruzioni in evidenza, pausa e ripresa
-- **Nomi dei file** con data, canale e programma, sempre validi anche su Windows
+### ⏺️ Recordings
+- **On your computer or on the server**: right away, from the guide or with **automatic rules** for series (repeats skipped,
+  how many to keep). On the computer, recording only works while the app is open
+- Adjustable **margins** before and after, several channels at once, a single connection when you watch and record the same channel
+- **Continuous disk space checks** and recording health, with interruptions highlighted, pause and resume
+- **File names** with date, channel and programme, always valid on Windows too
 
-### 🔐 VPN e canali protetti
-- **VPN integrata, OpenVPN e WireGuard** (Windows, macOS, Linux, Android, TV LG e server): importi il file del tuo servizio e scegli quali playlist,
-  gruppi o canali ci passano. Si collega e si scollega da sola, senza permessi di amministratore; il blocco se la VPN cade
-  è facoltativo. Se vuoi, cerca da sola la VPN giusta per i canali che hai il diritto di vedere anche quando sei all'estero: è spenta di partenza ([guida](docs/guide/usare-app.md))
-- **Canali DRM** (Widevine, PlayReady, ClearKey) con i moduli ufficiali del sistema e la licenza del tuo servizio: dentro
-  l'app su Windows, Android e TV LG, nel browser su Linux e Mac. Nessuna protezione viene aggirata e questi canali non si registrano
-- **Canali su YouTube e Twitch** solo col loro lettore ufficiale, pubblicità compresa, o nella loro app sulle TV. Il flusso non
-  viene mai estratto ([guida](docs/guide/usare-app.md))
+### 🔐 VPN and protected channels
+- **Built-in VPN, OpenVPN and WireGuard** (Windows, macOS, Linux, Android, LG TV and server): import your service's file and choose which playlists, groups
+  or channels use it. It connects and disconnects by itself, with no administrator rights; blocking when the VPN drops is
+  optional. If you want, it finds the right VPN by itself for channels you are entitled to watch while abroad too: off by default ([guide](docs/guide/en/using-the-app.md))
+- **DRM channels** (Widevine, PlayReady, ClearKey) with the system's official modules and your service's licence: inside the app
+  on Windows, Android and LG TVs, in the browser on Linux and Mac. No protection is bypassed and these channels cannot be recorded
+- **YouTube and Twitch channels** only with their official player, ads included, or in their app on TVs. The stream is never
+  extracted ([guide](docs/guide/en/using-the-app.md))
 
-### 🛋️ Comodità
-- **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**
-- **Si aggiorna da sola**: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
-- **Controllo parentale** con PIN nell'app, sul server e sulla TV LG: canali, gruppi e playlist bloccati, sblocco a tempo. È il server stesso a rifiutare ciò che è bloccato
-- **Menù completi**: nella barra di sistema su macOS, nella finestra su Windows e Linux; barra del titolo con canale e
-  programma, dei colori del tema (provati su Linux)
-- **Scorciatoie personalizzabili** per tastiera e telecomando (tasto `?` per l'elenco) e gesti col dito
-- **Accessibilità**: focus visibile, etichette per il lettore di schermo, testo fino al 200%
-- **Proxy**, attesa e User-Agent regolabili; i file `.m3u` si aprono con Palinsestra dal gestore dei file
+### 🛋️ Convenience
+- **Users** with their own preferences, light, dark or system theme, **backup and restore**
+- **Updates itself**: tells you when there is a new version and installs it with one click (tried on Linux)
+- **Parental control** with a PIN in the app, on the server and on the LG TV: locked channels, groups and playlists, timed unlock. The server itself refuses what is locked
+- **Complete menus**: in the system bar on macOS, in the window on Windows and Linux; title bar with channel and
+  programme, in the theme's colours (tested on Linux)
+- **Customisable shortcuts** for keyboard and remote (`?` key for the list) and touch gestures
+- **Accessibility**: visible focus, screen reader labels, text up to 200%
+- **Proxy**, timeout and User-Agent settings; `.m3u` files open with Palinsestra from the file manager
 
-### 🖥️ Palinsestra Server (facoltativo)
-- **Una playlist e una guida per tutta la casa**, anche per Kodi, VLC e altri lettori, con una sola connessione per canale
-- **Registrazioni** anche a computer spento, failover tra le varianti, backup automatici
-- **Pagina web** per playlist, gruppi e ordine dei canali, guide, registrazioni, impostazioni generali e utenti, ognuno con i suoi gruppi
-- **TV e altri dispositivi sempre uguali**: li trova in rete e gli porta playlist, gruppi, ordine e numeri, anche se erano spenti
-- **Chi si collega ha tutto**, TV LG compresa: registrazioni e regole, replay, film e serie, preferiti, promemoria e punto di
-  ripresa in comune
+### 🖥️ Palinsestra Server (optional)
+- **One playlist and one guide for the whole home**, also for Kodi, VLC and other players, with a single connection per channel
+- **Recordings** even with the computer off, failover between variants, automatic backups
+- **Web page** for playlists, channel groups and order, guides, recordings, general settings and users, each with their own groups
+- **TVs and other devices kept in sync**: it finds them on the network and brings them playlists, groups, order and numbers, even if they were off
+- **Whatever connects gets everything**, LG TVs included: recordings and rules, catch-up, films and series, shared favourites,
+  reminders and resume points
 
-Dettagli tecnici in [`server/README.md`](server/README.md).
+Technical details in [`server/README.md`](server/README.md).
 
 ### 🧩 WorldLiveTV
-Non hai una lista tua? In **Aggiungi playlist › WorldLiveTV** spunti liste e gruppi del progetto indipendente WorldLiveTV, senza
-link da cercare: la playlist si compone da sola e si aggiorna ogni 12 ore, come in Kodi. Vale su Windows, Linux, macOS, dentro
-le app per Android e per TV LG e dalla pagina del server; l'iPhone li riceve dal server. Funziona dall'Italia.
+No playlist of your own? In **Add playlist › WorldLiveTV** you tick lists and groups of the independent WorldLiveTV project,
+with no link to look for: the playlist builds itself and refreshes every 12 hours, as in Kodi. Available on Windows, Linux,
+macOS, inside the Android and LG TV apps and from the server page; iPhones get it through the server. It works from Italy.
 
-Palinsestra non contiene né il componente di WorldLiveTV né le sue liste: li scarica dai suoi autori quando lo attivi tu. Un
-[componente separato](sidecar/wltv_resolver/README.md) lo fa lavorare senza Kodi; serve Python, che gli script d'installazione
-sistemano da soli (le app per Android e TV LG hanno il loro). [Guida passo per passo](docs/guide/worldlivetv.md).
+Palinsestra contains neither the WorldLiveTV component nor its lists: it downloads them from their authors when you turn it
+on. A [separate component](sidecar/wltv_resolver/README.md) runs it without Kodi; it needs Python, which the install scripts
+set up on their own (the Android and LG TV apps carry their own). [Step-by-step guide](docs/guide/en/worldlivetv.md).
 
-## 🧪 Che cosa è stato provato
+*The name is a play on the Italian word* palinsesto *(TV schedule).*
 
-| Parte | Provato | Ancora da provare |
+## 🧪 What has been tried
+
+| Part | Tried | Yet to be tried |
 |---|---|---|
-| Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
-| App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora, Arch e openSUSE; COSMIC e Hyprland |
-| App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
-| App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
-| Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova e su uno di casa | Un NAS vero, ARM |
-| VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
-| Canali DRM | Widevine con licenza vera su una TV LG (La7, Canale 5, TwentySeven) e su Linux (La7) | PlayReady con una licenza vera, Windows, Android, TV LG col server |
-| WorldLiveTV | Test automatici; da una rete di casa in Italia (29/12/2026) elenco vero delle liste, uguale a quello di Kodi 21, e 13 canali su 17 che rispondono | Il video a schermo; Mac, Android, un server di casa |
-| YouTube e Twitch | Su Linux | Windows, macOS, Android, TV LG |
-| Gesti, proxy, preferiti in comune | Test automatici | Uso reale |
+| Playlists, guide, library, storage | Automated tests | Real playlists and guides |
+| App on Linux | Built, installed and used with test streams | Real channels; Fedora, Arch and openSUSE; COSMIC and Hyprland |
+| App on Windows | On a real PC: built and installed with the script, started and working | Updating, recordings, VPN, DRM channels |
+| App on macOS | On macOS 27.3: built with the script, started, real channels from a free list and a direct 4K stream | Updating, recordings, VPN, DRM channels |
+| Server | Automated tests; installation on Ubuntu 24.04 and Debian 13; full Docker image; LXC container on a test Proxmox VE 9.3 and on a home one | A real NAS; ARM (the ARM64 Docker image has never been built) |
+| VPN | On Linux with test servers | A real VPN service, Windows and macOS |
+| DRM channels | Widevine with a real licence on an LG TV (La7, Canale 5, TwentySeven) and on Linux (La7) | PlayReady with a real licence, Windows, Android, LG TV with the server |
+| WorldLiveTV | Automated tests; from a home network in Italy (29 Dec 2026) the real list catalogue, same as Kodi 21, and 13 channels out of 17 answering | Video on screen; Mac, Android, a home server |
+| YouTube and Twitch | On Linux; the LG TV page in a browser that imitates the TV | Windows, macOS, Android, a real LG TV |
+| Gestures, proxy, shared favourites | Automated tests | Real use |
 
-## 💻 Piattaforme
+## 💻 Platforms
 
-| Piattaforma | Stato |
+| Platform | Status |
 |---|---|
-| Linux | Funziona con flussi di prova |
-| macOS | Funziona con canali veri (provata su macOS 27.3) |
-| Windows | Funziona (provata su un PC vero) |
-| TV LG (webOS 22 e successivi) | In prova, da sola (anche preferiti, promemoria, replay, film e serie) o col server; [gestione da telefono o computer, anche dall'app e con le playlist sempre uguali](docs/guide/gestire-da-un-altro-dispositivo.md): [guida](docs/guide/tv-lg.md) |
-| Android · Android TV · Google TV | Progetto scritto (gesti, picture-in-picture, telecomando, VPN e WorldLiveTV compresi), compilato, mai avviato; senza cambio automatico 50/60 Hz |
-| Fire TV Stick (Fire OS) | Come Android (stessa app) |
-| Fire TV con Vega OS | Da valutare (non esegue app Android) |
-| iPhone · iPad | Progetto scritto, mai compilato; senza registrazioni, VPN e canali DRM; distribuzione da valutare |
-| Apple TV | Rimandata |
+| Linux | Works with test streams |
+| macOS | Works with real channels (tried on macOS 27.3) |
+| Windows | Works (tried on a real PC) |
+| LG TVs (webOS 22 and later) | In testing, standalone (favourites, reminders, catch-up, films and series included) or with the server; [managed from a phone or computer, also from the app, with playlists kept in sync](docs/guide/en/manage-from-another-device.md): [guide](docs/guide/en/lg-tv.md) |
+| Android · Android TV · Google TV | Project written (gestures, picture-in-picture, remote control, VPN and WorldLiveTV included), built, never started; no automatic 50/60 Hz switching |
+| Fire TV Stick (Fire OS) | Same as Android (same app) |
+| Fire TV on Vega OS | Under evaluation (cannot run Android apps) |
+| iPhone · iPad | Project written, never built; no recordings, VPN or DRM channels; distribution to be evaluated |
+| Apple TV | Postponed |
 
-Su telefoni e TV, intanto, si possono usare Kodi, VLC e altri lettori collegati al server.
+On phones and TVs, in the meantime, you can use Kodi, VLC and other players connected to the server.
 
-## 🔭 Che cosa manca
+## 🔭 What is missing
 
-- **Prove sul campo**: registrazioni, VPN e canali DRM su Windows e macOS, prima di tutto
-- **Telefoni e TV**: provare Android, Android TV e Fire TV su dispositivi veri, compilare iOS, 50/60 Hz automatico
-- **Player**: teletext e sottotitoli DVB su canali veri
-- **Canali**: LCN di altri paesi (oggi Italia, Francia, Stati Uniti, Hong Kong; solo da fonti che permettono il riuso), playlist da SFTP
-- **Server**: impostazioni in comune tra i dispositivi
-- **Altro**: pacchetti d'installazione, guide in inglese, profili per bambini
+- **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
+- **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz
+- **Player**: teletext and DVB subtitles on real channels
+- **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
+- **Server**: settings shared across devices
+- **Other**: installation packages for computers, profiles for children
 
-L'elenco completo è in [`TODO.md`](TODO.md), le fasi nella [roadmap](docs/ROADMAP.md).
+The full list is in [`TODO.md`](TODO.md), the phases in the [roadmap](docs/ROADMAP.md) .
 
-## 🏗️ Struttura
+## 🏗️ Layout
 
-| Percorso | Contenuto |
+| Path | Contents |
 |---|---|
-| `app/` | Applicazione Flutter (interfaccia e player tramite media_kit/libmpv) |
-| `packages/m3u_core/` | Lettura e scrittura M3U senza perdere un byte (UTF-8, Latin-1, UTF-16) |
-| `packages/epg_core/` | Lettura in streaming XMLTV (xml / xml.gz) e archivio della guida |
-| `packages/library_core/` | Libreria dei canali: sorgenti, albero, varianti, ordine, failover, playlist figlie |
-| `packages/storage_core/` | Cartella dei dati, archivi SQLite, backup, nomi di file sicuri |
-| `packages/backend_core/` | Archivi e aggiornamenti in sottofondo, condivisi tra app e server |
-| `packages/stream_core/` | Inoltro degli stream, registrazioni e regole, condivisi tra app e server |
-| `tv/remote/` | Pagina per gestire le playlist di TV, Android, computer e server da un altro dispositivo |
-| `data/lcn/` | Numeri dei canali del digitale terrestre, per paese e regione |
-| `tv/webos/` | App per le TV LG, da sola o col server |
-| `server/` | [Server facoltativo](server/README.md) per homelab |
-| `sidecar/wltv_resolver/` | [Risolutore](sidecar/wltv_resolver/README.md) dei link `plugin://` di WorldLiveTV (Python) |
-| `vpn/` | Componente della VPN, OpenVPN e WireGuard (Go) |
-| `third_party/` | [Dipendenze native](third_party/README.md): SQLite e mimalloc incluse, libmpv scaricata durante la compilazione |
-| `install/` | Script d'installazione facoltativi per app e server |
-| `tools/` | Strumenti di sviluppo: preparazione, controlli, dipendenze |
-| `docs/` | [Guide](docs/guide/README.md), [architettura](docs/ARCHITECTURE.md), [dati e backup](docs/DATA_AND_BACKUP.md), [roadmap](docs/ROADMAP.md), [note legali](docs/LEGAL_NOTES.md#italiano), [master per nuove sessioni](docs/MASTER.md) |
+| `app/` | Flutter application (UI and player via media_kit/libmpv) |
+| `packages/m3u_core/` | M3U reading and writing without losing a byte (UTF-8, Latin-1, UTF-16) |
+| `packages/epg_core/` | Streaming XMLTV reader (xml / xml.gz) and guide storage |
+| `packages/library_core/` | Channel library: sources, tree, variants, order, failover, child playlists |
+| `packages/storage_core/` | Data folder, SQLite databases, backups, safe file names |
+| `packages/backend_core/` | Storage and background updates shared by app and server |
+| `packages/stream_core/` | Stream relay, recordings and rules shared by app and server |
+| `tv/remote/` | Page to manage the playlists of TVs, Android, computers and the server from another device |
+| `data/lcn/` | Digital terrestrial channel numbers, by country and region |
+| `tv/webos/` | App for LG TVs, standalone or with the server |
+| `server/` | [Optional homelab server](server/README.md) |
+| `sidecar/wltv_resolver/` | [Resolver](sidecar/wltv_resolver/README.md) for WorldLiveTV `plugin://` links (Python) |
+| `vpn/` | VPN component, OpenVPN and WireGuard (Go) |
+| `third_party/` | [Native dependencies](third_party/README.md): SQLite and mimalloc bundled, libmpv downloaded at build time |
+| `install/` | Optional install scripts for app and server |
+| `tools/` | Development tools: setup, checks, dependencies |
+| `docs/` | [Guides](docs/guide/README.md), in English and Italian, [architecture](docs/ARCHITECTURE.md), [data and backups](docs/DATA_AND_BACKUP.md), [roadmap](docs/ROADMAP.md), [legal notes](docs/LEGAL_NOTES.md) |
 
-## 🛠️ Sviluppo
+## 🛠️ Development
 
 ```bash
-tools/bootstrap.sh             # installa il Dart SDK se manca e scarica le dipendenze
-tools/bootstrap.sh --flutter   # anche Flutter, per lavorare sull'app
-tools/check.sh                 # formato, analisi e test dei pacchetti in packages/
-tools/check.sh app             # lo stesso per una parte sola: app, server, sidecar o vpn
+tools/bootstrap.sh             # installs the Dart SDK if missing and fetches dependencies
+tools/bootstrap.sh --flutter   # Flutter too, to work on the app
+tools/check.sh                 # format, analysis and tests of the packages in packages/
+tools/check.sh app             # the same for one part only: app, server, sidecar or vpn
 ```
 
-## ⚖️ Uso legale e declinazione di responsabilità
+## ⚖️ Legal use and disclaimer
 
-Palinsestra è **solo un lettore**: non include, non fornisce, non vende, non distribuisce e non
-promuove canali, playlist, guide o altri contenuti. Non aggira protezioni DRM né altre misure
-tecniche di protezione: i contenuti protetti si riproducono solo con una licenza valida
-fornita dal servizio e con i componenti ufficiali previsti, mai rimuovendo o eludendo la protezione.
+Palinsestra is **only a player**: it does not include, provide, sell, distribute or promote channels,
+playlists, guides or any other content. It does not circumvent DRM or other technical protection
+measures: protected content only plays with a valid licence provided by the service and the
+official components meant for it, never by removing or bypassing the protection.
 
-- **Solo sorgenti legali.** Usa Palinsestra esclusivamente con playlist, flussi e guide che hai il
-  diritto di ricevere e guardare (per esempio servizi in chiaro, abbonamenti regolari o contenuti tuoi).
-- **La responsabilità è di chi lo usa.** Chi usa il programma risponde, secondo le leggi del proprio
-  Paese, delle sorgenti che aggiunge e di ciò che riproduce, registra o condivide. Gli autori e i
-  contributori di Palinsestra non controllano né verificano le sorgenti scelte dagli utenti e
-  **declinano ogni responsabilità per usi impropri o illeciti** del programma.
-- **La VPN è tua.** Palinsestra non fornisce VPN: usa quella che importi tu. Non serve ad avere accesso a contenuti che
-  non hai il diritto di vedere: usala solo dove la legge e le condizioni del servizio lo permettono.
-- **Nessuna affiliazione.** Palinsestra non è collegato a fornitori IPTV, emittenti, Kodi,
-  WorldLiveTV, Xtream Codes, LG o ad altri programmi o servizi citati: i loro nomi servono solo a indicare la
-  compatibilità e i marchi appartengono ai rispettivi titolari.
-- **Nessuna garanzia.** Il programma è fornito "così com'è", senza garanzie di alcun tipo e senza
-  responsabilità per danni derivanti dal suo uso, nei limiti consentiti dalla legge (vedi le
-  sezioni 15 e 16 della licenza GPL-3.0).
+- **Legal sources only.** Use Palinsestra only with playlists, streams and guides you are entitled to
+  receive and watch (for example free-to-air services, regular subscriptions or your own content).
+- **Users are responsible.** Users answer, under the laws of their country, for the sources they add
+  and for what they play, record or share. The authors and contributors do not check the sources chosen
+  by users and **disclaim any liability for improper or unlawful use** of the program.
+- **The VPN is yours.** Palinsestra provides no VPN: it uses the one you import. It is not meant to give access to content
+  you are not entitled to watch: use it only where the law and the service's terms allow it.
+- **No affiliation.** Palinsestra is not affiliated with IPTV providers, broadcasters, Kodi, WorldLiveTV, Xtream Codes, LG
+  or any other program or service mentioned: their names only indicate compatibility and the trademarks belong to
+  their respective owners.
+- **No warranty.** The program is provided "as is", without warranty of any kind and without liability
+  for damages arising from its use, to the extent permitted by law (see sections 15 and 16 of the GPL-3.0).
 
-Dettagli, fonti dei dati e **come chiedere una rimozione**: [note legali](docs/LEGAL_NOTES.md#italiano).
+Details, data sources and **how to request a removal**: [legal notes](docs/LEGAL_NOTES.md).
 
-Questa sezione è un avviso informativo e non costituisce consulenza legale.
+This section is informational and is not legal advice.
 
-> **English summary.** Palinsestra is only a media player: it provides no channels, playlists or
-> content and does not circumvent DRM (protected content only with a valid licence from the service). Use it only with sources you are legally entitled to access.
-> Users are solely responsible for what they add, play, record or share; the authors and
-> contributors disclaim any liability for improper or unlawful use. Provided "as is", without
-> warranty (GPL-3.0, sections 15–16).
-
-## 📄 Licenza
+## 📄 License
 
 Copyright (C) 2026 Palinsestra contributors
 
-Palinsestra è software libero: puoi ridistribuirlo e/o modificarlo secondo i termini della
-**GNU General Public License** pubblicata dalla Free Software Foundation, versione 3 della
-licenza o (a tua scelta) qualsiasi versione successiva (`GPL-3.0-or-later`).
+Palinsestra is free software: you can redistribute it and/or modify it under the terms of the
+**GNU General Public License** as published by the Free Software Foundation, either version 3 of
+the License, or (at your option) any later version (`GPL-3.0-or-later`).
 
-Palinsestra è distribuito nella speranza che sia utile, ma **SENZA ALCUNA GARANZIA**.
-Testo completo in [`LICENSE`](LICENSE).
+Palinsestra is distributed in the hope that it will be useful, but **WITHOUT ANY WARRANTY**.
+Full text in [`LICENSE`](LICENSE).

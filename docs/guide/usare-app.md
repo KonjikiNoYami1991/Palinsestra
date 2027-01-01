@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🎛️ Usare l'app
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/using-the-app.md)
 
 Quello che trovi oltre il primo canale. Non devi leggerla tutta: scegli l'argomento.
 
@@ -292,7 +292,8 @@ pubblicità e i suoi comandi. Vale per i link messi in una playlist e per i cana
 | Windows | dentro l'app; senza il componente WebView2, nel browser |
 | Linux, Mac | nella stessa finestra a parte, o nel browser predefinito; pausa e volume si comandano anche dall'app |
 | Android, telefoni e tablet | dentro l'app |
-| Android TV, Fire TV, TV LG | nell'app di YouTube, se c'è, altrimenti nel browser della TV |
+| TV LG | [dentro l'app](tv-lg.md#youtube-e-twitch) |
+| Android TV, Fire TV | nell'app di YouTube, se c'è, altrimenti nel browser della TV |
 | iPhone, iPad | non ancora: copia l'indirizzo da **Mostra link** |
 
 - La **prima volta** l'app ti dice di chi è il lettore e dove leggere le sue condizioni. Premi **Va bene, apri**.

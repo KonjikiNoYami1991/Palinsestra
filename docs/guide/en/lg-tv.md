@@ -69,7 +69,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP of the TV
 ares-novacom --device tv --getkey          # asks for the passphrase
 node tv/webos/build.js                     # creates the ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.5_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -191,7 +191,7 @@ USB sticks and disks, and a recording would stop as soon as you close Palinsestr
 
 ### Favourites, reminders, catch-up, films and series without a server
 
-From the next version after 0.9.5 the TV and your lists are enough. The screens are the same as when there is the server.
+From version 0.10.0 on, the TV and your lists are enough. The screens are the same as when there is the server.
 
 - **Favourites**: **yellow** on a channel, or **→** on the channel and the first entry. From the phone: in the management page open the group,
   tap **⠿** next to the channel and choose **Add to the favourites**. The **★ Favourites** group appears above “All the channels”.
@@ -296,7 +296,7 @@ You can change the keys of the “While watching” column, and the choice stays
   [lists](https://webostv.developer.lge.com/develop/guides/magic-remote) those that reach the apps: Home, volume and microphone do not. Many
   remotes do not have the coloured ones or the playback ones.
 - **Functions**: command bar, groups and channels, TV guide, next and previous channel, last channel watched, version, technical info, audio and
-  subtitles, sleep timer, VPN, link, pause, close, Manage, favourites, programmes of the channel and search. With the server also record and
+  subtitles, sleep timer, data saving, VPN, link, pause, close, Manage, favourites, programmes of the channel and search. With the server also record and
   recordings.
 - **Going back**: at the bottom of the page there is **Restore the starting keys**; if you change your mind, **Put my keys back**.
 - **Back** and the digits cannot be changed, and one among OK and the arrows must always open the bar or the menu: that way you are never stuck.
@@ -317,6 +317,22 @@ While you watch press **→** (in a film **↑**) and choose:
 
 The **picture format** (4:3, zoom, full screen) is changed in the settings **of the TV**, under the picture entry: LG
 [does not leave it to the apps](https://forum.webostv.developer.lge.com/t/video-playback-fullscreen-issue/9362).
+
+### Data saving: slow or metered lines
+
+If the video stops because the line cannot cope, or you pay for what you use, choose how much the picture may weigh. It is off to begin with.
+
+- **Where**: **Manage** → **Data saving**; while you watch, **OK held down** → **Data saving**; from the phone, at the bottom of the page of the lists. The
+  channel on screen starts again right away with the new choice.
+- **What you choose**: up to **720p**, up to **480p**, or **the lightest quality**. If the channel has nothing within that limit, it takes the lightest there is.
+- **Channels in several versions** (HD, FHD, 4K…): the lightest opens by itself, but if you chose a version it stays that one.
+- **Lists and guides** update by themselves once a day at most. **Update now** always works.
+- **When it cannot help**: a channel broadcast in a single quality always weighs the same. The **technical info** tells you. A server in the house does not change
+  things either: what you watch is downloaded from the same line anyway.
+- **Recordings** stay at the best quality.
+- If the TV uses a server, the choice applies to that TV.
+
+An example measured on a test clip with five qualities: one minute weighs about 54 MB in 1080p, 18 in 720p, 7 in 480p and 2 in the lightest.
 
 ### Groups and channels while you watch
 
@@ -379,13 +395,26 @@ and TwentySeven started on a real TV (webOS, UT8000 series).
 - **`udp` and `rtp` of the home network** (multicast): the TV receives them, if it is connected to the network where they arrive. Never tried on a
   real TV.
 
+## YouTube and Twitch
+
+**YouTube** and **Twitch** channels are watched inside Palinsestra, with the service's official player, advertising included. The first time you press **OK** to accept it, then
+they start by themselves. The keys stay the usual ones: arrows to change channel, OK for the list, Back.
+
+- The player cannot be covered: when the bar or the list opens it shrinks to make room, and when the guide takes the whole screen it stops.
+- Its buttons, such as “Skip ad”, are pressed with the **pointer** of the remote (Magic Remote). Without a pointer the advert ends by itself.
+- **Twitch** without a server takes up a page of its own: ↑ ↓ change channel, OK or Back return to the list. With the server you need the app for LG TVs, not the browser.
+- The VPN, recording and the choice of audio and subtitles do not apply there. A channel with a VPN chosen asks for OK every time.
+- If the same channel also exists in an open version (same `tvg-id` and same name), that one starts; the other is in “Version”.
+- **When it does not work**, the reason is written there and with OK the YouTube app or the TV's browser opens. It happens if the broadcaster does not allow it, if it is not live, or if
+  the link has only a name (`youtube.com/@name`, `youtube.com/c/name`) that YouTube does not tie to a channel with certainty: with the channel's code (`youtube.com/channel/UC…`) it always works.
+
+Tried in a browser that imitates the TV, with the real France 24; not yet on a real TV.
+
 ## What you cannot watch
 
 - `rtsp`, `rtmp`, `mms` and `srt` addresses: the TV cannot read them. They stay in the list and, if you open them, the reason is written there.
 - Channels protected with FairPlay (Apple) or with systems the TV does not have, those with keys the broadcaster has not published, and Smooth
   Streaming ones if they are protected, have headers of their own or go through a VPN.
-- **YouTube** and **Twitch** channels appear, but they are watched outside Palinsestra: press **OK** and the YouTube app or the TV's browser opens.
-  Palinsestra's VPN does not apply there. Never tried on a real TV.
 - Recordings **without a server**: apps for LG TVs cannot use USB sticks nor work while closed.
 - Does a channel stay black or silent? The TV does not know that format (for example DTS audio). There is no conversion.
 - Huge lists: the app on its own stops at 100,000 channels per list.

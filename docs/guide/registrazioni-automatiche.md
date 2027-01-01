@@ -1,4 +1,7 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # ⏺️ Registrazioni automatiche
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/automatic-recordings.md)
 
 Una **regola** è un ordine che dai una volta sola: «ogni volta che in guida compare questo programma, registralo». Da quel
 momento Palinsestra guarda la guida TV da sola, ogni ora e ogni volta che la guida si aggiorna, e mette in programma le

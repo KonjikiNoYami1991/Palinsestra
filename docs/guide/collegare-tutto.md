@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🧩 Legare tutto insieme
 
-[← Tutte le guide](README.md) · [Il percorso completo](percorso.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/connect-everything.md) · [Il percorso completo](percorso.md)
 
 Parole nuove? [Indirizzo IP, porta, token, rete di casa](parole.md) sono spiegati a parte, insieme a
 [come trovare l'indirizzo di un dispositivo](parole.md#trovare-lindirizzo-ip-di-un-dispositivo).
@@ -44,7 +44,7 @@ due volte.
 | Se il server è spento | non si vede niente | si vede tutto lo stesso |
 | Preferiti e promemoria in comune | ✅ | ❌ |
 | Registrare e rivedere le registrazioni | ✅ dal server, anche a tutto spento | solo dove l'app lo sa fare da sé |
-| Film e serie, replay, ricerca nella guida sulla TV LG | ✅ | ❌ |
+| Cercare in tutta la guida, per giorni indietro e avanti | ✅ | fin dove arriva la guida del dispositivo |
 | VPN | quella del server, scelta una volta per tutti | ognuno la sua |
 | Utenti che vedono solo alcuni gruppi | ✅ | ❌: al dispositivo arriva tutto |
 | Chi decide gruppi e ordine | il server | ogni dispositivo, oppure il server |
@@ -128,6 +128,7 @@ Sono tanti, e si confondono. Nessuno è il PIN della TV o la password del Wi-Fi.
 | su TV e app, in **Gestisci dal telefono…** o **Collega un dispositivo** | sei cifre | nel browser del telefono, o nell'app o nel server che gestiscono quel dispositivo | gestirne le liste da fuori | una volta per dispositivo |
 | su Android TV, in **Debug wireless** | sei cifre, con una **porta** accanto | nell'aiutante, in **Installa su una TV** | installare Palinsestra | cambia a ogni apertura del riquadro |
 | sulla TV LG, nell'app **Developer Mode** | sei caratteri: la **Passphrase** | nell'aiutante, in **Installa su una TV** | installare Palinsestra | finché **Key Server** è acceso |
+| lo scegli tu, in **Controllo parentale** | un **PIN** di cifre | dove c'è qualcosa di bloccato | aprire ciò che hai bloccato | finché non lo cambi |
 
 E le porte, cioè il numero dopo i due punti negli indirizzi:
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🗄️ Installare il server
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/install-server.md)
 
 Il server raccoglie le tue playlist e le dà a tutti i dispositivi di casa. È **facoltativo**: l'app funziona benissimo da
 sola. Ti conviene se hai più schermi, usi Kodi o un altro lettore sulla TV, o vuoi registrare.
@@ -38,7 +38,7 @@ flowchart TD
 > [Fuori casa](usare-server.md#-fuori-casa).
 
 Per ogni strada c'è **un solo comando**, da incollare nel terminale **del computer che farà da server**: scarica Palinsestra in
-`~/Palinsestra`, la installa e in seguito la aggiorna. In alternativa puoi [scaricarla in altro modo](README.md#️-scaricare-palinsestra)
+`~/Palinsestra`, la installa e in seguito la aggiorna. In alternativa puoi [scaricarla in altro modo](README.it.md#️-scaricare-palinsestra)
 e lanciare gli script dalla sua cartella.
 
 ---
@@ -46,7 +46,7 @@ e lanciare gli script dalla sua cartella.
 ## 🐳 Strada A: Docker
 
 > [!TIP]
-> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=docker): scegli le opzioni e lei scrive il comando o il `docker-compose.yml` completo, da copiare e incollare.
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=docker): scegli le opzioni e lei scrive il comando o il `docker-compose.yml` completo, da copiare e incollare.
 > Se un valore è sbagliato te lo dice prima.
 
 Servono Docker e Docker Compose v2 (`docker compose version` deve rispondere). Su un NAS si installano di solito dal centro
@@ -67,7 +67,7 @@ Su Debian e Ubuntu:
 ```
 
 **Lo stesso comando aggiorna il server.** Se hai già la cartella, da lì basta `install/server-docker.sh`.
-Sui NAS senza Git: [scarica la cartella in altro modo](README.md#️-scaricare-palinsestra).
+Sui NAS senza Git: [scarica la cartella in altro modo](README.it.md#️-scaricare-palinsestra).
 
 Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldlivetv`
 Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --port 8751`
@@ -131,7 +131,7 @@ Sostituisci la parte **prima** dei due punti. Le cartelle devono già esistere e
 ## 🐧 Strada B: senza Docker
 
 > [!TIP]
-> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
 > Se un valore è sbagliato te lo dice prima.
 
 Per Debian o Ubuntu, su un computer vero, in una macchina virtuale o in un container LXC.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 📡 Usare il server
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/using-the-server.md)
 
 Il server si usa da una **pagina web**, che apri dal browser di un computer, di un telefono o di un tablet collegato alla
 stessa rete di casa. Lì **guardi** canali, guida, film e registrazioni, senza installare nulla; in **Amministrazione** lo
@@ -440,7 +440,7 @@ volo. Le copie stanno in `backups`, dentro la cartella dei dati: tienine qualcun
 come se fosse in casa e non devi aprire la porta del server.
 
 Chi ha già un reverse proxy con HTTPS trova i dettagli nel
-[riferimento tecnico](../../server/README.md#sicurezza).
+[riferimento tecnico](../../server/README.it.md#sicurezza).
 
 ---
 

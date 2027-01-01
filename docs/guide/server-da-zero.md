@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 🧰 Il server da zero, in un container o in una VM fatti da te
 
-[← Tutte le guide](README.md) · [Installare il server](installare-server.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/server-from-scratch.md) · [Installare il server](installare-server.md)
 
 Questa guida parte da un sistema appena creato, o ancora da creare, e arriva ai dispositivi collegati. Vale per un container LXC, una macchina
 virtuale (VM) o un vecchio computer con **Debian** o **Ubuntu**, che siano su Proxmox o altrove.
@@ -123,7 +123,7 @@ Proxmox** scrivi `pct enter 100`, col numero del container, e sei dentro.
 ## 3. Installa il server
 
 > [!TIP]
-> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
+> 🪄 **Preferisci scegliere da una pagina?** [Apri la pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=linux): scegli le opzioni e lei scrive il comando, da copiare e incollare.
 > Se un valore è sbagliato te lo dice prima.
 
 Copia tutto il riquadro, incollalo e premi Invio:

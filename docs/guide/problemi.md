@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🩹 Problemi e soluzioni
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/troubleshooting.md)
 
 Cerca quello che vedi. Una parola non ti è chiara? [Le parole, spiegate](parole.md). Prima di tutto, due domande che risolvono molti casi:
 
@@ -17,7 +17,7 @@ Cerca quello che vedi. Una parola non ti è chiara? [Le parole, spiegate](parole
 
 ### GitHub dice «repository not found»
 
-Il repository è pubblico: controlla che l'indirizzo sia scritto giusto e che la rete non blocchi GitHub. Vedi [Scaricare Palinsestra](README.md#️-scaricare-palinsestra).
+Il repository è pubblico: controlla che l'indirizzo sia scritto giusto e che la rete non blocchi GitHub. Vedi [Scaricare Palinsestra](README.it.md#️-scaricare-palinsestra).
 
 ### Windows: «Get-Command non atteso»
 
@@ -323,7 +323,7 @@ Va prima autorizzata: [con Docker](installare-server.md#registrare-e-fare-i-back
 
 ## Chiedere aiuto
 
-Apri una segnalazione nella scheda **Issues** del repository. Scrivi sistema operativo, che cosa hai fatto, che cosa ti
+Apri una segnalazione nella scheda **Issues** del [repository](https://github.com/KonjikiNoYami1991/Palinsestra/issues). Scrivi sistema operativo, che cosa hai fatto, che cosa ti
 aspettavi e che cosa è successo, con il messaggio esatto.
 
 > [!CAUTION]

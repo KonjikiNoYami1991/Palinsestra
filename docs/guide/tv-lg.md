@@ -1,14 +1,14 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 📺 Palinsestra su una TV LG (webOS)
 
-[← Tutte le guide](README.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/lg-tv.md)
 
 L'app per la TV **funziona da sola** con le tue liste (link M3U, JSON o XML, oppure Xtream Codes). Se hai il
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova. Su una TV vera l'app è stata installata e usata fino alla versione 0.7.0; le successive finora solo in un
-> browser. **Installa su una TV** verso una LG è stata provata solo con una TV simulata.
+> In prova. Su una TV vera (webOS, serie UT8000) l'app è stata installata e usata fino alla versione 0.9.5; ciò che è venuto dopo finora
+> solo in un browser. **Installa su una TV** verso una LG è stata provata solo con una TV simulata.
 
 [Il percorso completo](percorso.md) dice a che punto sei; qui ci sono i passi, **tasto per tasto**.
 
@@ -28,7 +28,7 @@ Parole nuove? **Aiutante**, **ipk**, **indirizzo IP** e i tasti del telecomando 
   password che non ti dispiace battere col telecomando.
 - Un **aiutante** nella stessa rete: un computer con [Palinsestra](installare-app.md), un telefono Android con
   Palinsestra, oppure il [server](installare-server.md).
-- Il **file `.ipk`**: [come procurartelo](installare-su-tv.md#-prima-il-file).
+- Il **file `.ipk`**: [da dove si scarica](installare-su-tv.md#-prima-il-file).
 
 ### Sulla TV, col telecomando
 
@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.5_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.0_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
@@ -193,7 +193,7 @@ le chiavette e i dischi USB, e una registrazione si fermerebbe appena chiudi Pal
 
 ### Preferiti, promemoria, replay, film e serie senza server
 
-Dalla prossima versione dopo la 0.9.5 bastano la TV e le tue liste. Le schermate sono le stesse di quando c'è il server.
+Dalla versione 0.10.0 bastano la TV e le tue liste. Le schermate sono le stesse di quando c'è il server.
 
 - **Preferiti**: **giallo** su un canale, oppure **→** sul canale e la prima voce. Dal telefono: nella pagina di gestione apri il gruppo,
   tocca **⠿** accanto al canale e scegli **Aggiungi ai preferiti**. Il gruppo **★ Preferiti** compare sopra «Tutti i canali».
@@ -239,9 +239,9 @@ link. Altrimenti:
 2. Nella pagina che si apre premi **VPN**, scegli il file e, se il servizio li chiede, scrivi utente e password.
 3. Premi **Prova**: la TV si collega davvero e ti dice se funziona.
 4. Scegli che cosa ci passa: **Passa da** nella pagina di una lista, oppure ⠿ accanto a un gruppo o a un canale. Sulla TV
-   basta il tasto **giallo** su un canale.
+   basta il tasto **giallo** su un gruppo; per un canale premi **→** e scegli **VPN…**.
 
-Il modo più comodo di scegliere è dall'elenco: tasto **giallo** su un gruppo o su un canale. La finestra dice da dove passa adesso e
+La finestra dice da dove passa adesso e
 perché, e in un passo scegli **questo canale**, **tutto il gruppo**, **tutta la playlist** o **più canali** (con **OK** li fai passare
 o li togli, uno per uno). Accanto a ciò che passa da una VPN c'è scritto **VPN**. La VPN si scollega da sola mezzo minuto dopo che non
 serve più; per chiuderla prima, **Gestisci** → **VPN** → la VPN → **Scollega subito**.

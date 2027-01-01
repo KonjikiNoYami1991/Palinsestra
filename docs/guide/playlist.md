@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🗂️ Playlist ed editor
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/playlists.md)
 
 Per chi ha liste lunghe, disordinate o più di una. Si fa tutto dal **Gestore playlist**: l'icona a destra nella barra
 sopra i canali.

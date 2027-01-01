@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🧩 Canali WorldLiveTV
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/worldlivetv.md)
 
 Hai appena installato Palinsestra e non hai una lista tua? Le liste di **WorldLiveTV** sono il modo più semplice per
 vedere subito qualcosa. Questa pagina parte dal programma appena installato e arriva al primo canale aperto.

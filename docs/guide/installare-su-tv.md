@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 📲 Installare su TV e telefoni, senza chiavette
 
-[← Tutte le guide](README.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/install-on-tv.md)
 
 Palinsestra si mette da sola sulla TV passando dalla rete di casa: tu accendi una voce sulla TV, lei cerca la TV, copia il
 file, installa e apre l'app. Niente chiavette e niente comandi da scrivere.
@@ -26,24 +26,35 @@ TV: [TV LG](tv-lg.md) · [Android TV e Google TV](android-tv.md) · [Fire TV](fi
 
 ## 📦 Prima: il file
 
-**Oggi non c'è un download pronto**: non ci sono ancora versioni pubblicate. I file si creano una volta su un computer,
-oppure te li passa chi li ha creati.
+Scarica i file sull'aiutante, cioè il computer o il telefono che li manderà alla TV:
+
+| File | Per |
+|---|---|
+| [`palinsestra-standard.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-standard.apk) | Android 10 e successivi: telefoni, tablet, Android TV, Google TV, Fire TV con Fire OS 8 e 14 |
+| [`palinsestra-legacy.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-legacy.apk) | Android 8 e 9, Fire TV con Fire OS 7 |
+| [`palinsestra-tv-lg.ipk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-tv-lg.ipk) | TV LG con webOS 22 e successivi |
+
+✅ **Ha funzionato se** trovi il file nella cartella Download. Il browser può dire che questo tipo di file può essere dannoso: lo dice
+di ogni app che non viene da un negozio. Scaricalo solo dagli indirizzi di questa pagina. Chi vuole controllare che il file sia
+arrivato intero trova le impronte in [`SHA256SUMS.txt`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/SHA256SUMS.txt).
+
+Li scegli una volta sola e Palinsestra li conserva. Dalli tutti: quello giusto lo sceglie lei. **Dal telefono Android** non
+serve nemmeno questo: passa alla TV la copia che ha già (se la TV ha Android 10 o più recente).
+
+<details>
+<summary><b>Il link non risponde, o preferisci creare tu i file</b></summary>
+
+Se GitHub dice che la pagina non esiste, non è ancora stata pubblicata nessuna versione: i file si possono creare su un computer.
 
 | File | Come si crea | Che cosa serve sul computer |
 |---|---|---|
 | i due `.apk` (circa 64 MB l'uno) | `tools/android.sh`, dalla cartella di Palinsestra: [i passi](installare-app.md#-android-android-tv-e-iphone-sperimentale) | Flutter, Android Studio e Python 3.11 |
 | l'`.ipk` | `node tv/webos/build.js`: [i passi](tv-lg.md#1-installa-lapp), alla voce *A mano* | Node.js |
 
-Gli aggiornamenti vanno creati **sullo stesso computer**: Android accetta sopra un'app solo file firmati con la stessa chiave.
+Android accetta sopra un'app solo file firmati con la stessa chiave. Quindi chi crea i file deve creare **sullo stesso computer** anche
+gli aggiornamenti, e per passare da un file creato da te a uno scaricato (o al contrario) l'app va prima disinstallata.
 
-| File | Per |
-|---|---|
-| `palinsestra-standard.apk` | Android 10 e successivi |
-| `palinsestra-legacy.apk` | Android 8 e 9, Fire TV con Fire OS 7 |
-| `….ipk` | TV LG |
-
-Li scegli una volta sola e Palinsestra li conserva. Dalli tutti: quello giusto lo sceglie lei. **Dal telefono Android** non
-serve nemmeno questo: passa alla TV la copia che ha già (se la TV ha Android 10 o più recente).
+</details>
 
 ## 📺 Android TV, Google TV e Fire TV
 
@@ -70,7 +81,8 @@ Per **aggiornare** rifai la stessa cosa col file nuovo: liste e preferenze resta
 ## 📱 Telefoni e tablet Android
 
 Scegli **Telefono o tablet Android** e inquadra il codice QR, restando nella stessa rete. Android chiede una volta di
-permettere l'installazione dal browser: permettila, installa e poi toglila.
+permettere l'installazione dal browser: permettila, installa e poi toglila. Puoi anche aprire
+[la pagina dei download](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest) direttamente dal telefono.
 
 ## 📺 TV LG
 

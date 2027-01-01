@@ -250,7 +250,8 @@ If a channel leads to YouTube or Twitch, Palinsestra opens it with that service'
 | Windows | inside the app; without the WebView2 component, in the browser |
 | Linux, Mac | in the same separate window, or in the default browser; pause and volume can be controlled from the app too |
 | Android, phones and tablets | inside the app |
-| Android TV, Fire TV, LG TV | in the YouTube app, if there is one, otherwise in the TV's browser |
+| LG TV | [inside the app](lg-tv.md#youtube-and-twitch) |
+| Android TV, Fire TV | in the YouTube app, if there is one, otherwise in the TV's browser |
 | iPhone, iPad | not yet: copy the address from **Show link** |
 
 - The **first time** the app tells you whose player it is and where to read its terms. Press **OK, open**.

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # 📱 Gestire le playlist da telefono o computer
 
-[← Tutte le guide](README.md)
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/manage-from-another-device.md)
 
 Scrivere indirizzi col telecomando è una pena. Con l'app per le **TV LG**, per **Android** (telefoni, tablet, TV) e
 per **computer** puoi usare il browser di un altro dispositivo collegato alla **stessa rete di casa**. Non serve installare niente.
@@ -45,6 +45,8 @@ insieme app e server sullo stesso dispositivo.
 
 - **Aggiungere** una lista M3U o Xtream Codes. Se incolli un link Xtream (`…/get.php?username=…`) i campi si riempiono da
   soli. La lista viene controllata prima di salvarla, e la pagina ti dice quanti canali ha.
+- **Scegliere che cosa entra**: appena aggiunta la lista spunti gruppi e singoli canali, poi **Importa**. Finché non lo fai, non entra
+  nulla. La scelta si riapre quando vuoi con **Scegli che cosa importare**.
 - **Modificare, spegnere, spostare, togliere** le liste. Spenta vuol dire che resta lì ma non si vede.
 - **Scegliere i gruppi**: tocca una lista e usa gli interruttori. Con un listone fai prima così: **Nascondi tutti**, cerca
   «italia», **Mostra i trovati**.
@@ -163,7 +165,8 @@ Senza telefono né computer si fa tutto dal posto in cui guardi la TV:
 4. Sulla TV LG non serve: rilegge le liste a ogni avvio. La pagina lo mostra quando gestisce l'app.
 5. Su iPhone e iPad la VPN non c'è.
 6. La sincronia la guida l'app o il server: si accende da lì, per ogni dispositivo.
-7. Sono strumenti per preparare le liste, e li ha solo l'app. I doppioni la TV LG li unisce già da sola.
+7. Sono strumenti per preparare le liste: li ha l'app, e l'amministrazione del server ha i doppioni e le playlist derivate
+   ([come](usare-server.md)). I doppioni la TV LG li unisce già da sola.
 8. Le app per le TV LG non possono scrivere file, e molte TV Android non hanno con che cosa scegliere dove salvare: apri la
    pagina da un telefono o da un computer, e il file si scarica lì.
 

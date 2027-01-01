@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-[← Tutte le guide](README.md)
-
 # 🖥️ Installare l'app
+
+[← Tutte le guide](README.it.md) · [🇬🇧 English](en/install-app.md)
 
 Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux) ·
 [Android e iPhone](#-android-android-tv-e-iphone-sperimentale)
@@ -10,13 +10,13 @@ Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-lin
 > **Mai aperto un terminale?** Nessun problema: [Le parole, spiegate](parole.md) dice che cos'è, come si apre e come si
 > incolla un comando. Non devi capire i comandi né riscriverli: si copiano e si incollano interi.
 
-Non c'è ancora un programma già pronto: l'app si **compila sul tuo computer**. Non serve saper programmare, ma
+Sul computer non c'è un programma già pronto da scaricare: l'app si **compila sul tuo computer**, e fa tutto un comando. Non serve saper programmare, ma
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
 Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
 tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
-[scaricata in altro modo](README.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
+[scaricata in altro modo](README.it.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
 
 ---
 
@@ -261,27 +261,27 @@ Sposta il file accanto al programma dell'app: nella cartella `Release` su Window
 > [!WARNING]
 > La versione **Android** si compila, ma nessuno l'ha ancora provata su un dispositivo vero; quella per **iPhone** non è
 > mai stata compilata. Aspettati qualche intoppo.
->
-> **Perché non c'è un comando?** Per **Android** si potrà fare, dopo le prime prove: dal computer si crea il
-> file e lo si copia sul dispositivo. Un comando da lanciare sul telefono no: lì l'app non si può compilare. Per **iPhone e
-> iPad** nemmeno dopo: Apple vuole che l'app sia firmata da Xcode col tuo Apple ID, e con un account gratuito
-> [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va reinstallata.
 
-**Hai già i file `.apk`?** [Installali dalla rete di casa](installare-su-tv.md), senza chiavette. Qui sotto c'è come crearli.
-
-**Android, Android TV e Fire TV.** Ci sono due versioni dell'app, con le stesse funzioni:
+**Su Android non devi creare niente:** scarica il file e [installalo dalla rete di casa](installare-su-tv.md), senza chiavette. Ci sono due
+versioni dell'app, con le stesse funzioni:
 
 | Dispositivo | File |
 |---|---|
-| Android 10 o più recente | `palinsestra-standard.apk` |
-| Android 8 e 9, Fire TV con Fire OS 7 | `palinsestra-legacy.apk`: usa meno memoria e un modo più leggero di mostrare il video |
+| Android 10 o più recente | [`palinsestra-standard.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-standard.apk) |
+| Android 8 e 9, Fire TV con Fire OS 7 | [`palinsestra-legacy.apk`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-legacy.apk): usa meno memoria e un modo più leggero di mostrare il video |
 
 Android 7 e precedenti non sono supportati. Se il dispositivo si aggiorna ad Android 10, installa l'altra versione sopra
 la prima: liste e preferenze restano.
 
-1. installa Flutter 3.50.4 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
-   che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`. Serve anche **Python 3.11**
-   (proprio la 3.11: prepara la parte dell'app che apre i canali WorldLiveTV), e durante la compilazione Internet;
+La [VPN dell'app](usare-app.md#️-vpn) c'è su Android (telefoni, TV, box, Fire TV). Si registra **solo con l'app aperta e in primo piano**. I canali
+[WorldLiveTV](worldlivetv.md) funzionano dentro l'app, senza server: porta con sé il suo Python, e per questo ogni `.apk` pesa circa 64 MB.
+
+<details>
+<summary><b>Creare da te i file per Android</b></summary>
+
+1. Installa Flutter 3.50.4 come per il tuo sistema, qui sopra, e [Android Studio](https://developer.android.com/studio),
+   che porta con sé gli strumenti di Android; poi lancia `flutter doctor --android-licenses`. Servono anche **Python 3.11**
+   (proprio la 3.11: prepara la parte dell'app che apre i canali WorldLiveTV), **Go** per la VPN, e Internet durante la compilazione;
 2. dalla cartella `Palinsestra`:
 
    ```sh
@@ -289,17 +289,17 @@ la prima: liste e preferenze restano.
    ```
 
    Su Windows lancialo da Git Bash. Con `tools/android.sh legacy` crei solo la versione per i dispositivi vecchi;
-3. [installa sul dispositivo](installare-su-tv.md) i file di `app/build/apk/`. È firmato con la chiave di prova del tuo computer: gli
+3. [installa sul dispositivo](installare-su-tv.md) i file di `app/build/apk/`. Sono firmati con la chiave di prova del tuo computer: gli
    aggiornamenti vanno creati sullo stesso computer, altrimenti Android chiede di disinstallare prima l'app. Se hai una
    chiave tua, indica il suo `key.properties` con `PALINSESTRA_ANDROID_KEY=/percorso/key.properties tools/android.sh`.
 
-**iPhone e iPad** (serve un Mac con Xcode): `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
-tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato.
+</details>
 
-La [VPN dell'app](usare-app.md#️-vpn) c'è su Android (telefoni, TV, box, Fire TV) se quando compili hai **Go** installato; su iPhone
-non c'è: usa quella del sistema. Si registra **solo con l'app aperta e in primo piano**, e su iPhone non si registra affatto. I canali
-[WorldLiveTV](worldlivetv.md) su Android funzionano dentro l'app, senza server: porta con sé il suo Python, e per questo ogni
-`.apk` pesa circa 64 MB. Su iPhone passano solo dal [server](worldlivetv.md#con-il-server).
+**iPhone e iPad.** Serve un Mac con Xcode: `tools/deps.sh install ios`, poi apri `app/ios/Runner.xcworkspace`, scegli il
+tuo Apple ID in **Signing & Capabilities** e avvia sul telefono collegato. Non c'è un download perché Apple vuole che l'app sia firmata da
+Xcode col tuo Apple ID, e con un account gratuito [la firma scade](https://developer.apple.com/forums/thread/761325) e l'app va
+reinstallata. Su iPhone non c'è la VPN dell'app (usa quella del sistema), non si registra, e i canali WorldLiveTV arrivano solo
+[dal server](worldlivetv.md#con-il-server).
 
 ---
 
