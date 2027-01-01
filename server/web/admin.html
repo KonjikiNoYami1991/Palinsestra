@@ -34,6 +34,7 @@
   </section>
   <section id="playlist" aria-labelledby="h-sources" data-group="Contenuti" hidden>
     <h2 id="h-sources">Playlist</h2>
+    <div id="sources-tools" hidden></div>
     <ul id="sources"></ul>
     <button type="button" id="refresh">Aggiorna tutte</button>
     <button type="button" id="open-lists" class="plain">Gruppi e ordine dei canali</button>
@@ -64,10 +65,7 @@
   </section>
   <section id="guide" aria-labelledby="h-guides" hidden>
     <h2 id="h-guides">Guide EPG</h2>
-    <div id="guides-tools" hidden>
-      <label><input type="checkbox" id="guides-all"> Seleziona tutte</label>
-      <button type="button" id="guides-remove" class="plain" disabled>Elimina le selezionate</button>
-    </div>
+    <div id="guides-tools" hidden></div>
     <ul id="guides"></ul>
     <details class="add"><summary>Aggiungi una guida</summary><form id="add-guide">
       <label for="guide-name">Nome</label>
@@ -101,6 +99,7 @@
   <section id="registrazioni" aria-labelledby="h-recordings" data-group="Registrazioni" hidden>
     <h2 id="h-recordings">Registrazioni</h2>
     <p id="space"></p>
+    <div id="recordings-tools" hidden></div>
     <ul id="recordings"></ul>
     <details class="add"><summary>Registra un canale</summary><form id="add-recording">
       <p id="rec-margins"></p>

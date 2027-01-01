@@ -214,6 +214,19 @@
 
   // ------------------------------------------------------------ playlists
 
+  /** Playlists to turn on or off or remove together. */
+  function severalLists() {
+    const turn = (on) => async (all) => { for (const l of all) if (!await change('edit', { id: l.id, enabled: on }, on ? T('Playlists on.', 'Playlist accese.') : T('Playlists off.', 'Playlist spente.'))) return; };
+    openSeveral(T('Select several playlists', 'Scegli più playlist'), state.lists.map((l) => ({ id: l.id, name: l.name, text: about(l), on: l.enabled })), [
+      { name: T('Turn on', 'Accendi'), on: (l) => !l.on, act: turn(true) },
+      { name: T('Turn off', 'Spegni'), on: (l) => l.on, act: turn(false) },
+      {
+        name: T('Remove', 'Togli'), act: async (all) => { for (const l of all) if (!await change('remove', { id: l.id }, T('Playlists removed.', 'Playlist tolte.'))) return; },
+        ask: (all) => [T('Remove ', 'Togliere ') + count(all.length, 'playlist', T('playlists', 'playlist')) + '?', all.map((l) => l.name).slice(0, 8).join(', ') + (all.length > 8 ? '…' : '') + T('\nThe choices made on groups and channels and the history go too: they cannot be recovered.', '\nSpariscono anche le scelte su gruppi e canali e la cronologia: non si recuperano.')],
+      },
+    ]);
+  }
+
   function home() {
     page({
       title: T('Manage', 'Gestisci'),
@@ -221,6 +234,7 @@
       rows: () => (!state ? [] : state.lists.map((l) => ({ key: l.id, name: l.name, text: join(about(l), l.where, wayOf(l)), off: !l.enabled, open: () => listPage(l.id) })).concat([
         { key: 'aggiungi', name: T('Add a playlist', 'Aggiungi una playlist'), text: state.lists.length ? '' : T('Palinsestra contains no channels: a legal list of yours is needed', 'Palinsestra non contiene canali: serve una tua lista legale'), open: addPage },
         ...(state.lists.length ? [{ key: 'aggiorna', name: state.loading ? T('Updating…', 'Aggiornamento in corso…') : T('Update all', 'Aggiorna tutte'), off: state.loading, open: () => { if (!state.loading) change('refresh', {}); } }] : []),
+        ...(state.lists.length > 1 ? [{ key: 'più', name: T('Select several playlists', 'Scegli più playlist'), text: T('To turn them on or off or remove them together', 'Per accenderle, spegnerle o toglierle insieme'), open: severalLists }] : []),
         ...(state.vpn ? [{ key: 'vpn', name: '⇄ VPN', right: hasVpn() ? (state.vpn.on ? T('On', 'Accese') : T('Off', 'Spente')) : '', open: vpnPage }] : []),
         ...(state.history && state.lists.length > 1 ? [{ key: 'cronologia', name: T('History of the order of the playlists', 'Cronologia dell\'ordine delle playlist'), open: () => pastPage() }] : []),
         { key: 'dispositivi', name: T('Manage from your phone or computer', 'Gestisci dal telefono o dal computer'), right: state.devices.length ? count(state.devices.length, T('linked', 'collegato'), T('linked', 'collegati')) : '', open: () => (state.devices.length ? devicesPage() : pair()) },
@@ -431,19 +445,10 @@
     read();
 
     function removePage() {
-      const names = s.guides.filter((g) => g.mine).map((g) => g.name), ticked = new Set();
-      const removed = (n) => (n === 1 ? T('1 guide', '1 guida') : n + T(' guides', ' guide'));
-      const all = page({
-        title: T('Remove several guides', 'Togli più guide'), note: T('OK ticks a guide', 'OK spunta una guida'),
-        rows: () => [
-          { key: '*', name: T('Select all', 'Seleziona tutte'), right: ticked.size === names.length ? '✓' : '', open: () => { if (ticked.size === names.length) ticked.clear(); else names.forEach((n) => ticked.add(n)); drawPanel(); } },
-          ...names.map((n) => ({ key: 'g ' + n, name: n, right: ticked.has(n) ? '✓' : '', open: () => { if (!ticked.delete(n)) ticked.add(n); drawPanel(); } })),
-          {
-            key: '-', name: ticked.size ? T('Remove ', 'Togli ') + removed(ticked.size) : T('Remove the selected ones', 'Togli le selezionate'), off: !ticked.size,
-            open: () => { if (ticked.size) sure(T('Remove ', 'Togliere ') + removed(ticked.size) + '?', T('Their programmes go too. Without chosen guides, the ones given by the list are used again.', 'Spariscono anche i loro programmi. Senza guide scelte si torna a quelle indicate dalla lista.'), T('Remove', 'Togli'), async () => { if (await send('guides', { remove: [...ticked] }, T('Guides removed.', 'Guide tolte.'))) { backTo(all); closePanel(); } }); },
-          },
-        ],
-      });
+      openSeveral(T('Remove several guides', 'Togli più guide'), s.guides.filter((g) => g.mine).map((g) => ({ id: g.name, name: g.name })), [{
+        name: T('Remove', 'Togli'), act: (all) => send('guides', { remove: all.map((g) => g.id) }, T('Guides removed.', 'Guide tolte.')),
+        ask: (all) => [T('Remove ', 'Togliere ') + count(all.length, T('guide', 'guida'), T('guides', 'guide')) + '?', T('Their programmes go too. Without chosen guides, the ones given by the list are used again.', 'Spariscono anche i loro programmi. Senza guide scelte si torna a quelle indicate dalla lista.')],
+      }]);
     }
 
     function guidesPage() {
@@ -569,6 +574,25 @@
     const page0 = () => Math.floor(Math.max(0, p.selected - commands().length) / PAGE);
     const search = (text) => { q = p.text = text; info = null; p.empty = T('One moment…', 'Un momento…'); items = []; return load(0, true); };
 
+    /** Groups to show or hide together: all of them, the page has only a piece. */
+    async function severalGroups() {
+      const all = [];
+      try {
+        for (let total = 1; all.length < total;) {
+          const answer = await host.manage('groups', where({ from: all.length }));
+          if (!answer.items.length) break;
+          all.push(...answer.items);
+          total = answer.total;
+        }
+      } catch (e) { say(reason(e), true); return; }
+      if (panel() !== p) return;
+      const show = (shown) => (some) => change('show', where({ keys: some.map((g) => g.id), shown }), shown ? T('Groups visible.', 'Gruppi visibili.') : T('Groups hidden.', 'Gruppi nascosti.'));
+      openSeveral(T('Select several groups', 'Scegli più gruppi'), all.map((g) => ({ id: g.key, name: g.name, text: channelsOf(g.count) + (g.shown ? '' : T(' · hidden', ' · nascosto')), shown: g.shown })), [
+        { name: T('Show', 'Mostra'), on: (g) => !g.shown, act: show(true) },
+        { name: T('Hide', 'Nascondi'), on: (g) => g.shown, act: show(false) },
+      ]);
+    }
+
     function commands() {
       if (!info || moving || info.of < 2) return [];
       const all = (shown) => () => {
@@ -576,6 +600,7 @@
         if (q) act(); else sure(shown ? T('Show all groups?', 'Mostrare tutti i gruppi?') : T('Hide all groups?', 'Nascondere tutti i gruppi?'), T('The choices made so far are lost.', 'Le scelte fatte finora si perdono.'), shown ? T('Show all', 'Mostra tutti') : T('Hide all', 'Nascondi tutti'), act);
       };
       return [
+        ...(channels || q ? [] : [{ key: '+più', name: T('Select several groups', 'Scegli più gruppi'), open: severalGroups }]),
         ...(channels ? [] : [{ key: '+tutti', name: q ? T('Show the found ones', 'Mostra i trovati') : T('Show all', 'Mostra tutti'), open: all(true) }, { key: '+nessuno', name: q ? T('Hide the found ones', 'Nascondi i trovati') : T('Hide all', 'Nascondi tutti'), open: all(false) }]),
         ...(q ? [{ key: '+cerca', name: T('Clear the search', 'Togli la ricerca'), open: () => { $('panel-input').value = ''; search(''); } }]
           : [{ key: '+ordine', name: T('Original order', 'Ordine originale'), open: () => sure(T('Go back to the original order?', 'Tornare all\'ordine originale?'), T('The moves made here are lost.', 'Gli spostamenti fatti qui si perdono.'), T('Original order', 'Ordine originale'), () => { undo = null; change('place', where({ reset: true }), T('Original order.', 'Ordine originale.')); }) }]),

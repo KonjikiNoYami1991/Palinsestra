@@ -28,7 +28,6 @@ if (T(true, false)) {
     'Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall\'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.': 'Free channels, chosen by lists and groups: no links to look for. WorldLiveTV is a project separate from Palinsestra and works from Italy. Its component is needed on the server: if it is missing, the button below tells how to add it.',
     'Scegli o cambia le liste di WorldLiveTV': 'Choose or change the WorldLiveTV lists',
     'Leggi gli elenchi': 'Read the lists',
-    'Seleziona tutte': 'Select all', 'Elimina le selezionate': 'Delete the selected ones',
     'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
     'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Aggiungi le liste scelte': 'Add the chosen lists', 'Guide EPG': 'EPG guides', 'Aggiungi una guida': 'Add a guide',
@@ -372,7 +371,9 @@ function health(r) {
 }
 
 function showRecordings(all) {
+  tickRecordings.draw(all.map(recordingItem));
   list('recordings', all.map((r) => ({
+    tick: tickRecordings.tick(recordingItem(r)),
     title: r.title,
     lines: [
       [states[r.state] + ' · ' + r.channel + (r.playlist ? T(' (from “', ' (da «') + r.playlist + T('”)', '»)') : '') + ' · ' + when(r.start) + ' – ' + when(r.stop) + ' · ' + size(r.bytes)],
@@ -934,7 +935,9 @@ function showSources(sources) {
   alerts.sources = sources.filter((s) => s.enabled && s.error).map((s) => [T('The playlist “', 'La playlist «') + s.name + T('” does not update', '» non si aggiorna'), s.error, 'playlist']);
   if (!sources.length) $('add-source').parentElement.open = true;
   showAlerts();
+  tickSources.draw(sources);
   list('sources', sources.map((s) => ({
+    tick: tickSources.tick(s),
     title: s.name,
     lines: [
       [s.location],
@@ -964,11 +967,10 @@ async function load() {
   showSources(sources);
   alerts.guides = guides.filter((g) => g.error).map((g) => [T('A guide does not update', 'Una guida non si aggiorna') + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
   showAlerts();
-  ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => g.name);
-  for (const name of [...tickedGuides]) if (!ownGuides.includes(name)) tickedGuides.delete(name);
-  countGuides();
+  const ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => ({ ...g, id: g.name }));
+  tickGuides.draw(ownGuides);
   list('guides', guides.map((g) => ({
-    tick: g.fromPlaylist || ownGuides.length < 2 ? null : guideTick(g),
+    tick: g.fromPlaylist ? null : tickGuides.tick({ id: g.name, name: g.name }),
     title: g.fromPlaylist ? T('Declared by a playlist', 'Dichiarata da una playlist') : g.name,
     lines: [[g.location], [T('Imported: ', 'Importata: ') + when(g.importedAt)], ...(g.error ? [[T('Error: ', 'Errore: ') + g.error, true]] : [])],
     actions: g.fromPlaylist ? [] : [[T('Delete', 'Elimina'), () => remove(T('the guide “', 'la guida «') + g.name + T('”', '»'), 'guides/' + encodeURIComponent(g.name))]],
@@ -982,35 +984,23 @@ async function remove(what, path) {
   return T('Deleted.', 'Eliminata.');
 }
 
-// Guides to delete together: the names ticked, kept when the list is redrawn.
-let ownGuides = [];
-const tickedGuides = new Set();
-function guideTick(g) {
-  const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: tickedGuides.has(g.name) });
-  box.dataset.guide = g.name;
-  box.setAttribute('aria-label', T('Select ', 'Seleziona ') + g.name);
-  box.onchange = () => { if (box.checked) tickedGuides.add(g.name); else tickedGuides.delete(g.name); countGuides(); };
-  return box;
-}
-function countGuides() {
-  const n = tickedGuides.size, all = $('guides-all');
-  $('guides-tools').hidden = ownGuides.length < 2;
-  all.checked = n > 0 && n === ownGuides.length;
-  all.indeterminate = n > 0 && n < ownGuides.length;
-  $('guides-remove').disabled = !n;
-  $('guides-remove').textContent = T('Delete the selected ones', 'Elimina le selezionate') + (n ? ' (' + n + ')' : '');
-}
-$('guides-all').onchange = (e) => {
-  for (const name of ownGuides) if (e.target.checked) tickedGuides.add(name); else tickedGuides.delete(name);
-  for (const box of $('guides').querySelectorAll('[data-guide]')) box.checked = e.target.checked;
-  countGuides();
-};
-$('guides-remove').onclick = (e) => run(e.target, async () => {
-  const names = [...tickedGuides], n = names.length;
-  if (!confirm((n === 1 ? T('Delete 1 guide', 'Eliminare 1 guida') : T('Delete ', 'Eliminare ') + n + T(' guides', ' guide')) + T(' and their programmes? Playlists and matches stay as they are.', ' con i loro programmi? Playlist e abbinamenti restano come sono.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
-  await api('POST', 'guides/remove', { names });
-  return n === 1 ? T('1 guide deleted.', '1 guida eliminata.') : n + T(' guides deleted.', ' guide eliminate.');
-}).then(countGuides);
+// Lists with checkboxes: see tv/remote/several.js.
+const tickGuides = several($('guides-tools'), run, [{
+  name: T('Delete', 'Elimina'),
+  ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, T('guide and its programmes', 'guida con i suoi programmi'), T('guides and their programmes', 'guide con i loro programmi')) + T('? Playlists and matches stay as they are.', '? Playlist e abbinamenti restano come sono.'),
+  act: (all) => api('POST', 'guides/remove', { names: all.map((g) => g.name) }).then(() => T('Guides deleted: ', 'Guide eliminate: ') + all.length + '.'),
+}]);
+const turnSources = (on) => (all) => each(all, (s) => api('PATCH', 'sources/' + encodeURIComponent(s.id), { enabled: on }), (n) => (on ? T('Playlists on: ', 'Playlist accese: ') : T('Playlists off: ', 'Playlist spente: ')) + n + '.');
+const tickSources = several($('sources-tools'), run, [
+  { name: T('Turn on', 'Accendi'), on: (s) => !s.enabled, act: turnSources(true) },
+  { name: T('Turn off', 'Spegni'), on: (s) => s.enabled, act: turnSources(false) },
+  {
+    name: T('Delete', 'Elimina'),
+    ask: (all) => T('Delete ', 'Eliminare ') + howMany(all.length, 'playlist', T('playlists', 'playlist')) + T('? The choices made on groups and channels and the history go with them: they cannot be recovered.', '? Spariscono anche le scelte su gruppi e canali e la cronologia: non si recuperano.') + '\n\n' + all.map((s) => s.name).slice(0, 12).join(', ') + (all.length > 12 ? '…' : ''),
+    act: (all) => each(all, (s) => api('DELETE', 'sources/' + encodeURIComponent(s.id)), (n) => T('Playlists deleted: ', 'Playlist eliminate: ') + n + '.'),
+  },
+]);
+const tickRecordings = several($('recordings-tools'), run, recordingActions((method, path) => api(method, path), size));
 
 async function enter() {
   try {

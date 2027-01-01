@@ -18,6 +18,7 @@ import 'import_dialog.dart';
 import 'profile_menu.dart';
 import 'source_history.dart';
 import 'version_history_page.dart';
+import 'several_dialog.dart';
 import 'sources_dialog.dart';
 import 'stats_view.dart';
 
@@ -146,6 +147,14 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                     : () => showDuplicates(context, _lib),
               ),
               IconButton(
+                key: const Key('playlists-several'),
+                tooltip: tr('Select several…', 'Scegli più voci…'),
+                icon: const Icon(Icons.checklist),
+                onPressed: sources.length > 1
+                    ? () => _several(context, _lib)
+                    : null,
+              ),
+              IconButton(
                 tooltip: tr('Add playlist', 'Aggiungi playlist'),
                 icon: const Icon(Icons.add),
                 onPressed: () => showAddSourceDialog(context, _lib),
@@ -191,6 +200,62 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
       },
     ),
   );
+}
+
+Future<void> _several(BuildContext context, LibraryController library) async {
+  final byId = {for (final s in library.sources) s.id: s};
+  final messenger = ScaffoldMessenger.of(context);
+  final chosen = await chooseSeveral(
+    context,
+    title: tr('Select playlists', 'Scegli le playlist'),
+    items: [
+      for (final s in byId.values)
+        (
+          id: s.id,
+          name: s.name,
+          note: s.enabled ? '' : tr('Off', 'Spenta'),
+          easy: true,
+        ),
+    ],
+    actions: playlistActions(
+      remove: tr('Delete', 'Elimina'),
+      on: (id) => byId[id]!.enabled,
+      ask: (ids) {
+        final (title, text) = askRemovePlaylists([
+          for (final id in ids) byId[id]!.name,
+        ]);
+        final children = library.sources.any(
+          (s) => s.kind == SourceKind.derived && !ids.contains(s.id),
+        );
+        return (
+          title,
+          children
+              ? '$text\n\n${tr('Derived playlists keep their channels.', 'Le playlist derivate tengono i loro canali.')}'
+              : text,
+        );
+      },
+    ),
+  );
+  if (chosen == null) return;
+  final result = await forEach(chosen.ids, (id) async {
+    final now = library.sources.where((s) => s.id == id).firstOrNull;
+    if (now == null) return;
+    await (chosen.action == 2
+        ? library.removeSource(id)
+        : library.editSource(now.copyWith(enabled: chosen.action == 0)));
+  });
+  if (result.failed > 0) {
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          tr(
+            '${result.failed} not done: ${result.why}',
+            '${result.failed} non riuscite: ${result.why}',
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SourceList extends StatelessWidget {

@@ -13,6 +13,7 @@ import '../server_recorder.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
 import 'record_section.dart';
 import 'recordings_page.dart' show formatSize;
+import 'several_dialog.dart';
 
 /// Recordings and rules of the linked Palinsestra servers, in the recordings
 /// page. Without servers it shows nothing.
@@ -190,6 +191,54 @@ class _ServerPanelState extends State<_ServerPanel> {
     await _run(() async => _all = await _admin!.delete(r.id));
   }
 
+  Future<void> _several() async {
+    final byId = {for (final r in _all) r.id: r};
+    bool ended(String id) => !byId[id]!.recording && !byId[id]!.scheduled;
+    final chosen = await chooseSeveral(
+      context,
+      title: tr(
+        'Recordings on ${widget.server.name}',
+        'Registrazioni su ${widget.server.name}',
+      ),
+      items: [
+        for (final r in byId.values)
+          (
+            id: r.id,
+            name: r.title.isEmpty
+                ? tr('(untitled)', '(senza titolo)')
+                : r.title,
+            note: [
+              switch (r.state) {
+                'recording' => tr('In progress', 'In corso'),
+                'scheduled' => tr('Scheduled', 'In programma'),
+                'done' => r.channel,
+                _ => tr('Failed', 'Non riuscita'),
+              },
+              formatDay(r.start),
+              if (r.bytes > 0) formatSize(r.bytes),
+            ].join(' · '),
+            easy: ended(r.id),
+          ),
+      ],
+      actions: recordingActions(
+        server: true,
+        ended: ended,
+        running: (id) => byId[id]!.recording,
+        waiting: (id) => byId[id]!.scheduled,
+        size: (ids) => formatSize(ids.fold(0, (n, id) => n + byId[id]!.bytes)),
+      ),
+    );
+    if (chosen == null) return;
+    await _run(() async {
+      final result = await forEach(chosen.ids, (id) async {
+        _all = await (chosen.action == 0
+            ? _admin!.delete(id)
+            : _admin!.cancel(id));
+      });
+      if (result.why case final why?) throw why;
+    });
+  }
+
   Widget _tile(ServerRecording r) {
     final scheme = Theme.of(context).colorScheme;
     final (icon, label, color) = switch (r.state) {
@@ -362,6 +411,19 @@ class _ServerPanelState extends State<_ServerPanel> {
                     'Ancora niente. Il server registra dalla guida, anche con '
                         'questa app chiusa.',
                   ),
+          ),
+        if (_admin != null && sorted.length > 1)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: OutlinedButton.icon(
+                key: const Key('server-recordings-several'),
+                onPressed: _busy ? null : _several,
+                icon: const Icon(Icons.checklist),
+                label: Text(tr('Select several…', 'Scegli più voci…')),
+              ),
+            ),
           ),
         ...sorted.map(_tile),
         ..._rules.map(_ruleTile),

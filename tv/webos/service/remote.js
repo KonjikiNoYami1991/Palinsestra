@@ -39,7 +39,7 @@ let whole = null;
 function page() {
   if (!whole) {
     // The browser computes the hashes with "\n" line breaks only.
-    const read = (name) => pageFile(name).toString().replace(/\r\n/g, '\n'), css = read('remote.css'), js = read('remote.js');
+    const read = (name) => pageFile(name).toString().replace(/\r\n/g, '\n'), css = read('remote.css'), js = read('several.js') + read('remote.js');
     const sum = (text) => '\'sha256-' + crypto.createHash('sha256').update(text).digest('base64') + '\'';
     whole = {
       html: read('index.html').replace('<link rel="stylesheet" href="remote.css">', () => '<style>' + css + '</style>').replace('<script src="remote.js"></script>', () => '<script>' + js + '</script>'),

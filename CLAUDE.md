@@ -38,7 +38,7 @@ WorldLiveTV/Kodi compatibility through a sidecar. Reply to the user in **Italian
   stream relay. `web/` holds the pages for watching (`/`) and managing (`/admin`): after every change `dart tools/embed_tv.dart`.
   Details in `server/README.md`; verify with `tools/check.sh server`.
 - `tv/`: LG TV, HTML/JS only. `ui/` is the interface, the server's too; `remote/` the page for managing playlists from outside,
-  the Android app's too (after every change, in `data/lcn/` too, `dart tools/embed_tv.dart`);
+  the Android app's too, and `several.js`, the checkboxes shared with the server's pages (after every change, in `data/lcn/` too, `dart tools/embed_tv.dart`);
   `webos/` the app with its Node service (syntax from Node 12). Verify with `tools/check.sh tv server`.
 - `vpn/`: Go, VPN component (OpenVPN, WireGuard) of app, server and LG TV (separate process, local proxy); verify with
   `tools/check.sh vpn`.

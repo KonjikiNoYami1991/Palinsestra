@@ -34,6 +34,9 @@ Il **+** in alto a destra aggiunge una playlist. Per ognuna puoi:
 - in **Impostazioni**, decidere ogni quanto aggiornarla. Di norma ogni 12 ore, più di rado se non cambia mai;
 - in **Panoramica**, aggiornare subito, correggere le **Credenziali…** o eliminarla.
 
+**Tante insieme?** L'icona con le spunte in alto, **Scegli più voci…**: le spunti, o **Seleziona tutto**, e poi **Accendi**,
+**Spegni** o **Elimina**. Eliminando una playlist spariscono anche le scelte fatte su gruppi e canali e la sua cronologia.
+
 L'icona con i livelli, in alto, salva un insieme di playlist accese come **profilo** ("Casa", "Sport"), da richiamare
 con un clic.
 
@@ -174,7 +177,7 @@ Paesi. Scegli il Paese, spunta le guide che vuoi, anche di Paesi diversi, e prem
 - C'è anche nelle impostazioni di una playlist da telefono, nell'amministrazione del server e sulla TV LG (**Gestisci**).
   Sulla TV LG le guide scelte valgono al posto di quelle della lista, fino a 6 per lista.
 
-**Ne hai aggiunte troppe?** Premi **Togli più guide…**, spunta quelle da togliere, o **Seleziona tutte**, e conferma una volta
+**Ne hai aggiunte troppe?** Premi **Togli più guide…**, spunta quelle da togliere, o **Seleziona tutto**, e conferma una volta
 sola. Sul server le caselle sono già nell'elenco, in **Guide EPG**. Spariscono anche i loro programmi; playlist, abbinamenti e
 guide indicate dalle playlist restano.
 

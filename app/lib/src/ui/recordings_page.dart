@@ -18,6 +18,7 @@ import 'guide_page.dart' show formatDay, formatSpan, formatTime;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 import 'server_recordings.dart';
+import 'several_dialog.dart';
 
 Future<void> showRecordings(
   BuildContext context, {
@@ -127,13 +128,8 @@ class _RecordingsPageState extends State<RecordingsPage> {
       );
       if (sure != true) return;
     }
-    // If it is the very one on screen, the file must be let go first.
-    final path = _recorder.fileOf(r)?.path;
-    if (path != null && widget.playback.variant?.entry.streamUrl == path) {
-      await widget.playback.stop();
-    }
     try {
-      await _recorder.remove(r);
+      await _erase(r);
     } on FileSystemException {
       if (mounted) {
         _say(
@@ -144,6 +140,72 @@ class _RecordingsPageState extends State<RecordingsPage> {
         );
       }
     }
+  }
+
+  Future<void> _erase(Recording r) async {
+    // If it is the very one on screen, the file must be let go first.
+    final path = _recorder.fileOf(r)?.path;
+    if (path != null && widget.playback.variant?.entry.streamUrl == path) {
+      await widget.playback.stop();
+    }
+    await _recorder.remove(r);
+  }
+
+  Future<void> _several() async {
+    final byId = {for (final r in _recorder.all) r.id: r};
+    bool isIn(String id, List<RecordingState> states) =>
+        states.contains(byId[id]!.state);
+    const ended = [RecordingState.done, RecordingState.failed];
+    final states = {for (final r in byId.values) r.id: r.state};
+    final chosen = await chooseSeveral(
+      context,
+      title: tr('Select recordings', 'Scegli le registrazioni'),
+      items: [
+        for (final r in byId.values)
+          (
+            id: r.id,
+            name: r.title.isEmpty
+                ? tr('(untitled)', '(senza titolo)')
+                : r.title,
+            note: [
+              switch (r.state) {
+                RecordingState.recording => tr('In progress', 'In corso'),
+                RecordingState.scheduled => tr('Scheduled', 'In programma'),
+                RecordingState.failed => tr('Failed', 'Non riuscita'),
+                RecordingState.done => r.channel,
+              },
+              formatDay(r.start),
+              if (_recorder.sizeOf(r) case final n when n > 0) formatSize(n),
+            ].join(' · '),
+            easy: ended.contains(r.state),
+          ),
+      ],
+      actions: recordingActions(
+        server: false,
+        ended: (id) => isIn(id, ended),
+        running: (id) => isIn(id, const [RecordingState.recording]),
+        waiting: (id) => isIn(id, const [RecordingState.scheduled]),
+        size: (ids) =>
+            formatSize(ids.fold(0, (n, id) => n + _recorder.sizeOf(byId[id]!))),
+      ),
+    );
+    if (chosen == null) return;
+    final result = await forEach(chosen.ids, (id) async {
+      // It may have begun or ended while you were choosing.
+      final r = _recorder.all.where((r) => r.id == id).firstOrNull;
+      if (r == null || r.state != states[id]) return;
+      await (chosen.action == 1 ? _recorder.stop(r) : _erase(r));
+    });
+    if (mounted && result.failed > 0) {
+      _say(
+        tr(
+          '${result.failed} not done: the file is in use by another program',
+          '${result.failed} non riuscite: il file è in uso da un altro '
+              'programma',
+        ),
+      );
+    }
+    unawaited(_readFree());
   }
 
   Future<void> _openFolder() async {
@@ -475,6 +537,15 @@ class _RecordingsPageState extends State<RecordingsPage> {
                   ),
                 ),
               ],
+            ),
+            ListenableBuilder(
+              listenable: _recorder,
+              builder: (_, _) => IconButton(
+                key: const Key('recordings-several'),
+                tooltip: tr('Select several…', 'Scegli più voci…'),
+                onPressed: _recorder.all.length > 1 ? _several : null,
+                icon: const Icon(Icons.checklist),
+              ),
             ),
             if (!AppFolders.mobile)
               IconButton(

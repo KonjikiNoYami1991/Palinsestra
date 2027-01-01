@@ -12,7 +12,7 @@ import 'device_lists_page.dart' show ListsCall;
 import 'export_dialog.dart';
 import 'guide_sources_dialog.dart';
 import 'playlist_manager.dart' show formatEvery, formatWhen;
-import 'remove_guides_dialog.dart';
+import 'several_dialog.dart';
 import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
 
 typedef _Json = Map<String, Object?>;

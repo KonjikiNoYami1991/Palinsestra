@@ -11,7 +11,7 @@ import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'guide_sources_dialog.dart';
-import 'remove_guides_dialog.dart';
+import 'several_dialog.dart';
 import 'playlist_manager.dart' show formatWhen;
 import 'pick_file.dart';
 
