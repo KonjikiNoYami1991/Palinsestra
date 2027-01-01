@@ -77,6 +77,11 @@ class GuideIds {
   }
 }
 
+/// Fake programmes some guides put where they know nothing («EPG non disponibile»): same rule as
+/// `isPlaceholderTitle` in packages/epg_core. They would hide the real ones of the next guides.
+const NOTICE = /^(?:no epg(?: (?:data|info|information))?(?: (?:available|found))?|no (?:tv )?(?:guide|programme?|program|schedule|event)s? (?:data|info|information|details)(?: (?:available|found))?|no (?:data|info|information|details|(?:tv )?guide|programme?s?|programs?|programming|schedule|listings?) (?:available|found)|no information|(?:epg|(?:tv )?guide|schedule|(?:programme? |program )?(?:data|info|information|details)|programming) (?:is |are )?(?:currently )?(?:not available|unavailable)|(?:epg|guida(?: tv)?|palinsesto|programmazione|programmi|informazioni?(?: sul programma)?|dati) (?:al momento )?(?:non disponibil[ei]|assent[ei])|nessun[ao]? (?:epg|guida|informazione|programmazione|dato)(?: disponibile)?|keine? (?:epg|epg daten|programm|programmdaten|programminformation(?:en)?|sendungsinformation(?:en)?|informationen|daten) (?:verfügbar|vorhanden)|kein epg|keine (?:epg daten|programmdaten|programminformation(?:en)?|sendungsinformation(?:en)?)|(?:epg|programm|programminformation(?:en)?) nicht (?:verfügbar|vorhanden)|(?:epg|programme|programmation|guide|grille|informations?) (?:non |in|pas )disponibles?|(?:aucune?|pas d|pas de) (?:epg|information|programme|programmation|donnée)s?(?: disponibles?)|aucune information|pas d epg|(?:epg|guía|programación|información|programa) no disponible|sin (?:epg|programación|información|datos)(?: disponibles?)?|(?:epg|guia|programação|informação|informações|programa) (?:não disponíve(?:l|is)|indisponíve(?:l|is))|sem (?:epg|programação|informação|informações)|geen (?:epg|programma ?informatie|programmagegevens|informatie|gegevens)(?: beschikbaar)?|brak (?:epg|informacji|informacji o programie|danych|danych epg|programu))$/;
+function placeholder(title) { return title.length <= 80 && NOTICE.test(title.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()); }
+
 /** Reads an XMLTV in pieces keeping only the wanted channels and the next 36 hours. */
 class GuideReader {
   constructor(wanted, now) {
@@ -163,7 +168,9 @@ class GuideReader {
     const tag = text.slice(start, close);
     const attribute = (n) => { const m = new RegExp('\\s' + n + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\')').exec(tag); return m ? (m[1] === undefined ? m[2] : m[1]) : ''; };
     const raw = unescape(attribute('channel')), id = raw.toLowerCase();
-    if (!this.wants(raw)) return;
+    if (this.useful.get(raw) === false) return;
+    const m = /<title[^>]*>([\s\S]*?)<\/title>/.exec(text.slice(close, end)), title = m ? unescape(m[1]) : T('Untitled', 'Senza titolo');
+    if (placeholder(title) || !this.wants(raw)) return;
     // Some guides repeat a channel with ids that differ only in case: the first one stays.
     if (this.declared.has(raw)) {
       if (!this.chosen.has(id)) this.chosen.set(id, raw);
@@ -171,9 +178,8 @@ class GuideReader {
     }
     const at = time(attribute('start')), stop = time(attribute('stop'));
     if (!(at < this.to) || stop <= this.from || at < this.from - 24 * HOUR) return;
-    const m = /<title[^>]*>([\s\S]*?)<\/title>/.exec(text.slice(close, end));
     if (!this.found.has(id)) this.found.set(id, []);
-    const p = { start: at, stop, title: m ? unescape(m[1]) : T('Untitled', 'Senza titolo') };
+    const p = { start: at, stop, title };
     const d = this.room > 0 && /<desc[^>]*>([\s\S]*?)<\/desc>/.exec(text.slice(close, end));
     if (d) {
       p.description = unescape(d[1]).slice(0, 300);
@@ -219,4 +225,4 @@ function between(list, shift, from, to) {
     .map((p) => ({ title: p.title, start: new Date(p.start + move).toISOString(), stop: new Date(p.stop + move).toISOString(), description: p.description }));
 }
 
-module.exports = { GuideIds, GuideReader, between, nowNext, time };
+module.exports = { parsed, placeholder, GuideIds, GuideReader, between, nowNext, time };

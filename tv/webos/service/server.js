@@ -8,6 +8,7 @@ const { T, inLanguageOf } = require('./lang');
 const crypto = require('crypto');
 const http = require('http');
 const zlib = require('zlib');
+const { StringDecoder } = require('string_decoder');
 const { open, read, readAll, has, UserError } = require('./http');
 const { ListReader } = require('./foreign');
 const xtream = require('./xtream');
@@ -24,6 +25,7 @@ const { Vpn, cleanVpn } = require('./vpn');
 const { code, countriesOf, countryName } = require('./country');
 const { coverLink, stripCredentials } = require('./links');
 const { GuideCache } = require('./guide_cache');
+const { LogoCollection } = require('./logo_collection');
 const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
@@ -159,6 +161,9 @@ function hostOf(list) {
   try { return new URL(text.includes('://') ? text : 'http://' + text).host; } catch (e) { return ''; }
 }
 
+/** Which channel a logo is for: lists repeat an id on other channels. */
+const logoKey = (e) => (e.tvgId || '').toLowerCase() + '\n' + e.name;
+
 /** Starting order of a list. */
 const sortOf = (list) => (list.view && list.view.sort) || 'list';
 
@@ -171,6 +176,7 @@ class LocalServer {
     this.shown = null;       // what `answer` is the list of
     this.guidesRead = null;      // guides already read, and for which channels
     this.icons = new Map();      // tvg-id → logo from the guides, for the channels without their own
+    this.spares = new Map();     // logoKey → addresses from the collection, for when the others are missing or gone
     this.guideCount = 0;     // guides given by the lists
     this.lcn = new Lcn();
     // It grows at every edit made from outside: the TV's page, which has the storage, follows it
@@ -188,6 +194,11 @@ class LocalServer {
     this.past = new History();
     this.author = T('LG TV', 'TV LG');   // who is making the edit
     this.logos = new Logos();
+    // `PALINSESTRA_LOGOS=no`: the tests do not download it.
+    this.collection = process.env.PALINSESTRA_LOGOS === 'no' ? null : new LogoCollection(this.logos.dir, async (url, each) => {
+      const decoder = new StringDecoder('utf8');
+      await read(url, { via: await this.vpn.via([]), gzip: true }, (c) => each(decoder.write(c)));
+    });
     this.sought = new Map(); // channel → last search for a VPN
     this.answer = null;
     this.programmes = new Map();
@@ -265,6 +276,7 @@ class LocalServer {
     if (mine !== this.generation) return;
     this.compose();
     await this.loadGuides(mine);
+    if (mine === this.generation) await this.loadLogos(mine);
   }
 
   /** Keeps the channels just read from a list. */
@@ -285,7 +297,29 @@ class LocalServer {
     this.data.set(list.id, { key: linkOf(list), at: Date.now(), raw: data.entries, entries: ruled(data.entries, list.rules), rules: JSON.stringify(list.rules), guides: data.guides, skipped: data.skipped, error: null });
   }
 
-  logoOf(e) { return e.logo || this.icons.get(e.tvgId.toLowerCase()) || ''; }
+  /** Where the logo of a channel may be: the list's, the guide's, the collection's. The first that answers is used. */
+  logosOf(e) { return [e.logo, this.icons.get((e.tvgId || '').toLowerCase())].concat(this.spares.get(logoKey(e)) || []).filter(Boolean); }
+
+  /** The collection, only if some channel has no logo of its own. */
+  async loadLogos(mine) {
+    if (!this.collection) return;
+    const all = [];
+    let missing = false;
+    for (const list of this.lists) {
+      const data = !list.off && this.data.get(list.id);
+      for (const e of data ? data.entries : []) {
+        if (!e.logo) missing = true;
+        all.push({ key: logoKey(e), id: e.tvgId, name: e.name, country: e.country || (isWltv(e.url) ? 'it' : ''), list: list.id });
+      }
+    }
+    const found = missing ? await this.collection.find(all) : new Map();
+    if (mine !== this.generation) return;
+    const same = found.size === this.spares.size && [...found].every(([k, v]) => String(this.spares.get(k)) === String(v));
+    this.spares = found;
+    if (same) return;
+    this.shown = null;
+    this.compose();
+  }
 
   /** Rebuilds the channel list from what is already in memory. */
   compose() {
@@ -319,7 +353,7 @@ class LocalServer {
     const channels = found.map((all) => {
       const versions = freeFirst([].concat(...all.map((f) => f.entry.variants || [f.entry])), (v) => v.name), e = versions[0], who = certain(e);
       byId.set(e.id, e);
-      const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logoOf(e) ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
+      const c = Object.assign({ id: e.id, name: clean(e.name), from: from(e), group: e.group ? [e.group] : [], logo: this.logosOf(e).length ? 'logo?id=' + e.id : null, kind: e.kind, official: e.official, drm: markOf(e), geo: geoBlocked(e.name) || undefined }, (all.find((f) => f.number.lcn) || all[0]).number);
       const vpn = this.vpn.data.on && this.vpn.chosen(['c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list]);
       if (vpn) c.vpn = vpn.name;
       if (versions.length > 1) {
@@ -1198,8 +1232,13 @@ class LocalServer {
     try {
       if (!sameText(u.searchParams.get('token') || '', this.token)) { reply(res, 401, { message: T('Invalid token', 'Token non valido') }); return; }
       const e = u.pathname === '/logo' && this.byId.get(u.searchParams.get('id'));
-      if (!e || !this.logoOf(e)) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
-      const { type, bytes } = await this.logos.get(this.logoOf(e), () => this.vpn.via(this.wayOf(e)), () => !gone);
+      const places = e ? this.logosOf(e) : [];
+      if (!places.length) { reply(res, 404, { message: T('Not found', 'Non trovato') }); return; }
+      let found = null;
+      for (let i = 0; !found; i++) {
+        try { found = await this.logos.get(places[i], () => this.vpn.via(this.wayOf(e)), () => !gone); } catch (e) { if (gone || i + 1 >= places.length) throw e; }
+      }
+      const { type, bytes } = found;
       res.setHeader('Content-Type', type);
       // The page measures its colours (see isDark in tv/ui/tv.js).
       res.setHeader('Access-Control-Allow-Origin', '*');

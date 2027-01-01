@@ -10,6 +10,7 @@ import 'package:storage_core/language.dart';
 
 import 'guide_id.dart';
 import 'model.dart';
+import 'placeholder.dart';
 
 /// Result of an import.
 final class EpgImportStats {
@@ -175,7 +176,7 @@ final class EpgStore {
   /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 6;
+  static const schemaVersion = 7;
 
   /// Priority of orphan rows (source without a row in `source`).
   static const _lastPriority = 1 << 30;
@@ -207,6 +208,7 @@ final class EpgStore {
       if (version < 4) _migrateToV4();
       if (version < 5) _migrateToV5();
       if (version < 6) _migrateToV6();
+      if (version < 7) _migrateToV7();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -290,6 +292,18 @@ final class EpgStore {
   /// v6: other addresses of the same guide, one per line.
   void _migrateToV6() {
     _db.execute('ALTER TABLE source ADD COLUMN mirrors TEXT');
+  }
+
+  /// v7: the fake programmes («EPG non disponibile») are no longer kept. Those
+  /// already here go at once.
+  void _migrateToV7() {
+    final fake = [
+      for (final r in _db.select('SELECT DISTINCT title FROM programme'))
+        if (r['title'] case final String t when isPlaceholderTitle(t)) t,
+    ];
+    for (final title in fake) {
+      _db.execute('DELETE FROM programme WHERE title = ?', [title]);
+    }
   }
 
   /// Lookup key of the programmes: channel id in lower case.
@@ -409,6 +423,7 @@ final class EpgStore {
             channels++;
             declared.add(item.id);
           case EpgProgramme():
+            if (isPlaceholderTitle(item.title)) continue;
             if (declared.contains(item.channelId) &&
                 chosen.putIfAbsent(
                       _key(item.channelId),
