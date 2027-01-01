@@ -273,6 +273,13 @@ final class ChannelIndex {
   }
 }
 
+/// The channels come from more than one playlist: only then is it worth saying
+/// which.
+bool severalOrigins(Iterable<ServedChannel> channels) {
+  final first = channels.firstOrNull?.node.primary.origin;
+  return channels.any((c) => c.node.primary.origin != first);
+}
+
 /// Single M3U playlist with all the channels: one channel per entry (the server
 /// handles the variants) and addresses that go through the server.
 ///
@@ -288,6 +295,7 @@ String buildPlaylist(
 }) {
   final sb = StringBuffer()
     ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
+  final several = severalOrigins(index.channels);
   for (final c in index.channels) {
     final v = c.node.primary;
     final e = v.entry;
@@ -308,6 +316,7 @@ String buildPlaylist(
     attribute('radio', e.attribute('radio'));
     attribute('group-title', c.group.join(' | '));
     attribute(Protection.attribute, c.protection.code);
+    if (several) attribute(ChannelVariant.originAttribute, v.origin);
     if (c.replay case (_, final info)) {
       attribute('catchup', 'default');
       attribute('catchup-days', '${info.days ?? CatchupInfo.defaultDays}');

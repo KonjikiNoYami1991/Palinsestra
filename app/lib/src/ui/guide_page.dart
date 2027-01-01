@@ -27,6 +27,7 @@ import 'record_section.dart';
 import 'touch_scope.dart';
 import 'tv_guide.dart';
 import 'tv_scope.dart';
+import 'source_badge.dart';
 
 /// Opens the grid guide on the channels of the current view (group, favourites
 /// list or search).
@@ -860,6 +861,7 @@ class _GuideRow extends StatelessWidget {
                             ),
                           ),
                           DrmBadge(channel.protection),
+                          SourceBadge.service(channel.primary),
                         ],
                       ],
                     ),

@@ -2426,6 +2426,7 @@ final class PalinsestraServer {
     final listed = _library.channels;
     final logos = await _guideLogos(_library);
     final numbers = _library.numbers;
+    final several = severalOrigins(listed.where(viewer.sees));
     final channels = <Object?>[];
     final seen = <ChannelKey>{};
     // For each playlist's "All": positions in the list being sent.
@@ -2450,6 +2451,7 @@ final class PalinsestraServer {
           {
             'id': v.chosen == primary ? c.id : v.id,
             'name': v.chosen!.title,
+            if (several) 'from': v.chosen!.origin,
             'kind': tvKind(v, hub.resolver),
             'drm': ?v.chosen!.protection.code,
             'safe': v.chosen!.failoverClass == primary.failoverClass,
@@ -2458,6 +2460,7 @@ final class PalinsestraServer {
       (sent[primary.source.id] ??= []).add((
         at: channels.length,
         channel: c,
+        from: several ? primary.origin : null,
         variants: variants,
       ));
       channels.add({
@@ -2465,6 +2468,7 @@ final class PalinsestraServer {
         'name': c.node.name,
         'number': numbers.of(c.node),
         'group': c.group,
+        if (several) 'from': primary.origin,
         'logo': primary.entry.tvgLogo ?? logos[primary.epgId],
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
@@ -2552,6 +2556,8 @@ final class PalinsestraServer {
           {
             'id': p.channel.id,
             'name': node.primary.title,
+            // Other playlists of the same "All" may be joined here.
+            'from': ?p.from,
             'kind': tvKind(p.channel, hub.resolver),
             'drm': ?node.primary.protection.code,
             if (p.channel.relayable(hub.resolver).isEmpty)
@@ -3229,5 +3235,6 @@ Future<List<(PlaylistSource, SourceStatus?)>> _readSources(Backend b) => b.run(
 typedef _Sent = ({
   int at,
   ServedChannel channel,
+  String? from,
   List<Map<String, Object?>> variants,
 });

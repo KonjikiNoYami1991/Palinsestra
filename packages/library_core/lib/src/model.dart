@@ -8,6 +8,7 @@ import 'drm.dart';
 import 'marks.dart';
 import 'normalize.dart';
 import 'protection.dart';
+import 'official.dart';
 import 'source.dart';
 import 'wltv.dart';
 
@@ -187,6 +188,17 @@ class ChannelVariant {
       : isWltvUrl(entry.streamUrl)
       ? ProtectionMemory.current.of(entry.streamUrl)
       : Protection.fromCode(entry.attribute(Protection.attribute));
+
+  /// Attribute the Palinsestra server adds to its playlist when it joins several:
+  /// the name of the one the channel comes from.
+  static const originAttribute = 'x-palinsestra-source';
+
+  /// Playlist the channel comes from, also through a Palinsestra server.
+  String get origin => entry.attribute(originAttribute) ?? source.name;
+
+  /// Service whose official player shows it (YouTube, Twitch); `null` = none.
+  late final OfficialService? service = OfficialVideo.of(entry.streamUrl)
+      ?.service;
 
   /// Headers for the stream: the source's User-Agent as a base, then those of
   /// the channel in the playlist (`#EXTVLCOPT`, `|` suffix), which are more

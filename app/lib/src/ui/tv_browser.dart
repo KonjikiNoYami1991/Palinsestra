@@ -18,6 +18,7 @@ import 'guide_page.dart' show formatSpan;
 import 'home_page.dart' show ChannelLogo;
 import 'drm_badge.dart';
 import 'tv_scope.dart';
+import 'source_badge.dart';
 
 /// List over the video, for the remote control: groups on the left, channels in
 /// the middle, and on the right what the highlighted channel is showing.
@@ -675,6 +676,8 @@ class TvBrowserState extends State<TvBrowser> {
                     ),
                   ),
                   DrmBadge(c.protection, color: color),
+                  SourceBadge.service(c.primary, color: color),
+                  SourceBadge.playlist(c.primary, lib, color: color),
                 ],
               ),
               if (now != null)

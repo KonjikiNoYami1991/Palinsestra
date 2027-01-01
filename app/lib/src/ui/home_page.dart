@@ -81,6 +81,7 @@ import 'tv_scope.dart';
 import 'user_menu.dart';
 import 'version_history_page.dart';
 import 'vpn_section.dart';
+import 'source_badge.dart';
 
 /// Main page (desktop): groups · channels · player.
 ///
@@ -3903,6 +3904,7 @@ class _ChannelPanel extends StatelessWidget {
                   ),
                 )
               : _ChannelList(
+                  library: library,
                   channels: channels,
                   playback: playback,
                   onLink: (c, v) => _guarded(
@@ -3937,12 +3939,14 @@ class _ChannelPanel extends StatelessWidget {
 /// can be watched with one click.
 class _ChannelList extends StatefulWidget {
   const _ChannelList({
+    required this.library,
     required this.channels,
     required this.playback,
     required this.tile,
     required this.onLink,
   });
 
+  final LibraryController library;
   final List<ChannelNode> channels;
   final PlaybackController playback;
   final Widget Function(ChannelNode c, bool open, VoidCallback onVariants) tile;
@@ -4019,6 +4023,8 @@ class _ChannelListState extends State<_ChannelList> with TouchRows {
           if (watching) tr('Now watching', 'In visione'),
           v.source.name,
           ?v.protection.explanation,
+          ?v.service?.label,
+          ?SourceBadge.playlistOf(v, widget.library),
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
@@ -4083,6 +4089,7 @@ class _ChannelTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = library.nowNext(channel.primary)?.now;
+    final from = SourceBadge.playlistOf(channel.primary, library);
     final logo = logoOf(channel.primary);
     // Right click or long press: channel menu. No extra nameless accessibility
     // node; the long press goes through the ListTile (and screen readers).
@@ -4131,14 +4138,28 @@ class _ChannelTile extends StatelessWidget {
               child: Text(channel.name, overflow: TextOverflow.ellipsis),
             ),
             DrmBadge(channel.protection),
+            SourceBadge.service(channel.primary),
             VpnBadge.channel(channel, vpn),
           ],
         ),
         subtitle: locked
             ? null
-            : now == null
+            : now == null && from == null
             ? null
-            : Text(now.title, overflow: TextOverflow.ellipsis),
+            : Row(
+                children: [
+                  if (now != null)
+                    Flexible(
+                      child: Text(now.title, overflow: TextOverflow.ellipsis),
+                    ),
+                  if (from != null)
+                    Transform.translate(
+                      // Without a programme it starts where the name does.
+                      offset: Offset(now == null ? -6 : 0, 0),
+                      child: SourceBadge.playlist(channel.primary, library),
+                    ),
+                ],
+              ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [

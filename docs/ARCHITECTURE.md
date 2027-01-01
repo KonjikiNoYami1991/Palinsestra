@@ -183,6 +183,8 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
   opening; the sidecar's `/v1/unprotected` reads the add-on's code and lists the broadcasters that never use a licence. Channels
   are never resolved in bulk, and an unknown one is never shown as free. The mark only informs: `relayable` does not look at the memory,
   so a channel that becomes free is opened, and corrected, by itself. APIs: `drm` = `yes`/`maybe`; playlist: `x-palinsestra-drm`.
+- Where a channel comes from: `official.service` (YouTube, Twitch) and, only with several playlists, `from` in the APIs and
+  `x-palinsestra-source` in the server's playlist (`ChannelVariant.origin`, `SourceBadge`).
 
 ## YouTube and Twitch
 

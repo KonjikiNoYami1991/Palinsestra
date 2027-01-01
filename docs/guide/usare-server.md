@@ -62,6 +62,9 @@ HTTPS, e il server di casa è in HTTP) e gli indirizzi `udp://` o `rtsp://`. Res
 nell'elenco, con scritto il motivo: guardali con [l'app](#️-collegare-lapp). I canali protetti hanno il segno
 **DRM** accanto al nome, o **DRM?** se si scopre solo aprendoli ([che cosa vuol dire](usare-app.md#-canali-protetti-drm)).
 
+**Da dove arriva ogni canale** lo dice un segno: **YouTube** o **Twitch** se si guarda col loro lettore e, se hai più di una playlist,
+il nome di quella da cui viene. È lo stesso nell'app e sulla TV.
+
 **I canali di YouTube** si guardano nella pagina col lettore ufficiale di YouTube, pubblicità compresa: la prima volta te lo chiede. Se
 chi trasmette non lo permette, o se il link ha solo un nome (`youtube.com/@nome` o `youtube.com/c/nome`), trovi **Apri su YouTube**.
 Un link con il codice del canale (`youtube.com/channel/UC…`) si apre sempre nella pagina. **Twitch** si lascia mostrare solo nelle

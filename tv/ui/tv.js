@@ -63,6 +63,10 @@ function element(tag, className, text) {
 
 /// Protected by DRM: full if it is certain, only outlined if it is found out on opening.
 function drmMark(c) { return c.drm ? element('span', 'drm ' + c.drm, c.drm === 'yes' ? 'DRM' : 'DRM?') : ''; }
+/// Where it comes from: YouTube or Twitch, and the playlist if there are several.
+function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
+function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
+function fromMark(c) { const s = sourceOf(c).from, e = s ? element('span', 'drm from', s) : ''; if (e) e.setAttribute('aria-label', T('from the playlist ', 'dalla playlist ') + s); return e; }
 function vpnMark(c) { const e = c && c.vpn ? element('span', 'drm vpn', 'VPN') : ''; if (e) e.setAttribute('aria-label', T('goes through the VPN ', 'passa dalla VPN ') + c.vpn); return e; }
 
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
@@ -340,14 +344,14 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = c.id + '|' + (c.vpn || '');
+    const key = c.id + '|' + (c.vpn || '') + '|' + Object.values(sourceOf(c));
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      name.append(element('span', '', c.name), drmMark(c), vpnMark(c));
+      name.append(element('span', '', c.name), drmMark(c), vpnMark(c), serviceMark(c), fromMark(c));
       text.append(name, element('div', 'now'));
       const progress = element('div', 'progress');
       progress.append(element('span'));
@@ -806,6 +810,9 @@ function drawBar() {
     if (all && all[versionOf(c)].name !== c.name) tags.push([all[versionOf(c)].name, '']);
     if ((all ? all[versionOf(c)] : c).geo) tags.push([T('Blocked by country', 'Bloccato per Paese'), '']);
     const drm = all ? all[versionOf(c)].drm : c.drm;
+    const origin = sourceOf(c);
+    if (origin.service) tags.push([origin.service, '']);
+    if (origin.from) tags.push([origin.from, '']);
     if (drm) tags.push([drm === 'yes' ? T('DRM: protected', 'DRM: protetto') : T('DRM? Perhaps protected', 'DRM? Forse protetto'), '']);
     if (extra && extra.active()) tags.push(...extra.tags(c));
     now = p.now ? hour(p.now.start) + '–' + hour(p.now.stop) + '  ' + p.now.title : c.groupName;

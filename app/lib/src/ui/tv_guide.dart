@@ -22,6 +22,7 @@ import 'home_page.dart' show ChannelLogo;
 import 'tv_browser.dart' show TvProgress;
 import 'tv_menu.dart';
 import 'tv_scope.dart';
+import 'source_badge.dart';
 
 /// The guide seen from the couch: at the top the highlighted programme (and the
 /// channel being watched, which goes on), below the grid.
@@ -599,6 +600,7 @@ class _TvGuideState extends State<TvGuide> {
             ),
           ),
           DrmBadge(c.protection),
+          SourceBadge.service(c.primary),
           if (widget.playback.channel?.key == c.key)
             Icon(
               Icons.play_arrow,

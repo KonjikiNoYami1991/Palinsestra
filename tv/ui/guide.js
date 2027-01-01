@@ -130,7 +130,7 @@
       let head = logos.get(c.id);
       if (!head) {
         head = element('div', 'head');
-        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name), drmMark(c));
+        head.append(element('span', 'number'), logoOf(c), element('span', 'name', c.name), drmMark(c), serviceMark(c));
       }
       head.querySelector('.number').textContent = numberOf(c);
       const line = element('div', 'cells'), list = listOf(c).filter((p) => p.to > start && p.from < start + SPAN);

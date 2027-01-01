@@ -2843,6 +2843,18 @@ $b/page
       return x;
     }
 
+    // With several playlists each channel says which one it comes from.
+    final tv = await send('GET', '/tv/channels', token: server.tokens.player);
+    final listed = (jsonDecode(await text(tv)) as Map)['channels'] as List;
+    expect({
+      for (final c in listed.cast<Map<String, Object?>>()) c['from'],
+    }, contains('Libera'));
+    final joined = await send(
+      'GET',
+      '/playlist.m3u?token=${server.tokens.player}',
+    );
+    expect(await text(joined), contains('x-palinsestra-source="Libera"'));
+
     // Asked on the protected copy, taken from the open one.
     final first = await made(uno['id']);
     expect((first.channel, first.playlist), ('Uno', 'Libera'));

@@ -151,6 +151,7 @@ are studied, never their implementation.
       with a real graphics card is missing (to go back: `third_party/README.md`)
 - [x] HLS live streams recognised with recent libmpv versions too, which declare them as videos with a duration (`LiveEdge`)
 - [x] Channels on YouTube and Twitch, from WorldLiveTV and from any playlist: official player (see "YouTube and Twitch")
+- [x] Channels marked with where they come from (user's request of 01/01/2027): YouTube or Twitch, and the playlist if there are several
 - [ ] WorldLiveTV: empty `manifest` for some HLS behind a redirect
 - [~] WorldLiveTV inside the LG TV app (user request, 01/01/2027): Python, `requests` and the sidecar are in the ipk (0.8.6); lists and groups are
       ticked from the remote control or the phone. Tried with the TV's Python emulated and the real lists; [ ] never on the real TV.

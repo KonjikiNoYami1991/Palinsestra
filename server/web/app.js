@@ -306,6 +306,12 @@ const openFrom = (c) => T('It is recorded from the unprotected version of “', 
 const drmWhy = (c) => (c.recordFrom ? (c.drm === 'yes' ? T('Protected (DRM). ', 'Protetto (DRM). ') : T('Perhaps protected (DRM). ', 'Forse protetto (DRM). ')) + openFrom(c) : DRM[c.drm][1]);
 const drmMark = (c) => (DRM[c.drm] ? make('span', { class: 'drm ' + c.drm, role: 'img', 'aria-label': drmWhy(c), title: drmWhy(c) }, DRM[c.drm][0]) : '');
 
+// Where it comes from: YouTube or Twitch, and the playlist if there are several.
+const sourceMarks = (c) => {
+  const v = versionOf(c), o = v.official || (!c.variants && c.official), from = v.from || c.from, where = T('From the playlist ', 'Dalla playlist ') + from;
+  return [o ? make('span', { class: 'drm service', title: T('Plays with the official player', 'Si guarda col lettore ufficiale') }, o.service) : '',
+    from ? make('span', { class: 'drm from', title: where }, make('span', { class: 'sr' }, T('From the playlist ', 'Dalla playlist ')), from) : ''];
+};
 const vpnMark = (c) => (c.vpn ? make('span', { class: 'drm vpn', role: 'img', 'aria-label': T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn, title: T('Goes through the VPN ', 'Passa dalla VPN ') + c.vpn }, 'VPN') : '');
 
 const percent = (p) => { const a = Date.parse(p.start), b = Date.parse(p.stop); return Math.max(0, Math.min(100, (Date.now() - a) / (b - a) * 100)); };
@@ -320,7 +326,7 @@ function drawRows(empty) {
     const c = shown[i];
     let e = old.get(c.id);
     if (!e || e.channel !== c) {
-      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c)), make('div', { class: 'now' }), make('div', { class: 'progress' }, make('span'))),
+      e = make('div', { class: 'row', role: 'option', 'data-id': c.id }, make('span', { class: 'number' }), logo(c), make('div', null, make('div', { class: 'name' }, make('span', null, c.name), drmMark(c), vpnMark(c), sourceMarks(c)[0]), make('div', { class: 'below' }, make('div', { class: 'now' }), sourceMarks(c)[1]), make('div', { class: 'progress' }, make('span'))),
         make('button', { type: 'button', class: 'star', tabindex: '-1', onclick: (x) => { x.stopPropagation(); toggleFavorite(c); } }, icon('star', true)));
       e.channel = c;
       e.onclick = () => { cursor = shown.indexOf(c); play(c); };
@@ -334,7 +340,7 @@ function drawRows(empty) {
     e.classList.toggle('playing', !!player.item && player.item.id === c.id);
     e.classList.toggle('off', !!c.blocked);
     e.querySelector('.number').textContent = numbered ? c.number ?? '' : i + 1;
-    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? inside(c.official) ? T('With the player of ', 'Col lettore di ') + c.official.service : T('Opens on ', 'Si apre su ') + c.official.service : p ? p.title : '';
+    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? inside(c.official) ? T('Official player', 'Lettore ufficiale') : T('Opens on ', 'Si apre su ') + c.official.service : p ? p.title : '';
     e.querySelector('.progress').hidden = !p;
     if (p) e.querySelector('.progress span').style.width = percent(p) + '%';
     const star = e.querySelector('.star'), is = mine.has(c.id);
@@ -596,7 +602,7 @@ function drawAbout() {
     $('about-logo').replaceChildren(...(c ? [logo(c)] : []));
   }
   $('about-name').textContent = c ? (numbered && c.number ? c.number + ' · ' : '') + c.name : item.name;
-  if (c) $('about-name').append(drmMark(c), vpnMark(c));
+  if (c) $('about-name').append(drmMark(c), vpnMark(c), ...sourceMarks(c));
   $('about-now').textContent = c ? (p.now ? p.now.title : c.groupName) : item.about || '';
   $('about-bar').hidden = !p.now;
   if (p.now) $('about-bar').firstElementChild.style.width = percent(p.now) + '%';
