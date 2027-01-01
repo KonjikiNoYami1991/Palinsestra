@@ -93,6 +93,7 @@ const tvHtml = r'''
 <script src="tv/guide.js"></script>
 <script src="tv/probe.js"></script>
 <script src="tv/info.js"></script>
+<script src="tv/saver.js"></script>
 <script src="tv/keys.js"></script>
 </body>
 </html>
@@ -367,6 +368,7 @@ let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
+let saver = null;        // data saving: tv/ui/saver.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
 const programmes = new Map();
@@ -829,7 +831,9 @@ function chosen() { try { return JSON.parse(store.get(VARIANTS)) || {}; } catch 
 function versionOf(channel) {
   const all = channel.variants;
   if (!all) return 0;
-  return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
+  const at = all.findIndex((v) => v.id === (detour || chosen()[channel.id]));
+  // Never in place of a version chosen by hand.
+  return at >= 0 ? at : saver.limit() === null ? 0 : saver.lightest(all, saver.limit());
 }
 
 function setVersion(channel, id) {
@@ -903,14 +907,16 @@ async function locate(channel, alive) {
     if (found.refused) { note = found.refused; throw Object.assign(new Error('refused'), { refused: true }); }
     channel.via = found.vpn;
     channel.kind = found.kind;
-    return { url: found.url, relay: at(found.relay), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
+    return { url: found.url, relay: at(found.relay), all: found.all && at(found.all), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
   }
   // Without a go-between the DRM module would have nobody to ask for the licence.
   if (channel.locked || (channel.drm === 'yes' && canUnlock)) return locked(channel);
   if (!channel.kind) await sniff(channel, alive);
   if (channel.locked) return locked(channel);
   const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
-  return { url: !host && NEAR.test(location.origin) ? server + '/' + url : url, relay: url };
+  // The server leaves in the playlist only the qualities allowed.
+  const max = channel.kind === 'hls' ? saver.limit() : null, light = max === null ? url : url + '&max=' + max;
+  return { url: !host && NEAR.test(location.origin) ? server + '/' + light : light, relay: light, all: url };
 }
 
 /// A protected channel through the server: it passes the pieces and the licence, as the app's service does.
@@ -988,6 +994,8 @@ async function withShaka(video, where, kind, alive) {
     setTimeout(() => { if (alive()) video.dispatchEvent(Object.assign(new Event('error'), { final: read(e.detail) })); });
   });
   mine.configure({ preferredAudio: [{ language: T('en', 'it') }] });
+  // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
+  if (saver.limit() !== null) mine.configure({ abr: { restrictions: { maxHeight: saver.limit() || 1 } } });
   if (where.drm) {
     const d = where.drm, each = (names, value) => Object.fromEntries(names.map((n) => [n, value(n)]));
     mine.configure({ drm: {
@@ -1207,6 +1215,7 @@ function actions() {
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
     technical,
+    ...(saver.limit() === null ? [] : [[T('↓ Data saving', '↓ Risparmio dati'), () => saver.choice(showBar)]]),
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
   ];
 }
@@ -1521,6 +1530,7 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
   if (change.lists || change.vpn) await start();
+  if (change.saver) { saver.restart(); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;
@@ -3202,7 +3212,8 @@ const tvInfoJs = r'''
   /// What the stream says. A second request is made only if it does not take up another of the
   /// provider's connections: an HLS segment, or what the server is already receiving.
   async function read(where, kind, item, keep) {
-    const base = new URL(where.relay, location.href).href;
+    // The whole choice, without the limit of the data saving.
+    const base = new URL(where.all || where.relay, location.href).href;
     if (kind === 'hls') {
       let url = base, list = await playlist(url);
       if (list && list.variants.length) {
@@ -3215,6 +3226,7 @@ const tvInfoJs = r'''
         url = new URL(uri, url).href;
         list = await playlist(url);
       }
+      if (list && list.segments.length) keep({ choices: 1 });
       if (!list || !list.segments.length || list.encrypted) return;
       if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
       else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
@@ -3281,6 +3293,7 @@ const tvInfoJs = r'''
       [T('Dropped frames', 'Fotogrammi persi'), counted.total ? counted.dropped + T(' of ', ' su ') + counted.total : NA],
       [T('Stream', 'Flusso'), (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? T(', MP4 segments', ', segmenti MP4') : '') + (f.choices > 1 ? ', ' + f.choices + T(' qualities', ' qualità') : '')],
       [T('Decoding', 'Decodifica'), engine ? T('web player of the TV', 'lettore web della TV') : T('player of the TV (it does not say if hardware)', 'lettore della TV (non dice se hardware)')],
+      ...(saver.limit() === null || c.item ? [] : [[T('Data saving', 'Risparmio dati'), saver.name() + (f.choices > 1 ? '' : f.choices === 1 || ['ts', 'flv'].includes(source && source.kind) ? T(': this channel has only one quality', ': questo canale ha una sola qualità') : '')]]),
       ['VPN', vpn || NA],
       ...(all ? [[T('Version', 'Versione'), (versionOf(c) + 1) + T(' of ', ' di ') + all.length + ': ' + all[versionOf(c)].name]] : []),
     ];
@@ -3313,6 +3326,75 @@ const tvInfoJs = r'''
     draw,
   };
   $('info').addEventListener('click', () => info.toggle(false));
+}
+''';
+
+const tvSaverJs = r'''
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+// Data saving, for slow or metered lines: how good the picture may be at most. In the app the
+// choice stays with the internal service, which the phone's page can reach too; with a server it
+// belongs to this TV only.
+'use strict';
+{
+  const KEPT = 'palinsestra-saver', CHOICES = [null, 720, 480, 0];
+  const clean = (x) => (CHOICES.includes(x) ? x : null);
+  const names = { 720: T('Up to 720p', 'Fino a 720p'), 480: T('Up to 480p', 'Fino a 480p'), 0: T('The lightest quality', 'La qualità più leggera') };
+
+  /// Height promised by a name (“Uno 4K”, “Due FHD”), `null` if it says nothing. Same cases as
+  /// `declaredHeight` in library_core: packages/library_core/test/declared_heights.json.
+  const MARKS = { lq: 360, sd: 480, '480p': 480, '576p': 576, '576i': 576, hd: 720, '720p': 720, '720i': 720, fhd: 1080, '1080p': 1080, '1080i': 1080, '1080': 1080, '720': 720, qhd: 1440, '2k': 1440, '1440p': 1440, uhd: 2160, '4k': 2160, '2160p': 2160, '8k': 4320 };
+  function declared(name) {
+    const words = String(name).normalize('NFKD').toLowerCase().split(/[^a-z0-9]+/);
+    let found = null;
+    words.forEach((w, i) => {
+      const own = w === 'hd' && words[i - 1] === 'full' ? 1080 : w === 'hd' && words[i - 1] === 'ultra' ? 2160 : Object.prototype.hasOwnProperty.call(MARKS, w) ? MARKS[w] : null;
+      if (own) found = Math.max(found || 0, own);
+    });
+    return found;
+  }
+
+  /// Which version of a channel opens by itself: within the limit the best one, otherwise the
+  /// lightest, never one heavier than the first. Without a mark in the name it is usually the SD one.
+  function lightest(all, max) {
+    const level = (v) => declared(v.name) || 600, top = level(all[0]);
+    const able = all.map((v, i) => [i, level(v), v]).filter(([i, h, v]) => !i || (h < top && v.safe && all[0].safe && (!v.geo || all[0].geo)));
+    const within = able.filter(([, h]) => max && h <= max);
+    return (within.length ? within.reduce((a, b) => (b[1] > a[1] ? b : a)) : able.reduce((a, b) => (b[1] < a[1] ? b : a)))[0];
+  }
+
+  const limit = () => { if (host) return clean(host.saver()); try { return clean(JSON.parse(store.get(KEPT))); } catch (e) { return null; } };
+  const name = () => { const max = limit(); return max === null ? T('Off', 'Spento') : names[max]; };
+
+  /// The channel being watched starts again with the new quality.
+  function restart() {
+    if (!playing || playing.item) return;
+    detour = null;
+    tried = new Set();
+    failures = 0;
+    open(playing);
+    drawBar();
+  }
+
+  /// [done] when the choice is made, or given up.
+  function choice(done) {
+    const now = limit();
+    const pick = (max) => async () => {
+      if (max === limit()) { if (done) done(); return; }
+      if (host) {
+        // The change comes back from the service, and the channel restarts there: see `onchange`.
+        try { await host.manage('saver', { max }); } catch (e) { say(e.status ? e.message : T('Not changed: try again.', 'Non cambiato: riprova.'), true); return; }
+      } else { store.set(KEPT, max === null ? null : JSON.stringify(max)); restart(); }
+      say(T('Data saving: ', 'Risparmio dati: ') + name() + '.');
+      if (done) done();
+    };
+    choose(T('Data saving', 'Risparmio dati'), T('For slow or metered lines: channels with several qualities stop at the one you choose, and among the versions of a channel the lighter one opens.\nA channel with only one quality cannot be made lighter. Recordings keep the best quality.', 'Per le linee lente o a consumo: i canali con più qualità si fermano a quella che scegli, e fra le versioni di un canale si apre la più leggera.\nUn canale con una sola qualità non si può alleggerire. Le registrazioni restano alla qualità migliore.')
+      + (host ? T('\nLists and guides update by themselves once a day at most.', '\nListe e guide si aggiornano da sole una volta al giorno al massimo.') : T('\nWhat the TV receives from the server gets lighter; the server keeps updating its lists and guides.', '\nSi alleggerisce ciò che la TV riceve dal server; liste e guide il server continua ad aggiornarle.')),
+    CHOICES.map((max) => [(max === now ? '✓\u00a0' : '') + (max === null ? T('Off: the best quality', 'Spento: la qualità migliore') : names[max]), pick(max)]), CHOICES.indexOf(now));
+  }
+
+  saver = { limit, name, choice, restart, declared, lightest };
 }
 ''';
 
@@ -3349,6 +3431,7 @@ const tvKeysJs = r'''
     recordings: [T('Recordings', 'Registrazioni'), () => openRecordings(), records, SERVER],
     search: [T('Search', 'Cerca'), () => openSearch(), withServer, SERVER],
     vpn: [T('VPN of the channel', 'VPN del canale'), () => chooseVpn(playing, again), () => extra.vpnHere(), T('There is no VPN to choose.', 'Non c\'è nessuna VPN da scegliere.')],
+    saver: [T('Data saving', 'Risparmio dati'), () => saver.choice(again)],
     link: [T('Show link', 'Mostra link'), () => showLink(playing, again)],
     pause: [T('Pause or resume', 'Pausa o riprendi'), () => togglePause()],
     stop: [T('Close the channel', 'Chiudi il canale'), () => watchKey('stop')],

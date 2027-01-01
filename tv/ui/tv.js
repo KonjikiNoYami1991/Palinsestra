@@ -79,6 +79,7 @@ let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
+let saver = null;        // data saving: tv/ui/saver.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
 const programmes = new Map();
@@ -541,7 +542,9 @@ function chosen() { try { return JSON.parse(store.get(VARIANTS)) || {}; } catch 
 function versionOf(channel) {
   const all = channel.variants;
   if (!all) return 0;
-  return Math.max(0, all.findIndex((v) => v.id === (detour || chosen()[channel.id])));
+  const at = all.findIndex((v) => v.id === (detour || chosen()[channel.id]));
+  // Never in place of a version chosen by hand.
+  return at >= 0 ? at : saver.limit() === null ? 0 : saver.lightest(all, saver.limit());
 }
 
 function setVersion(channel, id) {
@@ -615,14 +618,16 @@ async function locate(channel, alive) {
     if (found.refused) { note = found.refused; throw Object.assign(new Error('refused'), { refused: true }); }
     channel.via = found.vpn;
     channel.kind = found.kind;
-    return { url: found.url, relay: at(found.relay), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
+    return { url: found.url, relay: at(found.relay), all: found.all && at(found.all), fetch: found.fetch && at(found.fetch), license: found.license && at(found.license), drm: found.drm };
   }
   // Without a go-between the DRM module would have nobody to ask for the licence.
   if (channel.locked || (channel.drm === 'yes' && canUnlock)) return locked(channel);
   if (!channel.kind) await sniff(channel, alive);
   if (channel.locked) return locked(channel);
   const url = 'stream/' + encodeURIComponent(channel.id) + '?token=' + encodeURIComponent(token);
-  return { url: !host && NEAR.test(location.origin) ? server + '/' + url : url, relay: url };
+  // The server leaves in the playlist only the qualities allowed.
+  const max = channel.kind === 'hls' ? saver.limit() : null, light = max === null ? url : url + '&max=' + max;
+  return { url: !host && NEAR.test(location.origin) ? server + '/' + light : light, relay: light, all: url };
 }
 
 /// A protected channel through the server: it passes the pieces and the licence, as the app's service does.
@@ -700,6 +705,8 @@ async function withShaka(video, where, kind, alive) {
     setTimeout(() => { if (alive()) video.dispatchEvent(Object.assign(new Event('error'), { final: read(e.detail) })); });
   });
   mine.configure({ preferredAudio: [{ language: T('en', 'it') }] });
+  // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
+  if (saver.limit() !== null) mine.configure({ abr: { restrictions: { maxHeight: saver.limit() || 1 } } });
   if (where.drm) {
     const d = where.drm, each = (names, value) => Object.fromEntries(names.map((n) => [n, value(n)]));
     mine.configure({ drm: {
@@ -919,6 +926,7 @@ function actions() {
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
     ...(extra ? extra.actions(c) : []),
     technical,
+    ...(saver.limit() === null ? [] : [[T('↓ Data saving', '↓ Risparmio dati'), () => saver.choice(showBar)]]),
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
   ];
 }
@@ -1233,6 +1241,7 @@ setInterval(() => { tick(); render(); drawBar(); if (guide) guide.draw(); }, 300
 if (host) host.onchange = async (change) => {
   if (window.palinsestraManage) palinsestraManage.changed(change);
   if (change.lists || change.vpn) await start();
+  if (change.saver) { saver.restart(); return; }
   if (!change.vpn || !playing || view !== 'watch') return;
   // Whoever is watching restarts only if their route changed.
   const channel = playing, stream = channel.variants ? channel.variants[versionOf(channel)] : channel;

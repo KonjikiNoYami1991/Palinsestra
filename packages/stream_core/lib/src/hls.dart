@@ -48,3 +48,88 @@ String rewriteHls(String text, Uri base, String Function(Uri target) link) {
       })
       .join('\n');
 }
+
+final _attribute = RegExp('([A-Z0-9-]+)=("[^"]*"|[^,]*)');
+final _size = RegExp(r'^(\d+)x(\d+)$', caseSensitive: false);
+final _sound = RegExp(
+  '^(mp4a|ac-3|ec-3|ac-4|opus|flac|mp3)',
+  caseSensitive: false,
+);
+
+/// Data saving: the main playlist [text] with only the qualities up to [max]
+/// lines high (0 = only the lightest; if none is within it, the lightest). With
+/// nothing to choose from it stays identical.
+///
+/// Same rules as `limited` in `tv/webos/service/limit.js`: every new case goes
+/// into `test/hls_limits.json`.
+String limitHls(String text, int max) {
+  final lines = text.split('\n');
+  final all = <({int from, int to, int bandwidth, int level})>[];
+  final sound = <({int from, int to, int bandwidth, int level})>[];
+  for (var i = 0; i < lines.length; i++) {
+    if (!lines[i].startsWith('#EXT-X-STREAM-INF:')) continue;
+    var at = i + 1;
+    while (at < lines.length &&
+        (lines[at].trim().isEmpty || lines[at].startsWith('#'))) {
+      at++;
+    }
+    if (at >= lines.length) break;
+    final a = {
+      for (final m in _attribute.allMatches(
+        lines[i].substring('#EXT-X-STREAM-INF:'.length),
+      ))
+        m[1]!: m[2]!.replaceAll('"', '').trim(),
+    };
+    final bandwidth = int.tryParse(a['BANDWIDTH'] ?? '') ?? 0;
+    final codecs = a['CODECS'] ?? '';
+    final onlySound =
+        a['RESOLUTION'] == null &&
+        codecs.isNotEmpty &&
+        codecs.split(',').every((c) => _sound.hasMatch(c.trim()));
+    (onlySound ? sound : all).add((
+      from: i,
+      to: at,
+      bandwidth: bandwidth,
+      level: _level(a['RESOLUTION'], bandwidth),
+    ));
+  }
+  if (all.length < 2) return text;
+  var kept = [
+    for (final v in all)
+      if (max > 0 && v.level <= max) v,
+  ];
+  if (kept.isEmpty) {
+    kept = [
+      all.reduce(
+        (a, b) =>
+            b.level < a.level || b.level == a.level && b.bandwidth < a.bandwidth
+            ? b
+            : a,
+      ),
+    ];
+  }
+  final gone = {
+    for (final v in all.followedBy(sound))
+      if (!kept.contains(v)) ...[v.from, v.to],
+  };
+  return [
+    for (var i = 0; i < lines.length; i++)
+      if (!gone.contains(i)) lines[i],
+  ].join('\n');
+}
+
+/// Height a quality is worth: a film in 1280×536 is a 720. Without the size, a
+/// guess from the bandwidth.
+int _level(String? resolution, int bandwidth) {
+  final m = _size.firstMatch(resolution ?? '');
+  if (m != null) {
+    final wide = int.parse(m[1]!) * 9 ~/ 16, high = int.parse(m[2]!);
+    return wide > high ? wide : high;
+  }
+  return switch (bandwidth) {
+    <= 1200000 => 360,
+    <= 2200000 => 480,
+    <= 4500000 => 720,
+    _ => 1080,
+  };
+}

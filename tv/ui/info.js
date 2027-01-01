@@ -45,7 +45,8 @@
   /// What the stream says. A second request is made only if it does not take up another of the
   /// provider's connections: an HLS segment, or what the server is already receiving.
   async function read(where, kind, item, keep) {
-    const base = new URL(where.relay, location.href).href;
+    // The whole choice, without the limit of the data saving.
+    const base = new URL(where.all || where.relay, location.href).href;
     if (kind === 'hls') {
       let url = base, list = await playlist(url);
       if (list && list.variants.length) {
@@ -58,6 +59,7 @@
         url = new URL(uri, url).href;
         list = await playlist(url);
       }
+      if (list && list.segments.length) keep({ choices: 1 });
       if (!list || !list.segments.length || list.encrypted) return;
       if (list.map) keep(probe.bytes(await start(new URL(list.map, url).href, 100000) || new Uint8Array(0)) || {});
       else keep(probe.bytes(await start(new URL(list.segments[list.segments.length - 1].uri, url).href, ENOUGH) || new Uint8Array(0)) || {});
@@ -124,6 +126,7 @@
       [T('Dropped frames', 'Fotogrammi persi'), counted.total ? counted.dropped + T(' of ', ' su ') + counted.total : NA],
       [T('Stream', 'Flusso'), (kinds[source && source.kind] || NA) + (f.container === 'MP4' ? T(', MP4 segments', ', segmenti MP4') : '') + (f.choices > 1 ? ', ' + f.choices + T(' qualities', ' qualità') : '')],
       [T('Decoding', 'Decodifica'), engine ? T('web player of the TV', 'lettore web della TV') : T('player of the TV (it does not say if hardware)', 'lettore della TV (non dice se hardware)')],
+      ...(saver.limit() === null || c.item ? [] : [[T('Data saving', 'Risparmio dati'), saver.name() + (f.choices > 1 ? '' : f.choices === 1 || ['ts', 'flv'].includes(source && source.kind) ? T(': this channel has only one quality', ': questo canale ha una sola qualità') : '')]]),
       ['VPN', vpn || NA],
       ...(all ? [[T('Version', 'Versione'), (versionOf(c) + 1) + T(' of ', ' di ') + all.length + ': ' + all[versionOf(c)].name]] : []),
     ];

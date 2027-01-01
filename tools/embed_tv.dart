@@ -29,6 +29,7 @@ library;
     ('tvProbeJs', 'probe.js'),
     ('tvQrJs', 'qr.js'),
     ('tvInfoJs', 'info.js'),
+    ('tvSaverJs', 'saver.js'),
     ('tvKeysJs', 'keys.js'),
   ]) {
     final text = File('tv/ui/$file').readAsStringSync();

@@ -30,6 +30,7 @@
     recordings: [T('Recordings', 'Registrazioni'), () => openRecordings(), records, SERVER],
     search: [T('Search', 'Cerca'), () => openSearch(), withServer, SERVER],
     vpn: [T('VPN of the channel', 'VPN del canale'), () => chooseVpn(playing, again), () => extra.vpnHere(), T('There is no VPN to choose.', 'Non c\'è nessuna VPN da scegliere.')],
+    saver: [T('Data saving', 'Risparmio dati'), () => saver.choice(again)],
     link: [T('Show link', 'Mostra link'), () => showLink(playing, again)],
     pause: [T('Pause or resume', 'Pausa o riprendi'), () => togglePause()],
     stop: [T('Close the channel', 'Chiudi il canale'), () => watchKey('stop')],

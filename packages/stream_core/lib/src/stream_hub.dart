@@ -167,11 +167,13 @@ final class StreamHub {
 
   /// Answers [req] with the stream of [channel]. [query] is added to the
   /// rewritten addresses (it contains the token). Throws [StreamUnavailable] if
-  /// no variant starts.
+  /// no variant starts. With [maxHeight] the main HLS playlist only offers the
+  /// qualities within it (see [limitHls]): each viewer has their own limit.
   Future<void> serve(
     HttpRequest req,
     ServedChannel channel, {
     required String query,
+    int? maxHeight,
   }) async {
     if (_closed) {
       throw StreamUnavailable(tr('Server closing', 'Server in chiusura'));
@@ -186,11 +188,11 @@ final class StreamHub {
         return;
       }
       if (_freshPlaylist(channel) case final playlist?) {
-        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
         return;
       }
       if (await _refreshDash(channel) case final playlist?) {
-        _sendPlaylist(req, _sessions[channel.id]!, playlist, query);
+        _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
         return;
       }
       final opened = await _openAny(channel, range: _rangeOf(req, channel));
@@ -212,7 +214,7 @@ final class StreamHub {
           ..master = opened.manifest ?? await _readPlaylist(opened, now);
         _sessions[channel.id] = session;
         _pruneSessions(now);
-        _sendPlaylist(req, session, session.master!, query);
+        _sendPlaylist(req, session, session.master!, query, maxHeight);
       } else {
         up = opened;
       }
@@ -653,9 +655,17 @@ final class StreamHub {
     _HlsSession session,
     _Playlist playlist,
     String query,
+    int? maxHeight,
   ) {
     session.touch(null, req.connectionInfo?.remoteAddress.address);
-    _writePlaylist(req, session, playlist, query, '${session.channel.id}/');
+    _writePlaylist(
+      req,
+      session,
+      playlist,
+      query,
+      '${session.channel.id}/',
+      maxHeight: maxHeight,
+    );
   }
 
   /// Relative addresses: they also work behind a proxy with a prefix.
@@ -664,8 +674,9 @@ final class StreamHub {
     _HlsSession session,
     _Playlist playlist,
     String query,
-    String prefix,
-  ) {
+    String prefix, {
+    int? maxHeight,
+  }) {
     String link(Uri uri, {DashTemplate? template, String start = ''}) {
       final name = Hmac(
         sha256,
@@ -687,7 +698,7 @@ final class StreamHub {
         now: DateTime.now().add(playlist.skew),
       ),
       null => rewriteHls(
-        playlist.text,
+        maxHeight == null ? playlist.text : limitHls(playlist.text, maxHeight),
         playlist.uri,
         (uri) => link(uri, start: prefix),
       ),

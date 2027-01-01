@@ -1,0 +1,44 @@
+{
+  "ladder": {
+    "text": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\nfhd.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x720\nhd.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1200000,RESOLUTION=854x480\nsd.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=600000,RESOLUTION=640x360\nlow.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS=\"mp4a.40.2\"\nsound.m3u8\n",
+    "choices": 4,
+    "0": ["low.m3u8"],
+    "480": ["sd.m3u8", "low.m3u8"],
+    "720": ["hd.m3u8", "sd.m3u8", "low.m3u8"]
+  },
+  "all above the limit, so the lightest": {
+    "text": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\na.m3u8\n\n#EXT-X-STREAM-INF:BANDWIDTH=4000000,RESOLUTION=1280x720\nb.m3u8\n",
+    "choices": 2,
+    "0": ["b.m3u8"],
+    "480": ["b.m3u8"],
+    "720": ["b.m3u8"]
+  },
+  "wide film": {
+    "text": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=3000000,RESOLUTION=1280x536\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=848x354\nb.m3u8\n",
+    "choices": 2,
+    "0": ["b.m3u8"],
+    "480": ["b.m3u8"],
+    "720": ["a.m3u8", "b.m3u8"]
+  },
+  "without the resolution, from the bandwidth": {
+    "text": "#EXTM3U\r\n#EXT-X-STREAM-INF:BANDWIDTH=5000000\r\na.m3u8\r\n#EXT-X-STREAM-INF:BANDWIDTH=2000000,CODECS=\"avc1.4d401f,mp4a.40.2\"\r\n#EXTVLCOPT:x\r\nb.m3u8\r\n#EXT-X-STREAM-INF:BANDWIDTH=800000\r\nc.m3u8\r\n",
+    "choices": 3,
+    "0": ["c.m3u8"],
+    "480": ["b.m3u8", "c.m3u8"],
+    "720": ["b.m3u8", "c.m3u8"]
+  },
+  "only one quality": {
+    "text": "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\na.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=64000,CODECS=\"mp4a.40.2\"\nsound.m3u8\n",
+    "choices": 1,
+    "0": ["a.m3u8", "sound.m3u8"],
+    "480": ["a.m3u8", "sound.m3u8"],
+    "720": ["a.m3u8", "sound.m3u8"]
+  },
+  "segments": {
+    "text": "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6,\na.ts\n",
+    "choices": 0,
+    "0": ["a.ts"],
+    "480": ["a.ts"],
+    "720": ["a.ts"]
+  }
+}

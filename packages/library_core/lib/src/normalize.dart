@@ -145,3 +145,29 @@ List<String> splitGroupPath(String? raw, Iterable<String> separators) {
       .where((p) => p.isNotEmpty)
       .toList();
 }
+
+const _heights = {
+  'lq': 360, 'sd': 480, '480p': 480, '576p': 576, '576i': 576, //
+  'hd': 720, '720': 720, '720p': 720, '720i': 720,
+  'fhd': 1080, '1080': 1080, '1080p': 1080, '1080i': 1080,
+  'qhd': 1440, '2k': 1440, '1440p': 1440,
+  'uhd': 2160, '4k': 2160, '2160p': 2160, '8k': 4320,
+};
+
+/// Height promised by a name (`Uno 4K`, `Due FHD`), `null` if it says nothing.
+/// Same cases as `declared` in `tv/ui/saver.js`: see
+/// `test/declared_heights.json`.
+int? declaredHeight(String name) {
+  final words = const NameNormalizer().words(name);
+  int? found;
+  for (final (i, w) in words.indexed) {
+    final before = i == 0 ? '' : words[i - 1];
+    final own = switch (w) {
+      'hd' when before == 'full' => 1080,
+      'hd' when before == 'ultra' => 2160,
+      _ => _heights[w],
+    };
+    if (own != null && own > (found ?? 0)) found = own;
+  }
+  return found;
+}

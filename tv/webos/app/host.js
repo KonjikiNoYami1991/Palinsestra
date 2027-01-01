@@ -26,7 +26,7 @@ if (T(true, false)) {
   walk(document.documentElement);
 }
 (() => {
-  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn';
+  const SERVICE = 'luna://org.palinsestra.tv.service/start', LISTS = 'palinsestra-lists', DEVICES = 'palinsestra-devices', VPN = 'palinsestra-vpn', SAVER = 'palinsestra-saver';
   // Version history (service/history.js): only in IndexedDB, because in localStorage it would take
   // the room of the lists.
   let past = [];
@@ -49,7 +49,7 @@ if (T(true, false)) {
     } catch (e) { done(null); }
   });
   function backup() {
-    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN) };
+    const at = Date.now(), copy = { at, [LISTS]: localStorage.getItem(LISTS), [DEVICES]: localStorage.getItem(DEVICES), [VPN]: localStorage.getItem(VPN), [SAVER]: localStorage.getItem(SAVER) };
     localStorage.setItem(AT, String(at));
     return database.then((db) => new Promise((done) => {
       if (!db) { done(); return; }
@@ -67,7 +67,7 @@ if (T(true, false)) {
     get.onsuccess = () => {
       const copy = get.result;
       if (copy && copy.at > Number(localStorage.getItem(AT) || 0)) {
-        for (const key of [LISTS, DEVICES, VPN]) if (copy[key]) localStorage.setItem(key, copy[key]);
+        for (const key of [LISTS, DEVICES, VPN, SAVER]) if (copy[key]) localStorage.setItem(key, copy[key]);
         localStorage.setItem(AT, String(copy.at));
       } else if (!copy && localStorage.getItem(LISTS)) backup();
       done();
@@ -82,9 +82,11 @@ if (T(true, false)) {
     return all;
   }
 
-  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), history: past, load });
+  const push = (load) => call('POST', 'lists', { rev, lists: lists(), devices: loadDevices(), vpn: loadVpn(), saver: loadSaver(), history: past, load });
   const loadDevices = () => load(DEVICES);
   const loadVpn = () => { try { return JSON.parse(localStorage.getItem(VPN)); } catch (e) { return null; } };
+  /** Data saving: highest quality, 0 = the lightest, `null` = off. */
+  const loadSaver = () => { try { return JSON.parse(localStorage.getItem(SAVER)); } catch (e) { return null; } };
   const hasVpn = () => ((loadVpn() || {}).profiles || []).length > 0;
 
   /** Keeps the request open: as long as it is there, webOS does not close the service. */
@@ -148,14 +150,15 @@ if (T(true, false)) {
         const r = await ask('GET', 'remote?rev=' + rev);
         unconfirmed = r.rev !== rev;
         if (!unconfirmed) continue;
-        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN);
+        const before = JSON.stringify(lists()), vpn = localStorage.getItem(VPN), saver = loadSaver();
         past = r.history || past;
         keep(LISTS, r.lists);
         keep(DEVICES, r.devices);
         keep(VPN, r.vpn);
+        keep(SAVER, r.saver);
         await backup();
         rev = r.rev;
-        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn });
+        if (api.onchange) api.onchange({ lists: JSON.stringify(r.lists) !== before, devices: r.devices, vpn: JSON.stringify(r.vpn) !== vpn, saver: r.saver !== saver });
       } catch (e) { await new Promise((done) => setTimeout(done, 3000)); }
     }
     following = false;
@@ -172,6 +175,7 @@ if (T(true, false)) {
     ask,
     lists,
     devices: loadDevices,
+    saver: loadSaver,
     follow,
     /**
      * The operations of "Manage": `state` is read, the others have `data`.

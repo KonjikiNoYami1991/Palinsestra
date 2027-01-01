@@ -31,11 +31,14 @@ const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
 const { kindOf } = require('./m3u');
 const drm = require('./drm');
+const { limited, cleanMax } = require('./limit');
 const multicast = require('./multicast');
 const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require('./remote');
 
 // How many minutes between reads of a list, if not chosen.
 const EVERY = 720, RETRY = 60000, CHECK = 600000;
+// With data saving lists and guides update by themselves at most once a day.
+const SAVING = 1440;
 const SAVE_TIMEOUT = 8000, POLL = 25000, PAGE = 200;
 // How long before looking for a VPN for the same channel again, and how many.
 const AGAIN = 600000, MOST = 3;
@@ -200,6 +203,7 @@ class LocalServer {
       const decoder = new StringDecoder('utf8');
       await read(url, { via: await this.vpn.via([]), gzip: true }, (c) => each(decoder.write(c)));
     });
+    this.saver = null;       // data saving: highest quality (0 = the lightest), `null` = off
     this.sought = new Map(); // channel → last search for a VPN
     this.answer = null;
     this.programmes = new Map();
@@ -241,7 +245,7 @@ class LocalServer {
   // ---------------------------------------------------------------- lists
 
   isOld(l) {
-    const d = this.data.get(l.id), every = l.every === undefined ? EVERY : l.every;
+    const d = this.data.get(l.id), chosen = l.every === undefined ? EVERY : l.every, every = this.saver !== null && chosen > 0 ? Math.max(chosen, SAVING) : chosen;
     return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= RETRY : every > 0 && Date.now() - d.at >= every * 60000);
   }
 
@@ -446,7 +450,7 @@ class LocalServer {
       for (const g of named) {
         if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
         // As often as the list; WorldLiveTV's are made once a day and count the downloads.
-        ages.set(g[0], WORLD_GUIDES.some((w) => w[0] === g[0]) ? (now ? HALF_HOUR : 20 * HALF_HOUR) : now ? 0 : Math.min(ages.has(g[0]) ? ages.get(g[0]) : Infinity, Math.min(every, EVERY) * 54000));
+        ages.set(g[0], WORLD_GUIDES.some((w) => w[0] === g[0]) ? (now ? HALF_HOUR : 20 * HALF_HOUR) : now ? 0 : Math.min(ages.has(g[0]) ? ages.get(g[0]) : Infinity, (this.saver === null ? Math.min(every, EVERY) : SAVING) * 54000));
       }
       // Those of the hidden groups too: showing them must not mean downloading everything again.
       for (const e of data.entries) if (e.tvgId) wanted.add(e.tvgId.toLowerCase());
@@ -490,6 +494,7 @@ class LocalServer {
       unnumbered: this.lcn.none(),
       vpn: this.vpn.available ? this.vpn.about() : null,
       worldlive: this.wltv.available,
+      saver: { max: this.saver },
       lists: this.lists.map((l) => {
         const d = this.data.get(l.id);
         return {
@@ -837,6 +842,17 @@ class LocalServer {
     return ['c:' + head.id].concat(e === head ? [] : 'c:' + e.id, 'g:' + e.list + '/' + e.group, 's:' + e.list);
   }
 
+  /** Data saving: `max` is a height, 0 for the lightest quality, `null` to turn it off. */
+  async changeSaver(data) {
+    const before = this.saver, max = cleanMax(data.max);
+    if (max === before) return;
+    this.saver = max;
+    try { await this.changed(); } catch (e) {
+      if (this.saver === max) { this.saver = before; this.rev++; this.wake(); }
+      throw e;
+    }
+  }
+
   async saveVpn(data) {
     const before = this.vpn.data;
     this.vpn.set(data);
@@ -982,7 +998,7 @@ class LocalServer {
   }
 
   remoteState() {
-    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, urls: this.remote.urls(), code: this.remote.code };
+    return { rev: this.rev, lists: this.lists, history: this.past.items, devices: this.remote.devices, vpn: this.vpn.data, saver: this.saver, urls: this.remote.urls(), code: this.remote.code };
   }
 
   // -------------------------------------------------------------- requests
@@ -1021,6 +1037,7 @@ class LocalServer {
           this.lists = data.lists.map(cleanList);
           this.remote.devices = cleanDevices(data.devices);
           this.vpn.set(cleanVpn(data.vpn));
+          this.saver = cleanMax(data.saver);
           this.past.set(data.history);
           this.remote.update().catch(() => {});
         }
@@ -1091,7 +1108,8 @@ class LocalServer {
           }
           if (impossible(e)) { reply(res, 200, { refused: impossible(e) + '.' }); return; }
         }
-        reply(res, 200, this.whereIs(e, e, await this.vpn.via(this.wayOf(e)), note));
+        const via = await this.vpn.via(this.wayOf(e));
+        reply(res, 200, await this.lighter(this.whereIs(e, e, via, note), e, via));
         return;
       }
       case 'GET /tv/link': {
@@ -1121,7 +1139,7 @@ class LocalServer {
       case 'PUT /tv/vpn': reply(res, 200, await this.channelVpn(this.byId.get(u.searchParams.get('channel')) || entry(), u.searchParams.get('of') || 'channel', await body(req))); return;
       case 'HEAD /fetch': case 'GET /fetch': await this.fetch(req, res, entry(), u); return;
       case 'POST /license': await this.license(req, res, entry()); return;
-      case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u')); return;
+      case 'GET /relay': await this.relay(req, res, entry(), id, u.searchParams.get('u'), { max: u.searchParams.has('max') ? cleanMax(Number(u.searchParams.get('max'))) : null, direct: u.searchParams.has('direct') }); return;
       default: reply(res, 404, { message: T('Not found', 'Non trovato') });
     }
   }
@@ -1140,7 +1158,24 @@ class LocalServer {
     }
     if (at.official) { reply(res, 200, { official: at.official }); return; }
     if (impossible(at)) { reply(res, 200, { refused: impossible(at) + '.' }); return; }
-    reply(res, 200, this.whereIs(e, at, via, note));
+    reply(res, 200, await this.lighter(this.whereIs(e, at, via, note), at, via));
+  }
+
+  /**
+   * With data saving, an HLS channel with several qualities: the TV's player cannot be told which
+   * one to take, so it gets a main playlist with only those allowed. The pieces still come straight
+   * from the source, if they could before.
+   */
+  async lighter(where, at, via) {
+    if (this.saver === null || at.kind !== 'hls' || where.fetch || where.refused) return where;
+    let choices = 0;
+    try {
+      const up = await open(at.url, { headers: at.headers || {}, via }), late = setTimeout(() => up.destroy(new Error('late')), 8000);
+      try { choices = limited(unpacked(await whole(up)).toString('utf8'), this.saver).choices; } finally { clearTimeout(late); }
+    } catch (e) { return where; } // the player will say why
+    if (choices < 2) return where;
+    const limit = where.relay + '&max=' + this.saver, here = 'http://127.0.0.1:' + this.http.address().port + '/';
+    return Object.assign(where, { all: where.relay, relay: limit, url: here + limit + (where.url === at.url ? '&direct=1' : '') });
   }
 
   /**
@@ -1258,7 +1293,7 @@ class LocalServer {
   }
 
   /** Relays a stream with its headers; HLS playlists are rewritten. */
-  async relay(req, res, e, id, part) {
+  async relay(req, res, e, id, part, { max, direct }) {
     const via = await this.vpn.via(this.wayOf(e)), entry = await this.located(e, via, true);
     if (!part && multicast.isMulticast(entry.url)) { await multicast.relay(entry.url, res); return; }
     const headers = Object.assign({}, entry.headers);
@@ -1272,9 +1307,11 @@ class LocalServer {
       const link = (uri) => {
         let full;
         try { full = new URL(uri, up.finalUrl); } catch (e) { return uri; }
+        if (direct) return full.href;
         return /^https?:$/.test(full.protocol) ? 'relay?id=' + id + '&token=' + this.token + '&u=' + encodeURIComponent(full.href) : uri;
       };
-      const text = unpacked(await whole(up)).toString('utf8').split(/\r?\n/).map((l) => {
+      const all = unpacked(await whole(up)).toString('utf8');
+      const text = (max === null ? all : limited(all, max).text).split(/\r?\n/).map((l) => {
         const t = l.trim();
         if (!t) return l;
         return t[0] === '#' ? l.replace(/URI="([^"]+)"/g, (all, uri) => 'URI="' + link(uri) + '"') : link(t);

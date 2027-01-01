@@ -1146,6 +1146,55 @@ test('history: old ones are thinned out, those with a name stay', () => {
   assert.strictEqual(h.of('a')[0].name, 'Prima di tutto');
 });
 
+test('data saving: the same cases as stream_core and library_core', () => {
+  const { limited } = require('../service/limit'), from = (p) => JSON.parse(fs.readFileSync(path.join(__dirname, '../../../packages', p), 'utf8'));
+  const limits = from('stream_core/test/hls_limits.json'), names = from('library_core/test/declared_heights.json');
+  for (const name of Object.keys(limits)) for (const max of [0, 480, 720]) {
+    const found = limited(limits[name].text, max);
+    assert.deepStrictEqual(found.text.split('\n').map((l) => l.trim()).filter((l) => l && l[0] !== '#'), limits[name][max], name + ' ' + max);
+    assert.strictEqual(found.choices, limits[name].choices, name);
+  }
+  const { declared, lightest } = new Function('T', 'let saver;' + fs.readFileSync(path.join(__dirname, '../../ui/saver.js'), 'utf8') + '; return saver;')((en) => en);
+  for (const name of Object.keys(names.heights)) assert.strictEqual(declared(name), names.heights[name], name);
+  for (const c of names.choices) {
+    const all = c.names.map((name, i) => ({ name, safe: !(c.unsafe || []).includes(i), geo: (c.blocked || []).includes(i) }));
+    for (const max of [0, 480, 720]) assert.strictEqual(lightest(all, max), c[max], c.names + ' ' + max);
+  }
+});
+
+test('data saving: the TV only gets the qualities allowed, and the pieces come from the source', async () => {
+  const main = '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="it",URI="a/it.m3u8"\n#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,AUDIO="a"\nv/fhd.m3u8\n#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=854x480,AUDIO="a"\nv/sd.m3u8\n';
+  const up = http.createServer((req, res) => {
+    if (req.url === '/l.m3u') res.end('#EXTM3U\n#EXTINF:-1,Uno\nhttp://' + req.headers.host + '/uno.m3u8\n#EXTINF:-1,Due\nhttp://' + req.headers.host + '/due.m3u8\n#EXTINF:-1,Tre\n#EXTVLCOPT:http-user-agent=X\nhttp://' + req.headers.host + '/uno.m3u8\n');
+    else if (req.url === '/due.m3u8') res.end('#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXTINF:4,\n1.ts\n');
+    else res.end(main);
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port, s = new LocalServer(), { port, token } = await s.listen(), here = 'http://127.0.0.1:' + port + '/';
+  const tv = (method, p, data) => ask(here + p, { method, headers: { Authorization: 'Bearer ' + token }, body: data && JSON.stringify(data) });
+  const addresses = (text) => text.split('\n').filter((l) => l && l[0] !== '#');
+  let saved = { rev: 0 }, following = true;
+  const follow = (async () => { while (following) { const r = (await tv('GET', 'remote?rev=' + saved.rev)).json; if (following) saved = r; } })().catch(() => {});
+  try {
+    const list = cleanList({ type: 'm3u', url: site + '/l.m3u' });
+    await tv('POST', 'lists', { rev: 0, lists: [list], devices: [], load: true });
+    for (let i = 0; i < 100 && !s.answer; i++) await wait(20);
+    const [uno, due, tre] = s.answer && JSON.parse(s.answer).channels, where = async (c) => (await tv('GET', 'tv/source?id=' + c.id)).json;
+    assert.strictEqual((await where(uno)).url, site + '/uno.m3u8', 'off: straight from the source');
+    assert.deepStrictEqual((await tv('POST', 'manage/saver', { max: 480 })).json.saver, { max: 480 });
+    assert.strictEqual(saved.saver, 480, 'the page keeps it');
+    const light = await where(uno), text = (await ask(light.url)).text;
+    assert.deepStrictEqual(addresses(text), [site + '/v/sd.m3u8']);
+    assert.ok(text.includes('URI="' + site + '/a/it.m3u8"'));
+    assert.strictEqual(addresses((await ask(here + light.all)).text).length, 2, 'the whole choice stays known');
+    // One quality only: nothing to do.
+    assert.strictEqual((await where(due)).url, site + '/due.m3u8');
+    // With headers of its own everything goes on passing through here.
+    assert.ok(addresses((await ask((await where(tre)).url)).text)[0].startsWith('relay?id='));
+    assert.deepStrictEqual((await tv('POST', 'manage/saver', { max: 'x' })).json.saver, { max: null });
+  } finally { following = false; s.close(); up.close(); await follow; }
+});
+
 test('technical info: codec, HDR, audio and bitrate read from the stream', () => {
   const probe = require('../../ui/probe');
   const [one] = probe.playlist('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",LANGUAGE="it",DEFAULT=YES,CHANNELS="6"\n'

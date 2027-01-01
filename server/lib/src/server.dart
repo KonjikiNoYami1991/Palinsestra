@@ -566,6 +566,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvQrJs);
       case ['tv', 'info.js']:
         return _asset(req, 'text/javascript', tvInfoJs);
+      case ['tv', 'saver.js']:
+        return _asset(req, 'text/javascript', tvSaverJs);
       case ['tv', 'keys.js']:
         return _asset(req, 'text/javascript', tvKeysJs);
       case ['tv', 'guide.js']:
@@ -998,15 +1000,19 @@ final class PalinsestraServer {
     // Some players try with HEAD first: the source is not opened.
     if (req.method == 'HEAD') return req.response.close();
     final query = 'token=${viewer.token}';
+    // Data saving of whoever watches: a height, or 0 for the lightest quality.
+    final max = int.tryParse(req.uri.queryParameters['max'] ?? '');
     try {
-      await hub.serve(req, channel, query: query);
+      await hub.serve(req, channel, query: query, maxHeight: max);
     } on StreamUnavailable catch (e) {
       if (e.official != null) rethrow;
       // Perhaps it is blocked by country: as in the app, its VPNs are tried.
       final route = channel.node.primary.route;
       if (vpn.profiles.isEmpty || vpn.decided(route)) rethrow;
       final why = await _rescue(channel.node);
-      if (vpn.decided(route)) return hub.serve(req, channel, query: query);
+      if (vpn.decided(route)) {
+        return hub.serve(req, channel, query: query, maxHeight: max);
+      }
       if (why != null) throw StreamUnavailable(why);
       rethrow;
     }

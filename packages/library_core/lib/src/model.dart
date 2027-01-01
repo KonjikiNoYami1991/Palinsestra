@@ -276,6 +276,31 @@ class ChannelNode {
         v,
   ];
 
+  /// With data saving, the variant to play first: the best one within [max]
+  /// lines or else the lightest, judging by the names. Never a heavier one than
+  /// [primary], nor one that could be another channel, or cannot be watched as
+  /// easily. Without a mark in the name it is usually the SD one. [max] 0 = the
+  /// lightest.
+  ChannelVariant lightest(int max) {
+    int level(ChannelVariant v) => declaredHeight(v.name) ?? 600;
+    final first = primary, top = level(first);
+    final able = [
+      first,
+      for (final v in failoverCandidates(first))
+        if (level(v) < top &&
+            (!v.geoBlocked || first.geoBlocked) &&
+            v.protection.index <= first.protection.index)
+          v,
+    ];
+    final within = [
+      for (final v in able)
+        if (max > 0 && level(v) <= max) v,
+    ];
+    return within.isEmpty
+        ? able.reduce((a, b) => level(b) < level(a) ? b : a)
+        : within.reduce((a, b) => level(b) > level(a) ? b : a);
+  }
+
   @override
   String toString() => 'ChannelNode($name, ${variants.length} variants)';
 }
