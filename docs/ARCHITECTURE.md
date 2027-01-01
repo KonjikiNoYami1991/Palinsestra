@@ -197,6 +197,12 @@ the ads. So the stream is never extracted and the path of the protected channels
   `127.0.0.1` is accepted, on any port.
 - `DrmEngine.openOfficial` chooses where: inside the app (Windows, Android), in the browser (Linux, macOS), outside (`DrmPlace.outside`:
   TV interface, links the player cannot open). Below the minimum size asked by the service the player is not shown.
+- Server page (`server/web/app.js`, `showOfficial`): a plain frame, so none of their scripts runs next to the access token; the page's
+  policy allows only the two players in `frame-src`. YouTube works from an HTTP page with an IP address (it gets a `Referer` through the
+  frame's own policy); Twitch answers with `frame-ancestors https://<parent>`, so it works only in HTTPS or on `localhost`. Leaving the
+  channels stops the player, which must never be small or covered.
+- `youtube.com/user/<name>`: `server/lib/src/youtube.dart` reads the channel's identifier from the public feed when it is opened.
+  `@name` and `/c/<name>` have no official lookup without an API key: they stay links.
 - `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
 - The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and
   detached windows do not ask, so they do not open them.

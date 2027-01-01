@@ -31,6 +31,7 @@ import 'vault.dart';
 import 'viewing.dart';
 import 'vpn_keys.dart';
 import 'web_page.dart';
+import 'youtube.dart';
 
 /// Error to send to the client as JSON.
 final class ApiError implements Exception {
@@ -505,7 +506,15 @@ final class PalinsestraServer {
     }
     switch (path) {
       case []:
-        return _asset(req, 'text/html', webHtml, policy: _tvPolicy);
+        // The official players, and only those, can be shown inside the page.
+        return _asset(
+          req,
+          'text/html',
+          webHtml,
+          policy:
+              '$_tvPolicy; '
+              'frame-src https://www.youtube.com https://player.twitch.tv',
+        );
       case ['web', ...final rest]:
         return _web(req, rest);
       case ['admin']:
@@ -1306,6 +1315,9 @@ final class PalinsestraServer {
 
   // ------------------------------------------------------- from the browser
 
+  /// Replaced by the tests.
+  YoutubeUsers youtubeUsers = YoutubeUsers();
+
   /// The page for watching and what it needs.
   Future<void> _web(HttpRequest req, List<String> path) async {
     switch (path) {
@@ -1328,6 +1340,15 @@ final class PalinsestraServer {
           'name': viewer.user?.name,
           'admin': tokens.levelOf(_headerToken(req)) == AccessLevel.admin,
         });
+      case ['youtube']:
+        _allow(req, const {'GET'});
+        _viewer(req);
+        final user = req.uri.queryParameters['user'] ?? '';
+        final id = YoutubeUsers.name.hasMatch(user)
+            ? await youtubeUsers.channelOf(user)
+            : null;
+        if (id == null) throw _notFound;
+        return _json(req.response, {'id': id});
       case ['play']:
         _allow(req, const {'POST'});
         final viewer = _viewer(req);

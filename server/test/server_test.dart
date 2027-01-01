@@ -2001,6 +2001,7 @@ $b/page
       'service': 'YouTube',
       'url': 'https://www.youtube.com/watch?v=M7lc1UVf-VE',
       'video': 'M7lc1UVf-VE',
+      'embed': {'kind': 'video', 'id': 'M7lc1UVf-VE'},
     };
     expect(list.first['official'], tube);
     expect(list.last, isNot(contains('official')));

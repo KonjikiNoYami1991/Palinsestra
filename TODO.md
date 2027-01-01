@@ -762,6 +762,9 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [ ] Test for real: Windows (WebView2), Android, Android TV and Fire TV (opening the app), LG TV (YouTube app and browser)
 - [ ] Mac: player inside the app with WKWebView, instead of the browser
 - [ ] iPhone and iPad: open the official app or page
+- [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
+      Twitch only in HTTPS or on localhost
+- [ ] `@name` and `/c/<name>` YouTube links inside the page: they need the YouTube API (a key), otherwise they open YouTube
 - [ ] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube does not open (on the LG TV it does)
 
 ## Logos

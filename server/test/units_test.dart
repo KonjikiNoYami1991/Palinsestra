@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
+import 'package:palinsestra_server/src/youtube.dart';
 import 'package:palinsestra_server/palinsestra_server.dart';
 import 'package:test/test.dart';
 
@@ -130,6 +131,32 @@ void main() {
       expect(u.job, {'step': 'ignored'});
       expect(request.existsSync(), isFalse);
     });
+  });
+
+  test('YouTube: from the user name to the channel, asked once', () async {
+    final http = await HttpServer.bind('127.0.0.1', 0);
+    addTearDown(() => http.close(force: true));
+    var asked = 0;
+    http.listen((r) {
+      asked++;
+      if (r.uri.queryParameters['user'] == 'Prova') {
+        r.response.write(
+          '<feed><yt:channelId>abcdefghijklmnopqrstuv</yt:channelId></feed>',
+        );
+      } else {
+        r.response.statusCode = 404;
+      }
+      r.response.close();
+    });
+    final users = YoutubeUsers(
+      feed: Uri.parse('http://127.0.0.1:${http.port}'),
+    );
+    for (var i = 0; i < 2; i++) {
+      expect(await users.channelOf('Prova'), 'UCabcdefghijklmnopqrstuv');
+    }
+    expect(asked, 1);
+    expect(await users.channelOf('altro'), isNull);
+    expect(YoutubeUsers.name.hasMatch('a/b?c'), isFalse);
   });
 
   group('conversion for browsers', () {

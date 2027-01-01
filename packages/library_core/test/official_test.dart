@@ -10,6 +10,22 @@ String? _of(String url) {
 }
 
 void main() {
+  test('for a page: what the official player can open, or the user name', () {
+    Map<String, Object?> link(String url) => OfficialVideo.of(url)!.toLink();
+    expect(link('https://www.twitch.tv/prova')['embed'], {
+      'kind': 'live',
+      'id': 'prova',
+    });
+    final user = link('https://www.youtube.com/user/prova/live');
+    expect((user['user'], user['embed']), ('prova', null));
+    for (final url in [
+      'https://youtube.com/@prova',
+      'https://youtube.com/c/a',
+    ]) {
+      expect(link(url).keys, ['service', 'url']);
+    }
+  });
+
   test('recognises YouTube and Twitch, from the sites and from Kodi', () {
     const uc = 'UCabcdefghijklmnopqrstuv';
     for (final (url, expected) in const [

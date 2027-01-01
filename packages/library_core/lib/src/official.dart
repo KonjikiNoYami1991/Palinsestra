@@ -71,6 +71,17 @@ final class OfficialVideo {
     'url': '$page',
     if (service == OfficialService.youtube && kind == OfficialKind.video)
       'video': id,
+    // For a page that can hold the official player.
+    if (embeddable) 'embed': {'kind': kind.name, 'id': id},
+    'user': ?user,
+  };
+
+  /// Old YouTube user name: the service tells which channel it is.
+  String? get user => switch (page.pathSegments) {
+    ['user', final name, ...]
+        when service == OfficialService.youtube && !embeddable =>
+      name,
+    _ => null,
   };
 
   /// Recognises [url]: addresses of the two sites and `plugin://` links of

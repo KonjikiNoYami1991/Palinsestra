@@ -187,6 +187,8 @@ function route() {
   const views = { canali: 'live', guida: 'guide', guarda: 'watch' };
   if (path === 'guarda' && !player.item) { location.replace('#/canali'); return; }
   document.body.dataset.view = views[path] || (SECTIONS.some((s) => s[0] === path) || path === 'cerca' ? 'page' : 'live');
+  // The official players must never be small or covered: no corner for them.
+  if (frame && !['live', 'watch'].includes(document.body.dataset.view)) stop();
   drawNav();
   const view = document.body.dataset.view;
   if (view === 'live') { drawGroups(); drawRows(); revealPlaying(); }
@@ -332,7 +334,7 @@ function drawRows(empty) {
     e.classList.toggle('playing', !!player.item && player.item.id === c.id);
     e.classList.toggle('off', !!c.blocked);
     e.querySelector('.number').textContent = numbered ? c.number ?? '' : i + 1;
-    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? T('Opens on ', 'Si apre su ') + c.official.service : p ? p.title : '';
+    e.querySelector('.now').textContent = c.blocked ? SHORT[c.blocked] : c.official ? inside(c.official) ? T('With the player of ', 'Col lettore di ') + c.official.service : T('Opens on ', 'Si apre su ') + c.official.service : p ? p.title : '';
     e.querySelector('.progress').hidden = !p;
     if (p) e.querySelector('.progress span').style.width = percent(p) + '%';
     const star = e.querySelector('.star'), is = mine.has(c.id);
@@ -433,14 +435,15 @@ function play(c, quiet) {
   if (c.blocked || c.official) {
     player.stop();
     blocked = c;
-    notice(c.blocked ? WHY[c.blocked] : '', '', c.official ? null : linkActions(c));
-    if (c.official) offer(c.official, c);
+    closeOfficial();
+    if (c.official) offer(c.official, c); else notice(WHY[c.blocked], '', linkActions(c));
     drawAbout();
     drawControls();
     drawRows();
     return;
   }
   blocked = null;
+  closeOfficial();
   const v = versionOf(c);
   player.open({
     id: c.id, stream: v.id, channel: c, live: v.kind !== 'file', kind: v.kind, name: c.name,
@@ -454,6 +457,7 @@ let blocked = null;        // chosen channel that does not work in the browser
 function playItem(item) {
   closeCard();
   blocked = null;
+  closeOfficial();
   $('stage').hidden = false;
   player.open({ live: false, ...item });
   location.hash = '#/guarda';
@@ -466,6 +470,7 @@ function stop() {
   const { item } = player;
   player.stop();
   blocked = null;
+  closeOfficial();
   $('stage').hidden = true;
   if (document.fullscreenElement) document.exitFullscreen();
   if (document.body.dataset.view === 'watch') { if (history.length > 1) history.back(); else location.hash = '#/canali'; }
@@ -474,10 +479,10 @@ function stop() {
 }
 function zap(step) {
   if (!shown.length) return;
-  const at = shown.findIndex((c) => player.item && c.id === player.item.id);
+  const on = player.item || blocked, at = shown.findIndex((c) => on && c.id === on.id);
   for (let i = 1; i <= shown.length; i++) {
     const c = shown[(((at < 0 ? cursor : at) + step * i) % shown.length + shown.length) % shown.length];
-    if (!c.blocked && !c.official) { play(c); revealPlaying(); return; }
+    if (!c.blocked && (!c.official || (inside(c.official) && agreed(c.official)))) { play(c); revealPlaying(); return; }
   }
 }
 
@@ -489,10 +494,81 @@ function notice(text, busy, actions) {
   $('spin').firstElementChild.textContent = busy || '';
 }
 const linkActions = (c) => [[T('Copy the link for another player', 'Copia il link per un altro lettore'), () => showLink(c)]];
-/// YouTube and Twitch: only with their official player.
-function offer(o, c) {
-  notice(T('“', '«') + ((c || (player.item && player.item.channel) || {}).name || T('This channel', 'Questo canale')) + T('” plays on ', '» si guarda su ') + o.service + '.', '', [[T('Open ', 'Apri ') + o.service, () => window.open(o.url, '_blank', 'noopener')]]);
+
+// YouTube and Twitch: only with their official player, whole, with its ads and its controls, and
+// nothing in front. It is a plain frame: none of their scripts runs in this page.
+const AGREED = 'palinsestra-web-official', POLICIES = {
+  YouTube: ['https://www.youtube.com/t/terms', 'https://policies.google.com/privacy'],
+  Twitch: ['https://www.twitch.tv/p/legal/terms-of-service/', 'https://www.twitch.tv/p/legal/privacy-notice/'],
+};
+const agreed = (o) => (store.get(AGREED) || '').split(',').includes(o.service);
+/// Twitch lets itself be embedded only in secure pages with a name, or on this computer.
+const hostable = (o) => o.service !== 'Twitch' || location.hostname === 'localhost' || (location.protocol === 'https:' && !/^[\d.]+$|:/.test(location.hostname));
+const inside = (o) => !!(o.embed || o.user) && hostable(o);
+const openOn = (o) => [T('Open on ', 'Apri su ') + o.service, () => window.open(o.url, '_blank', 'noopener')];
+let frame = null, framed = null;
+function closeOfficial() {
+  if (!frame) return;
+  frame.remove();
+  frame = null;
+  $('screen').classList.remove('official');
 }
+function offer(o, c) {
+  c = c || (player.item && player.item.channel) || blocked;
+  const name = T('“', '«') + (c ? c.name : T('This channel', 'Questo canale')) + T('”', '»');
+  if (!inside(o)) {
+    notice(name + T(' is on ', ' è su ') + o.service + '. ' + (!hostable(o)
+      ? T('Twitch lets its player be shown only in HTTPS pages, and this one is HTTP: it opens in a tab of its own.', 'Twitch lascia mostrare il suo lettore solo nelle pagine HTTPS, e questa è HTTP: si apre in una scheda a parte.')
+      : T('Its link leads only to a page, not to a video the official player can open here: it opens in a tab of its own.', 'Il suo link porta solo a una pagina, non a un video che il lettore ufficiale possa aprire qui: si apre in una scheda a parte.')), '', [openOn(o)]);
+    return;
+  }
+  if (!agreed(o)) {
+    notice(name + T(' plays with the official player of ', ' si guarda col lettore ufficiale di ') + o.service + T(', with its ads and its rules. ', ', con la sua pubblicità e le sue regole. ') + o.service + T(' will see this browser as if you opened its site, and Palinsestra\'s VPN does not apply.', ' vedrà questo browser come se aprissi il suo sito, e la VPN di Palinsestra lì non vale.'), '', [
+      [T('Watch here', 'Guarda qui'), () => { store.set(AGREED, [store.get(AGREED), o.service].filter(Boolean).join()); showOfficial(o, c); }], openOn(o),
+      [T('Terms', 'Condizioni'), () => window.open(POLICIES[o.service][0], '_blank', 'noopener')], ['Privacy', () => window.open(POLICIES[o.service][1], '_blank', 'noopener')]]);
+    return;
+  }
+  showOfficial(o, c);
+}
+async function showOfficial(o, c) {
+  player.stop();
+  closeOfficial();
+  blocked = c;
+  framed = o;
+  const mine = frame = make('iframe', { title: o.service, allow: 'autoplay; encrypted-media; fullscreen; picture-in-picture', referrerpolicy: 'strict-origin-when-cross-origin', allowfullscreen: '' });
+  notice('', T('Opening the official player…', 'Apro il lettore ufficiale…'));
+  let { embed } = o;
+  if (!embed) {
+    const r = await fetch('web/youtube?user=' + encodeURIComponent(o.user), { headers: { Authorization: 'Bearer ' + me.token } }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+    if (frame !== mine) return;
+    if (!r) { frame = null; notice(T('YouTube does not say which channel this is: it opens in a tab of its own.', 'YouTube non dice di quale canale si tratta: si apre in una scheda a parte.'), '', [openOn(o)]); return; }
+    embed = { kind: 'live', id: r.id };
+  }
+  const live = embed.kind === 'live';
+  if (o.service === 'YouTube') {
+    const q = new URLSearchParams({ autoplay: '1', playsinline: '1', enablejsapi: '1', origin: location.origin, ...(live ? { channel: embed.id } : {}) });
+    mine.src = 'https://www.youtube.com/embed/' + (live ? 'live_stream' : encodeURIComponent(embed.id)) + '?' + q;
+    // This way the player tells its errors.
+    mine.onload = () => mine.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), 'https://www.youtube.com');
+  } else mine.src = 'https://player.twitch.tv/?' + new URLSearchParams({ [live ? 'channel' : 'video']: embed.id, parent: location.hostname, autoplay: 'true' });
+  $('screen').classList.add('official');
+  $('video-box').replaceChildren(mine);
+  notice('', '');
+  drawAbout();
+  drawControls();
+  drawRows();
+}
+addEventListener('message', (e) => {
+  if (!frame || e.source !== frame.contentWindow || e.origin !== 'https://www.youtube.com') return;
+  let d;
+  try { d = JSON.parse(e.data); } catch { return; }
+  if (d.event !== 'onError' || !blocked) return;
+  const o = framed;
+  closeOfficial();
+  drawControls();
+  notice(d.info === 101 || d.info === 150 ? T('Whoever broadcasts does not let it be watched outside YouTube, or is not live right now.', 'Chi trasmette non lo lascia vedere fuori da YouTube, oppure adesso non è in diretta.')
+    : d.info === 100 ? T('The video is no longer on YouTube.', 'Il video non c\'è più su YouTube.') : T('The YouTube player cannot open it here (code ', 'Il lettore di YouTube non riesce ad aprirlo qui (codice ') + Number(d.info) + ').', '', [openOn(o), [T('Try again', 'Riprova'), () => offer(o, blocked)]]);
+});
 
 player.listen({
   notice,
@@ -532,6 +608,7 @@ function drawAbout() {
     ...(features.record && !c.blocked && !c.official ? [button([icon('rec'), T('Record', 'Registra')], () => library.recordCard(c, p.now))] : []),
     ...(p.now && c.replayDays ? [button([icon('back'), T('From the start', 'Dall\'inizio')], () => library.replay(c, p.now))] : []),
     button([icon('guide'), T('Programmes', 'Programmi')], () => library.channelCard(c)),
+    ...(c.official ? [button([icon('link'), openOn(c.official)[0]], openOn(c.official)[1])] : []),
     button([icon('link'), 'Link'], () => showLink(c)),
     ...(features.vpn ? [button([icon('shield', !!c.vpn), c.vpn ? 'VPN: ' + c.vpn : 'VPN'], () => vpnCard(c), 'plain', { 'aria-haspopup': 'dialog' })] : []),
   ] : []));
@@ -663,9 +740,11 @@ function drawControls() {
   $('seek-row').hidden = $('c-back').hidden = $('c-forward').hidden = !file;
   $('c-prev').hidden = $('c-next').hidden = !(item && item.channel) && !blocked;
   $('c-play').disabled = !item;
-  $('c-pip').hidden = !document.pictureInPictureEnabled;
+  $('c-pip').hidden = !!frame || !document.pictureInPictureEnabled;
   $('volume').value = player.muted ? 0 : player.volume;
-  $('mode').textContent = !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
+  const o = frame && $('screen').classList.contains('official');
+  for (const id of ['c-play', 'c-mute', 'volume']) $(id).hidden = o;
+  $('mode').textContent = o ? T('Official player of ', 'Lettore ufficiale di ') + frame.title : !item || !state.started ? '' : state.mode !== 'convert' ? (item.live ? T('Live', 'In diretta') : '') : state.heavy ? T('Video converted by the server', 'Video convertito dal server') : state.copyAudio === false ? T('Audio converted by the server', 'Audio convertito dal server') : item.live ? T('Live', 'In diretta') : '';
   const sounds = player.audio(), c = item && item.channel;
   $('audio-track').hidden = sounds.list.length < 2;
   if (sounds.list.length > 1) $('audio-track').replaceChildren(...sounds.list.map((t) => new Option(t.name, t.id, false, t.id === sounds.now)));
@@ -727,7 +806,7 @@ document.addEventListener('keydown', (e) => {
 /// Reopens where you left off, without starting anything by itself.
 function resume() {
   const c = byId.get(store.get(LAST));
-  if (!c || player.item || c.blocked || c.official) return;
+  if (!c || player.item || c.blocked) return;
   $('stage').hidden = false;
   blocked = c;
   drawAbout();
