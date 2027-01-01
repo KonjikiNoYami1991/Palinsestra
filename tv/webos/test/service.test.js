@@ -1345,6 +1345,16 @@ test('technical info: codec, HDR, audio and bitrate read from the stream', () =>
   const [one] = probe.playlist('#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",LANGUAGE="it",DEFAULT=YES,CHANNELS="6"\n'
     + '#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080,FRAME-RATE=50.000,CODECS="avc1.640028,mp4a.40.2",AUDIO="a",VIDEO-RANGE=SDR\nx/1.m3u8').variants;
   assert.deepStrictEqual([one.uri, one.video, one.profile, one.audio, one.channels, one.height, one.fps, one.hdr, one.languages], ['x/1.m3u8', 'H.264', 'High, livello 4.0', 'AAC LC', 6, 1080, 50, 'no (SDR)', ['it']]);
+  // Names of the audio tracks: taken only when it is certain which is which.
+  const sound = (group, language, name) => '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="' + group + '",LANGUAGE="' + language + '",NAME="' + name + '"\n', quality = (group) => '#EXT-X-STREAM-INF:BANDWIDTH=1,AUDIO="' + group + '"\n' + group + '.m3u8\n';
+  const three = (g) => sound(g, 'ita', 'Italiano') + sound(g, 'qaa', 'Originale') + sound(g, 'qad', 'Audiodescrizione');
+  const names = (tracks, text) => probe.matched(tracks.map((language) => ({ language })), probe.playlist('#EXTM3U\n' + text).sounds).map((s) => s && s.NAME);
+  assert.deepStrictEqual(names(['it', '', ''], quality('a') + quality('b') + three('a') + three('b')), ['Italiano', 'Originale', 'Audiodescrizione']);
+  assert.deepStrictEqual(names(['it', '', '', ''], quality('a') + three('a')), ['Italiano', null, null, null]);
+  assert.deepStrictEqual(names(['', 'it', ''], quality('a') + three('a')), [null, 'Italiano', null]);
+  assert.deepStrictEqual(names(['qad', 'qaa', 'ita', ''], quality('a') + three('a')), ['Audiodescrizione', 'Originale', 'Italiano', null]);
+  assert.deepStrictEqual(names(['', '', ''], quality('a') + three('a')), [null, null, null]);
+  assert.deepStrictEqual(names(['it', ''], quality('a') + quality('b') + three('a') + sound('b', 'ita', 'Italiano')), [null, null]);
   const media = probe.playlist('#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI="k"\n#EXTINF:6,\na.ts\n#EXTINF:6,\nb.ts');
   assert.deepStrictEqual([media.encrypted, media.segments.length], [true, 2]);
   assert.strictEqual(probe.bytes(new Uint8Array(1000)), null);

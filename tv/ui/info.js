@@ -13,8 +13,9 @@
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', T('.', ',')) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
   // "und", "root" and the like mean that the stream does not say it.
-  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
-  const language = (code) => { try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q(?!aa)[a-t][a-z])(-|$)/i.test(code);
+  // `qaa` is the original audio in DVB broadcasts (ETSI EN 300 468).
+  const language = (code) => { if (/^qaa(-|$)/i.test(code)) return T('original language', 'lingua originale'); try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// The first bytes of [url]; then it closes, without downloading the rest.
   async function start(url, enough) {
@@ -153,6 +154,7 @@
       draw();
     },
     isOpen: () => open,
+    playlist,
     speakers,
     /// Name of a language, '' if the stream does not say it.
     language: (code) => (known(code) ? language(code) : ''),

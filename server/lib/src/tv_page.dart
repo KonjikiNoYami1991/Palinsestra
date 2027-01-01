@@ -3281,7 +3281,7 @@ const probe = (() => {
 
   /// An HLS playlist: the qualities (`variants`) or the segments.
   function playlist(text) {
-    const variants = [], sounds = [], segments = [];
+    const variants = [], sounds = [], segments = [], used = new Set();
     let next = null, length = 0, map = null;
     for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
       if (line.startsWith('#EXT-X-STREAM-INF:')) next = attributes(line.slice(18));
@@ -3291,6 +3291,7 @@ const probe = (() => {
       else if (line && line[0] !== '#') {
         if (next) {
           const size = /^(\d+)x(\d+)$/.exec(next.RESOLUTION || ''), group = sounds.filter((s) => s['GROUP-ID'] === next.AUDIO);
+          used.add(next.AUDIO);
           const main = group.find((s) => s.DEFAULT === 'YES') || group[0] || {};
           const range = { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[next['VIDEO-RANGE']];
           variants.push(Object.assign(named(next.CODECS || ''), {
@@ -3301,10 +3302,23 @@ const probe = (() => {
         } else segments.push({ uri: line, length });
       }
     }
-    return { variants, segments, map, encrypted: /#EXT-X-KEY:(?!METHOD=NONE)/.test(text) };
+    // The audio tracks, if they are the same whatever the quality: otherwise there is no telling which
+    // list the player has. The entries may also come after the qualities.
+    const lists = [...used].map((id) => sounds.filter((s) => s['GROUP-ID'] === id)), same = (l) => JSON.stringify(l.map((s) => [s.LANGUAGE, s.NAME]));
+    return { variants, segments, map, sounds: lists.length && lists.every((l) => same(l) === same(lists[0])) ? lists[0] : [], encrypted: /#EXT-X-KEY:(?!METHOD=NONE)/.test(text) };
   }
 
-  return { bytes: (d) => ts(d) || mp4(d), playlist, named };
+  /// Which entry of the playlist each of the player's tracks is, `null` where it is not certain: the
+  /// language says so if it is there once on both sides; the position only if the tracks are as many
+  /// as the entries, at least one language agrees and none says otherwise.
+  function matched(tracks, sounds) {
+    const code = (x) => { if (!x || /^(und|mis|mul|zxx)(-|$)/i.test(x)) return ''; try { return Intl.getCanonicalLocales(x)[0].split('-')[0]; } catch (e) { return ''; } };
+    const mine = tracks.map((t) => code(t.language)), theirs = sounds.map((s) => code(s.LANGUAGE)), once = (l, c) => l.filter((x) => x === c).length === 1;
+    const inOrder = mine.length === theirs.length && mine.some((c, i) => c && c === theirs[i]) && mine.every((c, i) => !c || !theirs[i] || c === theirs[i]);
+    return mine.map((c, i) => (inOrder ? sounds[i] : c && once(mine, c) && once(theirs, c) ? sounds[theirs.indexOf(c)] : null));
+  }
+
+  return { matched, bytes: (d) => ts(d) || mp4(d), playlist, named };
 })();
 if (typeof module !== 'undefined') module.exports = probe;
 ''';
@@ -3470,8 +3484,9 @@ const tvInfoJs = r'''
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', T('.', ',')) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
   // "und", "root" and the like mean that the stream does not say it.
-  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
-  const language = (code) => { try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q(?!aa)[a-t][a-z])(-|$)/i.test(code);
+  // `qaa` is the original audio in DVB broadcasts (ETSI EN 300 468).
+  const language = (code) => { if (/^qaa(-|$)/i.test(code)) return T('original language', 'lingua originale'); try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// The first bytes of [url]; then it closes, without downloading the rest.
   async function start(url, enough) {
@@ -3610,6 +3625,7 @@ const tvInfoJs = r'''
       draw();
     },
     isOpen: () => open,
+    playlist,
     speakers,
     /// Name of a language, '' if the stream does not say it.
     language: (code) => (known(code) ? language(code) : ''),
@@ -4163,26 +4179,35 @@ const tvPlaybackJs = r'''
   // -------------------------------------------------------------- tracks
 
   const video = () => $('stage').querySelector('video');
-  const identity = (t) => (t.language || '') + '|' + (t.label || '');
+  /// What tells a track apart: two without language and label differ only by their position.
+  const identity = (t, list) => {
+    const say = (x) => (x.language || '') + '|' + (x.label || ''), alike = list.filter((x) => say(x) === say(t)).indexOf(t);
+    return say(t) + (alike ? '|' + alike : '');
+  };
+  // The TV often does not say a track's language: the HLS playlist does.
+  let declared = { of: -1, sounds: [] };
   /// { audio, text }: lists of { id, name, active, select }.
   function tracks() {
     const v = video(), own = engine && engine.tracks ? engine.tracks() : null;
     if (!v || (engine && !own)) return { audio: [], text: [] };
     const audio = own ? own.audio : [...(v.audioTracks || [])], text = own ? own.text : [...(v.textTracks || [])].filter((t) => ['subtitles', 'captions', 'forced'].includes(t.kind));
+    const sounds = declared.of === attempt && !own ? probe.matched(audio, declared.sounds) : [];
     return {
-      audio: named(audio, T('Track ', 'Traccia '), (t) => (t.channelsCount > 2 ? info.speakers(t.channelsCount) : '')).map(({ t, name }) => ({
-        id: identity(t), name, language: t.language, active: own ? t.active : t.enabled, select: () => (own ? own.selectAudio(t) : audio.forEach((x) => { x.enabled = x === t; })),
+      audio: named(audio, T('Track ', 'Traccia '), (t) => (t.channelsCount > 2 ? info.speakers(t.channelsCount) : ''), sounds).map(({ t, name }) => ({
+        id: identity(t, audio), name, language: t.language, active: own ? t.active : t.enabled, select: () => (own ? own.selectAudio(t) : audio.forEach((x) => { x.enabled = x === t; })),
       })),
-      text: named(text, T('Subtitles ', 'Sottotitoli '), (t) => (/caption/.test(t.kind) ? T('for the hard of hearing', 'per non udenti') : '')).map(({ t, name }) => ({
-        id: identity(t), name, language: t.language, active: own ? t.active : t.mode === 'showing', select: () => (own ? own.selectText(t) : text.forEach((x) => { x.mode = x === t ? 'showing' : 'disabled'; })),
+      text: named(text, T('Subtitles ', 'Sottotitoli '), (t) => (/caption/.test(t.kind) ? T('for the hard of hearing', 'per non udenti') : ''), []).map(({ t, name }) => ({
+        id: identity(t, text), name, language: t.language, active: own ? t.active : t.mode === 'showing', select: () => (own ? own.selectText(t) : text.forEach((x) => { x.mode = x === t ? 'showing' : 'disabled'; })),
       })),
       noText: () => (own ? own.selectText(null) : text.forEach((x) => { x.mode = 'disabled'; })),
     };
   }
   /// Names that can be told apart: language, the stream's label and, if they are still the same, a number.
-  function named(list, generic, more) {
+  function named(list, generic, more, sounds) {
     const names = list.map((t, i) => {
-      const language = info.language(t.language), label = (t.label || '').trim();
+      const s = sounds[i] || {}, code = info.language(t.language) ? t.language : s.LANGUAGE, language = /^qaa/i.test(code) && s.NAME ? '' : info.language(code);
+      let label = (s.NAME || t.label || '').trim();
+      if (/describes-video/.test(s.CHARACTERISTICS || '') && !/descri/i.test(label)) label = [label, T('audio description', 'audiodescrizione')].filter(Boolean).join(' · ');
       return capital([language || (label ? '' : generic + (i + 1)), label && label.toLowerCase() !== language.toLowerCase() && label !== t.language ? label : '', more(t)].filter(Boolean).join(' · '));
     });
     return list.map((t, i) => ({ t, name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : names[i] + ' (' + (names.slice(0, i).filter((n) => n === names[i]).length + 1) + ')' }));
@@ -4210,6 +4235,15 @@ const tvPlaybackJs = r'''
       const found = now[what].find((t) => t.id === want[what]) || now[what].find((t) => t.language && t.language === want[what].split('|')[0]);
       if (found && !found.active) found.select();
     }
+  }
+
+  /// Reads the playlist again, only when a name is missing.
+  async function ask(shown) {
+    if (declared.of === attempt || engine || !source || source.kind !== 'hls' || [...(video().audioTracks || [])].every((t) => info.language(t.language))) return;
+    const mine = attempt;
+    declared = { of: mine, sounds: [] };
+    const list = await info.playlist(new URL(source.relay, location.href).href).catch(() => null);
+    if (mine === attempt && list) { declared.sounds = list.sounds; redraw(shown); }
   }
 
   function pick() {
@@ -4251,6 +4285,7 @@ const tvPlaybackJs = r'''
       hints: () => T('OK choose · Back to the video', 'OK scegli · Indietro al video'),
     };
     openPanel(p);
+    ask(p);
   }
 
   // --------------------------------------------------------- sleep timer
