@@ -158,8 +158,8 @@ void main() {
   }
 
   /// The recording has the same data as the source, at the same instants.
-  void faithful(_Source s, String file) {
-    String whole(String track) {
+  void faithful(_Source s, String file, {bool whole = true}) {
+    String joined(String track) {
       final f = File('${tmp.path}/source-$track.${s.kind}');
       f.writeAsBytesSync([
         if (s.mp4) ...File('$_root/mp4/$track-init.mp4').readAsBytesSync(),
@@ -176,7 +176,7 @@ void main() {
     // The original audio has no picture to count from: its own start is known.
     List<(double, String)> source(String track, String kind) {
       final out = Process.runSync('ffmpeg', [
-        '-v', 'error', '-copyts', '-i', whole(track), '-map', '0:$kind:0', //
+        '-v', 'error', '-copyts', '-i', joined(track), '-map', '0:$kind:0', //
         '-c', 'copy', '-f', 'framemd5', '-',
       ]);
       var tick = 1.0;
@@ -202,7 +202,11 @@ void main() {
       final want = [
         for (final (t, hash) in source(track, kind)) (t - start, hash),
       ];
-      expect(got.length, greaterThan(want.length * 0.95), reason: out);
+      if (whole) {
+        expect(got.length, greaterThan(want.length * 0.95), reason: out);
+      }
+      // The sound begins with the picture, not seconds earlier.
+      expect(got.first.$1, greaterThan(-0.1), reason: out);
       for (final (t, hash) in got) {
         final same = want.where((w) => (w.$1 - t).abs() < 0.002);
         expect(same.map((w) => w.$2), [hash], reason: '$out at $t');
@@ -271,8 +275,9 @@ void main() {
           mode: FileMode.append,
         );
       }
+      // While it was off a segment came out, and it is still there.
       s
-        ..window = 2
+        ..window = 4
         ..ready = 5;
       s.asked.clear();
       final again = recorder(s);
@@ -285,9 +290,32 @@ void main() {
       expect(again.fileOf(x)!.path, file.path);
       expect(file.lengthSync(), greaterThan(before));
       expect(x.error, isNull);
+      expect(x.health.holeCount, 0);
       if (!tools) return;
+      faithful(s, file.path);
       final seconds = packets(file.path, 'v:0');
       expect(seconds.length, 120, reason: 'nothing missing, nothing twice');
+    });
+
+    test('restart, $kind: what the source no longer has is counted', () async {
+      final s = _Source(mp4);
+      await s.start();
+      final first = recorder(s);
+      await add(first);
+      await until(() => s.asked.contains('b2.${s.tail}'));
+      await until(() => first.sizeOf(first.all.single) > 0);
+      await first.close();
+      s
+        ..window = 2
+        ..ready = 6
+        ..ended = true;
+      final again = recorder(s);
+      final x = again.all.single;
+      await until(() => x.state == RecordingState.done);
+      // Segment 3, two seconds long.
+      expect(x.health.holeCount, 1);
+      expect(x.health.lost.inSeconds, inInclusiveRange(2, 3));
+      if (tools) faithful(s, again.fileOf(x)!.path, whole: false);
     });
 
     test(
@@ -414,6 +442,9 @@ void main() {
       }
     }
 
+    // The sound of the first segment begins well before the picture.
+    m.setInit(a, read('a-init.mp4'));
+    m.add(a, read('a2.m4s'));
     round(3, 6);
     // Back of four seconds, as if another encoder had taken over.
     round(0, 3, jump: true);
@@ -422,6 +453,7 @@ void main() {
     if (!tools) return;
     final video = packets(file.path, 'v:0'), audio = packets(file.path, 'a:0');
     expect(video, hasLength(120));
+    expect(audio.first.$1, closeTo(0, 0.13));
     final times = [for (final (t, _) in video) t]..sort();
     for (var i = 1; i < times.length; i++) {
       expect(times[i] - times[i - 1], closeTo(0.1, 0.07), reason: '$i');

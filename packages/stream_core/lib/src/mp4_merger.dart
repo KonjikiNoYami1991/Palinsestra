@@ -72,7 +72,7 @@ final class _Trak {
   /// `stsd`, that is codec and parameters.
   final Uint8List entry;
   final Uint8List box;
-  final ({int duration, int flags}) trex;
+  final ({int duration, int size, int flags}) trex;
 
   bool sameAs(_Trak o) =>
       kind == o.kind &&
@@ -87,12 +87,13 @@ List<_Trak> _readInit(Uint8List d) {
   for (final moov in _boxes(d, 0, d.length)) {
     if (moov.type != 'moov') continue;
     final inside = _boxes(d, moov.body, moov.end).toList();
-    final extends_ = <int, ({int duration, int flags})>{};
+    final extends_ = <int, ({int duration, int size, int flags})>{};
     for (final x in inside.where((x) => x.type == 'mvex')) {
       for (final t in _boxes(d, x.body, x.end)) {
         if (t.type != 'trex') continue;
         extends_[b.getUint32(t.body + 4)] = (
           duration: b.getUint32(t.body + 12),
+          size: b.getUint32(t.body + 16),
           flags: b.getUint32(t.body + 20),
         );
       }
@@ -127,7 +128,7 @@ List<_Trak> _readInit(Uint8List d) {
           scale!,
           entry!,
           d.sublist(t.start, t.end),
-          extends_[id] ?? (duration: 0, flags: 0),
+          extends_[id] ?? (duration: 0, size: 0, flags: 0),
         ),
       );
     }
@@ -235,7 +236,10 @@ final class Mp4Merger extends TrackMerger {
   }
 
   @override
-  void begin() {
+  void begin(MergeUnit? video) {
+    // The file starts from the first picture: of a piece of sound that begins
+    // earlier only the part that is needed is kept.
+    if (video != null) video.timeline.offset ??= video.at - _end;
     final header = _write();
     _open = true;
     final now = _readInit(header), before = _inFile;
@@ -261,7 +265,7 @@ final class Mp4Merger extends TrackMerger {
         extends_.add(
           _box('trex', [
             _u32(0), _u32(id), _u32(1), _u32(k.trex.duration), //
-            _u32(0), _u32(k.trex.flags),
+            _u32(k.trex.size), _u32(k.trex.flags),
           ]),
         );
       }
@@ -408,28 +412,41 @@ final class Mp4Merger extends TrackMerger {
     final d = unit.data, moof = unit.moof;
     final traks = _inits[unit.track] ?? const <_Trak>[];
     final all = _trafs(d, moof).toList();
-    final kept = <(_Traf, int, int)>[];
+    final kept = <(_Traf, int, int, ({int samples, int bytes})?)>[];
     for (final f in all) {
       final k = traks.where((t) => t.id == f.id).firstOrNull;
       final id = _ids[(unit.track, f.id)], time = f.time;
       if (k == null || id == null || time == null) continue;
       final at = time - _scale(offset, TrackMerger.second, k.scale);
-      if (at >= 0) kept.add((f, id, at));
+      if (at >= 0) {
+        kept.add((f, id, at, null));
+      } else if (k.kind == 'soun') {
+        final cut = f.cut(-at, k.trex.duration, k.trex.size);
+        if (cut == null) continue;
+        kept.add((
+          f,
+          id,
+          at + cut.ticks,
+          (samples: cut.samples, bytes: cut.bytes),
+        ));
+      }
     }
     if (kept.isEmpty) return Uint8List(0);
     if (unit.end - offset > _end) _end = unit.end - offset;
 
     Uint8List build(int delta) => _box('moof', [
       _box('mfhd', [_u32(0), _u32(_sequence)]),
-      for (final (f, id, at) in kept)
+      for (final (f, id, at, cut) in kept)
         _box('traf', [
           for (final x in f.boxes)
-            switch (x.type) {
-              'tfhd' => _tfhd(d, x, id, first: f == all.first),
-              'tfdt' => _box('tfdt', [_u32(1 << 24), _u64(at)]),
-              'trun' => _trun(d, x, f, all.first, delta),
-              _ => d.sublist(x.start, x.end),
-            },
+            // The tables with a row for each sample no longer match.
+            if (cut == null || const {'tfhd', 'tfdt', 'trun'}.contains(x.type))
+              switch (x.type) {
+                'tfhd' => _tfhd(d, x, id, first: f == all.first),
+                'tfdt' => _box('tfdt', [_u32(1 << 24), _u64(at)]),
+                'trun' => _trun(d, x, f, all.first, delta, cut),
+                _ => d.sublist(x.start, x.end),
+              },
         ]),
     ]);
     _sequence++;
@@ -455,7 +472,14 @@ final class Mp4Merger extends TrackMerger {
     ]);
   }
 
-  static Uint8List _trun(Uint8List d, _Box x, _Traf f, _Traf first, int delta) {
+  static Uint8List _trun(
+    Uint8List d,
+    _Box x,
+    _Traf f,
+    _Traf first,
+    int delta,
+    ({int samples, int bytes})? cut,
+  ) {
     final out = d.sublist(x.start, x.end);
     final b = ByteData.sublistView(out), at = x.body - x.start;
     // After the first track, without a stated origin, offsets count from the
@@ -463,7 +487,18 @@ final class Mp4Merger extends TrackMerger {
     final relative = f != first && f.base == null && f.flags & 0x20000 == 0;
     if (b.getUint32(at) & 1 != 0 && !relative) {
       final moved = f.base == null ? 0 : f.base! - (first.base ?? f.base!);
-      b.setInt32(at + 8, b.getInt32(at + 8) + delta + moved);
+      b.setInt32(
+        at + 8,
+        b.getInt32(at + 8) + delta + moved + (cut?.bytes ?? 0),
+      );
+    }
+    if (cut != null) {
+      b.setUint32(at + 4, b.getUint32(at + 4) - cut.samples);
+      final l = _rows(b.getUint32(at)), rows = at + 8 + l.head;
+      return _box('trun', [
+        Uint8List.sublistView(out, at, rows),
+        Uint8List.sublistView(out, rows + cut.samples * l.row),
+      ]);
     }
     return out;
   }
@@ -607,6 +642,12 @@ final class Mp4Merger extends TrackMerger {
   }
 }
 
+/// Layout of a `trun`: optional bytes after the count, and bytes per sample.
+({int head, int row}) _rows(int flags) => (
+  head: (flags & 1 != 0 ? 4 : 0) + (flags & 4 != 0 ? 4 : 0),
+  row: 4 * [0x100, 0x200, 0x400, 0x800].where((v) => flags & v != 0).length,
+);
+
 Iterable<_Traf> _trafs(Uint8List d, _Box moof) => [
   for (final x in _boxes(d, moof.body, moof.end))
     if (x.type == 'traf') ?_Traf.read(d, x),
@@ -635,7 +676,7 @@ final class _Traf {
         f.base = field(1, 8);
         field(2);
         f._duration = field(8);
-        field(16);
+        f._size = field(16);
         f._sampleFlags = field(32);
       } else if (x.type == 'tfdt') {
         f.time = d[x.body] == 1
@@ -653,6 +694,7 @@ final class _Traf {
   int? base;
   int? time;
   int? _duration;
+  int? _size;
   int? _sampleFlags;
 
   /// Duration, in ticks of the track.
@@ -665,13 +707,33 @@ final class _Traf {
         sum += n * (_duration ?? usual);
         continue;
       }
-      final row = [0x100, 0x200, 0x400, 0x800].where((v) => f & v != 0).length;
-      var at = x.body + 8 + (f & 1 != 0 ? 4 : 0) + (f & 4 != 0 ? 4 : 0);
-      for (var i = 0; i < n && at + 4 <= x.end; i++, at += row * 4) {
+      final l = _rows(f);
+      var at = x.body + 8 + l.head;
+      for (var i = 0; i < n && at + 4 <= x.end; i++, at += l.row) {
         sum += b.getUint32(at);
       }
     }
     return sum;
+  }
+
+  /// How much to leave out from the start to skip at least [ticks] (`null` = it
+  /// cannot be done, or nothing would be left).
+  ({int samples, int bytes, int ticks})? cut(int ticks, int usual, int size) {
+    final runs = boxes.where((x) => x.type == 'trun').toList();
+    if (runs.length != 1) return null;
+    final b = ByteData.sublistView(data), x = runs.single;
+    final f = b.getUint32(x.body), n = b.getUint32(x.body + 4), l = _rows(f);
+    var samples = 0, bytes = 0, gone = 0, at = x.body + 8 + l.head;
+    while (gone < ticks) {
+      if (samples >= n - 1 || at + l.row > x.end) return null;
+      gone += f & 0x100 != 0 ? b.getUint32(at) : _duration ?? usual;
+      bytes += f & 0x200 != 0
+          ? b.getUint32(at + (f & 0x100 != 0 ? 4 : 0))
+          : _size ?? size;
+      samples++;
+      at += l.row;
+    }
+    return (samples: samples, bytes: bytes, ticks: gone);
   }
 
   /// A player can start from this piece.

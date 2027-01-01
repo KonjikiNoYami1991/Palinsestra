@@ -40,6 +40,7 @@ final class Recording {
     this.nameAs,
     this.doubt,
     this.checked,
+    this.position,
     RecordingHealth? health,
   }) : health = health ?? RecordingHealth();
 
@@ -62,6 +63,7 @@ final class Recording {
     nameAs: j['nameAs'] as String?,
     doubt: j['doubt'] as String?,
     checked: DateTime.tryParse(j['checked'] as String? ?? ''),
+    position: j['position'] as Map<String, Object?>?,
     health: RecordingHealth.fromJson(j['health']),
   );
 
@@ -108,6 +110,10 @@ final class Recording {
   /// When the channel was last looked at, before the time of the recording.
   DateTime? checked;
 
+  /// Where a recording under way has got to in the stream, to lose nothing that
+  /// the source still has after a restart (see [TrackMerger.position]).
+  Map<String, Object?>? position;
+
   /// What to tell the user: the problem met, or the one expected.
   String? get notice => error ?? doubt;
 
@@ -146,6 +152,7 @@ final class Recording {
     'nameAs': ?nameAs,
     'doubt': ?doubt,
     'checked': ?checked?.toUtc().toIso8601String(),
+    if (state == RecordingState.recording) 'position': ?position,
     if (health.bytes > 0) 'health': health.toJson(),
   };
 }
@@ -191,6 +198,7 @@ final class Recorder {
     this._offMessage,
     this.onChange,
     this.mayCheck,
+    this.ready,
     this.checkAhead = const Duration(minutes: 10),
     String? directory,
   }) : directory = directory ?? defaultDirectory;
@@ -237,6 +245,10 @@ final class Recorder {
   /// subscriptions give a single connection. `null` = nothing is opened before
   /// its time.
   final bool Function(String channelId)? mayCheck;
+
+  /// True when the channels are known: before that no recording begins, and the
+  /// wait is not an error. `null` = always.
+  final bool Function()? ready;
 
   /// How long before the start the channel is looked at again.
   final Duration checkAhead;
@@ -484,13 +496,17 @@ final class Recorder {
   }
 
   void _save() {
+    _store(flush: true);
+    onChange?.call();
+  }
+
+  void _store({required bool flush}) {
     final tmp = File('$indexFile.tmp')
       ..writeAsStringSync(
         jsonEncode([for (final r in _all.values) r.toJson()]),
-        flush: true,
+        flush: flush,
       );
     tmp.renameSync(indexFile);
-    onChange?.call();
   }
 
   /// One check at a time; whoever arrives during a round asks for another.
@@ -553,6 +569,7 @@ final class Recorder {
       }
       // Folder changed at this very instant: more about it at the next round.
       if (!problems.containsKey(_folderOf(r))) continue;
+      if (ready?.call() == false) continue;
       final problem = problems[_folderOf(r)];
       if (problem != null) {
         // It retries until the end time: space may be freed in the meantime.
@@ -751,6 +768,12 @@ final class _Job {
           ).uri.pathSegments.last
           ..directory = folder == owner.defaultDirectory ? null : folder;
       }
+      // After a restart: with the clock of the source the loss is measured
+      // exactly, otherwise by the time that went by.
+      if (r.health.bytes > 0 && _steady) {
+        r.health.resume(owner.fileOf(r)!.lastModifiedSync());
+        _broken = true;
+      }
       _out = await owner.fileOf(r)!.open(mode: FileMode.writeOnlyAppend);
       owner._save();
     }
@@ -853,6 +876,7 @@ final class _Job {
   final _renditions = <String, _Rendition>{};
   Future<void> _writing = Future.value();
   bool _wasPaused = false;
+  int _clocks = 0;
 
   /// Video and audio in playlists of their own: each one is followed by
   /// itself, and the merger puts them in a single file.
@@ -890,9 +914,17 @@ final class _Job {
     if (_merger case final old? when (old is Mp4Merger) != mp4) {
       throw _otherFormat;
     }
+    final resumed = _merger == null && r.file != null;
     final merger = _merger ??= _mergerFor(mp4: mp4);
     for (final x in all) {
       if (!merger.tracks.contains(x.track)) merger.tracks.add(x.track);
+    }
+    if (r.position case final saved? when resumed) {
+      final from = merger.restore(saved, (name) => _renditions[name]?.track);
+      for (final x in all) {
+        // The last segment may have been written only in part.
+        if (from[x.track] case final n?) x.last = n - 1;
+      }
     }
     var stopped = false;
     Object? failure;
@@ -902,7 +934,7 @@ final class _Job {
           var playlist = first[i];
           while (!stopped && !_end.isCompleted) {
             try {
-              final over = await _follow(x, playlist, all, () => stopped);
+              final over = await _follow(x, playlist, () => stopped);
               if (over) return;
               final wait = Duration(
                 milliseconds: max(500, playlist.target * 500),
@@ -958,20 +990,16 @@ final class _Job {
   Future<bool> _follow(
     _Rendition x,
     MediaPlaylist p,
-    List<_Rendition> all,
     bool Function() stopped,
   ) async {
     if (p.unsupported case final why?) throw _Fatal(why);
-    final merger = _merger!, video = x == all.first;
+    final merger = _merger!;
     final last = x.last;
     final restarted = last != null && p.first + p.segments.length <= last;
     if (restarted) x.jump = true;
     final from = last == null || restarted
         ? (p.ended ? 0 : max(0, p.segments.length - 3))
         : max(0, last + 1 - p.first);
-    if (video && last != null && !restarted && !_broken && p.first > last + 1) {
-      _missing((p.first - last - 1) * p.target);
-    }
     for (var i = from; i < p.segments.length; i++) {
       if (_end.isCompleted || stopped()) return false;
       final s = p.segments[i];
@@ -985,7 +1013,7 @@ final class _Job {
         if ((s.map != null) != (merger is Mp4Merger)) throw _Source.mixed;
         final data = await _source.bytes(x.at.resolve(s.uri));
         if (_end.isCompleted) return false;
-        merger.add(x.track, data, jump: x.jump);
+        merger.add(x.track, data, jump: x.jump, number: p.first + i);
         x.jump = false;
       } on MergeRefused catch (e) {
         throw _Fatal(e.message);
@@ -994,7 +1022,6 @@ final class _Job {
       } on Object {
         if (_end.isCompleted) return false;
         r.error = _hole;
-        if (video) _missing(p.target);
       }
       x.last = p.first + i;
       await _drain();
@@ -1017,8 +1044,23 @@ final class _Job {
         _wasPaused = false;
         merger.rebase();
       }
-      for (final bytes in merger.take(all: all).toList()) {
+      // What is missing is measured on the clock of the source: after an
+      // interruption it may still have everything.
+      if (merger.clocks == _clocks) _broken = false;
+      _clocks = merger.clocks;
+      if (merger.lost > 0) {
+        _missing((merger.lost / TrackMerger.second).ceil());
+        merger.lost = 0;
+      }
+      final ready = merger.take(all: all).toList();
+      for (final bytes in ready) {
         await _write(bytes, merger.extension);
+      }
+      if (ready.isNotEmpty) {
+        r.position = merger.position(
+          (t) => _renditions.entries.firstWhere((e) => e.value.track == t).key,
+        );
+        owner._store(flush: false);
       }
       if (merger is Mp4Merger && merger.changed) {
         merger.changed = false;

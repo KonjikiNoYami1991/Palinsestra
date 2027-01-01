@@ -29,7 +29,7 @@ HLS channels with audio and video in separate playlists are recorded into one fi
 it works the same in the app and on phones. `TsMerger` interleaves the packets of MPEG-TS (bare AAC included) and rewrites PIDs,
 counters and tables; `Mp4Merger` rewrites the headers of fragmented MP4, with a clock from zero. Nothing is re-encoded. The tracks
 share the clock of the source (RFC 8216), so they are never shifted with respect to each other. The file only grows: after a
-restart `Mp4Merger.resume` reads from the file itself where to go on; at the end `finish` adds length and index. `Recorder.check`
+restart `Recording.position` says from which segment to go on, so what the source still has is not lost; at the end `finish` adds length and index. `Recorder.check`
 reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
 another one is open.
 

@@ -54,6 +54,15 @@ final class MergeTrack {
 
   /// Length of what is waiting, in ticks.
   int _waiting = 0;
+
+  /// Number of the segment of the last piece written, with where that piece
+  /// began and ended.
+  int? _written;
+  int _writtenAt = 0;
+  int _writtenEnd = 0;
+
+  /// What begins up to here is already in the file.
+  int? _skip;
 }
 
 /// A stretch during which the clock of the source is a single one. The tracks
@@ -77,6 +86,7 @@ base class MergeUnit {
 
   int at;
   int end;
+  int? _segment;
   late final MergeTrack track;
   late final SourceClock timeline;
   int get size => 0;
@@ -101,6 +111,12 @@ abstract base class TrackMerger {
   int _bytes = 0;
   bool _started = false;
 
+  /// Video missing from the source since the last time this was read, in ticks.
+  int lost = 0;
+
+  /// How many times the clock of the source changed.
+  int get clocks => _timelines.length;
+
   /// Extension of the file.
   String get extension;
 
@@ -113,21 +129,37 @@ abstract base class TrackMerger {
   /// Bytes to write for [unit] (empty = nothing).
   Uint8List render(MergeUnit unit);
 
-  /// Called before the first [render].
-  void begin() {}
+  /// Called before the first [render]. [video]: the first picture, if the file
+  /// begins now.
+  void begin(MergeUnit? video) {}
 
-  /// Queues [segment]. [jump]: the playlist announces a change of clock.
-  void add(MergeTrack track, Uint8List segment, {bool jump = false}) {
+  /// Queues [segment]. [jump]: the playlist announces a change of clock;
+  /// [number]: that of the segment, for [position].
+  void add(
+    MergeTrack track,
+    Uint8List segment, {
+    bool jump = false,
+    int? number,
+  }) {
     if (!tracks.contains(track)) tracks.add(track);
     final units = split(track, segment);
     if (units.isEmpty) return;
+    final before = track._timeline, last = track._last;
     final shift = _place(track, units.first.at, units.last.end, jump);
     if (shift == null) return;
     final timeline = track._timeline!;
+    final gap = units.first.at + shift - last;
+    if (track == tracks.first && timeline == before && gap > second ~/ 2) {
+      lost += gap;
+    }
     for (final u in units) {
+      if (track._skip case final skip? when timeline == before) {
+        if (u.at + shift <= skip) continue;
+      }
       u
         ..at += shift
         ..end += shift
+        .._segment = number
         ..track = track
         ..timeline = timeline;
       track._queue.add(u);
@@ -197,14 +229,58 @@ abstract base class TrackMerger {
       if (!complete && !all && waiting < _maxWait && _bytes < _maxBytes) return;
       if (!_started) {
         _started = true;
-        _alignStart();
-        begin();
+        // A file that goes on is already aligned.
+        final fresh = tracks.every((t) => t._skip == null);
+        if (fresh) _alignStart();
+        begin(fresh ? tracks.first._queue.firstOrNull : null);
         continue;
       }
       final unit = _pop(next);
       final out = render(unit);
       if (out.isNotEmpty) yield out;
     }
+  }
+
+  /// Where the file has got to, to go on from there after a restart: for each
+  /// track number of the segment, start and end of the last piece; for the
+  /// whole file the shift of the clock. `null` if the clock has just changed.
+  Map<String, Object?>? position(String Function(MergeTrack t) name) {
+    final clock = tracks.firstOrNull?._timeline;
+    if (clock == null) return null;
+    return {
+      'offset': clock.offset,
+      'tracks': {
+        for (final t in tracks)
+          if (t._timeline == clock && t._written != null)
+            name(t): [t._written, t._writtenAt, t._writtenEnd],
+      },
+    };
+  }
+
+  /// Goes on from a [position]. Returns, for each track, the segment from which
+  /// to take the stream again.
+  Map<MergeTrack, int> restore(
+    Map<String, Object?> position,
+    MergeTrack? Function(String name) track,
+  ) {
+    final out = <MergeTrack, int>{};
+    if (position['tracks'] case final Map<String, Object?> saved) {
+      final clock = SourceClock(0, 0)..offset = position['offset'] as int?;
+      for (final MapEntry(:key, :value) in saved.entries) {
+        final t = track(key);
+        if (t == null) continue;
+        if (value case [final int number, final int at, final int end]) {
+          t
+            .._timeline = clock
+            .._last = end
+            .._skip = at;
+          if (end > clock.last) clock.last = end;
+          out[t] = number;
+        }
+      }
+      if (out.isNotEmpty) _timelines.add(clock);
+    }
+    return out;
   }
 
   /// Throws away what has arrived so far.
@@ -225,6 +301,12 @@ abstract base class TrackMerger {
     final u = t._queue.removeFirst();
     t._waiting -= u.end - u.at;
     _bytes -= u.size;
+    if (u._segment != null) {
+      t
+        .._written = u._segment
+        .._writtenAt = u.at
+        .._writtenEnd = u.end;
+    }
     return u;
   }
 

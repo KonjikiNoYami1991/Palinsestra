@@ -167,6 +167,7 @@ final class PalinsestraServer {
     streamUrl: (id) =>
         _self.replace(path: '/stream/$id', query: 'token=${tokens.player}'),
     mayCheck: _mayCheck,
+    ready: () => _index != null,
   );
 
   /// A channel is looked at only if nothing else is open: many subscriptions
@@ -2100,7 +2101,7 @@ final class PalinsestraServer {
     for (final r in recorder.all)
       if (_seesRecording(viewer, r))
         {
-          ...r.toJson(),
+          ...r.toJson()..remove('position'),
           'error': r.notice,
           'bytes': recorder.sizeOf(r),
           'paused': r.paused,

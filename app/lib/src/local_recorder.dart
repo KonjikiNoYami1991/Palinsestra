@@ -117,6 +117,7 @@ class LocalRecorder extends ChangeNotifier {
       checkEvery: checkEvery,
       offMessage: tr('Palinsestra was closed', 'Palinsestra era chiusa'),
       onChange: _changed,
+      ready: () => library.library != null,
       mayCheck: (id) =>
           library.library != null &&
           !(watching?.call() ?? false) &&

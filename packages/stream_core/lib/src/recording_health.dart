@@ -98,6 +98,9 @@ final class RecordingHealth {
     }
   }
 
+  /// The file goes on after a restart: the last data arrived at [last].
+  void resume(DateTime last) => _last = last;
+
   /// The pause wanted by the user is not a gap.
   void pause() {
     _last = null;
