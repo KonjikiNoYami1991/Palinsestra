@@ -10,13 +10,61 @@ Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-lin
 > **Mai aperto un terminale?** Nessun problema: [Le parole, spiegate](parole.md) dice che cos'è, come si apre e come si
 > incolla un comando. Non devi capire i comandi né riscriverli: si copiano e si incollano interi.
 
-Sul computer non c'è un programma già pronto da scaricare: l'app si **compila sul tuo computer**, e fa tutto un comando. Non serve saper programmare, ma
+Ci sono due strade. Quella consigliata è **un comando**: compila l'app **sul tuo computer**, prepara ciò che manca e poi la tiene aggiornata.
+Quella più rapida è un [pacchetto pronto](#-pacchetti-pronti), con qualche limite.
+
+Col comando non serve saper programmare, ma
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
 Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
 tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 [scaricata in altro modo](README.it.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
+
+---
+
+## 📦 Pacchetti pronti
+
+| File | Per |
+|---|---|
+| [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) | Windows 10 e 11 a 64 bit |
+| [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
+| [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux a 64 bit |
+
+Se un link non risponde, quel file non è stato pubblicato: usa il comando del tuo sistema, più in basso.
+
+> [!NOTE]
+> Questi pacchetti sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. **Non sono firmati**, quindi Windows e macOS
+> mostrano un avviso: prosegui solo se li hai scaricati da qui. **Non si aggiornano dall'app**: per una versione nuova si riscarica il file.
+> Playlist e impostazioni restano, perché stanno altrove.
+
+**Windows**
+
+1. Apri la cartella **Download**, fai clic destro sul file e scegli **Estrai tutto…**.
+2. Apri la cartella `Palinsestra` estratta e fai doppio clic su **palinsestra**.
+3. Se compare «PC protetto da Windows»: **Ulteriori informazioni**, poi **Esegui comunque**.
+4. Se dice che manca un file come `VCRUNTIME140.dll`, installa i [componenti Visual C++ di Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+**macOS**
+
+1. Fai doppio clic sul file, poi trascina **Palinsestra** in **Applicazioni**.
+2. Aprila: la prima volta macOS la blocca. Chiudi l'avviso.
+3. Vai in **Impostazioni di Sistema › Privacy e sicurezza**, scorri in basso e premi **Apri comunque**.
+
+**Linux** (una distribuzione recente; la prima riga vale per Debian e Ubuntu), nel [terminale](parole.md):
+
+```sh
+sudo apt install libmpv2 libgtk-3-0 libsecret-1-0
+mkdir -p ~/Apps && tar -xzf palinsestra-linux-x64.tar.gz -C ~/Apps
+~/Apps/Palinsestra/palinsestra
+```
+
+La seconda riga si dà dalla cartella in cui hai scaricato il file, di solito `cd ~/Scaricati`.
+
+✅ **Ha funzionato se** si apre la finestra di Palinsestra. Passa ai [primi passi](primi-passi.md).
+
+I [canali WorldLiveTV](worldlivetv.md) vogliono anche Python 3.10 o successivo con il modulo `requests`: il comando li installa da solo, i
+pacchetti no.
 
 ---
 

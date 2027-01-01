@@ -10,13 +10,58 @@ Choose your system: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux)
 > **Never opened a terminal?** No problem: [The words, explained](words.md) says what it is, how to open it and how to paste a
 > command. You do not have to understand the commands or retype them: you copy and paste them whole.
 
-On computers there is no ready-made program to download: the app is **built on your computer**, and a command does everything. You
-do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the
+There are two ways. The recommended one is **a command**: it builds the app **on your computer**, prepares what is missing and then keeps
+it updated. The quicker one is a [ready-made package](#-ready-made-packages), with a few limits.
+
+With the command you do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the
 first time is the longest. Afterwards you can [get the space back](#getting-the-space-back).
 
 For each system there is **a single command** that downloads, installs and later **updates**. It creates the `Palinsestra` folder in
 your home folder. You do not need a GitHub account. If you already have a copy
 [downloaded in another way](../README.md#️-downloading-palinsestra), you can run the script straight from there.
+
+---
+
+## 📦 Ready-made packages
+
+| File | For |
+|---|---|
+| [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) | Windows 10 and 11, 64-bit |
+| [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
+| [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux, 64-bit |
+
+If a link does not answer, that file has not been published: use the command for your system, further down.
+
+> [!NOTE]
+> These packages have only been started automatically, never used on an everyday computer. They are **not signed**, so Windows and macOS show a
+> warning: go on only if you downloaded them from here. They **do not update from inside the app**: for a new version you download the file again.
+> Playlists and settings stay, because they are kept elsewhere.
+
+**Windows**
+
+1. Open the **Downloads** folder, right-click the file and choose **Extract All…**.
+2. Open the extracted `Palinsestra` folder and double-click **palinsestra**.
+3. If “Windows protected your PC” appears: **More info**, then **Run anyway**.
+4. If it says a file such as `VCRUNTIME140.dll` is missing, install [Microsoft's Visual C++ components](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+**macOS**
+
+1. Double-click the file, then drag **Palinsestra** into **Applications**.
+2. Open it: the first time macOS blocks it. Close the warning.
+3. Go to **System Settings › Privacy & Security**, scroll down and press **Open Anyway**.
+
+**Linux** (a recent distribution; the first line is for Debian and Ubuntu), in the [terminal](words.md):
+
+```sh
+sudo apt install libmpv2 libgtk-3-0 libsecret-1-0
+mkdir -p ~/Apps && tar -xzf ~/Downloads/palinsestra-linux-x64.tar.gz -C ~/Apps
+~/Apps/Palinsestra/palinsestra
+```
+
+✅ **It worked if** Palinsestra's window opens. Go on to [First steps](first-steps.md).
+
+The [WorldLiveTV channels](worldlivetv.md) also need Python 3.10 or later with the `requests` module: the command installs them by itself, the
+packages do not.
 
 ---
 

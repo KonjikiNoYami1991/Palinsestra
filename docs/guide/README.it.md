@@ -74,7 +74,7 @@ flowchart LR
 
 Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
-- **Sul computer e per il server** non c'è un programma pronto da scaricare: si compila sul tuo computer, e ci pensa [un comando](#-gli-script-dinstallazione).
+- **Sul computer e per il server** la strada consigliata è [un comando](#-gli-script-dinstallazione), che compila il programma e lo aggiorna. Per i computer ci sono anche i [pacchetti pronti](installare-app.md#-pacchetti-pronti), non firmati.
 - **Per Android, Android TV, Fire TV e TV LG** ci sono i [file da scaricare](installare-su-tv.md#-prima-il-file). Su Android e Fire TV è **sperimentale**: nessuno l'ha ancora avviata su
   un dispositivo vero. Per iPhone non c'è un file.
 - Che cosa è stato provato davvero:
