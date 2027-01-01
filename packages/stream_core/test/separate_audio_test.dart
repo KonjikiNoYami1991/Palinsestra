@@ -1,0 +1,537 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Palinsestra contributors
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart';
+import 'package:stream_core/stream_core.dart';
+import 'package:test/test.dart';
+
+const _root = 'test/fixtures/separate';
+
+/// A live channel with audio and video in separate playlists, like those of the
+/// main Italian channels. The fixtures were made with ffmpeg: 12 seconds from
+/// instant 1000, two audio tracks.
+final class _Source {
+  _Source(this.mp4);
+
+  final bool mp4;
+  late final HttpServer http;
+
+  /// Segments already published.
+  int ready = 3;
+  int window = 3;
+  bool ended = false;
+  String extra = '';
+  final missing = <String>{};
+  final asked = <String>[];
+
+  /// What to answer instead of the main playlist.
+  (int, String)? refusal;
+  final replaced = <String, List<int>>{};
+
+  String get kind => mp4 ? 'mp4' : 'ts';
+  String get tail => mp4 ? 'm4s' : 'ts';
+
+  Future<void> start() async {
+    http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    http.listen((r) async {
+      final name = r.uri.pathSegments.last, res = r.response;
+      asked.add(name);
+      if (missing.contains(name)) {
+        res.statusCode = 404;
+      } else if (name == 'x' && refusal != null) {
+        res
+          ..statusCode = refusal!.$1
+          ..write(refusal!.$2);
+      } else if (name == 'x' || name.endsWith('.m3u8')) {
+        res.headers.contentType = ContentType('application', 'x-mpegurl');
+        res.write(name == 'x' ? master : list(name[0]));
+      } else {
+        res.add(replaced[name] ?? File('$_root/$kind/$name').readAsBytesSync());
+      }
+      await res.close();
+    });
+    addTearDown(() => http.close(force: true));
+  }
+
+  String get master =>
+      '#EXTM3U\n'
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Audiodescrizione",'
+      'LANGUAGE="it",CHARACTERISTICS="public.accessibility.describes-video",'
+      'URI="b.m3u8"\n'
+      '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="g",NAME="Italiano, principale",'
+      'LANGUAGE="it",DEFAULT=YES,URI="a.m3u8"\n'
+      '#EXT-X-STREAM-INF:BANDWIDTH=9,AUDIO="g"\nv.m3u8\n';
+
+  String list(String track) {
+    final from = ready > window ? ready - window : 0;
+    return [
+      '#EXTM3U', '#EXT-X-TARGETDURATION:1', '#EXT-X-MEDIA-SEQUENCE:$from', //
+      extra,
+      if (mp4) '#EXT-X-MAP:URI="$track-init.mp4"',
+      for (var i = from; i < ready; i++) ...['#EXTINF:2,', '$track$i.$tail'],
+      if (ended) '#EXT-X-ENDLIST',
+      '',
+    ].join('\n');
+  }
+
+  Uri url(String id) => Uri.parse('http://127.0.0.1:${http.port}/c/x');
+}
+
+void main() {
+  late Directory tmp;
+  setUp(() => tmp = Directory.systemTemp.createTempSync('palinsestra-sep-'));
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  Recorder recorder(_Source s, {bool Function(String)? mayCheck}) {
+    final r = Recorder(
+      defaultDirectory: tmp.path,
+      indexFile: '${tmp.path}/index.json',
+      streamUrl: s.url,
+      log: (_) {},
+      free: (_) async => 1 << 50,
+      retryAfter: const Duration(milliseconds: 50),
+      checkEvery: const Duration(milliseconds: 50),
+      mayCheck: mayCheck,
+    )..start();
+    addTearDown(r.close);
+    return r;
+  }
+
+  Future<void> until(bool Function() test, [String? why]) async {
+    for (var i = 0; i < 400; i++) {
+      if (test()) return;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    fail('never happened: $why');
+  }
+
+  Future<Recording> add(Recorder r, {DateTime? start}) {
+    final from = start ?? DateTime.now();
+    return r.add(
+      channelId: 'c',
+      channel: 'Uno',
+      title: 'Prova',
+      start: from,
+      stop: from.add(const Duration(minutes: 1)),
+    );
+  }
+
+  final tools = () {
+    try {
+      return Process.runSync('ffprobe', ['-version']).exitCode == 0 &&
+          Process.runSync('ffmpeg', ['-version']).exitCode == 0;
+    } on ProcessException {
+      return false;
+    }
+  }();
+
+  /// Packets of a stream of [file]: (time, MD5), with the time from the first
+  /// picture.
+  List<(double, String)> packets(String file, String stream) {
+    List<(double, String)> read(String s) {
+      final out = Process.runSync('ffmpeg', [
+        '-v', 'error', '-copyts', '-i', file, '-map', '0:$s', '-c', 'copy', //
+        // The same sound or picture has headers of its own in the two formats.
+        '-f', 'framemd5', '-',
+      ]);
+      expect(out.stderr, isEmpty, reason: '$file $s');
+      var tick = 1.0;
+      final all = <(double, String)>[];
+      for (final l in const LineSplitter().convert(out.stdout as String)) {
+        if (RegExp(r'^#tb 0: (\d+)/(\d+)').firstMatch(l) case final m?) {
+          tick = int.parse(m[1]!) / int.parse(m[2]!);
+        }
+        if (l.startsWith('#')) continue;
+        final f = l.split(',').map((x) => x.trim()).toList();
+        all.add((int.parse(f[2]) * tick, f[5]));
+      }
+      return all;
+    }
+
+    final zero = read('v:0').first.$1;
+    return [for (final (t, hash) in read(stream)) (t - zero, hash)];
+  }
+
+  /// The recording has the same data as the source, at the same instants.
+  void faithful(_Source s, String file) {
+    String whole(String track) {
+      final f = File('${tmp.path}/source-$track.${s.kind}');
+      f.writeAsBytesSync([
+        if (s.mp4) ...File('$_root/mp4/$track-init.mp4').readAsBytesSync(),
+        for (
+          var i = 0;
+          File('$_root/${s.kind}/$track$i.${s.tail}').existsSync();
+          i++
+        )
+          ...File('$_root/${s.kind}/$track$i.${s.tail}').readAsBytesSync(),
+      ]);
+      return f.path;
+    }
+
+    // The original audio has no picture to count from: its own start is known.
+    List<(double, String)> source(String track, String kind) {
+      final out = Process.runSync('ffmpeg', [
+        '-v', 'error', '-copyts', '-i', whole(track), '-map', '0:$kind:0', //
+        '-c', 'copy', '-f', 'framemd5', '-',
+      ]);
+      var tick = 1.0;
+      final all = <(double, String)>[];
+      for (final l in const LineSplitter().convert(out.stdout as String)) {
+        if (RegExp(r'^#tb 0: (\d+)/(\d+)').firstMatch(l) case final m?) {
+          tick = int.parse(m[1]!) / int.parse(m[2]!);
+        }
+        if (l.startsWith('#')) continue;
+        final f = l.split(',').map((x) => x.trim()).toList();
+        all.add((int.parse(f[2]) * tick, f[5]));
+      }
+      return all;
+    }
+
+    final start = source('v', 'v').first.$1;
+    for (final (track, kind, out) in [
+      ('v', 'v', 'v:0'),
+      ('a', 'a', 'a:0'),
+      ('b', 'a', 'a:1'),
+    ]) {
+      final got = packets(file, out);
+      final want = [
+        for (final (t, hash) in source(track, kind)) (t - start, hash),
+      ];
+      expect(got.length, greaterThan(want.length * 0.95), reason: out);
+      for (final (t, hash) in got) {
+        final same = want.where((w) => (w.$1 - t).abs() < 0.002);
+        expect(same.map((w) => w.$2), [hash], reason: '$out at $t');
+      }
+    }
+  }
+
+  for (final mp4 in [false, true]) {
+    final kind = mp4 ? 'mp4' : 'ts';
+
+    test('live, $kind: one file with all the tracks in step', () async {
+      final s = _Source(mp4);
+      await s.start();
+      final r = recorder(s);
+      final x = await add(r);
+      await until(() => s.asked.contains('v2.${s.tail}'));
+      for (s.ready = 4; s.ready < 6; s.ready++) {
+        await until(() => s.asked.contains('b${s.ready - 1}.${s.tail}'));
+      }
+      s.ended = true;
+      await until(() => x.state == RecordingState.done);
+      expect(x.error, isNull);
+      expect(x.file, endsWith('-Uno-Prova.$kind'));
+      final file = r.fileOf(x)!;
+      if (mp4) {
+        final d = file.readAsBytesSync();
+        expect(latin1.decode(d), allOf(contains('mehd'), contains('mfra')));
+      }
+      if (!tools) return;
+      faithful(s, file.path);
+      final info = jsonDecode(
+        Process.runSync('ffprobe', [
+              '-v', 'error', '-show_streams', '-show_format', //
+              '-of', 'json', file.path,
+            ]).stdout
+            as String,
+      );
+      final streams = (info as Map)['streams'] as List;
+      expect(
+        [for (final x in streams) (x as Map)['codec_type']],
+        [
+          'video', 'audio', 'audio', //
+        ],
+      );
+      expect((streams[1] as Map)['tags'], containsPair('language', 'ita'));
+      expect(
+        double.parse((info['format'] as Map)['duration'] as String),
+        closeTo(12, 0.3),
+      );
+    });
+
+    test('restart, $kind: the same file goes on', () async {
+      final s = _Source(mp4);
+      await s.start();
+      final first = recorder(s);
+      await add(first);
+      await until(() => first.sizeOf(first.all.single) > 0);
+      await until(() => s.asked.contains('b2.${s.tail}'));
+      await first.close();
+      final file = first.fileOf(first.all.single)!;
+      final before = file.lengthSync();
+      if (mp4) {
+        // Switched off while writing: a piece is cut short.
+        file.writeAsBytesSync(
+          File('$_root/mp4/v0.m4s').readAsBytesSync().sublist(0, 900),
+          mode: FileMode.append,
+        );
+      }
+      s
+        ..window = 2
+        ..ready = 5;
+      s.asked.clear();
+      final again = recorder(s);
+      await until(() => s.asked.contains('b4.${s.tail}'));
+      s.ready = 6;
+      await until(() => s.asked.contains('b5.${s.tail}'));
+      s.ended = true;
+      final x = again.all.single;
+      await until(() => x.state == RecordingState.done);
+      expect(again.fileOf(x)!.path, file.path);
+      expect(file.lengthSync(), greaterThan(before));
+      expect(x.error, isNull);
+      if (!tools) return;
+      final seconds = packets(file.path, 'v:0');
+      expect(seconds.length, 120, reason: 'nothing missing, nothing twice');
+    });
+
+    test(
+      'a track that does not arrive does not stop the rest, $kind',
+      () async {
+        final s = _Source(mp4)
+          ..ended = true
+          ..window = 6
+          ..ready = 6;
+        s.missing.add('b.m3u8');
+        await s.start();
+        final r = recorder(s);
+        final x = await add(r);
+        await until(() => x.state == RecordingState.done);
+        if (!tools) return;
+        expect(packets(r.fileOf(x)!.path, 'a:0'), hasLength(greaterThan(150)));
+      },
+    );
+  }
+
+  test('through the relay, as in the app and on the server', () async {
+    final s = _Source(true)
+      ..ended = true
+      ..window = 6
+      ..ready = 6;
+    await s.start();
+    final node = const LibraryBuilder()
+        .build([
+          LoadedPlaylist(
+            const PlaylistSource(
+              id: 'a',
+              name: 'a',
+              kind: SourceKind.url,
+              location: '',
+            ),
+            M3uDocument.parseString('#EXTM3U\n#EXTINF:-1,Uno\n${s.url('c')}\n'),
+          ),
+        ])
+        .allChannels
+        .single;
+    final hub = StreamHub();
+    addTearDown(hub.close);
+    final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => relay.close(force: true));
+    relay.listen((q) {
+      final path = q.uri.pathSegments;
+      path.length == 2
+          ? hub.serve(q, ServedChannel('c', node, const []), query: 'k=1')
+          : hub.servePart(q, 'c', path.last, query: 'k=1');
+    });
+    final r = Recorder(
+      defaultDirectory: tmp.path,
+      indexFile: '${tmp.path}/index.json',
+      streamUrl: (id) => Uri.parse('http://127.0.0.1:${relay.port}/s/$id?k=1'),
+      log: (_) {},
+      free: (_) async => 1 << 50,
+    )..start();
+    addTearDown(r.close);
+    expect(await r.check('c'), (problem: null, lasting: false));
+    final x = await add(r);
+    await until(() => x.state == RecordingState.done);
+    expect(x.error, isNull);
+    if (tools) faithful(s, r.fileOf(x)!.path);
+  });
+
+  test('bare AAC audio: put in the MPEG-TS at the time it declares', () async {
+    final s = _Source(false)
+      ..ended = true
+      ..window = 6
+      ..ready = 6;
+    if (!tools) return;
+    for (final track in ['a', 'b']) {
+      for (var i = 0; i < 7; i++) {
+        final name = '$track$i.ts';
+        final aac = Process.runSync('ffmpeg', [
+          '-v', 'error', '-i', '$_root/ts/$name', '-c', 'copy', //
+          '-f', 'adts', '-',
+        ], stdoutEncoding: null).stdout;
+        final at = Process.runSync('ffprobe', [
+          '-v', 'error', '-show_entries', 'packet=pts', '-of', 'csv=p=0', //
+          '$_root/ts/$name',
+        ]).stdout;
+        final pts = int.parse((at as String).split('\n').first.split(',')[0]);
+        const owner = 'com.apple.streaming.transportStreamTimestamp';
+        final body = [
+          ...owner.codeUnits, 0, //
+          for (var k = 7; k >= 0; k--) pts >> (k * 8) & 255,
+        ];
+        s.replaced[name] = [
+          ...'ID3'.codeUnits, 4, 0, 0, 0, 0, 0, body.length + 10, //
+          ...'PRIV'.codeUnits, 0, 0, 0, body.length, 0, 0, ...body,
+          ...aac as List<int>,
+        ];
+      }
+    }
+    await s.start();
+    final r = recorder(s);
+    final x = await add(r);
+    await until(() => x.state == RecordingState.done);
+    expect(x.error, isNull);
+    final sound = packets(r.fileOf(x)!.path, 'a:0');
+    final video = packets(r.fileOf(x)!.path, 'v:0');
+    expect(video, hasLength(120));
+    expect(sound, hasLength(greaterThan(180)));
+    expect(sound.first.$1.abs(), lessThan(0.15));
+    expect(sound.last.$1, closeTo(video.last.$1, 0.15));
+  });
+
+  test('MP4: after a change of source the file goes on without jumps', () {
+    final m = Mp4Merger();
+    final v = MergeTrack('v'), a = MergeTrack('a', language: 'en');
+    m.tracks.addAll([v, a]);
+    final file = File('${tmp.path}/x.mp4')..createSync();
+    Uint8List read(String n) => File('$_root/mp4/$n').readAsBytesSync();
+    void round(int from, int to, {bool jump = false}) {
+      for (final (t, n) in [(v, 'v'), (a, 'a')]) {
+        m.setInit(t, read('$n-init.mp4'));
+        for (var i = from; i < to; i++) {
+          m.add(t, read('$n$i.m4s'), jump: jump && i == from);
+        }
+      }
+      for (final b in m.take(all: true)) {
+        file.writeAsBytesSync(b, mode: FileMode.append);
+      }
+    }
+
+    round(3, 6);
+    // Back of four seconds, as if another encoder had taken over.
+    round(0, 3, jump: true);
+    expect(m.changed, isFalse, reason: 'same codecs: one header is enough');
+    Mp4Merger.finish(file);
+    if (!tools) return;
+    final video = packets(file.path, 'v:0'), audio = packets(file.path, 'a:0');
+    expect(video, hasLength(120));
+    final times = [for (final (t, _) in video) t]..sort();
+    for (var i = 1; i < times.length; i++) {
+      expect(times[i] - times[i - 1], closeTo(0.1, 0.07), reason: '$i');
+    }
+    expect(audio.last.$1, closeTo(12, 0.3));
+  });
+
+  test('the clock of MPEG-TS restarts, a new one begins: always forward', () {
+    final m = _Clock();
+    final v = MergeTrack('v'), a = MergeTrack('a');
+    m.tracks.addAll([v, a]);
+    List<int> next() => [for (final b in m.take()) b.first];
+    // 33 bits run out between one segment and the next.
+    final top = (1 << 33) - 90000;
+    for (final at in [top, 90000]) {
+      m.add(v, _Clock.at(at, 1));
+      m.add(a, _Clock.at(at, 2));
+    }
+    expect(next(), [1, 2, 1]);
+    // A change of source: the two tracks learn it at different moments.
+    m.add(v, _Clock.at(5000, 3), jump: true);
+    expect(next(), [2]);
+    m.add(a, _Clock.at(270000, 2));
+    m.add(a, _Clock.at(5000, 4), jump: true);
+    expect(next(), [2, 3]);
+    // A segment already received is not written twice.
+    m.add(v, _Clock.at(5000, 3));
+    expect(m.take(all: true).map((b) => b.first), [4]);
+  });
+
+  test('what cannot be recorded is known when it is scheduled', () async {
+    Future<RecordingCheck> check(void Function(_Source s) set) async {
+      final s = _Source(true);
+      set(s);
+      await s.start();
+      final r = recorder(s);
+      final out = await r.check('c');
+      // Only playlists and initialisation: it is a light look.
+      expect(s.asked.where((n) => n.endsWith('.m4s')), isEmpty);
+      return out;
+    }
+
+    expect(await check((_) {}), (problem: null, lasting: false));
+    final key = await check((s) => s.extra = '#EXT-X-KEY:METHOD=SAMPLE-AES');
+    expect(key.problem, contains('cifrato'));
+    expect(key.lasting, isTrue);
+    final drm = await check(
+      (s) => s.refusal = (502, '{"message":"no","protected":true}'),
+    );
+    expect(drm, (problem: ServedChannel.notRecordedDrm, lasting: true));
+    final off = await check((s) => s.refusal = (502, '{"message":"spento"}'));
+    expect(off, (problem: 'spento', lasting: false));
+    // Protected without saying so in the playlist.
+    final sealed = await check((s) {
+      final d = File('$_root/mp4/v-init.mp4').readAsBytesSync();
+      final i = latin1.decode(d).indexOf('avc1', 100);
+      s.replaced['v-init.mp4'] = d..setRange(i, i + 4, 'encv'.codeUnits);
+    });
+    expect(sealed, (problem: ServedChannel.notRecordedDrm, lasting: true));
+  });
+
+  test('a scheduled recording says in advance that it would fail', () async {
+    final s = _Source(true)..refusal = (502, '{"message":"spento"}');
+    await s.start();
+    var free = false;
+    final r = recorder(s, mayCheck: (_) => free);
+    final x = await add(r, start: DateTime.now().add(const Duration(hours: 1)));
+    final y = await add(r, start: DateTime.now().add(const Duration(hours: 2)));
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(s.asked, isEmpty, reason: 'someone else is using the connection');
+    free = true;
+    await until(() => x.doubt != null);
+    expect(x.notice, contains('spento'));
+    expect(y.doubt, x.doubt, reason: 'one look for the whole channel');
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    expect(s.asked, ['x']);
+    final back = Recording.fromJson(x.toJson());
+    expect((back.doubt, back.state), (x.doubt, RecordingState.scheduled));
+    // The channel opens again: nothing to report any more.
+    s.refusal = null;
+    final soon = await add(
+      r,
+      start: DateTime.now().add(const Duration(minutes: 5)),
+    );
+    await until(() => soon.checked != null);
+    expect(soon.doubt, isNull);
+  });
+}
+
+/// A merger with segments made only of a time and a name.
+final class _Clock extends TrackMerger {
+  static Uint8List at(int time, int name) => Uint8List.fromList([
+    name, for (var k = 7; k >= 0; k--) time >> (k * 8) & 255, //
+  ]);
+
+  @override
+  String get extension => 'x';
+  @override
+  int get period => 1 << 33;
+  @override
+  List<MergeUnit> split(MergeTrack track, Uint8List d) {
+    final t = ByteData.sublistView(d).getUint64(1);
+    return [_Named(t, t + 90000, d)];
+  }
+
+  @override
+  Uint8List render(MergeUnit unit) => (unit as _Named).data;
+}
+
+final class _Named extends MergeUnit {
+  _Named(super.at, super.end, this.data);
+  final Uint8List data;
+}

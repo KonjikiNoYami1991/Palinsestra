@@ -242,7 +242,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
                         ),
                     ].join(' · '),
                   ),
-                  if (r.error case final e?)
+                  if (r.notice case final e?)
                     TextSpan(
                       text: '\n$e',
                       style: TextStyle(color: scheme.error),
@@ -492,8 +492,9 @@ class _RecordingsPageState extends State<RecordingsPage> {
             final running = [
               ...all.where((r) => r.state == RecordingState.recording),
             ];
-            final done = [
-              ...all.where((r) => r.state.index >= RecordingState.done.index),
+            final done = [...all.where((r) => r.state == RecordingState.done)];
+            final failed = [
+              ...all.where((r) => r.state == RecordingState.failed),
             ];
             Widget heading(String text) => Padding(
               padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
@@ -569,6 +570,10 @@ class _RecordingsPageState extends State<RecordingsPage> {
                 if (done.isNotEmpty) ...[
                   heading(tr('Recorded', 'Registrate')),
                   ...done.map(_tile),
+                ],
+                if (failed.isNotEmpty) ...[
+                  heading(tr('Failed', 'Non riuscite')),
+                  ...failed.map(_tile),
                 ],
                 const SizedBox(height: 24),
               ],

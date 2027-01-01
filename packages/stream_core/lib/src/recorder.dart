@@ -11,7 +11,11 @@ import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'free_space.dart';
+import 'mp4_merger.dart';
+import 'outputs.dart';
 import 'recording_health.dart';
+import 'track_merger.dart';
+import 'ts_merger.dart';
 
 enum RecordingState { scheduled, recording, done, failed }
 
@@ -34,6 +38,8 @@ final class Recording {
     this.rule,
     this.subfolder,
     this.nameAs,
+    this.doubt,
+    this.checked,
     RecordingHealth? health,
   }) : health = health ?? RecordingHealth();
 
@@ -54,6 +60,8 @@ final class Recording {
     rule: j['rule'] as String?,
     subfolder: j['subfolder'] as String?,
     nameAs: j['nameAs'] as String?,
+    doubt: j['doubt'] as String?,
+    checked: DateTime.tryParse(j['checked'] as String? ?? ''),
     health: RecordingHealth.fromJson(j['health']),
   );
 
@@ -93,6 +101,16 @@ final class Recording {
   /// Last problem (even if the recording then went on).
   String? error;
 
+  /// Why, going by the last look at the channel, this scheduled recording would
+  /// not succeed (`null` = no known reason).
+  String? doubt;
+
+  /// When the channel was last looked at, before the time of the recording.
+  DateTime? checked;
+
+  /// What to tell the user: the problem met, or the one expected.
+  String? get notice => error ?? doubt;
+
   /// Automatic rule that created it (`null` = chosen by hand).
   final String? rule;
 
@@ -126,9 +144,16 @@ final class Recording {
     'rule': ?rule,
     'subfolder': ?subfolder,
     'nameAs': ?nameAs,
+    'doubt': ?doubt,
+    'checked': ?checked?.toUtc().toIso8601String(),
     if (health.bytes > 0) 'health': health.toJson(),
   };
 }
+
+/// Outcome of a look at a channel before recording it. [problem] is in words
+/// for the user (`null` = nothing against it); [lasting]: it would be the same
+/// at the time of the recording.
+typedef RecordingCheck = ({String? problem, bool lasting});
 
 /// Problem a new attempt does not solve.
 final class _Fatal implements Exception {
@@ -165,6 +190,8 @@ final class Recorder {
     this.free = freeSpace,
     this._offMessage,
     this.onChange,
+    this.mayCheck,
+    this.checkAhead = const Duration(minutes: 10),
     String? directory,
   }) : directory = directory ?? defaultDirectory;
 
@@ -205,6 +232,17 @@ final class Recorder {
 
   /// List or state of a recording changed.
   final void Function()? onChange;
+
+  /// True if [check] can open the channel now without disturbing anyone: many
+  /// subscriptions give a single connection. `null` = nothing is opened before
+  /// its time.
+  final bool Function(String channelId)? mayCheck;
+
+  /// How long before the start the channel is looked at again.
+  final Duration checkAhead;
+
+  /// Nearer than this to the start the recording itself will tell.
+  static const checkMargin = Duration(seconds: 30);
 
   /// What to write if the program was closed at the right time.
   final String? _offMessage;
@@ -278,6 +316,9 @@ final class Recorder {
   Future<void> close() async {
     _timer?.cancel();
     _closed = true;
+    for (final c in _checks.toList()) {
+      c.close();
+    }
     final jobs = _running.values.toList();
     for (final j in jobs) {
       j.end();
@@ -306,6 +347,7 @@ final class Recorder {
     Duration? after,
     String? subfolder,
     String? nameAs,
+    RecordingCheck? check,
   }) async {
     final lead = before ?? this.before;
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
@@ -327,9 +369,92 @@ final class Recorder {
       subfolder: subfolder,
       nameAs: nameAs,
     );
+    if (check != null) _learn(r, check);
     _save();
     unawaited(_tick());
     return r;
+  }
+
+  /// Opens the channel for a moment, as a recording would, and says if it can
+  /// be recorded. Only the playlists are read, or the first bytes of a
+  /// continuous stream.
+  Future<RecordingCheck> check(String channelId) async {
+    final source = _Source(stall);
+    _checks.add(source);
+    try {
+      await source.probe(streamUrl(channelId));
+      return (problem: null, lasting: false);
+    } on _Fatal catch (e) {
+      return (problem: e.message, lasting: true);
+    } on _Retry catch (e) {
+      return (problem: e.message, lasting: false);
+    } on Object {
+      return (problem: unavailable, lasting: false);
+    } finally {
+      _checks.remove(source);
+      source.close();
+    }
+  }
+
+  final _checks = <_Source>{};
+
+  static String get unavailable =>
+      tr('Stream not available', 'Stream non disponibile');
+
+  static void _learn(Recording r, RecordingCheck c) {
+    r.checked = DateTime.now();
+    r.doubt = switch (c) {
+      (problem: null, lasting: _) => null,
+      (:final problem?, lasting: true) => tr(
+        'It would not succeed: $problem',
+        'Così non riuscirebbe: $problem',
+      ),
+      (:final problem?, lasting: false) => tr(
+        'The channel does not open now ($problem): it will be tried again '
+            'at the time',
+        'Adesso il canale non si apre ($problem): all\'ora giusta si riprova',
+      ),
+    };
+  }
+
+  bool _looking = false;
+
+  /// Looks at the channels of the scheduled recordings, one at a time: as soon
+  /// as they are scheduled and again shortly before they begin.
+  Future<void> _look() async {
+    if (_looking || _closed || mayCheck == null) return;
+    final now = DateTime.now();
+    bool due(Recording r) {
+      if (r.state != RecordingState.scheduled ||
+          r.from.difference(now) < checkMargin) {
+        return false;
+      }
+      final last = r.checked;
+      if (last == null) return true;
+      if (r.from.difference(now) > checkAhead) return false;
+      return last.isBefore(r.from.subtract(checkAhead)) ||
+          r.doubt != null && now.difference(last) > checkAhead ~/ 5;
+    }
+
+    final next =
+        (_all.values.where((r) => due(r) && mayCheck!(r.channelId)).toList()
+              ..sort((a, b) => a.from.compareTo(b.from)))
+            .firstOrNull;
+    if (next == null) return;
+    _looking = true;
+    try {
+      final found = await check(next.channelId);
+      if (_closed) return;
+      for (final r in _all.values.toList()) {
+        // The other episodes of the same channel have the same answer.
+        if (r.channelId != next.channelId || !due(r)) continue;
+        _learn(r, found);
+        if (r.doubt != null) log('${r.title}: ${r.doubt}');
+      }
+      _save();
+    } finally {
+      _looking = false;
+    }
   }
 
   /// Pause and resume of a recording under way, in the same file.
@@ -391,6 +516,7 @@ final class Recorder {
                 !r.from.isAfter(DateTime.now())))
           _folderOf(r),
     };
+    unawaited(_look());
     if (folders.isEmpty) return;
     final problems = {for (final f in folders) f: await spaceProblem(f)};
     if (_closed) return;
@@ -443,7 +569,9 @@ final class Recorder {
         continue;
       }
       if (r.state == RecordingState.scheduled) r.error = null;
-      r.state = RecordingState.recording;
+      r
+        ..state = RecordingState.recording
+        ..doubt = null;
       final job = _running[r.id] = _Job(this, r);
       log(
         tr(
@@ -465,6 +593,14 @@ final class Recorder {
   }
 
   void _finish(Recording r) {
+    final file = fileOf(r);
+    if (file != null && file.path.endsWith('.mp4') && file.existsSync()) {
+      try {
+        Mp4Merger.finish(file);
+      } on Object {
+        // Without an index it plays just the same.
+      }
+    }
     r.state = sizeOf(r) > 0 ? RecordingState.done : RecordingState.failed;
     _save();
     log(
@@ -538,7 +674,7 @@ final class _Job {
   late final Timer _timer;
   final _end = Completer<void>();
   final _finished = Completer<void>();
-  final _client = NetworkOptions.client();
+  late final _source = _Source(owner.stall);
   RandomAccessFile? _out;
 
   /// Last HLS segment written, between one attempt and the next too.
@@ -560,7 +696,7 @@ final class _Job {
     if (_end.isCompleted) return;
     _end.complete();
     _timer.cancel();
-    _client.close(force: true);
+    _source.close();
   }
 
   Future<void> run() async {
@@ -589,6 +725,11 @@ final class _Job {
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
     }
     end();
+    try {
+      await _drain(all: true);
+    } on FileSystemException {
+      // The disk is full: what is already written stays.
+    }
     await _out?.close();
     r.paused = false;
   }
@@ -623,34 +764,13 @@ final class _Job {
     _broken = false;
   }
 
-  Future<HttpClientResponse> _get(Uri url) async {
-    final req = await _client.getUrl(url).timeout(owner.stall);
-    final res = await req.close().timeout(owner.stall);
-    if (res.statusCode == HttpStatus.ok) return res;
-    final body = await utf8.decodeStream(res).timeout(owner.stall);
-    var message = tr('Stream not available', 'Stream non disponibile');
-    try {
-      message = (jsonDecode(body) as Map)['message'] as String? ?? message;
-    } on Object {
-      // It is not a JSON error from the server.
-    }
-    throw _Retry(message);
-  }
-
   Future<void> _capture(Uri url) async {
-    final res = await _get(url);
+    final res = await _source.get(url);
     final type = res.headers.contentType?.mimeType ?? '';
     if (type.contains('mpegurl')) {
       return _hls(url, await utf8.decodeStream(res).timeout(owner.stall));
     }
-    if (res.contentLength >= 0) {
-      throw _Fatal(
-        tr(
-          'Films and files are not recorded: they are already complete',
-          'Film e file non si registrano: sono già completi',
-        ),
-      );
-    }
+    if (res.contentLength >= 0) throw _Source.complete;
     _continuity.reset();
     _steady = true;
     await for (final chunk in res.timeout(owner.stall)) {
@@ -664,9 +784,17 @@ final class _Job {
     _steady = false;
     var at = url;
     var playlist = text;
-    if (text.contains('#EXT-X-STREAM-INF')) {
-      at = url.resolve(bestVariant(text) ?? (throw _noAudio));
-      playlist = await _text(at);
+    if (text.contains('#EXT-X-STREAM-INF') || _merger != null) {
+      final choice = text.contains('#EXT-X-STREAM-INF')
+          ? chooseHls(text) ?? (throw _Source.empty)
+          : (video: '$url', audio: const <HlsAudio>[]);
+      // Once begun this way, it goes on this way: a copy of the channel may
+      // have the audio inside the video.
+      if (choice.audio.isNotEmpty || _merger != null) {
+        return _separate(url, choice);
+      }
+      at = url.resolve(choice.video);
+      playlist = await _source.text(at);
     }
     while (!_end.isCompleted) {
       final p = MediaPlaylist.parse(playlist);
@@ -686,22 +814,19 @@ final class _Job {
         if (_end.isCompleted) return;
         final s = p.segments[i];
         if (s.map case final map? when map != _map) {
-          await _write(await _bytes(at.resolve(map)), 'mp4');
+          await _write(await _source.bytes(at.resolve(map)), 'mp4');
           _map = map;
         }
         try {
           await _write(
-            await _bytes(at.resolve(s.uri)),
+            await _source.bytes(at.resolve(s.uri)),
             _map == null ? 'ts' : 'mp4',
           );
         } on FileSystemException {
           rethrow;
         } on Object {
           if (_end.isCompleted) return;
-          r.error = tr(
-            'A few seconds are missing: a segment did not arrive',
-            'Manca qualche secondo: un segmento non è arrivato',
-          );
+          r.error = _hole;
           _missing(p.target);
         }
         _lastSegment = p.first + i;
@@ -713,65 +838,402 @@ final class _Job {
       final wait = Duration(milliseconds: max(500, p.target * 500));
       await Future.any([Future<void>.delayed(wait), _end.future]);
       if (_end.isCompleted) return;
-      playlist = await _text(at);
+      playlist = await _source.text(at);
     }
+  }
+
+  static String get _hole => tr(
+    'A few seconds are missing: a segment did not arrive',
+    'Manca qualche secondo: un segmento non è arrivato',
+  );
+
+  // ------------------------------------------------ separate audio and video
+
+  TrackMerger? _merger;
+  final _renditions = <String, _Rendition>{};
+  Future<void> _writing = Future.value();
+  bool _wasPaused = false;
+
+  /// Video and audio in playlists of their own: each one is followed by
+  /// itself, and the merger puts them in a single file.
+  Future<void> _separate(Uri url, HlsChoice choice) async {
+    final all = [
+      for (final (i, x) in [
+        (uri: choice.video, name: '', language: null, described: false),
+        ...choice.audio,
+      ].indexed)
+        (_renditions['${i == 0 ? 'video' : x.name}|${x.language}'] ??=
+              _Rendition(
+                MergeTrack(
+                  '$i',
+                  name: x.name,
+                  language: x.language,
+                  described: x.described,
+                ),
+              ))
+          ..at = url.resolve(x.uri),
+    ];
+    final first = <MediaPlaylist>[];
+    for (final x in all.toList()) {
+      try {
+        first.add(MediaPlaylist.parse(await _source.text(x.at)));
+      } on Object {
+        // Without one of the other languages it goes on just the same.
+        if (first.length < 2) rethrow;
+        all.remove(x);
+      }
+    }
+    for (final p in first) {
+      if (p.unsupported case final why?) throw _Fatal(why);
+    }
+    final mp4 = _Source.kindOf(first);
+    if (_merger case final old? when (old is Mp4Merger) != mp4) {
+      throw _otherFormat;
+    }
+    final merger = _merger ??= _mergerFor(mp4: mp4);
+    for (final x in all) {
+      if (!merger.tracks.contains(x.track)) merger.tracks.add(x.track);
+    }
+    var stopped = false;
+    Object? failure;
+    await Future.wait([
+      for (final (i, x) in all.indexed)
+        () async {
+          var playlist = first[i];
+          while (!stopped && !_end.isCompleted) {
+            try {
+              final over = await _follow(x, playlist, all, () => stopped);
+              if (over) return;
+              final wait = Duration(
+                milliseconds: max(500, playlist.target * 500),
+              );
+              await Future.any([Future<void>.delayed(wait), _end.future]);
+              if (stopped || _end.isCompleted) return;
+              playlist = MediaPlaylist.parse(await _source.text(x.at));
+            } on Object catch (e) {
+              // Without one of the other languages it goes on just the same.
+              final minor = i > 1 && e is! _Fatal && e is! FileSystemException;
+              if (!minor) {
+                failure ??= e;
+                stopped = true;
+                return;
+              }
+              await Future.any([
+                Future<void>.delayed(owner.retryAfter),
+                _end.future,
+              ]);
+            }
+          }
+        }(),
+    ]);
+    if (failure case final e?) throw e;
+    if (!_end.isCompleted) {
+      r.endNow();
+      end();
+    }
+  }
+
+  static _Retry get _otherFormat => _Retry(
+    tr(
+      'The channel changed format halfway through: the file keeps what was '
+          'recorded before',
+      'Il canale ha cambiato formato a metà: nel file resta quello registrato '
+          'prima',
+    ),
+  );
+
+  TrackMerger _mergerFor({required bool mp4}) {
+    final merger = mp4 ? Mp4Merger() : TsMerger();
+    if (r.file?.endsWith('.${merger.extension}') == false) {
+      throw _otherFormat;
+    }
+    if (owner.fileOf(r) case final file?
+        when merger is Mp4Merger && file.existsSync()) {
+      merger.resume(file);
+    }
+    return merger;
+  }
+
+  /// Takes the new segments of [x]. True if the playlist is over.
+  Future<bool> _follow(
+    _Rendition x,
+    MediaPlaylist p,
+    List<_Rendition> all,
+    bool Function() stopped,
+  ) async {
+    if (p.unsupported case final why?) throw _Fatal(why);
+    final merger = _merger!, video = x == all.first;
+    final last = x.last;
+    final restarted = last != null && p.first + p.segments.length <= last;
+    if (restarted) x.jump = true;
+    final from = last == null || restarted
+        ? (p.ended ? 0 : max(0, p.segments.length - 3))
+        : max(0, last + 1 - p.first);
+    if (video && last != null && !restarted && !_broken && p.first > last + 1) {
+      _missing((p.first - last - 1) * p.target);
+    }
+    for (var i = from; i < p.segments.length; i++) {
+      if (_end.isCompleted || stopped()) return false;
+      final s = p.segments[i];
+      if (s.jump) x.jump = true;
+      try {
+        if (s.map case final map? when map != x.map && merger is Mp4Merger) {
+          final init = await _source.bytes(x.at.resolve(map));
+          merger.setInit(x.track, init);
+          x.map = map;
+        }
+        if ((s.map != null) != (merger is Mp4Merger)) throw _Source.mixed;
+        final data = await _source.bytes(x.at.resolve(s.uri));
+        if (_end.isCompleted) return false;
+        merger.add(x.track, data, jump: x.jump);
+        x.jump = false;
+      } on MergeRefused catch (e) {
+        throw _Fatal(e.message);
+      } on _Fatal {
+        rethrow;
+      } on Object {
+        if (_end.isCompleted) return false;
+        r.error = _hole;
+        if (video) _missing(p.target);
+      }
+      x.last = p.first + i;
+      await _drain();
+    }
+    return p.ended;
+  }
+
+  /// Writes what is ready, one at a time.
+  Future<void> _drain({bool all = false}) {
+    final before = _writing;
+    final now = () async {
+      await before;
+      final merger = _merger;
+      if (merger == null) return;
+      if (r.paused) {
+        _wasPaused = true;
+        return merger.discard();
+      }
+      if (_wasPaused) {
+        _wasPaused = false;
+        merger.rebase();
+      }
+      for (final bytes in merger.take(all: all).toList()) {
+        await _write(bytes, merger.extension);
+      }
+      if (merger is Mp4Merger && merger.changed) {
+        merger.changed = false;
+        r.error = tr(
+          'The channel changed format halfway through: from there on the '
+              'recording may not play',
+          'Il canale ha cambiato formato a metà: da lì in poi la registrazione '
+              'potrebbe non vedersi',
+        );
+      }
+    }();
+    _writing = now.then((_) {}, onError: (_) {});
+    return now;
   }
 
   void _missing(int seconds) {
     if (!r.paused) r.health.hole(DateTime.now(), Duration(seconds: seconds));
   }
+}
 
-  static _Fatal get _noAudio => _Fatal(
-    tr(
-      'Separate audio and video: this channel cannot be recorded yet',
-      'Audio e video separati: questo canale non si può ancora registrare',
-    ),
-  );
+/// A rendition being recorded.
+final class _Rendition {
+  _Rendition(this.track);
 
-  Future<String> _text(Uri u) async =>
-      utf8.decode(await _bytes(u), allowMalformed: true);
+  final MergeTrack track;
+  late Uri at;
 
-  Future<List<int>> _bytes(Uri u) async {
+  /// Last segment taken, between one attempt and the next too.
+  int? last;
+  String? map;
+
+  /// The next segment may have another clock.
+  bool jump = false;
+}
+
+/// Reads the streams from the server itself, like a player.
+final class _Source {
+  _Source(this.stall);
+
+  final Duration stall;
+  final _client = NetworkOptions.client();
+
+  /// Connections being opened: closing in that instant would give an error that
+  /// nobody can catch (it belongs to Dart's client).
+  int _opening = 0;
+  bool _closed = false;
+
+  void close() {
+    _closed = true;
+    if (_opening == 0) _client.close(force: true);
+  }
+
+  Future<HttpClientRequest> _open(Uri url) async {
+    _opening++;
+    try {
+      return await _client.getUrl(url);
+    } finally {
+      _opening--;
+      if (_closed) close();
+    }
+  }
+
+  Future<HttpClientResponse> get(Uri url) async {
+    final req = await _open(url).timeout(stall);
+    req.followRedirects = false;
+    final res = await req.close().timeout(stall);
+    if (res.statusCode == HttpStatus.ok) return res;
+    // The server only sends elsewhere for DASH.
+    if (res.isRedirect) throw _dash;
+    final body = await utf8.decodeStream(res).timeout(stall);
+    var message = Recorder.unavailable;
+    var protected = false;
+    try {
+      final data = jsonDecode(body) as Map;
+      message = data['message'] as String? ?? message;
+      protected = data['protected'] == true;
+    } on Object {
+      // It is not a JSON error from the server.
+    }
+    throw protected ? _Fatal(ServedChannel.notRecordedDrm) : _Retry(message);
+  }
+
+  Future<String> text(Uri u) async =>
+      utf8.decode(await bytes(u), allowMalformed: true);
+
+  Future<Uint8List> bytes(Uri u) async {
     final out = BytesBuilder(copy: false);
-    await for (final c in (await _get(u)).timeout(owner.stall)) {
+    await for (final c in (await get(u)).timeout(stall)) {
       out.add(c);
     }
     return out.takeBytes();
   }
+
+  /// Throws if [url] cannot be recorded.
+  Future<void> probe(Uri url) async {
+    final res = await get(url);
+    final type = res.headers.contentType?.mimeType ?? '';
+    if (!type.contains('mpegurl')) {
+      if (res.contentLength >= 0) throw complete;
+      await res.timeout(stall).first;
+      return;
+    }
+    final text = await utf8.decodeStream(res).timeout(stall);
+    final lists = [(url, text)];
+    if (text.contains('#EXT-X-STREAM-INF')) {
+      final choice = chooseHls(text) ?? (throw empty);
+      lists.clear();
+      for (final uri in [choice.video, for (final a in choice.audio) a.uri]) {
+        final at = url.resolve(uri);
+        lists.add((at, await this.text(at)));
+      }
+    }
+    final parsed = [for (final (_, t) in lists) MediaPlaylist.parse(t)];
+    for (final p in parsed) {
+      if (p.unsupported case final why?) throw _Fatal(why);
+    }
+    kindOf(parsed);
+    final map = parsed.first.segments.lastOrNull?.map;
+    if (map != null &&
+        isProtectedInit(await bytes(lists.first.$1.resolve(map)))) {
+      throw _Fatal(ServedChannel.notRecordedDrm);
+    }
+  }
+
+  /// True if the segments are MP4, false if they are MPEG-TS. Throws if the
+  /// tracks are not alike.
+  static bool kindOf(List<MediaPlaylist> all) {
+    final kinds = {
+      for (final p in all)
+        if (p.segments.isNotEmpty) p.segments.last.map != null,
+    };
+    if (kinds.length > 1) throw mixed;
+    return kinds.firstOrNull ??
+        (throw _Retry(tr('The stream is empty', 'Il flusso è vuoto')));
+  }
+
+  static _Fatal get mixed => _Fatal(
+    tr(
+      'Audio and video in two different formats: they cannot be put in a '
+          'single file',
+      'Audio e video in due formati diversi: non si possono mettere in un solo '
+          'file',
+    ),
+  );
+  static _Fatal get complete => _Fatal(
+    tr(
+      'Films and files are not recorded: they are already complete',
+      'Film e file non si registrano: sono già completi',
+    ),
+  );
+  static _Fatal get _dash => _Fatal(
+    tr(
+      'DASH format: this channel cannot be recorded yet',
+      'Formato DASH: questo canale non si può ancora registrare',
+    ),
+  );
+  static _Retry get empty => _Retry(
+    tr('The source does not send a stream', 'La sorgente non manda uno stream'),
+  );
 }
 
-/// Variant with the most bandwidth of a main HLS playlist, among those with the
-/// audio inside the video. `null` if there are none.
-String? bestVariant(String master) {
+/// An audio track with a playlist of its own.
+typedef HlsAudio = ({
+  String uri,
+  String name,
+  String? language,
+  bool described,
+});
+
+/// What to record of a main HLS playlist. [audio] is empty if the sound is
+/// inside the video.
+typedef HlsChoice = ({String video, List<HlsAudio> audio});
+
+/// The variant with the most bandwidth of a main HLS playlist, with all its
+/// separate audio tracks, the default one first. `null` if there are none.
+HlsChoice? chooseHls(String master) {
   final lines = const LineSplitter().convert(master);
-  final separate = {
-    for (final l in lines)
-      if (l.startsWith('#EXT-X-MEDIA:') &&
-          l.contains('TYPE=AUDIO') &&
-          l.contains('URI='))
-        ?RegExp('GROUP-ID="([^"]*)"').firstMatch(l)?[1],
+  Map<String, String> attributes(String l) => {
+    for (final m in RegExp(
+      r'([A-Z0-9-]+)=("[^"]*"|[^,]*)',
+    ).allMatches(l.substring(l.indexOf(':') + 1)))
+      m[1]!: m[2]!.replaceAll('"', '').trim(),
   };
-  String? best;
+  String? best, group;
   var bandwidth = -1;
   for (var i = 0; i < lines.length; i++) {
     if (!lines[i].startsWith('#EXT-X-STREAM-INF:')) continue;
-    final audio = RegExp('AUDIO="([^"]*)"').firstMatch(lines[i])?[1];
-    if (separate.contains(audio)) continue;
+    final a = attributes(lines[i]);
     final uri = lines
         .skip(i + 1)
         .where((l) => l.trim().isNotEmpty && !l.startsWith('#'))
         .firstOrNull;
-    final b =
-        int.tryParse(
-          RegExp(r'[:,]BANDWIDTH=(\d+)').firstMatch(lines[i])?[1] ?? '',
-        ) ??
-        0;
+    final b = int.tryParse(a['BANDWIDTH'] ?? '') ?? 0;
     if (uri != null && b > bandwidth) {
       best = uri.trim();
+      group = a['AUDIO'];
       bandwidth = b;
     }
   }
-  return best;
+  if (best == null) return null;
+  final audio = <HlsAudio>[];
+  for (final l in lines) {
+    if (group == null || !l.startsWith('#EXT-X-MEDIA:')) continue;
+    final a = attributes(l), uri = a['URI'];
+    if (a['TYPE'] != 'AUDIO' || a['GROUP-ID'] != group) continue;
+    if (uri == null || uri == best || audio.any((x) => x.uri == uri)) continue;
+    final one = (
+      uri: uri,
+      name: a['NAME'] ?? '',
+      language: a['LANGUAGE'],
+      described: (a['CHARACTERISTICS'] ?? '').contains('describes-video'),
+    );
+    a['DEFAULT'] == 'YES' ? audio.insert(0, one) : audio.add(one);
+  }
+  return (video: best, audio: audio.take(8).toList());
 }
 
 /// What is needed of an HLS playlist of segments.
@@ -788,12 +1250,14 @@ final class MediaPlaylist {
     var first = 0, target = 6;
     var ended = false;
     String? map, unsupported;
-    final segments = <({String uri, String? map})>[];
+    var jump = false;
+    final segments = <({String uri, String? map, bool jump})>[];
     for (final raw in const LineSplitter().convert(text)) {
       final l = raw.trim();
       if (l.isEmpty) continue;
       if (!l.startsWith('#')) {
-        segments.add((uri: l, map: map));
+        segments.add((uri: l, map: map, jump: jump));
+        jump = false;
         continue;
       }
       final value = l.substring(l.indexOf(':') + 1);
@@ -803,6 +1267,8 @@ final class MediaPlaylist {
         target = int.tryParse(value) ?? target;
       } else if (l.startsWith('#EXT-X-ENDLIST')) {
         ended = true;
+      } else if (l == '#EXT-X-DISCONTINUITY') {
+        jump = true;
       } else if (l.startsWith('#EXT-X-MAP:')) {
         map = RegExp('URI="([^"]*)"').firstMatch(l)?[1];
         if (l.contains('BYTERANGE=')) unsupported = _ranges;
@@ -834,7 +1300,9 @@ final class MediaPlaylist {
 
   /// Maximum duration of a segment, in seconds.
   final int target;
-  final List<({String uri, String? map})> segments;
+
+  /// [jump]: the clock may change from here.
+  final List<({String uri, String? map, bool jump})> segments;
   final bool ended;
 
   /// Why it cannot be recorded (`null` = it can).

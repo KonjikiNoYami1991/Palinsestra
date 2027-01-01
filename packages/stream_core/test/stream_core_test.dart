@@ -45,21 +45,28 @@ void main() {
   });
 
   test('HLS recordings: best variant with audio, refused formats', () {
-    expect(
-      bestVariant(
-        '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",URI="a.m3u8"\n'
-        '#EXT-X-STREAM-INF:BANDWIDTH=900,AUDIO="a"\nsenza.m3u8\n'
+    const master =
+        '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Uno, due",'
+        'LANGUAGE="en",URI="a.m3u8"\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",DEFAULT=YES,URI="b.m3u8"\n'
+        '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="z",URI="z.m3u8"\n'
         '#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=999,BANDWIDTH=100\nbassa.m3u8\n'
-        '#EXT-X-STREAM-INF:BANDWIDTH=500\nalta.m3u8\n',
-      ),
-      'alta.m3u8',
-    );
+        '#EXT-X-STREAM-INF:BANDWIDTH=500\nalta.m3u8\n';
+    final joined = chooseHls(master)!;
+    expect(joined.video, 'alta.m3u8');
+    expect(joined.audio, isEmpty);
+    final apart = chooseHls(
+      '$master#EXT-X-STREAM-INF:BANDWIDTH=900,AUDIO="a"\nsenza.m3u8\n',
+    )!;
+    expect(apart.video, 'senza.m3u8');
+    expect([for (final a in apart.audio) a.uri], ['b.m3u8', 'a.m3u8']);
+    expect(apart.audio.last.name, 'Uno, due');
     final p = MediaPlaylist.parse(
       '#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-MEDIA-SEQUENCE:7\n'
       '#EXT-X-MAP:URI="i.mp4"\n#EXTINF:4,\na.m4s\n#EXT-X-ENDLIST\n',
     );
     expect((p.first, p.target, p.ended, p.unsupported), (7, 4, true, null));
-    expect(p.segments.single, (uri: 'a.m4s', map: 'i.mp4'));
+    expect(p.segments.single, (uri: 'a.m4s', map: 'i.mp4', jump: false));
     expect(
       MediaPlaylist.parse('#EXT-X-KEY:METHOD=AES-128,URI="k"\n').unsupported,
       contains('cifrato'),

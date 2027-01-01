@@ -260,7 +260,7 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
       );
       final status =
           _problem ??
-          r?.error ??
+          r?.notice ??
           (r == null
               ? null
               : running
@@ -311,7 +311,7 @@ class _LocalRecordSectionState extends State<LocalRecordSection> {
                 child: Text(
                   [?status, ?conflict].join('. '),
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: _problem != null || r?.error != null
+                    color: _problem != null || r?.notice != null
                         ? theme.colorScheme.error
                         : null,
                   ),

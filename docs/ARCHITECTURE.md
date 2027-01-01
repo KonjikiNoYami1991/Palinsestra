@@ -25,6 +25,14 @@ used by server and app. In the app they are started by `LocalRecorder` (`app/lib
 `127.0.0.1` address with a random key: if the channel being watched is also being recorded, the player goes through it and the source sees
 a single connection.
 
+HLS channels with audio and video in separate playlists are recorded into one file by `TrackMerger`, in pure Dart: no ffmpeg, so
+it works the same in the app and on phones. `TsMerger` interleaves the packets of MPEG-TS (bare AAC included) and rewrites PIDs,
+counters and tables; `Mp4Merger` rewrites the headers of fragmented MP4, with a clock from zero. Nothing is re-encoded. The tracks
+share the clock of the source (RFC 8216), so they are never shifted with respect to each other. The file only grows: after a
+restart `Mp4Merger.resume` reads from the file itself where to go on; at the end `finish` adds length and index. `Recorder.check`
+reads only the playlists to say in advance whether a channel can be recorded (`Recording.doubt`); it never opens a channel while
+another one is open.
+
 ## Principles
 
 1. **Lossless round trip.** The M3U model keeps *everything* it does not

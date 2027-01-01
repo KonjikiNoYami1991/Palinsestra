@@ -223,7 +223,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - Dal browser: niente DRM, DASH, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.
-- Registrazioni: non si registrano stream cifrati, DASH o HLS con l'audio separato dal video.
+- Registrazioni: non si registrano stream cifrati o DASH. Gli HLS con l'audio separato diventano un file solo (TS o MP4), senza ffmpeg.
 - Manca la sincronizzazione delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

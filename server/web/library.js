@@ -34,7 +34,8 @@ const library = (() => {
   const record = (body, done) => attempt(async () => {
     await api('POST', 'v1/recordings', body, true);
     await loadRecordings();
-    say(body.start && Date.parse(body.start) > Date.now() ? T('Recording scheduled.', 'Registrazione in programma.') : T('Recording now.', 'Sto registrando.'));
+    const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start));
+    say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : body.start && Date.parse(body.start) > Date.now() ? T('Recording scheduled.', 'Registrazione in programma.') : T('Recording now.', 'Sto registrando.'));
     if (done) done();
   });
 
@@ -189,7 +190,8 @@ const library = (() => {
     const lists = [
       [T('In progress', 'In corso'), by('recording').map((r) => row(r, features.record && button(T('Stop', 'Ferma'), () => endRecording(r, again))))],
       [T('Scheduled', 'In programma'), by('scheduled').sort((a, b) => -newest(a, b)).map((r) => row(r, features.record && button(T('Cancel', 'Annulla'), () => endRecording(r, again))))],
-      [T('Finished', 'Fatte'), [...by('done'), ...by('failed')].sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
+      [T('Finished', 'Fatte'), by('done').sort(newest).map((r) => row(r, r.url && button([icon('play'), T('Watch', 'Guarda')], () => playRecording(r), 'main'), r.url && make('a', { class: 'plain', href: 'recordings/' + r.id + '?token=' + encodeURIComponent(me.token), download: r.title }, T('Download', 'Scarica')), features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
+      [T('Failed', 'Non riuscite'), by('failed').sort(newest).map((r) => row(r, features.record && button(T('Delete', 'Elimina'), () => removeRecording(r, again))))],
       [T('Automatic', 'Automatiche'), rules.map((r) => make('div', { class: 'item' }, make('div', null, make('b', null, r.label || r.text), make('small', null, (r.channel || T('All channels', 'Tutti i canali')) + ' · ' + (r.enabled ? r.planned + T(' scheduled', ' in programma') : T('off', 'spenta')))), make('div', { class: 'actions' },
         button(r.enabled ? T('Turn off', 'Spegni') : T('Turn on', 'Accendi'), () => attempt(async () => { await api('PUT', 'v1/rules/' + r.id, { ...r, enabled: !r.enabled }, true); await again(); })), button(T('Delete', 'Elimina'), () => attempt(async () => { await api('DELETE', 'v1/rules/' + r.id, undefined, true); await again(); })))))],
     ].filter(([, rows]) => rows.length);

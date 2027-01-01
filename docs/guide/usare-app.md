@@ -241,7 +241,8 @@ mentre sono in corso), le fermi, le elimini o apri la loro cartella. Per cambiar
 
 Sotto i 5 GB liberi non si comincia, e una registrazione in corso si ferma **tenendo il file**. Guardare e registrare lo
 **stesso** canale usa un solo collegamento; registrarne un altro ne usa un secondo, che il tuo abbonamento potrebbe non
-permettere. Non si registrano i canali cifrati, DASH o con l'audio separato dal video. Registra solo quello che la legge e
+permettere. Non si registrano i canali cifrati, protetti o DASH: se non stai guardando altro, l'app controlla il canale
+prima dell'ora e ti avvisa accanto alla registrazione. Registra solo quello che la legge e
 il tuo contratto ti permettono.
 
 ## 🔐 Canali protetti (DRM)

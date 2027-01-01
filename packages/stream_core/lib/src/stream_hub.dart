@@ -19,11 +19,18 @@ import 'outputs.dart';
 /// No variant of the channel started. The message never contains addresses
 /// (they may have credentials).
 final class StreamUnavailable implements Exception {
-  const StreamUnavailable(this.message, {this.official});
+  const StreamUnavailable(
+    this.message, {
+    this.official,
+    this.protected = false,
+  });
 
   /// The channel is there, but it can only be watched with the service's
   /// official player.
   final OfficialVideo? official;
+
+  /// Protected by DRM: trying again is no use.
+  final bool protected;
 
   final String message;
 
@@ -335,8 +342,11 @@ final class StreamHub {
         return await _openVariant(v, range: range);
       } on StreamUnavailable catch (e) {
         _cool(v);
-        // "Watch it on YouTube" says more than "it does not answer".
-        if (e.official != null || last?.official == null) last = e;
+        // "Watch it on YouTube" says more than "it does not answer". Protected
+        // only if every variant is.
+        if (e.official != null || last?.official == null) {
+          last = last != null && e.protected && !last.protected ? last : e;
+        }
       }
     }
     throw last ??
@@ -368,6 +378,7 @@ final class StreamHub {
         if (r.drm != null) {
           throw StreamUnavailable(
             tr('Channel protected by DRM', 'Canale protetto da DRM'),
+            protected: true,
           );
         }
         if (OfficialVideo.of(r.url) case final o?) {

@@ -1870,7 +1870,7 @@ async function recorder(method, path, body) {
   if (!store.get(CONTROL)) throw new Error(ME);
   return (await ask(method, 'v1/' + path, body, true)).data;
 }
-const record = (body) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); say(T('The server records “', 'Il server registra «') + (body.title || T('the channel', 'il canale')) + T('”.', '».')); });
+const record = (body) => attempted(async () => { recordings = await recorder('POST', 'recordings', body); const doubt = recordings.find((r) => r.channelId === body.channel && r.state === 'scheduled' && r.error && body.start && Date.parse(r.start) === Date.parse(body.start)); say(doubt ? T('Scheduled, but: ', 'In programma, ma: ') + doubt.error : T('The server records “', 'Il server registra «') + (body.title || T('the channel', 'il canale')) + T('”.', '».')); });
 const recordAlways = (c, title) => attempted(async () => {
   await recorder('POST', 'rules', { text: title, match: 'exact', channelId: c.id });
   await loadRecordings();

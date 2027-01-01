@@ -170,6 +170,7 @@ class _HomePageState extends State<HomePage> {
     if (recorder case final r?) {
       r.allowed = _mayRecord;
       r.confirmExit = _confirmExit;
+      r.watching = _isWatching;
       r.addListener(_onRecorder);
       player.relay = _relay;
       _onRecorder();
@@ -305,6 +306,7 @@ class _HomePageState extends State<HomePage> {
       r.removeListener(_onRecorder);
       if (r.allowed == _mayRecord) r.allowed = null;
       if (r.confirmExit == _confirmExit) r.confirmExit = null;
+      if (r.watching == _isWatching) r.watching = null;
       if (player.relay == _relay) player.relay = null;
     }
     widget.windows?.onReturn = null;
@@ -466,6 +468,8 @@ class _HomePageState extends State<HomePage> {
   /// The channel being watched has already passed the PIN.
   Future<bool> _mayRecord(ChannelNode channel) async =>
       player.channel?.key == channel.key || await _allowed(channel);
+
+  bool _isWatching() => player.channel != null;
 
   Future<bool> _confirmExit() async {
     if (!mounted) return true;

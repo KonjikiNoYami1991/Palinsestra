@@ -166,7 +166,13 @@ final class PalinsestraServer {
     free: _free,
     streamUrl: (id) =>
         _self.replace(path: '/stream/$id', query: 'token=${tokens.player}'),
+    mayCheck: _mayCheck,
   );
+
+  /// A channel is looked at only if nothing else is open: many subscriptions
+  /// give a single connection.
+  bool _mayCheck(String id) =>
+      _index != null && hub.active.every((s) => s.channelId == id);
   late final SharedStates shared = SharedStates(
     Directory('${config.dataDir.root}/sync'),
     _log,
@@ -373,6 +379,7 @@ final class PalinsestraServer {
         'stream',
         e.message,
         official: e.official,
+        protected: e.protected,
       );
     } on ConversionException catch (e) {
       res.statusCode = HttpStatus.badGateway;
@@ -408,6 +415,7 @@ final class PalinsestraServer {
     String code,
     String message, {
     OfficialVideo? official,
+    bool protected = false,
   }) async {
     try {
       res.statusCode = status;
@@ -421,6 +429,7 @@ final class PalinsestraServer {
         'error': code,
         'message': message,
         'official': ?official?.toLink(),
+        if (protected) 'protected': true,
       });
     } on Object {
       // Response already begun: all that can be done is close.
@@ -2092,6 +2101,7 @@ final class PalinsestraServer {
       if (_seesRecording(viewer, r))
         {
           ...r.toJson(),
+          'error': r.notice,
           'bytes': recorder.sizeOf(r),
           'paused': r.paused,
           if (r.health.bytes > 0) ...{
@@ -2158,7 +2168,23 @@ final class PalinsestraServer {
         throw ApiError(HttpStatus.insufficientStorage, 'space', problem);
       }
     }
+    // The stream itself may say no: better to know it now than the morning after.
+    RecordingCheck? check;
+    final wait = start.subtract(recorder.before).difference(now);
+    if (wait >= Recorder.checkMargin && _mayCheck(channel.id)) {
+      try {
+        check = await recorder
+            .check(channel.id)
+            .timeout(const Duration(seconds: 12));
+      } on TimeoutException {
+        // It is looked at again later, without making anyone wait.
+      }
+    }
+    if (check case (:final problem?, lasting: true)) {
+      throw ApiError(HttpStatus.unprocessableEntity, 'not_recordable', problem);
+    }
     await recorder.add(
+      check: check,
       channelId: channel.id,
       channel: channel.node.name,
       title: _text(body, 'title'),

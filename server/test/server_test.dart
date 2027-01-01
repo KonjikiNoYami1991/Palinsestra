@@ -85,6 +85,7 @@ class Upstream {
   };
 
   /// Other programmes in the guide.
+  String hlsExtra = '';
   String moreGuide = '';
 
   Future<void> start() async {
@@ -147,7 +148,7 @@ class Upstream {
           '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\nmedia.m3u8?k=segreto\n',
         );
       case '/hls/media.m3u8':
-        res.write('#EXTM3U\n#EXTINF:4,\nseg.ts?k=segreto\n');
+        res.write('#EXTM3U\n$hlsExtra#EXTINF:4,\nseg.ts?k=segreto\n');
       case '/hls/seg.ts':
         res.contentLength = 4;
         res.write('SEGM');
@@ -2571,6 +2572,39 @@ $b/page
       [for (final r in back['rules'] as List) (r as Map)['text']],
       [r'^tg \d$', 'Partita', 'Tg 1'],
     );
+  });
+
+  test('a recording that would fail is refused when it is scheduled', () async {
+    await addList();
+    final id = Uri.parse(await streamOf('Due')).pathSegments.last;
+    final start = DateTime.now().toUtc().add(const Duration(hours: 1));
+    Future<Object?> record(int status) => api(
+      'POST',
+      'recordings',
+      status: status,
+      body: {
+        'channel': id,
+        'title': 'Prova',
+        'start': start.toIso8601String(),
+        'stop': start.add(const Duration(hours: 1)).toIso8601String(),
+      },
+    );
+    up.hlsExtra = '#EXT-X-KEY:METHOD=AES-128,URI="k"\n';
+    final no = await record(422) as Map;
+    expect(no['error'], 'not_recordable');
+    expect(no['message'], contains('cifrato'));
+    expect(server.recorder.all, isEmpty);
+    expect(up.hits['/hls/seg.ts'], isNull, reason: 'only the playlists');
+    // Off for the moment: it may be back in an hour, so it is only said.
+    // (The relay keeps a copy of the playlist for a second.)
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    up
+      ..hlsExtra = ''
+      ..down.add('/hls/media.m3u8');
+    await record(201);
+    final shown = (await api('GET', 'recordings') as List).single as Map;
+    expect(shown['state'], 'scheduled');
+    expect(shown['error'], contains('non si apre'));
   });
 
   test('disk space: checked before and during', () async {

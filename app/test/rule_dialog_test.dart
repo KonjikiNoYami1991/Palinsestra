@@ -141,6 +141,9 @@ void main() {
     expect(planned.title, 'Tg 1');
     expect(planned.subfolder, 'Tg sera');
     expect(planned.after, const Duration(minutes: 3));
+    // The channel is off: it is known straight away, not at its hour.
+    await _until(tester, () => planned.checked != null);
+    expect(planned.notice, contains('non si apre'));
 
     // Out to a file and back.
     final text = recorder.exportRules();

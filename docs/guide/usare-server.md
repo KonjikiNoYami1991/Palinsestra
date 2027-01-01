@@ -254,8 +254,12 @@ registrando si ferma **tenendo il file**. Una registrazione programmata aspetta 
 
 Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La parte persa nel frattempo manca.
 
-**Non si possono registrare** i canali cifrati, quelli DASH e quelli con l'audio separato dal video: il server te lo
-dice. Registra solo quello che la legge e il tuo contratto ti permettono.
+I canali con **audio e video separati** (i principali, di solito) finiscono in un file solo, con dentro tutte le lingue e
+l'audiodescrizione: l'audio si sceglie nel lettore.
+
+**Non si possono registrare** i canali cifrati, protetti (DRM) o DASH. Il server dà un'occhiata al canale quando programmi e di
+nuovo dieci minuti prima dell'inizio, se in quel momento non c'è altro aperto: se non si può registrare te lo dice subito, se è
+solo spento lo scrive accanto alla registrazione e all'ora giusta riprova. Quelle andate male stanno a parte, in **Non riuscite**. Registra solo quello che la legge e il tuo contratto ti permettono.
 
 ## ⚙️ Impostazioni generali
 

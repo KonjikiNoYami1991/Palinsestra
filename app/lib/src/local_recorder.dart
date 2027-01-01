@@ -75,6 +75,10 @@ class LocalRecorder extends ChangeNotifier {
   /// Parental control: `false` = neither recorded nor watched.
   Future<bool> Function(ChannelNode channel)? allowed;
 
+  /// True while something is playing: the channels to record are not looked at
+  /// in the meantime, because many subscriptions give a single connection.
+  bool Function()? watching;
+
   /// Asks for confirmation to quit while recording.
   Future<bool> Function()? confirmExit;
 
@@ -113,6 +117,10 @@ class LocalRecorder extends ChangeNotifier {
       checkEvery: checkEvery,
       offMessage: tr('Palinsestra was closed', 'Palinsestra era chiusa'),
       onChange: _changed,
+      mayCheck: (id) =>
+          library.library != null &&
+          !(watching?.call() ?? false) &&
+          _hub.active.every((s) => s.channelId == id),
     );
     _auto = AutoRecorder(
       backend: library.backend,
@@ -417,7 +425,12 @@ class LocalRecorder extends ChangeNotifier {
       try {
         res
           ..statusCode = HttpStatus.badGateway
-          ..write(jsonEncode({'message': e.message}));
+          ..write(
+            jsonEncode({
+              'message': e.message,
+              if (e.protected) 'protected': true,
+            }),
+          );
         await res.close();
       } on Object {
         // The player has already left.
