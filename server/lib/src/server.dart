@@ -24,6 +24,7 @@ import 'shaka_js.dart';
 import 'json_file.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
+import 'parental.dart';
 import 'settings.dart';
 import 'shared_state.dart';
 import 'tv.dart';
@@ -169,8 +170,10 @@ final class PalinsestraServer {
     before: Duration(minutes: settings.marginBefore),
     after: Duration(minutes: settings.marginAfter),
     free: _free,
+    // The server's own key: a recording scheduled with the PIN does not need it
+    // again when it begins.
     streamUrl: (id) =>
-        _self.replace(path: '/stream/$id', query: 'token=${tokens.player}'),
+        _self.replace(path: '/stream/$id', query: 'token=$_inside'),
     mayCheck: _mayCheck,
     versions: (id, owner) => [
       if (_index?[id] case final c?)
@@ -178,6 +181,11 @@ final class PalinsestraServer {
           (id: v.id, playlist: (v.chosen ?? v.node.primary).source.name),
     ],
     ready: () => _index != null,
+  );
+
+  late final RecordingAlerts recordingAlerts = RecordingAlerts(
+    recorder,
+    File('${config.dataDir.root}/alerts-seen.json'),
   );
 
   /// A channel is looked at only if nothing else is open: many subscriptions
@@ -231,6 +239,11 @@ final class PalinsestraServer {
     File('${config.dataDir.root}/film-sources.json'),
     _log,
   );
+  late final ServerParental parental = ServerParental(
+    File('${config.dataDir.root}/parental.json'),
+    _log,
+    changed: _cutBlocked,
+  );
   late final ServerLists lists = ServerLists(
     backend,
     File('${config.dataDir.root}/lists.json'),
@@ -278,8 +291,8 @@ final class PalinsestraServer {
     log: _log,
   );
 
-  /// Key of ffmpeg, which reads from the server itself: it lives only in
-  /// memory, so a real token never appears in the process list.
+  /// Key of ffmpeg and of the recorder, which read from the server itself: it
+  /// lives only in memory, so a real token never appears in the process list.
   final _inside = newToken();
   final _listsPage = ListsPageTokens();
   final pairing = TvPairing();
@@ -382,6 +395,7 @@ final class PalinsestraServer {
 
   Future<void> close() async {
     backup.stop();
+    parental.close();
     updates.close();
     await devices.close();
     _installerIdle?.cancel();
@@ -431,6 +445,8 @@ final class PalinsestraServer {
       });
     } on XtreamException catch (e) {
       await _error(res, HttpStatus.badGateway, 'catalogue', e.message);
+    } on PinRefused catch (e) {
+      await _refusedPin(res, e);
     } on VaultReadOnlyException catch (e) {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
@@ -586,8 +602,12 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', tvQrJs);
       case ['tv', 'info.js']:
         return _asset(req, 'text/javascript', tvInfoJs);
+      case ['tv', 'parental.js']:
+        return _asset(req, 'text/javascript', tvParentalJs);
       case ['tv', 'keys.js']:
         return _asset(req, 'text/javascript', tvKeysJs);
+      case ['tv', 'playback.js']:
+        return _asset(req, 'text/javascript', tvPlaybackJs);
       case ['tv', 'guide.js']:
         return _asset(req, 'text/javascript', tvGuideJs);
       case ['tv', 'mpegts.js']:
@@ -653,11 +673,13 @@ final class PalinsestraServer {
       case ['tv', 'protected', final id]:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        final c = _library[id];
-        if (c == null || !viewer.sees(c)) throw _notFound;
         return _json(
           req.response,
-          await protected.open(c, hub.resolver, viewer: viewer.token),
+          await protected.open(
+            _open(viewer, id),
+            hub.resolver,
+            viewer: viewer.token,
+          ),
         );
       case ['protected', final key, final what]:
         return _protected(req, _viewer(req), key, what);
@@ -666,7 +688,9 @@ final class PalinsestraServer {
       case ['stream', final id, final part]:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        if (_index?[id] case final c? when !viewer.sees(c)) throw _notFound;
+        final c = _index?[id];
+        if (c == null ? viewer.lock != null : !viewer.sees(c)) throw _notFound;
+        if (c != null && viewer.locked(c)) throw _locked;
         return hub.servePart(req, id, part, query: 'token=${viewer.token}');
       case ['recordings', final id]:
         return _recordingFile(req, _viewer(req), id);
@@ -686,8 +710,7 @@ final class PalinsestraServer {
       case ['replay', final key, final part]:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        final c = _index?[key.split('-').first];
-        if (c == null || !viewer.sees(c)) throw _notFound;
+        _open(viewer, key.split('-').first);
         return hub.servePart(req, key, part, query: 'token=${viewer.token}');
       case ['player_api.php']:
         return _xtream(req);
@@ -696,13 +719,21 @@ final class PalinsestraServer {
       case ['movie' || 'series', _, final token, final key, final part]:
         final viewer = _viewer(req, token: token);
         _allow(req, const {'GET'});
+        // `movie-7` or `series-31`, as [Films.channel] names them.
+        final n = int.tryParse(key.split('-').last) ?? (throw _notFound);
+        await _openTitle(
+          viewer,
+          _kind(key.split('-').first),
+          n,
+          episode: key.startsWith('series'),
+        );
         return hub.servePart(req, key, part, query: 'token=${viewer.token}');
       case ['viewing']:
         return _viewing(req, _viewer(req));
       case ['sync']:
         return _sync(req, _viewer(req));
       // From the TV and the app: each only for what they can see.
-      case ['v1', 'recordings' || 'rules', ...]:
+      case ['v1', 'recordings' || 'rules' || 'alerts', ...]:
         final viewer = _viewer(req);
         if (!viewer.control) throw _denied;
         return _recordingApi(req, path.sublist(1), viewer);
@@ -712,6 +743,10 @@ final class PalinsestraServer {
       case ['v1', 'channels', final id, 'guide']:
         _allow(req, const {'GET'});
         return _json(req.response, await _guide(req, id, _viewer(req)));
+      case ['parental', ...final rest]:
+        return _parental(req, rest);
+      case ['v1', 'parental']:
+        return _manageParental(req);
       case ['v1', ...final rest]:
         _needAdmin(req);
         return _api(req, rest);
@@ -774,16 +809,18 @@ final class PalinsestraServer {
     if (req.method == 'PUT') {
       final body = await _body(req, max: 1024 * 1024);
       final rev = _typed<int>(body, 'rev') ?? 0;
-      final state = _typed<Map<String, Object?>>(body, 'state');
+      var state = _typed<Map<String, Object?>>(body, 'state');
       if (state == null) {
         throw ApiError(400, 'invalid', tr('state: missing', 'state: manca'));
       }
+      // What was kept from it must not look removed.
+      state = _withHidden(viewer, state, shared.read(owner));
       if (!shared.save(owner, rev, SyncState.fromJson(state))) {
         // Another device got there first: it receives the current state.
         req.response.statusCode = HttpStatus.conflict;
       }
     }
-    return _json(req.response, shared.read(owner));
+    return _json(req.response, _withoutHidden(viewer, shared.read(owner)));
   }
 
   static ApiError get _notFound =>
@@ -818,6 +855,30 @@ final class PalinsestraServer {
   _Viewer _viewer(HttpRequest req, {String? token}) {
     final header = _headerToken(req);
     final given = header ?? token ?? req.uri.queryParameters['token'];
+    final grant = parental.grant(given);
+    var who = _identify(
+      grant?.base ?? given,
+      inHeader: header != null || grant != null,
+    );
+    if (grant != null && header == null) who = who.onlyWatching;
+    if (!parental.enabled ||
+        who.token == _inside ||
+        parental.freeUsers.contains(who.user?.id)) {
+      return who;
+    }
+    return parental.open(grant)
+        ? who.unlocked(grant!)
+        : who.lockedBy(parental.on(lists.library));
+  }
+
+  /// As in the header, but an unlock counts for who made it.
+  String? _credential(HttpRequest req) {
+    final header = _headerToken(req);
+    return parental.grant(header)?.base ?? header;
+  }
+
+  _Viewer _identify(String? given, {required bool inHeader}) {
+    final header = inHeader ? given : null;
     final level = tokens.levelOf(given);
     if (level != AccessLevel.none &&
         !(level == AccessLevel.control && header == null)) {
@@ -842,6 +903,343 @@ final class PalinsestraServer {
       }
     }
     throw _denied;
+  }
+
+  // -------------------------------------------------------- parental control
+
+  static ApiError get _locked => ApiError(
+    423,
+    'locked',
+    tr(
+      'Blocked by parental control: the PIN is needed',
+      'Bloccato dal controllo parentale: serve il PIN',
+    ),
+  );
+
+  /// Channel [id], if [viewer] can see it and parental control lets it open.
+  ServedChannel _open(_Viewer viewer, String id) {
+    final c = _library[id];
+    if (c == null || !viewer.sees(c)) throw _notFound;
+    if (viewer.locked(c)) throw _locked;
+    return c;
+  }
+
+  Future<void> _openTitle(
+    _Viewer viewer,
+    MediaKind kind,
+    int id, {
+    bool episode = false,
+  }) async {
+    if (viewer.lock case final lock?) {
+      if (await films.locks(lock.rules, kind, id, episode: episode)) {
+        throw _locked;
+      }
+    }
+  }
+
+  bool _lockedRecording(_Viewer viewer, Recording r) {
+    final lock = viewer.lock;
+    if (lock == null) return false;
+    // If the channel no longer exists, it cannot be told: the PIN is asked.
+    final c = _index?[r.channelId];
+    return c == null || lock.locks(c.node.key);
+  }
+
+  /// As for the channels: `false` = blocked, but now unlocked.
+  bool? _pinOf(_Viewer viewer, Recording r) => _lockedRecording(viewer, r)
+      ? true
+      : viewer.grant != null &&
+            _lockedRecording(viewer.lockedBy(parental.on(lists.library)), r)
+      ? false
+      : null;
+
+  bool _lockedRule(_Viewer viewer, RecordRule r) => r.channelIds.any((id) {
+    final c = _index?[id];
+    return c != null && viewer.locked(c);
+  });
+
+  /// Responses and conversions in progress, to be cut when what they show is
+  /// blocked again.
+  final _watching = <_Watching>{};
+
+  void _cutBlocked() {
+    final now = {
+      for (final w in _watching)
+        if (_stillLocked(w.viewer) case final lock? when w.locked(lock)) w,
+    };
+    for (final w in now) {
+      w.cut();
+    }
+    _watching.removeAll(now);
+  }
+
+  /// What is blocked for [viewer] at this moment (`null` = nothing).
+  ParentalView? _stillLocked(_Viewer viewer) =>
+      !parental.enabled ||
+          viewer.token == _inside ||
+          parental.freeUsers.contains(viewer.user?.id) ||
+          parental.open(viewer.grant)
+      ? null
+      : parental.on(lists.library);
+
+  Future<void> _watched(
+    HttpRequest req,
+    _Viewer viewer,
+    bool Function(ParentalView lock) locked,
+    Future<void> Function() work,
+  ) async {
+    final w = _Watching(
+      viewer,
+      locked,
+      () => req.response.deadline = const Duration(milliseconds: 1),
+    );
+    _watching.add(w);
+    try {
+      await work();
+    } finally {
+      _watching.remove(w);
+    }
+  }
+
+  Future<void> _refusedPin(HttpResponse res, PinRefused e) {
+    final left = e.wait;
+    final minutes = ((left?.inSeconds ?? 0) / 60).ceil();
+    res.statusCode = left == null ? HttpStatus.forbidden : 429;
+    return _json(res, {
+      'error': left == null ? 'pin' : 'pin_wait',
+      'message': left == null
+          ? tr('Wrong PIN', 'PIN sbagliato')
+          : tr(
+              'Too many wrong PINs: try again in $minutes min',
+              'Troppi PIN sbagliati: riprova tra $minutes min',
+            ),
+      'wait': ?left?.inSeconds,
+    });
+  }
+
+  /// State for the pages (`null` = the control is off or not for this viewer).
+  Map<String, Object?>? _parentalState(_Viewer viewer) =>
+      viewer.lock == null && viewer.grant == null
+      ? null
+      : {
+          'locked': viewer.lock != null,
+          'until': ?_time(viewer.grant?.until),
+          'manage': viewer.user == null,
+        };
+
+  /// Unlock and lock again, for whoever watches.
+  Future<void> _parental(HttpRequest req, List<String> path) async {
+    final viewer = _viewer(req);
+    switch ((req.method, path)) {
+      case ('GET', []):
+        return _json(req.response, {'state': _parentalState(viewer)});
+      case ('POST', ['unlock']):
+        final body = await _body(req);
+        if (viewer.lock == null) {
+          return _json(req.response, {'state': _parentalState(viewer)});
+        }
+        final minutes = _typed<num>(body, 'minutes') ?? 60;
+        if (!(minutes >= 1 && minutes <= 720)) {
+          throw ApiError(
+            400,
+            'invalid',
+            tr('minutes: between 1 and 720', 'minutes: tra 1 e 720'),
+          );
+        }
+        await parental.check(_typed<String>(body, 'pin')?.trim() ?? '');
+        return _json(
+          req.response,
+          _granted(req, Duration(seconds: (minutes * 60).round())),
+        );
+      case ('POST', ['lock']):
+        if (viewer.grant case final g?) parental.lock(g);
+        return _json(req.response, const <String, Object?>{});
+    }
+    throw _notFound;
+  }
+
+  Map<String, Object?> _granted(HttpRequest req, Duration length) {
+    final given = _headerToken(req) ?? req.uri.queryParameters['token']!;
+    final g = parental.unlock(parental.grant(given)?.base ?? given, length);
+    return {'token': g.token, 'until': _time(g.until)};
+  }
+
+  /// What is blocked, for the administrator and for the devices of those who
+  /// see everything. With a PIN it takes an unlock.
+  Future<void> _manageParental(HttpRequest req) async {
+    _allow(req, const {'GET', 'PATCH'});
+    final viewer = _viewer(req);
+    if (viewer.user != null || !viewer.control) throw _denied;
+    final on = parental.enabled;
+    if (on && !parental.open(viewer.grant)) throw _locked;
+    Map<String, Object?>? granted;
+    if (req.method == 'PATCH') {
+      final body = await _body(req, max: 4 * 1024 * 1024);
+      final pin = _typed<String>(body, 'pin');
+      final off = _typed<bool>(body, 'off') ?? false;
+      if (pin != null && !ParentalPin.valid(pin)) {
+        throw ApiError(
+          400,
+          'invalid',
+          tr('The PIN has 4 to 8 digits', 'Il PIN ha da 4 a 8 cifre'),
+        );
+      }
+      if (!on && pin == null) {
+        throw ApiError(
+          400,
+          'invalid',
+          tr('pin: choose a PIN first', 'pin: prima scegli un PIN'),
+        );
+      }
+      // Being unlocked is not enough to change the PIN or remove it.
+      if (on && (pin != null || off)) {
+        await parental.check(_typed<String>(body, 'current') ?? '');
+      }
+      if (off) {
+        parental.turnOff();
+      } else {
+        _setRules(body);
+        if (pin != null) {
+          await parental.setPin(pin);
+          granted = _granted(req, const Duration(minutes: 15));
+        }
+      }
+    }
+    final rules = parental.rules;
+    return _json(req.response, {
+      'enabled': parental.enabled,
+      ...?granted,
+      'hideAdult': rules.hideAdult,
+      'extraKeywords': rules.extraKeywords,
+      'keywords': ParentalRules.adultKeywords,
+      'groups': [
+        if (_tree case final root?)
+          for (final g in _within(root))
+            {
+              'id': g.pathKey,
+              'name': g.path.join(' › '),
+              'locked': rules.blocksGroup(g.pathKey),
+              'adult': g.path.any(rules.isAdult),
+            },
+      ],
+      'channels': [
+        for (final c in _index?.channels ?? const <ServedChannel>[])
+          if (rules.channels.contains(c.node.key.value))
+            {'id': c.id, 'name': c.node.name},
+      ],
+      'sources': [
+        for (final p in _latest?.sources ?? const <PlaylistSource>[])
+          {'id': p.id, 'name': p.name, 'locked': rules.sources.contains(p.id)},
+      ],
+      'users': [
+        for (final u in users.all)
+          {
+            'id': u.id,
+            'name': u.name,
+            'free': parental.freeUsers.contains(u.id),
+          },
+      ],
+    });
+  }
+
+  static Iterable<GroupNode> _within(GroupNode g) sync* {
+    for (final s in g.groups) {
+      yield s;
+      yield* _within(s);
+    }
+  }
+
+  /// `items` (`{kind, id, on}`), `hideAdult` and `extraKeywords`.
+  void _setRules(Map<String, Object?> body) {
+    final hide = _typed<bool>(body, 'hideAdult');
+    final words = _typed<List<Object?>>(body, 'extraKeywords');
+    final rules = ParentalRules.fromJson(parental.rules.toJson());
+    final free = {...parental.freeUsers};
+    void toggle(Set<String> all, String id, bool on) =>
+        on ? all.add(id) : all.remove(id);
+    for (final i in _typed<List<Object?>>(body, 'items') ?? const <Object?>[]) {
+      switch (i) {
+        case {'kind': 'channel', 'id': final String id, 'on': final bool on}
+            when _library[id.split('~').first] != null:
+          final c = _library[id.split('~').first]!;
+          toggle(rules.channels, c.node.key.value, on);
+        case {'kind': 'group', 'id': final String id, 'on': final bool on}
+            when !on || _within(_tree!).any((g) => g.pathKey == id):
+          rules.blockGroup(id, on);
+        // As the apps see it: the group of the playlist made by the server.
+        case {'kind': 'title', 'id': final String title, 'on': final bool on}:
+          for (final g in _tree == null ? <GroupNode>[] : _within(_tree!)) {
+            if (g.path.join(' | ') == title) rules.blockGroup(g.pathKey, on);
+          }
+        case {'kind': 'source', 'id': final String id, 'on': final bool on}
+            when !on || (_latest?.sources.any((p) => p.id == id) ?? false):
+          toggle(rules.sources, id, on);
+        case {'kind': 'user', 'id': final String id, 'on': final bool on}
+            when !on || users[id] != null:
+          toggle(free, id, on);
+        default:
+          throw ApiError(
+            400,
+            'invalid',
+            tr('items: unknown element', 'items: elemento sconosciuto'),
+          );
+      }
+    }
+    if (hide != null) rules.hideAdult = hide;
+    if (words != null) {
+      rules.extraKeywords = words.whereType<String>().take(200);
+    }
+    parental.rules = rules;
+    parental.freeUsers
+      ..clear()
+      ..addAll(free);
+    parental.save();
+  }
+
+  bool _hiddenId(_Viewer viewer, Object? id) {
+    final c = _index?['$id'];
+    return c != null && !viewer.sees(c);
+  }
+
+  /// Reminders say the title and the channel: not those of hidden channels.
+  Map<String, Object?> _withoutHidden(_Viewer viewer, Map<String, Object?> m) {
+    if (viewer.lock == null) return m;
+    final state = m['state'];
+    return state is! Map<String, Object?>
+        ? m
+        : {
+            ...m,
+            'state': {
+              ...state,
+              for (final part in ['reminders', 'series'])
+                if (state[part] case final Map<String, Object?> all)
+                  part: {
+                    for (final MapEntry(:key, :value) in all.entries)
+                      if (value is! Map || !_hiddenId(viewer, value['channel']))
+                        key: value,
+                  },
+            },
+          };
+  }
+
+  Map<String, Object?> _withHidden(
+    _Viewer viewer,
+    Map<String, Object?> state,
+    Map<String, Object?> saved,
+  ) {
+    final old = saved['state'];
+    if (viewer.lock == null || old is! Map<String, Object?>) return state;
+    return {
+      ...state,
+      for (final part in ['reminders', 'series'])
+        part: {
+          if (state[part] case final Map<String, Object?> all) ...all,
+          if (old[part] case final Map<String, Object?> all)
+            for (final MapEntry(:key, :value) in all.entries)
+              if (value is Map && _hiddenId(viewer, value['channel']))
+                key: value,
+        },
+    };
   }
 
   /// Recording token of whoever watches with [token] (`null` if they cannot).
@@ -927,6 +1325,7 @@ final class PalinsestraServer {
       buildPlaylist(
         index,
         logos: await backend.channelLogos(),
+        lock: viewer.lock,
         base: base,
         token: viewer.token,
         resolver: hub.resolver,
@@ -934,7 +1333,9 @@ final class PalinsestraServer {
     );
     // Finished recordings can be seen from every player, as a group.
     for (final r in recorder.all) {
-      if (r.state != RecordingState.done || !_seesRecording(viewer, r)) {
+      if (r.state != RecordingState.done ||
+          !_seesRecording(viewer, r) ||
+          _lockedRecording(viewer, r)) {
         continue;
       }
       final length = r.to.difference(r.from).inSeconds;
@@ -963,9 +1364,10 @@ final class PalinsestraServer {
   /// those.
   bool _seesRecording(_Viewer viewer, Recording r) {
     final user = viewer.user;
+    final c = _index?[r.channelId];
+    if (c != null && (viewer.lock?.hides(c.node.key) ?? false)) return false;
     if (user == null) return true;
     if (!user.recordings) return false;
-    final c = _index?[r.channelId];
     return c == null ? user.hiddenGroups.isEmpty : user.sees(c);
   }
 
@@ -1013,11 +1415,22 @@ final class PalinsestraServer {
 
   Future<void> _stream(HttpRequest req, _Viewer viewer, String id) async {
     _allow(req, const {'GET', 'HEAD'});
-    final channel = _library[id];
-    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final channel = _open(viewer, id);
     // Some players try with HEAD first: the source is not opened.
     if (req.method == 'HEAD') return req.response.close();
-    final query = 'token=${viewer.token}';
+    return _watched(
+      req,
+      viewer,
+      (lock) => lock.locks(channel.node.key),
+      () => _relayed(req, channel, 'token=${viewer.token}'),
+    );
+  }
+
+  Future<void> _relayed(
+    HttpRequest req,
+    ServedChannel channel,
+    String query,
+  ) async {
     try {
       await hub.serve(req, channel, query: query);
     } on StreamUnavailable catch (e) {
@@ -1047,6 +1460,7 @@ final class PalinsestraServer {
     if (view == null || (what != 'fetch' && what != 'license')) {
       throw _notFound;
     }
+    if (viewer.lock != null) _open(viewer, view.channel);
     final relay = view.relay;
     // It comes from elsewhere: opened by itself it must not run as one of our
     // pages.
@@ -1258,12 +1672,11 @@ final class PalinsestraServer {
     _allow(req, const {'GET'});
     final id = req.uri.queryParameters['channel'] ?? '';
     // With a variant's id the answer is still for the channel.
-    final channel = _library[id.split('~').first];
-    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final channel = _open(viewer, id.split('~').first);
     // The provider's link may contain the credentials of the subscription:
     // only for the administrator, or for whoever has been allowed.
     final provider =
-        tokens.levelOf(_headerToken(req)) == AccessLevel.admin ||
+        tokens.levelOf(_credential(req)) == AccessLevel.admin ||
         (viewer.user?.providerLinks ?? false);
     final base = _base(req);
     final versions = <Object?>[];
@@ -1388,6 +1801,7 @@ final class PalinsestraServer {
         !file.existsSync()) {
       throw _notFound;
     }
+    if (_lockedRecording(viewer, r)) throw _locked;
     final size = file.lengthSync();
     final res = req.response;
     res.headers
@@ -1420,8 +1834,17 @@ final class PalinsestraServer {
     }
     res.contentLength = end - start;
     try {
-      if (req.method == 'GET') await res.addStream(file.openRead(start, end));
-      await res.close();
+      await _watched(
+        req,
+        viewer,
+        (_) => _lockedRecording(viewer.lockedBy(parental.on(lists.library)), r),
+        () async {
+          if (req.method == 'GET') {
+            await res.addStream(file.openRead(start, end));
+          }
+          await res.close();
+        },
+      );
     } on Object {
       // Client gone.
     }
@@ -1443,6 +1866,8 @@ final class PalinsestraServer {
         return _asset(req, 'text/javascript', webPlayerJs);
       case ['library.js']:
         return _asset(req, 'text/javascript', webLibraryJs);
+      case ['watch.js']:
+        return _asset(req, 'text/javascript', webWatchJs);
       case ['hls.js']:
         return _library64(req, hlsJsGz);
       case ['me']:
@@ -1450,9 +1875,10 @@ final class PalinsestraServer {
         _allow(req, const {'GET'});
         return _json(req.response, {
           'token': viewer.token,
-          'control': ?(viewer.control ? _controlFor(viewer.token) : null),
+          'control': ?(viewer.control ? _controlFor(viewer.own) : null),
           'name': viewer.user?.name,
-          'admin': tokens.levelOf(_headerToken(req)) == AccessLevel.admin,
+          'admin': tokens.levelOf(_credential(req)) == AccessLevel.admin,
+          'parental': ?_parentalState(viewer),
         });
       case ['youtube']:
         _allow(req, const {'GET'});
@@ -1502,10 +1928,12 @@ final class PalinsestraServer {
     }
     final kind = _text(body, 'kind');
     final String path;
+    // Whether what is being prepared is blocked, if the PIN is needed again.
+    var locked = (ParentalView lock) => false;
     switch (kind) {
       case 'channel' || 'replay':
-        final c = _library[id];
-        if (c == null || !viewer.sees(c)) throw _notFound;
+        final c = _open(viewer, id);
+        locked = (lock) => lock.locks(c.node.key);
         final start = _typed<int>(body, 'start');
         final end = _typed<int>(body, 'end');
         path = kind == 'channel'
@@ -1519,10 +1947,22 @@ final class PalinsestraServer {
             await films.channel(viewer.user, _kind(kind), n, format) == null) {
           throw _notFound;
         }
+        await _openTitle(viewer, _kind(kind), n, episode: kind == 'series');
+        if (parental.enabled) {
+          final blocked = await films.locks(
+            parental.rules,
+            _kind(kind),
+            n,
+            episode: kind == 'series',
+          );
+          locked = (_) => blocked;
+        }
         path = '$kind/web/{token}/$n.$format';
       case 'recording':
         final r = recorder[id];
         if (r == null || !_seesRecording(viewer, r)) throw _notFound;
+        if (_lockedRecording(viewer, r)) throw _locked;
+        locked = (lock) => _lockedRecording(viewer.lockedBy(lock), r);
         path = 'recordings/${r.id}';
       default:
         throw ApiError(
@@ -1531,13 +1971,24 @@ final class PalinsestraServer {
           tr('kind: unknown value', 'kind: valore sconosciuto'),
         );
     }
-    return converter.open(
+    final made = await converter.open(
       path,
       live: kind == 'channel' && tvKind(_library[id]!, hub.resolver) != 'file',
       at: at,
       caps: caps.whereType<String>().toSet(),
       audio: _typed<int>(body, 'audio'),
     );
+    final key = made['key'];
+    if (parental.enabled && key is String) {
+      final w = _Watching(viewer, locked, () => converter.leave(key));
+      _watching.add(w);
+      // Blocked again while it was being prepared.
+      if (_stillLocked(viewer) case final lock? when locked(lock)) {
+        _cutBlocked();
+      }
+      Timer(ServerParental.maxUnlock, () => _watching.remove(w));
+    }
+    return made;
   }
 
   // --------------------------------------------- catch-up, films and series
@@ -1546,8 +1997,7 @@ final class PalinsestraServer {
   /// seconds, as the playlist writes them.
   Future<void> _replay(HttpRequest req, _Viewer viewer, String id) async {
     _allow(req, const {'GET', 'HEAD'});
-    final channel = _library[id];
-    if (channel == null || !viewer.sees(channel)) throw _notFound;
+    final channel = _open(viewer, id);
     final found = channel.replay ?? (throw _notFound);
     final (variant, info) = found;
     final a = int.tryParse(req.uri.queryParameters['start'] ?? '');
@@ -1581,18 +2031,20 @@ final class PalinsestraServer {
     );
     if (url == null) throw _notFound;
     if (req.method == 'HEAD') return req.response.close();
-    await hub.serve(
+    final file = fileChannel(
+      '$id-$a-$b',
+      name: channel.node.name,
+      url: url,
+      source: variant.source,
+      seconds: b - a,
+      headers: variant.streamHeaders,
+      from: variant,
+    );
+    await _watched(
       req,
-      fileChannel(
-        '$id-$a-$b',
-        name: channel.node.name,
-        url: url,
-        source: variant.source,
-        seconds: b - a,
-        headers: variant.streamHeaders,
-        from: variant,
-      ),
-      query: 'token=${viewer.token}',
+      viewer,
+      (lock) => lock.locks(channel.node.key),
+      () => hub.serve(req, file, query: 'token=${viewer.token}'),
     );
   }
 
@@ -1622,15 +2074,18 @@ final class PalinsestraServer {
               MediaSort.values.asNameMap()[q['sort'] ?? ''] ?? MediaSort.server,
           offset: (int.tryParse(q['offset'] ?? '') ?? 0).clamp(0, 1 << 31),
           limit: (int.tryParse(q['limit'] ?? '') ?? 60).clamp(1, 200),
+          lock: viewer.lock?.rules,
         );
       case [final kind, 'categories']:
-        data = await films.categories(viewer.user, _kind(kind));
-      case [final kind, final id]:
-        data = await films.details(
+        data = await films.categories(
           viewer.user,
           _kind(kind),
-          int.tryParse(id) ?? (throw _notFound),
+          lock: viewer.lock?.rules,
         );
+      case [final kind, final id]:
+        final n = int.tryParse(id) ?? (throw _notFound);
+        await _openTitle(viewer, _kind(kind), n);
+        data = await films.details(viewer.user, _kind(kind), n);
       default:
         throw _notFound;
     }
@@ -1655,8 +2110,18 @@ final class PalinsestraServer {
             m[2]!,
           );
     if (channel == null) throw _notFound;
+    final id = int.parse(m![1]!), episode = kind == 'series';
+    await _openTitle(viewer, _kind(kind), id, episode: episode);
     if (req.method == 'HEAD') return req.response.close();
-    await hub.serve(req, channel, query: 'token=${viewer.token}');
+    final blocked =
+        parental.enabled &&
+        await films.locks(parental.rules, _kind(kind), id, episode: episode);
+    await _watched(
+      req,
+      viewer,
+      (_) => blocked,
+      () => hub.serve(req, channel, query: 'token=${viewer.token}'),
+    );
   }
 
   /// `player_api.php`: films and series for the app and for players that know
@@ -1685,6 +2150,7 @@ final class PalinsestraServer {
           },
         });
       case 'get_vod_info':
+        await _openTitle(viewer, MediaKind.movie, id('vod_id'));
         return _json(
           res,
           await films.xtreamDetails(
@@ -1695,6 +2161,7 @@ final class PalinsestraServer {
               (throw _notFound),
         );
       case 'get_series_info':
+        await _openTitle(viewer, MediaKind.series, id('series_id'));
         return _json(
           res,
           await films.xtreamDetails(
@@ -1714,7 +2181,9 @@ final class PalinsestraServer {
           ..set(HttpHeaders.cacheControlHeader, 'no-store');
         var first = true;
         await res.addStream(
-          films.xtreamList(viewer.user, action).map((v) {
+          films.xtreamList(viewer.user, action, lock: viewer.lock?.rules).map((
+            v,
+          ) {
             final text = '${first ? '[' : ','}${jsonEncode(v)}';
             first = false;
             return utf8.encode(text);
@@ -1734,7 +2203,22 @@ final class PalinsestraServer {
     if (req.method == 'POST') {
       viewing.add(owner, await _body(req, max: 4 * 1024 * 1024));
     }
-    return _json(req.response, viewing.read(owner));
+    final all = viewing.read(owner);
+    final rules = viewer.lock?.rules;
+    return _json(req.response, {
+      for (final MapEntry(:key, :value) in all.entries)
+        key: rules == null
+            ? value
+            : [
+                for (final v in (value! as List).cast<Map<String, Object?>>())
+                  if (!films.locksEntry(
+                    rules,
+                    v['id']! as int,
+                    '${v['category'] ?? ''}',
+                  ))
+                    v,
+              ],
+    });
   }
 
   // -------------------------------------------------------------------- API
@@ -2170,16 +2654,29 @@ final class PalinsestraServer {
     Recording recording(String id) {
       final r = recorder[id];
       if (r == null || !_seesRecording(viewer, r)) throw _notFound;
+      if (_lockedRecording(viewer, r)) throw _locked;
       return r;
     }
 
-    RecordRule rule(String id) =>
-        auto.rules
-            .where((r) => r.id == id && _seesRule(viewer, r))
-            .firstOrNull ??
-        (throw _notFound);
+    RecordRule rule(String id) {
+      final r = auto.rules
+          .where((r) => r.id == id && _seesRule(viewer, r))
+          .firstOrNull;
+      if (r == null) throw _notFound;
+      if (_lockedRule(viewer, r)) throw _locked;
+      return r;
+    }
 
     switch ((req.method, path)) {
+      case ('GET', ['alerts']):
+        return _json(res, await _alerts(viewer));
+      case ('POST', ['alerts', 'seen']):
+        final ids = _typed<List<Object?>>(await _body(req), 'ids') ?? const [];
+        recordingAlerts.dismiss(
+          ids.whereType<String>(),
+          reader: viewer.user?.id,
+        );
+        return _json(res, await _alerts(viewer));
       case ('GET', ['recordings']):
         return _json(res, _recordings(req, viewer));
       case ('POST', ['recordings']):
@@ -2221,7 +2718,10 @@ final class PalinsestraServer {
       case ('POST', ['rules', 'preview']):
         return _json(
           res,
-          _found(await auto.preview(_rule(await _body(req), viewer))),
+          _found([
+            for (final f in await auto.preview(_rule(await _body(req), viewer)))
+              if (viewer.sees(f.channel)) f,
+          ]),
         );
       case ('PUT', ['rules', final id]):
         rule(id);
@@ -2236,12 +2736,84 @@ final class PalinsestraServer {
 
   /// A rule on all channels is a matter for those who see them all.
   bool _seesRule(_Viewer viewer, RecordRule r) {
+    if (r.channelIds.any((id) => _hiddenId(viewer, id))) return false;
     if (viewer.user == null) return true;
     if (r.channelIds.isEmpty || r.groups.isNotEmpty) return false;
     return r.channelIds.every((id) {
       final c = _index?[id];
       return c != null && viewer.sees(c);
     });
+  }
+
+  /// What calls for attention. Playlists and guides are a matter for those who
+  /// manage them.
+  Future<List<Object?>> _alerts(_Viewer viewer) async {
+    final admin = viewer.user == null;
+    final sources = admin ? await _sources() : const <Map<String, Object?>>[];
+    final broken = {
+      for (final s in sources)
+        if (s['enabled'] == true && s['error'] != null) s['id'],
+    };
+    final on = {
+      for (final s in sources)
+        if (s['enabled'] == true) s['id'],
+    };
+    return [
+      for (final a in await recordingAlerts.read(
+        reader: viewer.user?.id,
+        sees: (r) => _seesRecording(viewer, r),
+      ))
+        a.toJson(),
+      for (final s in sources)
+        if (broken.contains(s['id']))
+          Alert(
+            id: 'source-${s['id']}',
+            kind: 'source',
+            title: tr(
+              'The playlist “${s['name']}” does not update',
+              'La playlist «${s['name']}» non si aggiorna',
+            ),
+            text: '${s['error']}',
+          ).toJson(),
+      if (admin)
+        for (final o in hub.outages)
+          if (on.contains(o.id) && !broken.contains(o.id))
+            Alert(
+              id: 'source-${o.id}',
+              kind: 'source',
+              title: tr(
+                'The playlist “${o.name}” seems off',
+                'La playlist «${o.name}» sembra spenta',
+              ),
+              text: tr(
+                'The last ${o.channels} channels tried did not open '
+                    '(${o.reason}). The source may be down, the subscription '
+                    'expired, or the channels blocked in your country.',
+                'Gli ultimi ${o.channels} canali provati non si sono aperti '
+                    '(${o.reason}). Forse la sorgente è ferma, l\'abbonamento è '
+                    'scaduto o i canali sono bloccati nel tuo Paese.',
+              ),
+              at: o.since,
+              urgent: true,
+            ).toJson(),
+      if (admin)
+        for (final g in await backend.guides())
+          if (g.error case final error?)
+            Alert(
+              id: 'guide-${g.name}',
+              kind: 'guide',
+              title: AppServices.isPlaylistGuide(g.name)
+                  ? tr(
+                      'The guide of a playlist does not update',
+                      'La guida di una playlist non si aggiorna',
+                    )
+                  : tr(
+                      'The guide “${g.name}” does not update',
+                      'La guida «${g.name}» non si aggiorna',
+                    ),
+              text: error,
+            ).toJson(),
+    ];
   }
 
   Future<Map<String, Object?>> _status(HttpRequest req) async {
@@ -2298,7 +2870,8 @@ final class PalinsestraServer {
             'lostSeconds': r.health.lost.inSeconds,
             'streamErrors': r.health.errors,
           },
-          'url': r.state == RecordingState.done
+          'pin': ?_pinOf(viewer, r),
+          'url': r.state == RecordingState.done && !_lockedRecording(viewer, r)
               ? '${_base(req)}/recordings/${r.id}?token=${viewer.token}'
               : null,
         },
@@ -2313,6 +2886,7 @@ final class PalinsestraServer {
         tr('channel: unknown channel', 'channel: canale sconosciuto'),
       );
     }
+    if (viewer.locked(channel)) throw _locked;
     // Refused now with its reason, not at the hour of the recording.
     final owner = viewer.user?.id;
     if (_index!.recordingProblem(channel, hub.resolver, sees: _seenBy(owner))
@@ -2437,6 +3011,7 @@ final class PalinsestraServer {
           tr('channelId: unknown channel', 'channelId: canale sconosciuto'),
         );
       }
+      if (viewer.locked(c)) throw _locked;
       names.add(c.node.name);
     }
     return RecordRule.fromJson({
@@ -2560,6 +3135,9 @@ final class PalinsestraServer {
     final logos = await backend.channelLogos();
     final numbers = _library.numbers;
     final several = severalOrigins(listed.where(viewer.sees));
+    final under =
+        viewer.lock ??
+        (viewer.grant == null ? null : parental.on(lists.library));
     List<ChannelVariant> playable(ServedChannel c) =>
         drm ? c.openable(hub.resolver) : c.relayable(hub.resolver);
     final channels = <Object?>[];
@@ -2608,6 +3186,8 @@ final class PalinsestraServer {
         'kind': tvKind(c, hub.resolver),
         if (all) 'blocked': ?_blocked(c),
         'drm': ?c.protection.code,
+        // `false`: blocked, but now unlocked for whoever is asking.
+        if (under?.locks(c.node.key) ?? false) 'pin': viewer.lock != null,
         'recordFrom': ?_openVersion(c, viewer.user?.id),
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
@@ -2627,11 +3207,13 @@ final class PalinsestraServer {
       'playlists': [for (final list in sent.values) _everything(list)],
       'numbered': listed.any((c) => numbers.of(c.node) != null),
       'skipped': skipped,
+      'parental': ?_parentalState(viewer),
       // What this device can do, besides watching.
       'features': {
         'recordings': viewer.user?.recordings ?? true,
         'films': films.any && (viewer.user?.films ?? true),
         'vpn': viewer.user == null && vpn.profiles.isNotEmpty,
+        'parental': viewer.user == null,
       },
     };
   }
@@ -3357,18 +3939,53 @@ final class PalinsestraServer {
 /// Who is watching: the token to write in their addresses and, if it is not the
 /// common one, the user.
 final class _Viewer {
-  const _Viewer(this.token, this.user, {this.control = false});
+  const _Viewer(
+    this.token,
+    this.user, {
+    this.control = false,
+    String? own,
+    this.lock,
+    this.grant,
+  }) : own = own ?? token;
+
+  /// With the PIN typed: the temporary token goes in the addresses.
+  _Viewer unlocked(ParentalGrant g) =>
+      _Viewer(g.token, user, control: control, own: own, grant: g);
+
+  _Viewer get onlyWatching => _Viewer(token, user);
+
+  _Viewer lockedBy(ParentalView lock) =>
+      _Viewer(own, user, control: control, lock: lock);
 
   final String token;
+
+  /// Like [token], but never the temporary one.
+  final String own;
+
+  /// What parental control blocks (`null` = off, unlocked or not for them).
+  final ParentalView? lock;
+  final ParentalGrant? grant;
+
+  bool locked(ServedChannel c) => lock?.locks(c.node.key) ?? false;
   final ServerUser? user;
 
   /// Can record.
   final bool control;
 
-  bool sees(ServedChannel c) => user?.sees(c) ?? true;
+  bool sees(ServedChannel c) =>
+      (user?.sees(c) ?? true) && !(lock?.hides(c.node.key) ?? false);
 
   ChannelIndex filter(ChannelIndex index) =>
-      user == null ? index : index.where(sees);
+      user == null && lock == null ? index : index.where(sees);
+}
+
+/// Something under way that parental control may have to interrupt.
+final class _Watching {
+  _Watching(this.viewer, this.locked, this.cut);
+
+  final _Viewer viewer;
+  final bool Function(ParentalView lock) locked;
+  final void Function() cut;
 }
 
 // Standalone functions: closures sent to the databases' isolate must not carry

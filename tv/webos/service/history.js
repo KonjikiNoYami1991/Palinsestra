@@ -30,7 +30,7 @@ function look(list) {
 }
 
 const LINK = ['type', 'url', 'server', 'username', 'password'];
-const names = () => ({ guide: T('TV guide', 'Guida TV'), every: T('Automatic update', 'Aggiornamento automatico'), agent: 'User-Agent', rules: T('Rules', 'Regole'), picks: 'WorldLiveTV', off: T('Hidden channels', 'Canali nascosti'), numbers: T('Channel numbers', 'Numeri dei canali'), known: T('New groups', 'Gruppi nuovi') });
+const names = () => ({ guide: T('TV guide', 'Guida TV'), every: T('Automatic update', 'Aggiornamento automatico'), agent: 'User-Agent', rules: T('Rules', 'Regole'), picks: 'WorldLiveTV', off: T('Hidden channels', 'Canali nascosti'), pending: T('Choice of what to import', 'Scelta di che cosa importare'), numbers: T('Channel numbers', 'Numeri dei canali'), known: T('New groups', 'Gruppi nuovi') });
 
 /** What changes from `a` to `b`: `[{ kind, title, detail }]`. Never addresses. */
 function changes(a, b) {

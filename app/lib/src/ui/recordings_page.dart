@@ -13,6 +13,7 @@ import 'package:storage_core/language.dart';
 import '../folders.dart';
 import '../local_recorder.dart';
 import '../playback.dart';
+import 'alert_tile.dart';
 import 'context_menu.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime;
 import 'recording_health_view.dart';
@@ -63,6 +64,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
   void initState() {
     super.initState();
     unawaited(_readFree());
+    _recorder.addListener(_onChange);
     // Sizes and space change while recording.
     _tick = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_recorder.active) unawaited(_readFree());
@@ -72,12 +74,22 @@ class _RecordingsPageState extends State<RecordingsPage> {
   @override
   void dispose() {
     _tick?.cancel();
+    _recorder.removeListener(_onChange);
     super.dispose();
   }
 
+  void _onChange() => unawaited(_readFree());
+
+  List<Alert> _alerts = const [];
+
   Future<void> _readFree() async {
     final free = await _recorder.freeBytes();
-    if (mounted) setState(() => _free = free);
+    final alerts = await _recorder.alerts();
+    if (!mounted) return;
+    setState(() {
+      _free = free;
+      _alerts = alerts;
+    });
   }
 
   /// Bytes that can still be written without touching the reserve.
@@ -463,7 +475,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
                       'keeps the last ${rule.keep}',
                       'tiene le ultime ${rule.keep}',
                     ),
-            if (!rule.enabled) 'spenta',
+            if (!rule.enabled) tr('off', 'spenta'),
           ].join(' · '),
         ),
         onTap: () => showRuleDialog(context, _recorder, rule: rule),
@@ -629,6 +641,23 @@ class _RecordingsPageState extends State<RecordingsPage> {
                       textAlign: TextAlign.center,
                     ),
                   ),
+                if (_alerts.isNotEmpty) ...[
+                  heading(tr('To know', 'Da sapere')),
+                  for (final a in _alerts)
+                    AlertTile(
+                      key: Key('alert-${a.id}'),
+                      title: a.title,
+                      text: a.text,
+                      at: a.at,
+                      urgent: a.urgent,
+                      onSeen: !a.dismissible
+                          ? null
+                          : () {
+                              _recorder.alertSeen(a.id);
+                              unawaited(_readFree());
+                            },
+                    ),
+                ],
                 if (running.isNotEmpty) ...[
                   heading(tr('In progress', 'In corso')),
                   ...running.map(_tile),

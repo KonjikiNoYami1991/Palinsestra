@@ -14,6 +14,7 @@ if (T(true, false)) {
     'Collega questa TV': 'Link this TV', 'Su un computer o un telefono apri': 'On a computer or a phone open',
     ', entra col token di amministrazione e scrivi questo codice in «Collega una TV».': ', sign in with the administration token and type this code in “Link a TV”.',
     'Gruppi': 'Groups', 'Canali': 'Channels', 'Info tecniche': 'Technical info', 'Indietro chiude': 'Back closes',
+    'Timer finito: premi un tasto per tornare ai canali': 'Timer over: press a key to go back to the channels',
     'Che cosa cerchi?': 'What are you looking for?', 'Canali, programmi, film e serie': 'Channels, programmes, films and series',
     'Codice QR del link': 'QR code of the link',
   };
@@ -78,6 +79,8 @@ let view = 'pair';       // pair, browse, watch, panel (extra.js), guide (guide.
 let extra = null;        // the extra functions of a server: tv/ui/extra.js
 let guide = null;        // the grid guide: tv/ui/guide.js
 let info = null;         // technical information: tv/ui/info.js
+let playback = null;     // audio, subtitles, sleep timer: tv/ui/playback.js
+let parental = null;     // PIN and blocks: tv/ui/parental.js
 let remote = null;       // the keys chosen by the viewer: tv/ui/keys.js
 let source = null;       // where the open video comes from: { url, relay, kind, via }
 let previous = null;     // channel watched before this one (key 0)
@@ -118,6 +121,7 @@ function playsFreely(channel, stream) {
 function sourceOf(c) { const v = c.variants ? c.variants[versionOf(c)] : c; return { service: v.official ? v.official.service : '', from: v.from || c.from || '' }; }
 function serviceMark(c) { const s = sourceOf(c).service; return s ? element('span', 'drm', s) : ''; }
 function fromMark(c) { const s = sourceOf(c).from, e = s ? element('span', 'drm from', s) : ''; if (e) e.setAttribute('aria-label', T('from the playlist ', 'dalla playlist ') + s); return e; }
+function pinMark(c) { const e = c.pin === undefined ? '' : element('span', 'drm pin', '⚿'); if (e) e.setAttribute('aria-label', c.pin ? T('blocked: the PIN is needed', 'bloccato: serve il PIN') : T('blocked, now open', 'bloccato, adesso aperto')); return e; }
 function vpnMark(c) { const e = c && c.vpn ? element('span', 'drm vpn', 'VPN') : ''; if (e) e.setAttribute('aria-label', T('goes through the VPN ', 'passa dalla VPN ') + c.vpn); return e; }
 
 /// Drawn symbols: some are missing from the TV's fonts, and an empty rectangle would come out
@@ -133,9 +137,12 @@ const ICONS = {
   '★': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z', true],
   '☆': ['M12 2.5l2.9 6.2 6.8.8-5 4.6 1.3 6.7-6-3.3-6 3.3 1.3-6.7-5-4.6 6.8-.8z'],
   '⚙': ['M3 7h9M20 7h1M16 4a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM3 17h1M12 17h9M8 14a3 3 0 1 0 0 6a3 3 0 1 0 0-6z'],
+  '♪': ['M9 18V5l11-2v12M9 18a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0zM20 15a3 2.6 0 1 1-6 0a3 2.6 0 1 1 6 0z'],
+  '◷': ['M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18zM12 7v5l3.5 2'],
   '⌨': ['M8 2.5h8v19H8zM12 6a1.5 1.5 0 1 0 0 3a1.5 1.5 0 1 0 0-3zM10.5 13h3M10.5 17h3'],
   '⇅': ['M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4'],
   '✓': ['M4 12.5l5.5 5.5L20 6.5'],
+  '⚿': ['M5.5 11h13v9.5h-13zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11M12 14.5v2.5'],
   '←': ['M21 12H4M10 5l-7 7 7 7'],
   '→': ['M3 12h17M14 5l7 7-7 7'],
   '↑': ['M12 21V4M5 10l7-7 7 7'],
@@ -219,6 +226,8 @@ async function get(path) {
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
     r = await ask();
+    // The temporary token of an unlock is gone: back to the TV's own.
+    if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
   }
   if (!r.ok) throw new Error('http ' + r.status);
@@ -270,6 +279,7 @@ async function start() {
     if (host) { await host.start(); token = host.token; }
     const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
     numbered = data.numbered;
+    parental.update(data.parental, data.features ? data.features.parental && store.get(CONTROL) : host);
     if (extra) { extra.ready(data.features); extra.vpn = !!data.vpn; }
     setChannels(data.channels, data.playlists);
     awaitGuide();
@@ -315,6 +325,7 @@ function setChannels(all, playlists) {
   // With a single playlist "All channels" is already its "All".
   groups.unshift({ key: ALL, name: ALL, list: one ? listOfAll(one, all) : (lcn.length ? lcn.concat(all.filter((c) => !c.lcn)) : all).filter((c) => !c.again), order: one ? one.order : null });
   if (extra) groups = extra.groups(all).concat(groups);
+  groups = parental.groups().concat(groups);
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
@@ -400,14 +411,14 @@ function render() {
   });
   const [from, to] = drawList($('channels'), skimming ? 0 : shown.length, selected, (i, old) => {
     const c = shown[i];
-    const key = [c.id, logosAt, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
+    const key = [c.id, logosAt, c.pin, c.vpn, drmOf(c), over, ...Object.values(sourceOf(c))].join('|');
     let e = old.get(key);
     if (!e) {
       e = element('div', 'row');
       e.dataset.key = key;
       const text = element('div', 'text');
       const name = element('div', 'name');
-      const marks = [drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
+      const marks = [pinMark(c), drmMark(c), vpnMark(c), serviceMark(c)], below = element('div', 'below');
       name.append(element('span', '', c.name));
       below.append(element('div', 'now'));
       // Beside the video there is little room: the name has the line to itself, because what tells
@@ -557,6 +568,7 @@ function nextVersion(channel) {
 /// Switches to a channel. The video starts a moment later: whoever scrolls fast does not open a
 /// connection for every skipped channel.
 function play(channel) {
+  if (parental.stops(channel, () => play(channels.find((c) => c.id === channel.id) || channel))) return;
   if (playing && !playing.item && playing.id !== channel.id) previous = playing;
   stop();
   playing = channel;
@@ -648,6 +660,7 @@ async function sniff(channel, alive, url) {
   if (!r.ok) {
     // WorldLiveTV: only by opening it does the server find out that it is on YouTube or Twitch.
     const answer = await r.json().catch(() => ({}));
+    if (r.status === 423) throw refusal(answer.message + '.');
     if (answer.protected && !channel.item) { channel.locked = true; endProbes(); return; }
     const e = new Error('http ' + r.status);
     e.official = answer.official;
@@ -692,7 +705,11 @@ async function withShaka(video, where, kind, alive) {
   if (where.drm && !(navigator.requestMediaKeySystemAccess && window.isSecureContext)) throw refusal(T('It is protected (DRM), and here the DRM module of the TV is not available.', 'È protetto (DRM), e qui il modulo DRM della TV non è disponibile.'));
   const mine = new shaka.Player();
   // The DRM module must be let go before the next channel, but a close that never ends must not block it.
-  engine = { getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(), destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); } };
+  engine = {
+    getVariantTracks: () => mine.getVariantTracks(), getVideoTracks: () => mine.getVideoTracks(),
+    tracks: () => ({ audio: mine.getAudioTracks(), text: mine.getTextTracks(), selectAudio: (t) => mine.selectAudioTrack(t), selectText: (t) => mine.selectTextTrack(t) }),
+    destroy: () => { closing = Promise.race([mine.destroy().catch(() => {}), new Promise((done) => setTimeout(done, 3000))]); },
+  };
   // What it says stays as the reason if it does not start; a refusal is not worth trying again.
   const read = (e) => { const found = shakaReason(e, !!where.drm); if (found.text) note = found.text; return found.final; };
   mine.addEventListener('error', (e) => {
@@ -811,6 +828,7 @@ function open(channel, index) {
     endProbes();
     clearTimeout(startTimer);
     say('');
+    playback.restore();
   });
   if (channel.item) {
     // It resumes from where it was, after a drop too.
@@ -888,7 +906,11 @@ function zap(step) {
   if (playing && playing.item) { showBar(); return; }
   if (!shown.length) return;
   const i = shown.findIndex((c) => playing && c.id === playing.id);
-  play(shown[((i < 0 ? selected : i + step) + shown.length) % shown.length]);
+  // Blocked channels are skipped: they are chosen from the list, where the PIN is asked for.
+  for (let n = 0, to = i < 0 ? selected : i + step; n < shown.length; n++, to += step) {
+    const c = shown[(to % shown.length + shown.length) % shown.length];
+    if (c.pin !== true) { play(c); return; }
+  }
 }
 
 let barTimer, action = -1;   // action: button chosen in the bar, -1 = none
@@ -911,12 +933,17 @@ function hideBar() {
 function actions() {
   const c = playing, technical = [T('ⓘ Technical info', 'ⓘ Info tecniche'), () => { info.toggle(); showBar(); }];
   if (!c) return [];
-  if (c.item) return [technical];
+  const common = [
+    [T('♪ Audio and subtitles', '♪ Audio e sottotitoli'), () => playback.pick()],
+    ['◷ Timer', () => playback.timer()],
+  ];
+  if (c.item) return [technical, ...common];
   const all = c.variants;
   return [
     [T('▦ TV guide', '▦ Guida TV'), () => guide.open()],
     [T('☰ Channels', '☰ Canali'), openList],
     ...(all ? [[T('Version ', 'Versione ') + (versionOf(c) + 1) + T(' of ', ' di ') + all.length, () => { nextVersion(c); action = 2; showBar(); }]] : []),
+    ...common,
     ...(extra ? extra.actions(c) : []),
     technical,
     [T('⌨ Keys', '⌨ Tasti'), () => remote.menu()],
@@ -980,8 +1007,9 @@ function drawBar() {
     if (p.now) left = T('', 'ancora ') + Math.max(1, Math.round((Date.parse(p.now.stop) - Date.now()) / 60000)) + T(' min left', ' min');
     next = p.next ? T('Next, at ', 'Dopo, alle ') + hour(p.next.start) + ': ' + p.next.title : '';
     done = p.now ? percent(p.now) : null;
-    hints = action < 0 ? remote.hints() : actions().length > 8 ? '' : T('OK confirm', 'OK conferma');
+    hints = action < 0 ? remote.hints() : T('OK confirm', 'OK conferma');
   }
+  if (playback.minutes()) tags.push([T('Stops in ', 'Si ferma tra ') + playback.minutes() + ' min', '']);
   $('bar-number').textContent = c.item ? '' : numberOf(c);
   $('bar-name').textContent = c.name;
   $('bar-tags').replaceChildren(...tags.map(([text, kind]) => element('span', kind, text)));
@@ -998,6 +1026,9 @@ function drawBar() {
     e.dataset.action = i;
     return e;
   }));
+  // Those that do not fit slide along with the chosen one.
+  const row = $('bar-buttons'), at = row.children[Math.max(0, action)];
+  if (at) row.scrollLeft = at.offsetLeft - row.offsetLeft - (row.clientWidth - at.offsetWidth) / 2;
   write($('bar-hints'), hints);
 }
 if (host) $('bar-image').crossOrigin = 'anonymous';
@@ -1187,8 +1218,9 @@ document.addEventListener('keydown', (e) => {
   const key = names[e.key] || keys[code];
   held = e.repeat ? held + 1 : 0;
   let used = false;
-  if (remote && remote.down(key, code, e.repeat)) used = true;
-  else if (extra && extra.modal()) used = extra.choiceKey(key);
+  if (playback && !extra.modal() && playback.wake()) used = true;
+  else if (remote && remote.down(key, code, e.repeat)) used = true;
+  else if (extra && extra.modal()) used = extra.choiceKey(key, d);
   else if (view === 'panel') used = extra.panelKey(key, e);
   else if (view === 'pair') { if (key === 'back') { exit(); used = true; } }
   else if (d >= 0) { if (channels.length) digit(d); used = true; }

@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'official.dart';
 import 'sync.dart';
 
 /// Failed link to a Palinsestra server, with a message already suitable for the
@@ -357,6 +358,48 @@ Future<(int, Object?)> _send(
   }
 }
 
+/// Why the server does not pass a channel on. A player only sees that the
+/// address does not open; the reason is in the body of the answer.
+final class ServerRefusal {
+  const ServerRefusal({this.official, this.message, this.protected = false});
+
+  /// The channel plays only on YouTube or Twitch, with their player.
+  final OfficialVideo? official;
+  final String? message;
+
+  /// Protected by DRM: trying again is pointless.
+  final bool protected;
+
+  /// Asks about [url], an address given by the server; `null` for all others,
+  /// if the channel opens after all or if the server does not answer.
+  static Future<ServerRefusal?> of(String url) async {
+    if (ServerAdmin.parseStream(url) == null) return null;
+    try {
+      return await _talk(const Duration(seconds: 10), (client) async {
+        final req = await client.getUrl(Uri.parse(url.trim()));
+        // A redirect would take the token elsewhere.
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.acceptLanguageHeader, language);
+        final res = await req.close();
+        // It opens: no need to receive the video, closing is enough.
+        if (res.statusCode < 400) return null;
+        final data = jsonDecode(await utf8.decodeStream(res));
+        if (data is! Map) return null;
+        final link = data['official'];
+        return ServerRefusal(
+          official: link is Map ? OfficialVideo.of('${link['url']}') : null,
+          message: data['message'] is String ? '${data['message']}' : null,
+          protected: data['protected'] == true,
+        );
+      });
+    } on ServerLinkException {
+      return null;
+    } on FormatException {
+      return null;
+    }
+  }
+}
+
 /// A recording of the server, as seen by the app.
 final class ServerRecording {
   const ServerRecording({
@@ -433,6 +476,30 @@ final class ServerRecording {
     }
     return null;
   }
+}
+
+/// Something the server wants to say: space running out, a recording that
+/// failed, a playlist that is off.
+final class ServerAlert {
+  const ServerAlert._(this._json);
+
+  final Map<String, Object?> _json;
+
+  String get id => _json['id']! as String;
+  String get title => _json['title'] as String? ?? '';
+  String get text => _json['text'] as String? ?? '';
+  DateTime? get at =>
+      DateTime.tryParse(_json['at'] as String? ?? '')?.toLocal();
+  bool get urgent => _json['urgent'] == true;
+
+  /// It goes away with [ServerAdmin.seen]; the others when they are solved.
+  bool get dismissible => _json['dismissible'] == true;
+
+  static List<ServerAlert> _all(Object? data) => [
+    if (data is List)
+      for (final j in data)
+        if (j is Map<String, Object?> && j['id'] is String) ServerAlert._(j),
+  ];
 }
 
 /// An automatic recording rule of the server.
@@ -536,6 +603,22 @@ final class ServerAdmin {
 
   Future<List<ServerRecording>> pause(String id, bool on) =>
       _call('POST', 'recordings/$id/${on ? 'pause' : 'resume'}');
+
+  /// What calls for attention (empty with a server that does not know it yet).
+  Future<List<ServerAlert>> alerts() async {
+    try {
+      return ServerAlert._all(await _ask('GET', 'alerts'));
+    } on ServerLinkException catch (e) {
+      if (e.unauthorized) rethrow;
+      return const [];
+    }
+  }
+
+  Future<List<ServerAlert>> seen(String id) async => ServerAlert._all(
+    await _ask('POST', 'alerts/seen', {
+      'ids': [id],
+    }),
+  );
 
   Future<List<ServerRule>> rules() async =>
       ServerRule._all(await _ask('GET', 'rules'));

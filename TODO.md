@@ -32,6 +32,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
+- [ ] Rai 4K on the LG TV: HLG now declared always (`tv/webos/service/hlg.js`), to confirm on the real TV with an ipk after 0.9.4;
+      then the same correction in the Dart server, for TVs that use it
 - [ ] New APKs, so that a phone can hand its own copy to the TV
 - [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
 - [ ] Maybe: new-version notice in the Android app, taken from the home server
@@ -141,7 +143,7 @@ are studied, never their implementation.
 - [x] WorldLiveTV: playlist from the feed that can be reopened and changed ("WorldLiveTV lists and groups…"); on the Mac Python is prepared by
       `install/app.sh` inside the app (never tested on a Mac)
 - [ ] WorldLiveTV inside the Android app (user's choice): Python embedded with Chaquopy, component in the same process.
-      Compiled (APK from about 45 to 64 MB), licences and versions pinned; **never started on a device**; app 0.1.0+6
+      Compiled (APK from about 45 to 64 MB), licences and versions pinned; **never started on a device**; app 0.1.0+7
 - [x] WorldLiveTV tested with the real service from a home network (29/12): 11 lists equal to Kodi 21, 13 channels out of 17 answer
 - [x] WorldLiveTV really played (31/12, from Linux, non-Italian network): Tv2000 in the app, La7 with the real Widevine licence in Chrome's page
 - [ ] From the user's server no WorldLiveTV channel starts (from the Mac it does): maybe the component is missing, waiting for the outcome
@@ -313,7 +315,8 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       The choice is a rule (`SourceFilter`, database v3), not a copy: it is reapplied at every update;
       new groups that appear later: "Import" or "Ignore" per source. Until a choice is made nothing gets in
 - [x] The same choice from the server's pages, when adding and later, with the type of list (user request of 1/1/2027);
-      [ ] on the LG TV with its own playlists
+      [x] on the LG TV with its own playlists, from the remote control and the phone
+      [x] in the app from "Manage" (Android TV) and when it adds a playlist to another device
 - [x] **Duplicates while importing**: the preview marks every entry as new, already present (same address
       or `tvg-id`) or similar (same normalised name, to be checked); "Skip the channels already present"
 - [x] **Duplicates already imported**: "Duplicate cleanup" page (same address; same `tvg-id` in several groups;
@@ -771,9 +774,12 @@ modules, **no circumvention of the protections**, no recordings.
 - [x] «DRM» / «DRM?» mark next to the channels in app, server and TV (31/12), WorldLiveTV included, without opening them all
 - [x] LG TV: keys of the remote control chosen by the viewer (user request, 01/01/2027: "the ok key or some keys associated with various
       functions while watching a channel"): `tv/ui/keys.js`, on the server's `/tv` page too. OK held down = menu of functions and keys
-- [ ] The same on a real remote control: OK, ← and → held down, which keys arrive. On Android TV and Fire TV the coloured and
+- [x] OK held down opens the menu with the real remote control (user, 01/01/2027, 0.9.3)
+- [ ] Still to be tried there: ← and → held down, which coloured and playback keys arrive. On Android TV and Fire TV the coloured and
       playback keys can already be chosen in **Settings › Controls**; OK, arrows and "held down" cannot
-- [ ] Functions the LG TV does not have yet, and keys could then open: audio and subtitles, picture format, sleep timer
+- [x] LG TV: audio tracks, subtitles and sleep timer (user request, 01/01/2027), `tv/ui/playback.js`; the server's `/tv` page too. Only
+      what the player lists. Picture format impossible: LG says `object-fit` does not apply to video and there is no API
+- [ ] On the real LG TV: changing audio on an HLS channel with two languages and on a DASH one, subtitles, end of the timer
 - [x] LG TV: protected channels, DASH, FLV and multicast, alone (0.9.0) or with the server (0.9.1)
 - [ ] LG TV, on the real one: protected channels through the server (`tunnel.js`, `activityManager`), multicast, FLV
 - [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never
@@ -792,7 +798,8 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [x] Server page: YouTube channels inside the page with the official player (user's request of 01/01/2027, tried with TRM h24);
       Twitch only in HTTPS or on localhost
 - [ ] `@name` and `/c/<name>` YouTube links inside the page: they need the YouTube API (a key), otherwise they open YouTube
-- [ ] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube does not open (on the LG TV it does)
+- [x] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube opens with the official player
+      (`ServerRefusal`, 01/01/2027; automatic tests only, never tried with the app on screen and a real server)
 
 ## Logos
 - [ ] Priority: `tvg-logo` → EPG `<icon>` → logo repository
@@ -977,6 +984,10 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [ ] Proxy: udp/rtp/rtsp, connection limit per source
 - [x] App: "Link a Palinsestra server" (address and token); only the players' token stays in the app
 - [x] The guides declared by the playlists (`url-tvg`) update again by themselves every 3-12 hours (before, only once)
+- [x] Page for watching: sleep timer, picture format, full technical information (`server/web/watch.js`, 01/01/2027)
+- [ ] Clean-up of duplicates, derived playlists and editor in the administration: the engine is already in `backend_core`
+      (`duplicates`, `createDerived`, `updateDerived`, `editorView`, `editDerived`); missing are the API (the edits are closures
+      today: they need a list of operations that can travel as JSON) and the pages. In this order, each one useful by itself
 - [x] The server also acts as a client (user request): `/` to watch from any browser, `/admin` in sections with search
 - [x] Conversion with ffmpeg for browsers, only if needed (AAC audio, H.264 video by the processor, 2 videos together at most)
 - [ ] User's test: update the LXC, watch from PC, phone and tablet (Safari and iPhone never tested)
@@ -989,8 +1000,9 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       after. With rules for series. HLS with separate audio too (tested on
       Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
       user's choice of 01/01/2027, never DRM). The same channel in several playlists: always from the unprotected
-      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Missing: DASH, health of the recorded stream
-- [~] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server (done); the health of the stream is missing
+      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Live DASH without
+      protection too (`dash_reader.dart`; tried from the cloud on four free channels and on the DASH-IF live simulator)
+- [x] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server; what is wrong with the stream is in the alerts
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 
 **Synchronisation between devices**
@@ -1007,7 +1019,9 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 
 **Monitoring**
 - [ ] Dashboard: active streams, connected clients, recordings, CPU/GPU/disk/bandwidth usage, health of the sources
-- [ ] Notifications (dead source, disk almost full, failed recording)
+- [x] Notifications: space running out (reckoned on what is scheduled too), recordings failed, incomplete, badly received or at
+      risk, playlists and guides that do not work (`v1/alerts`). In the administration page, the page for watching, the TV and the
+      app, which shows its own recordings' too. By choice no e-mail and no outside service
 - [ ] Exportable metrics (e.g. Prometheus) for those who already have a monitoring system
 
 **Inspiration (ideas only)**: TVHeadend, Threadfin/xTeVe, Dispatcharr, Jellyfin Live TV.

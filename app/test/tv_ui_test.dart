@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -409,6 +411,86 @@ void main() {
     expect(focused('Ripristina'), isTrue);
     await press(tester, _ok);
     await until(() => lib.topGroups.any((g) => g.name == before.first));
+  });
+
+  testWidgets('what to import, with the remote control alone', (tester) async {
+    await start(tester, managed: true);
+    final remote = RemoteLists(library: lib);
+    addTearDown(remote.dispose);
+    // Another playlist, still waiting for the choice.
+    final file = File('${Directory.systemTemp.createTempSync().path}/due.m3u')
+      ..writeAsStringSync(
+        '#EXTM3U\n${[
+          for (final (c, g) in [('Alfa', 'A'), ('Beta', 'A'), ('Gamma', 'B'), ('Delta', 'C')]) '#EXTINF:-1 group-title="$g",$c\nhttp://x/$c\n',
+        ].join()}',
+      );
+    addTearDown(() => file.parent.deleteSync(recursive: true));
+    await tester.runAsync(
+      () => lib.addSource(name: 'Nuova', location: file.path, choose: true),
+    );
+
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 80 && !done(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+      await settle(tester);
+    }
+
+    bool shown(String text) => find.text(text).evaluate().isNotEmpty;
+    bool focused(String text) => find
+        .descendant(
+          of: find.byElementPredicate(
+            (e) => e == FocusManager.instance.primaryFocus?.context,
+          ),
+          matching: find.text(text),
+        )
+        .evaluate()
+        .isNotEmpty;
+    Future<void> reach(String text) async {
+      for (var i = 0; i < 15 && !focused(text); i++) {
+        await press(tester, _down);
+      }
+      expect(focused(text), isTrue, reason: text);
+    }
+
+    await press(tester, _left);
+    for (var i = 0; i < 9 && selected('Gestisci').evaluate().isEmpty; i++) {
+      await press(tester, _up);
+    }
+    await press(tester, _ok);
+    await until(() => shown('In attesa: scegli che cosa importare'));
+    await reach('Nuova');
+    await press(tester, _ok);
+    await until(() => shown('Importa 4 su 4'));
+    expect(focused('Importa 4 su 4'), isTrue);
+
+    await reach('A');
+    await press(tester, _ok);
+    await until(() => shown('Importa 2 su 4'));
+    expect(focused('A'), isTrue);
+    // → opens the group; its channels are ticked one by one.
+    await press(tester, _right);
+    expect(menu, findsOneWidget);
+    await press(tester, _ok);
+    await until(() => shown('Beta'));
+    await reach('Beta');
+    await press(tester, _ok);
+    await until(() => shown('1 su 2'));
+
+    // Back asks, and starts on "Import".
+    await back(tester);
+    expect(focused('Importa 3 su 4'), isTrue);
+    await press(tester, _ok);
+    await until(() => shown('Fatto, canali importati: 3'));
+    final id = lib.sources.last.id;
+    expect(lib.isPending(id), isFalse);
+    final names = {for (final c in lib.library!.allChannels) c.name};
+    expect(names, containsAll(['Beta', 'Gamma', 'Delta']));
+    expect(names, isNot(contains('Alfa')));
   });
 
   testWidgets('player controls with →, and Back twice to leave', (

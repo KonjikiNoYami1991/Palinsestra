@@ -38,6 +38,8 @@ class _Server {
 
   String get base => 'http://127.0.0.1:${http.port}';
 
+  List<Map<String, Object?>> alerts = [];
+
   Future<void> start() async {
     http = await HttpServer.bind('127.0.0.1', 0);
     http.listen((r) async {
@@ -89,6 +91,15 @@ class _Server {
           ];
         }
         out = recordings;
+      } else if (path.startsWith('/v1/alerts') && auth == 'Bearer registra') {
+        if (r.method == 'POST') {
+          final ids = (jsonDecode(body) as Map)['ids'] as List;
+          alerts = [
+            for (final a in alerts)
+              if (!ids.contains(a['id'])) a,
+          ];
+        }
+        out = alerts;
       } else if (path.startsWith('/v1/rules') && auth == 'Bearer registra') {
         if (r.method == 'PUT') {
           rules = [jsonDecode(body) as Map<String, Object?>..['id'] = 'r'];
@@ -279,6 +290,16 @@ void main() {
       ]
       ..rules = [
         {'id': 'r', 'text': 'Telefilm', 'enabled': true, 'planned': 2},
+      ]
+      ..alerts = [
+        {
+          'id': 'recording-4',
+          'kind': 'recording',
+          'title': 'Persa',
+          'text': 'Uno: spento',
+          'urgent': true,
+          'dismissible': true,
+        },
       ];
     final d = (await tester.runAsync(() => device(server)))!;
     await tester.pumpWidget(
@@ -297,6 +318,11 @@ void main() {
     await tester.enterText(find.byType(TextField), 'admin');
     await tester.tap(find.text('Continua'));
     await settle(() => shown('Trasmissione 1') && shown('Telefilm'));
+
+    await settle(() => shown('Persa'));
+    await tester.tap(find.byTooltip('Ho visto: Persa'));
+    await settle(() => !shown('Persa'));
+    expect(server.alerts, isEmpty);
 
     // Only the permission to record stays in the keychain.
     final target = ServerRecorder.channelOf(d.lib.library!.allChannels.first)!;
@@ -329,6 +355,11 @@ void main() {
     await tester.tap(find.byKey(const Key('several-confirm')));
     await settle(() => !shown('Trasmissione 3') && !shown('Trasmissione 4'));
     expect(shown('Trasmissione 2'), isTrue);
+    // The alerts are read by themselves, after the list.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(() => pause(20));
+      await tester.pump();
+    }
 
     // "Record" in the player: the question comes even if the button has gone
     // while the server was answering (the bar hides by itself).

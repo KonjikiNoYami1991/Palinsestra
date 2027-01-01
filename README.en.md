@@ -244,7 +244,6 @@ On phones and TVs, in the meantime, you can use Kodi, VLC and other players conn
 - **Real-world trials**: recordings, VPN and DRM channels on Windows and macOS, first of all
 - **Phones and TVs**: trying Android, Android TV and Fire TV on real devices, building iOS, automatic 50/60 Hz
 - **Player**: teletext and DVB subtitles on real channels, quality limits per Wi-Fi or mobile network
-- **Recordings**: DASH channels
 - **Channels**: LCN for more countries (today Italy, France, United States, Hong Kong; only from sources that allow reuse), playlists from SFTP
 - **Server**: parental control, settings shared across devices
 - **Other**: installation packages, guides in English, profiles for children

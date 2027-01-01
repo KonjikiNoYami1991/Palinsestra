@@ -54,6 +54,7 @@
       <div id="spin" hidden><span></span></div>
       <button type="button" id="mini-open" aria-label="Torna al video"></button>
       <button type="button" id="mini-close" aria-label="Chiudi il video"></button>
+      <div id="watch-note" role="status" hidden></div>
       <div id="controls">
         <div id="seek-row" hidden><span id="time"></span><input id="seek" type="range" min="0" max="1000" value="0" aria-label="Posizione"><span id="total"></span></div>
         <div class="buttons">
@@ -67,6 +68,8 @@
           <span id="mode"></span>
           <select id="audio-track" aria-label="Lingua dell'audio" hidden></select>
           <select id="version" aria-label="Versione del canale" hidden></select>
+          <label id="c-fit" class="menu" hidden><select id="fit" aria-label="Formato immagine"></select></label>
+          <label id="c-sleep" class="menu" hidden><span id="sleep-left"></span><select id="sleep" aria-label="Timer di spegnimento"></select></label>
           <button type="button" id="c-pip"></button>
           <button type="button" id="c-full"></button>
           <button type="button" id="c-stop"></button>
@@ -94,6 +97,7 @@
 <div id="toast" role="status" hidden></div>
 <script src="web/player.js"></script>
 <script src="web/library.js"></script>
+<script src="web/watch.js"></script>
 <script src="web/app.js"></script>
 </body>
 </html>

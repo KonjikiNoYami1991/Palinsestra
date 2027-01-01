@@ -152,6 +152,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | `GET worldlive` · `POST worldlive` | liste e gruppi che WorldLiveTV offre e quelli scelti · aggiunge la playlist composta (`picks`: `[{list, groups}]`; con `id` cambia le scelte di una playlist già aggiunta). Serve il sidecar |
 | `GET guides` · `POST guides` · `DELETE guides/<nome>` | guide EPG (`name`, `location`, `refreshHours`) |
 | `GET recordings` · `POST recordings` | elenco · registra (`channel`, `stop`, e volendo `start`, `title`); 422 `not_recordable` col motivo se il canale è protetto (DRM) o su YouTube/Twitch e non c'è una sua versione libera in un'altra playlist; `playlist` nella risposta dice da quale viene |
+| `GET alerts` · `POST alerts/seen` | che cosa richiede attenzione: spazio (anche quello che non basterà per le registrazioni in programma), registrazioni non riuscite, incomplete, venute male o a rischio, e per chi amministra playlist e guide che non vanno · con `ids` toglie quelli già visti (`dismissible`). Il server non manda niente a nessuno |
 | `POST recordings/<id>/pause` · `POST recordings/<id>/resume` | sospende (il tratto non finisce nel file) · riprende |
 | `POST recordings/<id>/stop` · `DELETE recordings/<id>` | ferma tenendo il file · annulla o elimina, file compreso |
 | `GET rules` · `POST rules` | regole automatiche: elenco (con `planned`, `made`, `skipped`, `blocked`) · aggiungi. Serve `text`; il resto è facoltativo: `label`, `match` (`contains`, `startsWith`, `exact`, `regex`), `caseSensitive`, `everywhere`, `channelIds`, `groups` (percorsi, es. `[["Italia","Rai"]]`), `days` da 1 a 7, `fromMinute`, `toMinute`, `fromDate`, `toDate` (`AAAA-MM-GG`), `minMinutes`, `maxMinutes`, `include` ed `exclude` (`[{"where": "any"/"title"/"subtitle"/"description", "text": …}]`), `repeats` (`skip`, `perChannel`, `all`), `before`, `after` (minuti), `folder`, `fileName` (`{title}`, `{channel}`, `{date}`, `{time}`), `keep`, `limit`, `priority` (0-2), `enabled`. Il vecchio `channelId` vale ancora |
@@ -232,7 +233,7 @@ file di `PALINSESTRA_SECRETS_FILE`.
 - Dal browser: niente DRM, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.
-- Registrazioni: non si registrano stream protetti (DRM, SAMPLE-AES) o DASH; l'HLS con AES-128 e chiave nel flusso sì. Gli HLS con l'audio separato diventano un file solo (TS o MP4), senza ffmpeg.
+- Registrazioni: non si registrano stream protetti (DRM, SAMPLE-AES); l'HLS con AES-128 e chiave nel flusso sì. HLS con l'audio separato e DASH dal vivo in MP4 (segmenti numerati o con l'orario, più periodi) diventano un file solo, senza ffmpeg.
 - Manca la sincronizzazione delle preferenze dell'app (vedi `TODO.md`).
 
 Verifica: `tools/check.sh server`.

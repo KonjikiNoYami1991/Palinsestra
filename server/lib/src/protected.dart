@@ -41,7 +41,7 @@ final class ProtectedViewing {
           v.route,
           () => _session(channel, v, resolver),
         );
-        return _keep(session, v.route, viewer);
+        return _keep(session, v.route, viewer, channel.id);
       } on WltvException catch (e) {
         last = StreamUnavailable(e.message);
       } on StreamUnavailable catch (e) {
@@ -120,12 +120,13 @@ final class ProtectedViewing {
     DrmSession session,
     List<String> route,
     String viewer,
+    String channel,
   ) {
     final now = DateTime.now();
     _open.removeWhere((_, v) => now.difference(v.used) > _idle);
     if (_open.length >= _max) _open.remove(_open.keys.first);
     final key = newToken(), home = Uri.parse(session.url).host;
-    final view = _open[key] = ProtectedView._(viewer);
+    final view = _open[key] = ProtectedView._(viewer, channel);
     view.relay = DrmRelay(
       _client,
       session,
@@ -206,9 +207,12 @@ final class ProtectedViewing {
 
 /// A protected channel being watched.
 final class ProtectedView {
-  ProtectedView._(this.viewer);
+  ProtectedView._(this.viewer, this.channel);
 
   final String viewer;
+
+  /// Identifier of the channel.
+  final String channel;
   late final DrmRelay relay;
   DateTime used = DateTime.now();
 

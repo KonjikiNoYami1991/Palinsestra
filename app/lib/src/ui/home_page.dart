@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import 'package:storage_core/language.dart';
 
+import '../alert_watch.dart';
 import '../app_tools.dart';
 import '../detached.dart';
 import '../device_sync.dart';
@@ -202,6 +203,7 @@ class _HomePageState extends State<HomePage> {
       r.addListener(_onRecorder);
       player.relay = _relay;
       _onRecorder();
+      _alerts = AlertWatch(r, _tellAlerts);
     }
     widget.reminders.onStart = _reminderStarted;
     widget.windows?.onReturn = player.play;
@@ -221,6 +223,29 @@ class _HomePageState extends State<HomePage> {
       minutes: widget.settings.reminderLeadMinutes,
     );
     GestureBinding.instance.pointerRouter.addGlobalRoute(_onAnyPointer);
+  }
+
+  AlertWatch? _alerts;
+
+  void _tellAlerts(List<String> titles) {
+    if (!mounted) return;
+    final more = titles.length - 1;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          more == 0
+              ? titles.first
+              : tr(
+                  '${titles.first}, and $more more',
+                  '${titles.first}, e altri avvisi: $more',
+                ),
+        ),
+        action: SnackBarAction(
+          label: tr('Open', 'Apri'),
+          onPressed: _openRecordings,
+        ),
+      ),
+    );
   }
 
   // Shortcuts are rebuilt only if the keys change.
@@ -316,6 +341,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     _zapTimer?.cancel();
+    _alerts?.close();
     _searchFocus.dispose();
     _page.dispose();
     _videoFocus.dispose();
