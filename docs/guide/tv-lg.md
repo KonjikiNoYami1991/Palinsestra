@@ -71,7 +71,7 @@ npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
 node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.2_all.ipk
+ares-install --device tv tv/webos/build/org.palinsestra.tv_0.9.3_all.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
