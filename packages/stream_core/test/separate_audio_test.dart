@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:library_core/library_core.dart';
@@ -42,6 +43,82 @@ final class _Source {
   (int, String)? refusal;
   final replaced = <String, List<int>>{};
 
+  /// The same channel as a DASH manifest: `timeline`, `number` or `periods`.
+  String? dash;
+  String dashExtra = '';
+
+  /// Instant of the segments of the sound, in its own units.
+  static const _sound = [0, 32768, 64512, 96256, 128000, 160768, 192512];
+
+  /// How far ahead the clock of the sound is, in its units.
+  static const _ahead = 7 * 16000;
+
+  String get manifest {
+    final from = ready > window ? ready - window : 0;
+    final numbers = dash == 'number';
+    String template(String t, int first, int end, int origin) {
+      final sound = t != 'v', scale = sound ? 16000 : 10240;
+      int at(int i) => sound ? _sound[i] + _ahead : i * 20480;
+      return '<SegmentTemplate timescale="$scale" startNumber="0" '
+          'presentationTimeOffset="${origin + (sound ? _ahead : 0)}" '
+          'initialization="\$RepresentationID\$-init.mp4" '
+          'media="\$RepresentationID\$${numbers ? r'$Number$' : r'-t$Time$'}.m4s"'
+          '${numbers ? ' duration="${2 * scale}"/>' : '><SegmentTimeline>${[
+                  for (var i = first; i < end; i++) '<S t="${at(i)}" d="${at(i + 1) - at(i)}"/>', //
+                ].join()}</SegmentTimeline></SegmentTemplate>'}';
+    }
+
+    String period(String start, int first, int end, [int origin = 0]) =>
+        '<Period start="PT${start}S">$dashExtra'
+        '<AdaptationSet mimeType="audio/mp4" lang="it">'
+        '<Accessibility schemeIdUri="urn:tva:metadata:cs:AudioPurposeCS:2007" '
+        'value="1"/>${template('b', first, end, origin ~/ 10240 * 16000)}'
+        '<Representation id="b" bandwidth="1" codecs="mp4a.40.2"/>'
+        '</AdaptationSet><AdaptationSet mimeType="audio/mp4" lang="it">'
+        '${template('a', first, end, origin ~/ 10240 * 16000)}'
+        '<Representation id="a" bandwidth="1" codecs="mp4a.40.2"/>'
+        '</AdaptationSet><AdaptationSet mimeType="text/vtt"/>'
+        '<AdaptationSet mimeType="video/mp4">'
+        '${template('v', first, end, origin)}'
+        '<Representation id="poor" bandwidth="1"/>'
+        '<Representation id="v" bandwidth="9"/></AdaptationSet></Period>';
+    // A break after the third segment: the second period counts from there.
+    final two = dash == 'periods';
+    final now = DateTime.utc(2027)
+        .add(Duration(milliseconds: 500500 + 2000 * ready));
+    return '<MPD xmlns="urn:mpeg:dash:schema:mpd:2011" '
+        'type="${ended ? 'static' : 'dynamic'}" '
+        'availabilityStartTime="2027-01-01T00:00:00Z" '
+        'timeShiftBufferDepth="PT${2 * window}S">'
+        '${two && from < 3 ? period('500', from, min(3, ready)) : ''}'
+        '${two && ready > 3 ? period('506', max(3, from), ready, 3 * 20480) : ''}'
+        '${two ? '' : period('500', from, ready)}'
+        '<UTCTiming schemeIdUri="urn:mpeg:dash:utc:direct:2014" '
+        'value="${now.toIso8601String()}"/></MPD>';
+  }
+
+  /// A segment of the DASH channel, asked by number or by time.
+  List<int>? _dashPart(String name) {
+    final m = RegExp(r'^([vab])(?:-t(\d+)|(\d))\.m4s$').firstMatch(name);
+    if (m == null) return null;
+    final sound = m[1] != 'v';
+    final i = m[3] != null
+        ? int.parse(m[3]!)
+        : sound
+        ? _sound.indexOf(int.parse(m[2]!) - _ahead)
+        : int.parse(m[2]!) ~/ 20480;
+    final file = File('$_root/mp4/${m[1]}$i.m4s');
+    if (i < 0 || i >= ready || !file.existsSync()) return null;
+    asked.add('${m[1]}$i.m4s');
+    final d = file.readAsBytesSync();
+    if (sound) {
+      final at = latin1.decode(d).indexOf('tfdt') + 8;
+      final b = ByteData.sublistView(d);
+      b.setUint64(at, b.getUint64(at) + _ahead);
+    }
+    return d;
+  }
+
   /// Encrypts the segments with this key, given at `/c/key`.
   List<int>? key;
 
@@ -77,6 +154,12 @@ final class _Source {
         res
           ..statusCode = refusal!.$1
           ..write(refusal!.$2);
+      } else if (name == 'x' && dash != null) {
+        res.headers.contentType = ContentType('application', 'dash+xml');
+        res.write(manifest);
+      } else if (dash != null && !name.contains('init')) {
+        final part = _dashPart(name);
+        part == null ? res.statusCode = 404 : res.add(part);
       } else if (name == 'x' || name.endsWith('.m3u8')) {
         res.headers.contentType = ContentType('application', 'x-mpegurl');
         res.write(
@@ -260,6 +343,65 @@ void main() {
       }
     }
   }
+
+  for (final dash in ['timeline', 'number', 'periods']) {
+    test(
+      'DASH, $dash: one file with all the tracks, also after a restart',
+      () async {
+        final s = _Source(true)..dash = dash;
+        await s.start();
+        final first = recorder(s);
+        expect(await first.check('c'), (problem: null, lasting: false));
+        await add(first);
+        await until(() => s.asked.contains('b2.m4s'));
+        await until(() => first.sizeOf(first.all.single) > 0);
+        s.ready = 4;
+        await until(() => s.asked.contains('b3.m4s'), 'fourth segment');
+        await first.close();
+        s
+          ..window = 4
+          ..ready = 5;
+        s.asked.clear();
+        final again = recorder(s);
+        await until(() => s.asked.contains('b4.m4s'), 'after the restart');
+        s.ready = 6;
+        await until(() => s.asked.contains('b5.m4s'), 'the last one');
+        await until(() => s.asked.contains('v5.m4s'));
+        s.ended = true;
+        final x = again.all.single;
+        await until(() => x.state == RecordingState.done);
+        expect(x.error, isNull);
+        expect(x.health.holeCount, 0);
+        expect(x.file, endsWith('-Uno-Prova.mp4'));
+        if (!tools) return;
+        final file = again.fileOf(x)!.path;
+        faithful(s, file);
+        expect(packets(file, 'v:0').length, 120, reason: 'nothing twice');
+      },
+    );
+  }
+
+  test('DASH: what cannot be recorded is known at once', () async {
+    final s = _Source(true)
+      ..dash = 'timeline'
+      ..ended = true;
+    await s.start();
+    final r = recorder(s);
+    // A film, a protected channel, a format that is not MP4.
+    var found = await r.check('c');
+    expect(found.problem, contains('Film'));
+    expect(found.lasting, isTrue);
+    s
+      ..ended = false
+      ..dashExtra =
+          '<AdaptationSet><ContentProtection schemeIdUri="x"/></AdaptationSet>';
+    found = await r.check('c');
+    expect(
+      (found.problem, found.lasting),
+      (ServedChannel.notRecordedDrm, true),
+    );
+    expect(s.asked.where((n) => n.contains('init')), isEmpty);
+  });
 
   for (final mp4 in [false, true]) {
     final kind = mp4 ? 'mp4' : 'ts';
@@ -475,50 +617,67 @@ void main() {
     );
   }
 
-  test('through the relay, as in the app and on the server', () async {
-    final s = _Source(true)
-      ..ended = true
-      ..window = 6
-      ..ready = 6;
-    await s.start();
-    final node = const LibraryBuilder()
-        .build([
-          LoadedPlaylist(
-            const PlaylistSource(
-              id: 'a',
-              name: 'a',
-              kind: SourceKind.url,
-              location: '',
-            ),
-            M3uDocument.parseString('#EXTM3U\n#EXTINF:-1,Uno\n${s.url('c')}\n'),
-          ),
-        ])
-        .allChannels
-        .single;
-    final hub = StreamHub();
-    addTearDown(hub.close);
-    final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => relay.close(force: true));
-    relay.listen((q) {
-      final path = q.uri.pathSegments;
-      path.length == 2
-          ? hub.serve(q, ServedChannel('c', node, const []), query: 'k=1')
-          : hub.servePart(q, 'c', path.last, query: 'k=1');
-    });
-    final r = Recorder(
-      defaultDirectory: tmp.path,
-      indexFile: '${tmp.path}/index.json',
-      streamUrl: (id) => Uri.parse('http://127.0.0.1:${relay.port}/s/$id?k=1'),
-      log: (_) {},
-      free: (_) async => 1 << 50,
-    )..start();
-    addTearDown(r.close);
-    expect(await r.check('c'), (problem: null, lasting: false));
-    final x = await add(r);
-    await until(() => x.state == RecordingState.done);
-    expect(x.error, isNull);
-    if (tools) faithful(s, r.fileOf(x)!.path);
-  });
+  for (final dash in [null, 'timeline']) {
+    test(
+      '${dash == null ? 'HLS' : 'DASH'} through the relay, as in the app and '
+      'on the server',
+      () async {
+        final s = _Source(true)
+          ..dash = dash
+          ..ended = dash == null
+          ..window = 6
+          ..ready = dash == null ? 6 : 3;
+        await s.start();
+        final node = const LibraryBuilder()
+            .build([
+              LoadedPlaylist(
+                const PlaylistSource(
+                  id: 'a',
+                  name: 'a',
+                  kind: SourceKind.url,
+                  location: '',
+                ),
+                M3uDocument.parseString(
+                  '#EXTM3U\n#EXTINF:-1,Uno\n${s.url('c')}\n',
+                ),
+              ),
+            ])
+            .allChannels
+            .single;
+        final hub = StreamHub();
+        addTearDown(hub.close);
+        final relay = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+        addTearDown(() => relay.close(force: true));
+        relay.listen((q) {
+          final path = q.uri.pathSegments;
+          path.length == 2
+              ? hub.serve(q, ServedChannel('c', node, const []), query: 'k=1')
+              : hub.servePart(q, 'c', path.last, query: 'k=1');
+        });
+        final r = Recorder(
+          defaultDirectory: tmp.path,
+          indexFile: '${tmp.path}/index.json',
+          streamUrl: (id) =>
+              Uri.parse('http://127.0.0.1:${relay.port}/s/$id?k=1'),
+          log: (_) {},
+          free: (_) async => 1 << 50,
+        )..start();
+        addTearDown(r.close);
+        expect(await r.check('c'), (problem: null, lasting: false));
+        final x = await add(r);
+        if (dash != null) {
+          await until(() => s.asked.contains('v2.m4s'));
+          s.ready = 6;
+          await until(() => s.asked.contains('b5.m4s'));
+          await until(() => s.asked.contains('v5.m4s'));
+          s.ended = true;
+        }
+        await until(() => x.state == RecordingState.done);
+        expect(x.error, isNull);
+        if (tools) faithful(s, r.fileOf(x)!.path);
+      },
+    );
+  }
 
   test('bare AAC audio: put in the MPEG-TS at the time it declares', () async {
     final s = _Source(false)

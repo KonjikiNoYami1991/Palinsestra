@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:storage_core/storage_core.dart';
 import 'package:storage_core/language.dart';
 
+import 'dash_reader.dart';
 import 'aes_cbc.dart';
 import 'free_space.dart';
 import 'mp4_merger.dart';
@@ -797,6 +798,7 @@ final class _Job {
       if (_version != null) {
         _sequence.last = null;
         _map = null;
+        _reader = null;
         for (final x in _renditions.values) {
           x
             ..last = null
@@ -908,6 +910,9 @@ final class _Job {
     if (type.contains('mpegurl')) {
       return _hls(url, await utf8.decodeStream(res).timeout(owner.stall));
     }
+    if (type.contains('dash+xml')) {
+      return _dash(url, await utf8.decodeStream(res).timeout(owner.stall));
+    }
     if (res.contentLength >= 0) throw _Source.complete;
     _sameFormat('ts');
     _continuity.reset();
@@ -1000,29 +1005,85 @@ final class _Job {
   bool _wasPaused = false;
   int _clocks = 0;
 
-  /// Video and audio in playlists of their own: each one is followed by
-  /// itself, and the merger puts them in a single file.
-  Future<void> _separate(Uri url, HlsChoice choice) async {
+  /// Video and audio in playlists of their own.
+  Future<void> _separate(Uri url, HlsChoice choice) => _together([
+    for (final (i, x) in [
+      (uri: choice.video, name: '', language: null, described: false),
+      ...choice.audio,
+    ].indexed)
+      _rendition(i, x.name, x.language, described: x.described)
+        ..dash = null
+        ..track.shift = 0
+        ..at = url.resolve(x.uri),
+  ]);
+
+  _Rendition _rendition(
+    int i,
+    String name,
+    String? language, {
+    required bool described,
+  }) => _renditions['${i == 0 ? 'video' : name}|$language'] ??= _Rendition(
+    MergeTrack('$i', name: name, language: language, described: described),
+  );
+
+  /// Manifest of the DASH channel, between one attempt and the next too.
+  DashReader? _reader;
+  Future<void>? _reading;
+
+  /// A DASH channel: always one track at a time, like HLS with separate audio.
+  Future<void> _dash(Uri url, String text) async {
+    final reader = _reader ??= DashReader();
+    _readDash(reader, text, url);
+    _manifest = url;
     final all = [
-      for (final (i, x) in [
-        (uri: choice.video, name: '', language: null, described: false),
-        ...choice.audio,
-      ].indexed)
-        (_renditions['${i == 0 ? 'video' : x.name}|${x.language}'] ??=
-              _Rendition(
-                MergeTrack(
-                  '$i',
-                  name: x.name,
-                  language: x.language,
-                  described: x.described,
-                ),
-              ))
-          ..at = url.resolve(x.uri),
+      for (final (i, t) in reader.tracks.indexed)
+        _rendition(i, t.name, t.language, described: t.described)
+          ..dash = t
+          ..at = url,
     ];
+    await _together(all);
+  }
+
+  late Uri _manifest;
+
+  static void _readDash(DashReader reader, String text, Uri url) {
+    try {
+      reader.read(text, url);
+    } on DashRefused catch (e) {
+      throw e.finished ? _Source.complete : _Fatal(e.message);
+    }
+  }
+
+  /// The segments [x] has now.
+  Future<MediaPlaylist> _listOf(_Rendition x, _Source source) async {
+    final track = x.dash, reader = _reader;
+    if (track == null || reader == null) {
+      return MediaPlaylist.parse(await source.text(x.at));
+    }
+    // One reading of the manifest is good for all the tracks.
+    if (reader.age > const Duration(milliseconds: 900)) {
+      await (_reading ??= () async {
+        try {
+          _readDash(reader, await source.text(_manifest), _manifest);
+        } finally {
+          _reading = null;
+        }
+      }());
+    }
+    try {
+      return reader.playlist(track);
+    } on DashRefused catch (e) {
+      throw _Fatal(e.message);
+    }
+  }
+
+  /// Each of [all] is followed by itself, the video first, and the merger puts
+  /// them in a single file.
+  Future<void> _together(List<_Rendition> all) async {
     final first = <MediaPlaylist>[];
     for (final x in all.toList()) {
       try {
-        first.add(MediaPlaylist.parse(await _source.text(x.at)));
+        first.add(await _listOf(x, _source));
       } on Object {
         // Without one of the other languages it goes on just the same.
         if (first.length < 2) rethrow;
@@ -1044,8 +1105,11 @@ final class _Job {
     if (r.position case final saved? when resumed) {
       final from = merger.restore(saved, (name) => _renditions[name]?.track);
       for (final x in all) {
+        if (!from.containsKey(x.track)) continue;
         // The last segment may have been written only in part.
-        if (from[x.track] case final n?) x.last = n - 1;
+        x.last = x.dash == null
+            ? from[x.track]! - 1
+            : x.dash!.lastBefore(merger.reached(x.track) ?? 0);
       }
     }
     // The playlists are read at slightly different moments: a track that began
@@ -1079,7 +1143,7 @@ final class _Job {
               );
               await Future.any([Future<void>.delayed(wait), _end.future]);
               if (stopped || _end.isCompleted) return;
-              playlist = MediaPlaylist.parse(await _source.text(x.at));
+              playlist = await _listOf(x, _source);
             } on Object catch (e) {
               x.track.coming = false;
               // Without one of the other languages it goes on just the same.
@@ -1151,8 +1215,11 @@ final class _Job {
         if ((s.map != null) != (merger is Mp4Merger)) throw _Source.mixed;
         final data = await _source.segment(x.at, s);
         if (_end.isCompleted) return false;
+        x.track.shift = s.shift;
         merger.add(x.track, data, jump: x.jump, number: p.first + i);
-        x.jump = false;
+        x
+          ..jump = false
+          ..tries = 0;
       } on MergeRefused catch (e) {
         throw _Fatal(e.message);
       } on _Fatal {
@@ -1161,6 +1228,13 @@ final class _Job {
         rethrow;
       } on Object {
         if (_end.isCompleted) return false;
+        // With DASH the time says that it should be there: the source may be a
+        // little behind.
+        if (x.dash != null && i >= p.segments.length - 2 && x.tries < 5) {
+          x.tries++;
+          return false;
+        }
+        x.tries = 0;
         r.error = _hole;
       }
       x.last = p.first + i;
@@ -1191,7 +1265,7 @@ final class _Job {
               while (isBehind(x.track) &&
                   !owner._closed &&
                   DateTime.now().isBefore(until)) {
-                final p = MediaPlaylist.parse(await source.text(x.at));
+                final p = await _listOf(x, source);
                 final next = (x.last ?? -1) + 1 - p.first;
                 if (next < 0 || p.unsupported != null) return;
                 if (next >= p.segments.length) {
@@ -1202,6 +1276,7 @@ final class _Job {
                 final s = p.segments[next];
                 if (s.map != x.map) return;
                 final data = await source.segment(x.at, s);
+                x.track.shift = s.shift;
                 merger.add(
                   x.track,
                   data,
@@ -1329,7 +1404,15 @@ final class _Rendition {
   _Rendition(this.track);
 
   final MergeTrack track;
+
+  /// Address its segments start from.
   late Uri at;
+
+  /// Track of a DASH channel (`null` = HLS).
+  DashTrack? dash;
+
+  /// Attempts at a segment that may not be out yet.
+  int tries = 0;
 
   final sequence = _Sequence();
 
@@ -1373,12 +1456,7 @@ final class _Source {
     final req = await _open(url).timeout(stall);
     req.followRedirects = false;
     final res = await req.close().timeout(stall);
-    if (res.statusCode == HttpStatus.ok) {
-      final type = res.headers.value(HttpHeaders.contentTypeHeader) ?? '';
-      if (!type.contains('dash+xml')) return res;
-      unawaited(res.drain<void>().then((_) {}, onError: (_) {}));
-      throw _dash;
-    }
+    if (res.statusCode == HttpStatus.ok) return res;
     final body = await utf8.decodeStream(res).timeout(stall);
     var message = Recorder.unavailable;
     var protected = false;
@@ -1459,6 +1537,9 @@ final class _Source {
   Future<void> probe(Uri url) async {
     final res = await get(url);
     final type = res.headers.contentType?.mimeType ?? '';
+    if (type.contains('dash+xml')) {
+      return _probeDash(url, await utf8.decodeStream(res).timeout(stall));
+    }
     if (!type.contains('mpegurl')) {
       if (res.contentLength >= 0) throw complete;
       await res.timeout(stall).first;
@@ -1491,6 +1572,25 @@ final class _Source {
     }
   }
 
+  Future<void> _probeDash(Uri url, String text) async {
+    final reader = DashReader();
+    _Job._readDash(reader, text, url);
+    try {
+      for (final t in reader.tracks) {
+        final last = reader.playlist(t).segments.lastOrNull;
+        if (last == null) {
+          if (t.sound) continue;
+          throw empty;
+        }
+        if (isProtectedInit(await init(url, last))) {
+          throw _Fatal(ServedChannel.notRecordedDrm);
+        }
+      }
+    } on DashRefused catch (e) {
+      throw _Fatal(e.message);
+    }
+  }
+
   /// True if the segments are MP4, false if they are MPEG-TS. Throws if the
   /// tracks are not alike.
   static bool kindOf(List<MediaPlaylist> all) {
@@ -1515,12 +1615,6 @@ final class _Source {
     tr(
       'Films and files are not recorded: they are already complete',
       'Film e file non si registrano: sono già completi',
-    ),
-  );
-  static _Fatal get _dash => _Fatal(
-    tr(
-      'DASH format: this channel cannot be recorded yet',
-      'Formato DASH: questo canale non si può ancora registrare',
     ),
   );
   static _Retry get empty => _Retry(
@@ -1597,6 +1691,7 @@ final class HlsKey {
 }
 
 /// [jump]: the clock may change from here. [mapKey] is the key of [map].
+/// [shift]: see [MergeTrack.shift].
 typedef HlsSegment = ({
   String uri,
   String? map,
@@ -1604,6 +1699,7 @@ typedef HlsSegment = ({
   HlsKey? key,
   HlsKey? mapKey,
   double seconds,
+  int shift,
 });
 
 /// What is needed of an HLS playlist of segments.
@@ -1652,6 +1748,7 @@ final class MediaPlaylist {
           key: key(),
           mapKey: map == null ? null : mapKey,
           seconds: seconds ?? target.toDouble(),
+          shift: 0,
         ));
         jump = false;
         seconds = null;

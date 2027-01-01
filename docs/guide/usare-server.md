@@ -295,7 +295,7 @@ se è una regola a sceglierla. Una versione «DRM?» si usa solo se non ce n'è 
 leggi da quale playlist viene. Contano come lo stesso canale quelli con lo stesso nome (Rai 1, RAI 1 HD) e `tvg-id` e Paese che non si
 contraddicono: edizioni regionali e +1 restano separati. Chi ha gruppi nascosti usa solo le versioni che vede.
 
-**Non si possono registrare** i canali protetti (DRM) o DASH. Quelli cifrati in modo semplice (AES-128), con la chiave data a
+**Non si possono registrare** i canali protetti (DRM). Quelli cifrati in modo semplice (AES-128), con la chiave data a
 qualunque lettore insieme al flusso, si registrano come gli altri. Il server dà un'occhiata al canale quando programmi e di
 nuovo dieci minuti prima dell'inizio, se in quel momento non c'è altro aperto: se non si può registrare te lo dice subito, se è
 solo spento lo scrive accanto alla registrazione e all'ora giusta riprova. Quelle andate male stanno a parte, in **Non riuscite**. Registra solo quello che la legge e il tuo contratto ti permettono.

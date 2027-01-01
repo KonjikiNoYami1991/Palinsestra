@@ -995,7 +995,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
       after. With rules for series. HLS with separate audio too (tested on
       Windows with two real channels, MPEG-TS and MP4; HLS with plain AES-128 too, as Rai 1:
       user's choice of 01/01/2027, never DRM). The same channel in several playlists: always from the unprotected
-      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Missing: DASH
+      version (user's request of 01/01/2027; matches checked on the real WorldLiveTV and Free-TV lists, no real recording). Live DASH without
+      protection too (`dash_reader.dart`; tried from the cloud on four free channels and on the DASH-IF live simulator)
 - [x] The clients' recordings panel (▶ ⏸ ⏹, rules) connects to the server; what is wrong with the stream is in the alerts
 - [~] Library of the recordings playable from every device (done: "Recordings" group), resuming from the point of interruption
 
