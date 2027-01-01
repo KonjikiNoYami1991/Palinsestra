@@ -141,6 +141,7 @@ Si aggiungono in fondo al comando, una dopo l'altra. La [pagina dei comandi](htt
 | `--no-onboot` | non si accende da solo con Proxmox | si accende da solo |
 | `--new` | crea un secondo container | aggiorna quello che c'è |
 | `--keep` | se l'installazione fallisce non toglie il container, per poterci guardare dentro | lo toglie |
+| `--lang it` | messaggi in italiano; `--lang en` in inglese | la lingua del sistema, se no inglese |
 | `--dry-run` | fa solo vedere | |
 
 La password non si scrive mai nel comando: resterebbe nella cronologia di Proxmox. Per questo `--ask-password` la chiede mentre lo script lavora.

@@ -221,6 +221,8 @@ permessi: [qui sotto](#-i-permessi).
 > [!CAUTION]
 > `mkfs.ext4` **cancella** il disco che gli indichi. Prima di premere Invio controlla due volte il nome con `lsblk`.
 
+✅ **Ha funzionato se** `df` mostra la grandezza del disco nuovo e lo script finisce con **✓ Palinsestra Server è acceso**.
+
 ## 🖥️ VM: una cartella di Proxmox, con virtiofs
 
 *Virtiofs* presta a una VM una cartella di Proxmox. È comodo se la cartella è su un disco del computer che fa girare Proxmox. Per un NAS conviene la

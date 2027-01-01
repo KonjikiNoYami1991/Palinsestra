@@ -54,7 +54,7 @@ applicazioni del produttore, e i comandi si danno collegandosi in **SSH**. Se il
 `sudo` davanti ai comandi.
 
 > [!NOTE]
-> Provato su un PC a 64 bit, costruzione dell'immagine compresa. I NAS con processore ARM non ancora.
+> Provato su un PC a 64 bit, costruzione dell'immagine compresa. I NAS con processore ARM non ancora: l'immagine ARM64 non è mai stata costruita.
 
 ### Con un comando
 
@@ -73,7 +73,7 @@ Con i canali [WorldLiveTV](worldlivetv.md): `install/server-docker.sh --worldliv
 Con un'altra porta, se la 8750 è occupata: `install/server-docker.sh --port 8751`
 Con una domanda alla volta: `install/server-docker.sh --wizard`
 
-Alla fine lo script scrive l'**indirizzo** da aprire e il **token** per entrare. Passa a
+✅ **Ha funzionato se** finisce con **✓ Palinsestra Server è acceso**, l'**indirizzo** da aprire e il **token** per entrare. Passa a
 [Usare il server](usare-server.md).
 
 <details>
@@ -151,8 +151,8 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 Se i messaggi escono in inglese (sui server la lingua di sistema spesso non è impostata), aggiungi `--lang it`.
 
-Lo script elenca che cosa installa e va avanti da solo, senza conferme (con ` --wizard` in fondo fa invece una domanda alla volta). Alla fine il server parte da solo a ogni accensione, e trovi
-scritti **indirizzo** e **token**. Passa a [Usare il server](usare-server.md).
+Lo script elenca che cosa installa e va avanti da solo, senza conferme (con ` --wizard` in fondo fa invece una domanda alla volta). ✅ **Ha funzionato se** finisce
+con **✓ Palinsestra Server è acceso**, l'**indirizzo** e il **token**. Da lì in poi il server parte da solo a ogni accensione. Passa a [Usare il server](usare-server.md).
 
 <details>
 <summary><b>A mano, senza script</b></summary>

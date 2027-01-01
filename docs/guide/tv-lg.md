@@ -165,6 +165,8 @@ Il confronto voce per voce tra TV, telefono e computer è in
 3. La TV mostra un **codice di sei cifre**.
 4. Dal telefono o dal computer apri la pagina del server, vai in **Amministrazione › Collega una TV** e scrivi il codice.
 
+✅ **Ha funzionato se** il codice sparisce dalla TV e arrivano i canali del server.
+
  In *Chi la usa* puoi scegliere un utente: la TV vedrà solo i
 suoi gruppi. Per cambiare indirizzo premi **OK** mentre si collega.
 

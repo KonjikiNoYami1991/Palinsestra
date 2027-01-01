@@ -43,6 +43,8 @@ Le cose che servono a tutti sono in vista:
 Prima di salvare premi **Che cosa registrerebbe?**: vedi subito le trasmissioni trovate, senza registrare nulla. Se
 l'elenco è vuoto la regola resta valida per la guida che arriverà.
 
+✅ **Ha funzionato se** la regola compare nell'elenco con il numero di trasmissioni che ha messo in programma.
+
 ## Opzioni avanzate
 
 Sono chiuse per non affollare la finestra: si aprono con un clic su **Opzioni avanzate**. Nessuna è obbligatoria.

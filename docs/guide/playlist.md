@@ -121,6 +121,8 @@ flowchart LR
 4. Ora madre e figlia sono accese insieme e vedresti i canali due volte: **spegni la madre** con il suo interruttore.
    La figlia continua ad aggiornarsi.
 
+✅ **Ha funzionato se** ogni canale è nell'elenco una volta sola, sotto il nome della figlia.
+
 ### L'editor
 
 Scegli la figlia e apri **Editor**.
@@ -164,6 +166,8 @@ L'app usa da sola la guida **indicata nella playlist**, e le liste WorldLiveTV [
 1. premi **Guide TV** nella scheda **Guida**, oppure l'ultima icona in alto nella guida a griglia (**G**);
 2. incolla il **link**, o il percorso completo di un file sul computer;
 3. dai un nome, se vuoi, e premi **Aggiungi**.
+
+✅ **Ha funzionato se** accanto alla guida leggi quando è stata aggiornata, e i canali mostrano che cosa va in onda.
 
 L'elenco dice quando ogni guida è stata aggiornata, o perché non si scarica. Quelle da link si riscaricano ogni 12 ore,
 i file quando cambiano. Se un canale è in più guide, vale la prima dell'elenco.

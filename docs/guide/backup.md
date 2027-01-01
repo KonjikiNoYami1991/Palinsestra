@@ -80,7 +80,7 @@ pct push 101 /root/FILE /root/dati.tar.gz
 pct exec 101 -- sh -c 'systemctl stop palinsestra && tar -xzpf /root/dati.tar.gz -C /var/lib && chown -R palinsestra: /var/lib/palinsestra && rm /root/dati.tar.gz && systemctl start palinsestra'
 ```
 
-Tornano playlist, impostazioni, utenti e **il token di prima**.
+✅ **Ha funzionato se** la pagina si apre con **il token di prima** e ritrovi playlist, impostazioni e utenti.
 
 ---
 
@@ -154,6 +154,8 @@ sudo tar -xzpf ~/palinsestra-2026-12-29.tar.gz -C /var/lib
 sudo chown -R palinsestra: /var/lib/palinsestra
 sudo systemctl start palinsestra
 ```
+
+✅ **Ha funzionato se** la pagina si apre con il token di prima e le playlist ci sono.
 
 ---
 

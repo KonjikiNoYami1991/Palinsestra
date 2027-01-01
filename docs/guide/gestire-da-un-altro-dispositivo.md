@@ -14,6 +14,8 @@ per **computer** puoi usare il browser di un altro dispositivo collegato alla **
 2. Sul telefono o sul computer apri nel browser l'indirizzo mostrato, per esempio `http://192.168.1.50:8755`.
 3. Scrivi il codice di sei cifre. **Serve solo la prima volta**: poi basta riaprire la pagina (mettila tra i preferiti).
 
+✅ **Ha funzionato se** il telefono mostra la pagina con le playlist di quel dispositivo.
+
 La pagina risponde solo mentre Palinsestra è aperta. Le modifiche si vedono subito, anche mentre guardi un canale.
 
 ## Dall'app, senza browser

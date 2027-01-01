@@ -161,6 +161,8 @@ alle proprie. È sempre acceso, quindi la modifica arriva anche a chi in quel mo
 2. Sulla pagina del server, in **Dispositivi associati**, premi **Cerca in rete** e poi **Scegli**.
 3. Scrivi il codice e premi **Associa**.
 
+✅ **Ha funzionato se** il dispositivo compare tra quelli associati e le sue playlist sono uguali a quelle del server.
+
 La prima volta le playlist si uniscono, senza doppioni e senza cancellare nulla. Poi ogni modifica viaggia nei due sensi. Se la
 stessa cosa cambia da tutt'e due le parti, vale quella del server.
 
@@ -182,6 +184,8 @@ Non lo trova? Apri la pagina con l'indirizzo IP del server, non con un nome, opp
 
 1. Nell'app: **Aggiungi playlist › Server Palinsestra**.
 2. Scrivi l'indirizzo (per esempio `192.168.1.10`; se la porta è 8750 puoi ometterla) e il token.
+
+✅ **Ha funzionato se** nell'app compaiono i canali del server.
 
 **Senza token, con un codice.** Comodo su Android TV, Fire TV e telefoni: scrivi solo l'indirizzo e scegli **Collega con un
 codice**. L'app mostra sei cifre, che scrivi nella pagina del server, in **Amministrazione › Collega una TV**, scegliendo se vuoi un utente.
@@ -206,7 +210,9 @@ Kodi 20 o successivo, in inglese.
 2. Apri **Configure**, poi **Add add-on configuration**.
 3. In **General**: *Location* → **Remote path**; in *M3U play list URL* il link di **Copia playlist**.
 4. In **EPG**: *Location* → **Remote path**; in *XMLTV URL* il link di **Copia guida**.
-5. Conferma e riavvia Kodi. I canali sono nella sezione **TV**.
+5. Conferma e riavvia Kodi.
+
+✅ **Ha funzionato se** i canali sono nella sezione **TV** di Kodi.
 
 Scrivere quei link con il telecomando è una penitenza: conviene l'app **Kore** o **Yatse** sul telefono, che incolla il
 testo.
@@ -284,6 +290,8 @@ In **Registrazioni › Registra un canale**:
 2. lascia vuoto il **titolo** per prenderlo dalla guida;
 3. lascia vuoto l'**inizio** per partire subito, oppure scegli giorno e ora;
 4. scrivi la **durata**, al massimo 24 ore. Ai [margini](#minuti-in-più-prima-e-dopo) pensa il server.
+
+✅ **Ha funzionato se** la registrazione compare nell'elenco, in corso o in programma.
 
 Nell'elenco leggi anche come sta andando il flusso: velocità, interruzioni e secondi persi. **Pausa** e **Riprendi**
 lasciano fuori dal file un tratto che non ti interessa.
@@ -376,6 +384,8 @@ d'installazione preparano tutto; non servono permessi speciali per il contenitor
 2. Premi **Prova**.
 3. In **Scegli canali, gruppi o playlist** cerca, spunta tutto ciò che vuoi (anche con più ricerche) e premi **Salva la scelta**.
    Finché non scegli, la VPN non vale per nulla.
+
+✅ **Ha funzionato se** apri uno di quei canali e in cima alla pagina **VPN** leggi quale VPN è collegata e per quale canale.
 
 In cima leggi sempre **quale VPN è collegata e per quale canale**; sotto ognuna, per che cosa vale. Si scollega da sola mezzo
 minuto dopo che nessuno guarda più un canale che ci passa. **Scollega subito** la chiude adesso, ma se qualcuno sta guardando da lì
