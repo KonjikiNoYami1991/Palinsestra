@@ -232,6 +232,17 @@ async function awaitLogos() {
   if (other) loadChannels(); else if (state.loading) logosTimer = setTimeout(awaitLogos, 5000);
 }
 
+/// What went wrong is said once; the rest is in the recordings page.
+const toldAlerts = new Set();
+async function tellAlerts() {
+  if (!me || !features.record || document.hidden) return;
+  const all = await read('v1/alerts', true).catch(() => []);
+  const news = all.filter((a) => a.urgent && !toldAlerts.has(a.id + a.title));
+  for (const a of news) toldAlerts.add(a.id + a.title);
+  if (news.length && location.hash !== '#/registrazioni') say(news[0].title + (news.length > 1 ? T(', and more: ', ', e altri avvisi: ') + (news.length - 1) : ''), [T('Open', 'Apri'), () => { location.hash = '#/registrazioni'; }]);
+}
+setInterval(tellAlerts, 300000);
+
 async function loadChannels(first) {
   clearTimeout(loadTimer);
   try {
@@ -244,7 +255,7 @@ async function loadChannels(first) {
     for (const c of channels) { c.groupName = c.group.join(' › ') || T('No group', 'Senza gruppo'); c.find = plain(c.name); }
     makeGroups();
     route();
-    if (first) resume();
+    if (first) { resume(); setTimeout(tellAlerts, 4000); }
     loadTimer = setTimeout(loadChannels, channels.length ? 600000 : 8000);
     awaitLogos();
   } catch (e) {

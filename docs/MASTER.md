@@ -72,7 +72,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
 - ✅ Choice of what to import from the server's pages too (1/1/2027, user request), and from the Android app's page: same logic as the
   app's window (`ImportChoice` in library_core). The choice under way stays with whoever answers (`import_drafts.dart`, requests
   `/api/import` and `/api/choose`), the page `tv/remote/` only gets the rows on screen: tried in Chromium with Free-TV and with
-  100,000 channels. On the LG TV with its own playlists too (`imports.js`, same protocol; remote control in `manage.js`), not the comparison with a similar playlist ("new version", "mix") that the app offers.
+  100,000 channels. On the LG TV with its own playlists too (`imports.js`, same protocol; remote control in `manage.js`) and from the app's "Manage", for this device and for the others (`list_import_page.dart`); not the comparison with a similar playlist ("new version", "mix") that the app offers.
 - ✅ Right click: `ContextArea` (`ui/context_menu.dart`) around every new row or area, reusing the actions that exist.
 - ✅ Menus and title bar (`ui/app_menu.dart`, `ui/title_bar.dart`): entries described once, shown in the bar of
   macOS or at the top of the window. **Every new feature must be added there too** (`_menus` in `home_page.dart`). The title

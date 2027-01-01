@@ -478,6 +478,30 @@ final class ServerRecording {
   }
 }
 
+/// Something the server wants to say: space running out, a recording that
+/// failed, a playlist that is off.
+final class ServerAlert {
+  const ServerAlert._(this._json);
+
+  final Map<String, Object?> _json;
+
+  String get id => _json['id']! as String;
+  String get title => _json['title'] as String? ?? '';
+  String get text => _json['text'] as String? ?? '';
+  DateTime? get at =>
+      DateTime.tryParse(_json['at'] as String? ?? '')?.toLocal();
+  bool get urgent => _json['urgent'] == true;
+
+  /// It goes away with [ServerAdmin.seen]; the others when they are solved.
+  bool get dismissible => _json['dismissible'] == true;
+
+  static List<ServerAlert> _all(Object? data) => [
+    if (data is List)
+      for (final j in data)
+        if (j is Map<String, Object?> && j['id'] is String) ServerAlert._(j),
+  ];
+}
+
 /// An automatic recording rule of the server.
 final class ServerRule {
   const ServerRule._(this._json);
@@ -579,6 +603,22 @@ final class ServerAdmin {
 
   Future<List<ServerRecording>> pause(String id, bool on) =>
       _call('POST', 'recordings/$id/${on ? 'pause' : 'resume'}');
+
+  /// What calls for attention (empty with a server that does not know it yet).
+  Future<List<ServerAlert>> alerts() async {
+    try {
+      return ServerAlert._all(await _ask('GET', 'alerts'));
+    } on ServerLinkException catch (e) {
+      if (e.unauthorized) rethrow;
+      return const [];
+    }
+  }
+
+  Future<List<ServerAlert>> seen(String id) async => ServerAlert._all(
+    await _ask('POST', 'alerts/seen', {
+      'ids': [id],
+    }),
+  );
 
   Future<List<ServerRule>> rules() async =>
       ServerRule._all(await _ask('GET', 'rules'));

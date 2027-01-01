@@ -178,6 +178,11 @@ final class PalinsestraServer {
     ready: () => _index != null,
   );
 
+  late final RecordingAlerts recordingAlerts = RecordingAlerts(
+    recorder,
+    File('${config.dataDir.root}/alerts-seen.json'),
+  );
+
   /// A channel is looked at only if nothing else is open: many subscriptions
   /// give a single connection.
   bool _mayCheck(String id) =>
@@ -684,7 +689,7 @@ final class PalinsestraServer {
       case ['sync']:
         return _sync(req, _viewer(req));
       // From the TV and the app: each only for what they can see.
-      case ['v1', 'recordings' || 'rules', ...]:
+      case ['v1', 'recordings' || 'rules' || 'alerts', ...]:
         final viewer = _viewer(req);
         if (!viewer.control) throw _denied;
         return _recordingApi(req, path.sublist(1), viewer);
@@ -2164,6 +2169,15 @@ final class PalinsestraServer {
         (throw _notFound);
 
     switch ((req.method, path)) {
+      case ('GET', ['alerts']):
+        return _json(res, await _alerts(viewer));
+      case ('POST', ['alerts', 'seen']):
+        final ids = _typed<List<Object?>>(await _body(req), 'ids') ?? const [];
+        recordingAlerts.dismiss(
+          ids.whereType<String>(),
+          reader: viewer.user?.id,
+        );
+        return _json(res, await _alerts(viewer));
       case ('GET', ['recordings']):
         return _json(res, _recordings(req, viewer));
       case ('POST', ['recordings']):
@@ -2226,6 +2240,77 @@ final class PalinsestraServer {
       final c = _index?[id];
       return c != null && viewer.sees(c);
     });
+  }
+
+  /// What calls for attention. Playlists and guides are a matter for those who
+  /// manage them.
+  Future<List<Object?>> _alerts(_Viewer viewer) async {
+    final admin = viewer.user == null;
+    final sources = admin ? await _sources() : const <Map<String, Object?>>[];
+    final broken = {
+      for (final s in sources)
+        if (s['enabled'] == true && s['error'] != null) s['id'],
+    };
+    final on = {
+      for (final s in sources)
+        if (s['enabled'] == true) s['id'],
+    };
+    return [
+      for (final a in await recordingAlerts.read(
+        reader: viewer.user?.id,
+        sees: (r) => _seesRecording(viewer, r),
+      ))
+        a.toJson(),
+      for (final s in sources)
+        if (broken.contains(s['id']))
+          Alert(
+            id: 'source-${s['id']}',
+            kind: 'source',
+            title: tr(
+              'The playlist “${s['name']}” does not update',
+              'La playlist «${s['name']}» non si aggiorna',
+            ),
+            text: '${s['error']}',
+          ).toJson(),
+      if (admin)
+        for (final o in hub.outages)
+          if (on.contains(o.id) && !broken.contains(o.id))
+            Alert(
+              id: 'source-${o.id}',
+              kind: 'source',
+              title: tr(
+                'The playlist “${o.name}” seems off',
+                'La playlist «${o.name}» sembra spenta',
+              ),
+              text: tr(
+                'The last ${o.channels} channels tried did not open '
+                    '(${o.reason}). The source may be down, the subscription '
+                    'expired, or the channels blocked in your country.',
+                'Gli ultimi ${o.channels} canali provati non si sono aperti '
+                    '(${o.reason}). Forse la sorgente è ferma, l\'abbonamento è '
+                    'scaduto o i canali sono bloccati nel tuo Paese.',
+              ),
+              at: o.since,
+              urgent: true,
+            ).toJson(),
+      if (admin)
+        for (final g in await backend.guides())
+          if (g.error case final error?)
+            Alert(
+              id: 'guide-${g.name}',
+              kind: 'guide',
+              title: AppServices.isPlaylistGuide(g.name)
+                  ? tr(
+                      'The guide of a playlist does not update',
+                      'La guida di una playlist non si aggiorna',
+                    )
+                  : tr(
+                      'The guide “${g.name}” does not update',
+                      'La guida «${g.name}» non si aggiorna',
+                    ),
+              text: error,
+            ).toJson(),
+    ];
   }
 
   Future<Map<String, Object?>> _status(HttpRequest req) async {

@@ -281,6 +281,11 @@ così:
 └──data──┘ └───ora────┘ └canale──┘ └programma─┘
 ```
 
+**Se qualcosa non va te lo dice lui**: spazio che non basterà per quello che hai in programma, una registrazione fallita, venuta
+male o a rischio, una playlist o una guida che non vanno. Lo leggi in cima alla **Panoramica** dell'amministrazione e, sotto
+**Da sapere**, nelle registrazioni della pagina per guardare, della TV e dell'app; le cose urgenti compaiono anche da sole, una
+volta. **Ho visto** toglie quelle già passate. Niente e-mail e niente servizi esterni.
+
 Registra solo quello che la legge e il tuo contratto ti permettono, per uso personale: le registrazioni non vanno pubblicate né
 condivise fuori casa.
 

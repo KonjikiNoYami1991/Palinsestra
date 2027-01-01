@@ -68,6 +68,14 @@ class LocalRecorder extends ChangeNotifier {
   final String _defaultDirectory;
   late final Recorder _recorder;
   late final AutoRecorder _auto;
+  late final _alerts = RecordingAlerts(
+    _recorder,
+    File('$_root${Platform.pathSeparator}alerts-seen.json'),
+  );
+
+  /// Space running out, recordings that failed or came out badly.
+  Future<List<Alert>> alerts() => _alerts.read();
+  void alertSeen(String id) => _alerts.dismiss([id]);
   final _key = base64Url.encode([
     for (var i = 0, r = Random.secure(); i < 24; i++) r.nextInt(256),
   ]);
