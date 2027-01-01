@@ -28,7 +28,7 @@ recordings and an optional homelab server.
 
 </div>
 
-> ⚠️ **Status (January 2027):** first public [beta, 0.10.0](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). The desktop app is complete enough for first trials: on Linux it has been
+> ⚠️ **Status (January 2027):** first public [beta, 0.10.1](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest). The desktop app is complete enough for first trials: on Linux it has been
 > built and used with test streams, on macOS it **starts and plays real channels**, on Windows it **installs and works**.
 > The Android app builds but has never been started on a device; the iPhone one has never been built. Details in [What has been tried](#-what-has-been-tried).
 

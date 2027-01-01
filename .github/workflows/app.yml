@@ -14,6 +14,10 @@ on:
   #   branches: [main]
   #   paths: [app/**, packages/**, tools/**, third_party/**, .github/workflows/app.yml]
   workflow_dispatch:
+    inputs:
+      macos:
+        description: macOS runner (another one when GitHub has none free, e.g. macos-15-intel)
+        default: macos-latest
 
 permissions:
   contents: read
@@ -53,7 +57,7 @@ jobs:
           - os: windows-latest
             target: windows
             bundle: app/build/windows/x64/runner/Release
-          - os: macos-latest
+          - os: ${{ inputs.macos || 'macos-latest' }}
             target: macos
             bundle: app/build/macos/Build/Products/Release
     runs-on: ${{ matrix.os }}

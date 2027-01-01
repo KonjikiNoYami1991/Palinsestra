@@ -6,7 +6,7 @@
 
 /// Version shown in "About" and in the notices (equal to `version` in
 /// pubspec.yaml: a test checks it).
-const appVersion = '0.10.0';
+const appVersion = '0.10.1';
 
 /// Address of Palinsestra's source code (GPL: whoever receives the app must be
 /// able to get the corresponding source).
