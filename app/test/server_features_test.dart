@@ -100,6 +100,25 @@ class _Server {
           ];
         }
         out = alerts;
+      } else if (path == '/tv/channels' && auth == 'Bearer registra') {
+        out = {
+          'channels': [
+            {
+              'id': _channel,
+              'name': 'Uno',
+              'group': ['Italia'],
+            },
+          ],
+        };
+      } else if (path == '/v1/rules/preview' && auth == 'Bearer registra') {
+        out = [
+          {
+            'title': 'Telefilm 7',
+            'channel': 'Uno',
+            'start': '2027-01-02T20:00:00Z',
+            'stop': '2027-01-02T21:00:00Z',
+          },
+        ];
       } else if (path.startsWith('/v1/rules') && auth == 'Bearer registra') {
         if (r.method == 'PUT') {
           rules = [jsonDecode(body) as Map<String, Object?>..['id'] = 'r'];
@@ -337,6 +356,42 @@ void main() {
     await tester.tap(find.byType(Switch));
     await settle(() => server.rules.single['enabled'] == false);
     await settle(() => !tester.widget<Switch>(find.byType(Switch)).value);
+
+    // The advanced options too, in the same window as the device's rules.
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Modifica Telefilm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('rule-places')));
+    await settle(() => shown('Gruppo: Italia'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gruppo: Italia'));
+    await tester.tap(find.byKey(const Key('places-done')));
+    await tester.pumpAndSettle();
+    Future<void> tap(String key) async {
+      await tester.ensureVisible(find.byKey(Key(key)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key(key)));
+    }
+
+    await tap('rule-preview');
+    await settle(() => find.textContaining('Telefilm 7').evaluate().isNotEmpty);
+    await tap('rule-advanced');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('rule-folder')), 'Serie');
+    await tester.tap(find.byKey(const Key('rule-save')));
+    await settle(() => server.rules.single['folder'] == 'Serie');
+    expect(server.rules.single, containsPair('text', 'Telefilm'));
+    expect(server.rules.single['groups'], [
+      ['Italia'],
+    ]);
+    // It was off and stays off.
+    expect(server.rules.single['enabled'], false);
+    await settle(
+      () =>
+          find.byKey(const Key('rule-save')).evaluate().isEmpty &&
+          tester.widget<Switch>(find.byType(Switch)).onChanged != null,
+    );
+    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Elimina Trasmissione 1'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('server-recording-delete-confirm')));

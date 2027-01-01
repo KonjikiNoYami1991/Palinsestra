@@ -24,6 +24,7 @@ library;
     ('tvHtml', 'index.html'),
     ('tvCss', 'tv.css'),
     ('tvJs', 'tv.js'),
+    ('tvRulesJs', 'rules.js'),
     ('tvExtraJs', 'extra.js'),
     ('tvGuideJs', 'guide.js'),
     ('tvProbeJs', 'probe.js'),
@@ -41,6 +42,7 @@ library;
 
   // In front of the pages that use it.
   final several = File('tv/remote/several.js').readAsStringSync();
+  final rules = File('tv/ui/rules.js').readAsStringSync();
   final web = StringBuffer('''
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
@@ -64,6 +66,7 @@ library;
   ]) {
     final text =
         (name == 'webAppJs' || name == 'adminJs' ? several : '') +
+        (name == 'webLibraryJs' ? rules : '') +
         File('server/web/$file').readAsStringSync();
     if (text.contains("'''")) throw StateError("$file contains '''");
     web.write("\nconst $name = r'''\n$text''';\n");
