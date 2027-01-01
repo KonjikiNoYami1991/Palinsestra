@@ -34,8 +34,8 @@ tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 Se un link non risponde, quel file non è stato pubblicato: usa il comando del tuo sistema, più in basso.
 
 > [!NOTE]
-> Questi pacchetti sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. **Non sono firmati**, quindi Windows e macOS
-> mostrano un avviso: prosegui solo se li hai scaricati da qui. **Non si aggiornano dall'app**: per una versione nuova si riscarica il file.
+> I pacchetti per Windows e Linux sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. Nessun pacchetto è **firmato**, quindi Windows e macOS
+> mostrano un avviso: prosegui solo se li hai scaricati da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si riscarica il file.
 > Playlist e impostazioni restano, perché stanno altrove.
 
 **Windows**

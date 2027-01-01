@@ -33,7 +33,7 @@ your home folder. You do not need a GitHub account. If you already have a copy
 If a link does not answer, that file has not been published: use the command for your system, further down.
 
 > [!NOTE]
-> These packages have only been started automatically, never used on an everyday computer. They are **not signed**, so Windows and macOS show a
+> The Windows and Linux packages have only been started automatically, never used on an everyday computer. No package is **signed**, so Windows and macOS show a
 > warning: go on only if you downloaded them from here. They **do not update from inside the app**: for a new version you download the file again.
 > Playlists and settings stay, because they are kept elsewhere.
 
