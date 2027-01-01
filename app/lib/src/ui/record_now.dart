@@ -193,24 +193,26 @@ class _UntilDialog extends StatelessWidget {
     return SimpleDialog(
       title: Text(tr('Record ${channel.name}', 'Registra ${channel.name}')),
       children: [
-        if (onServer case final onServer?)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-            child: Text(
-              onServer
-                  ? tr(
-                      'The server records it: you can also close the app.',
-                      "Lo registra il server: puoi anche chiudere l'app.",
-                    )
-                  : tr(
-                      'This device records it, not the server, which does '
-                          'not allow you to or does not answer: keep the '
-                          'app open.',
-                      'Lo registra questo dispositivo, non il server, che non '
-                          "te lo permette o non risponde: tieni aperta l'app.",
-                    ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: Text(switch (onServer) {
+            true => tr(
+              'The server records it: you can also close the app.',
+              "Lo registra il server: puoi anche chiudere l'app.",
             ),
-          ),
+            false => tr(
+              'This device records it, not the server, which does '
+                  'not allow you to or does not answer: keep the '
+                  'app open.',
+              'Lo registra questo dispositivo, non il server, che non '
+                  "te lo permette o non risponde: tieni aperta l'app.",
+            ),
+            null => tr(
+              'This device records it, and only while the app is open.',
+              "Lo registra questo dispositivo, e solo finché l'app è aperta.",
+            ),
+          }),
+        ),
         if (end != null && end.isAfter(at))
           SimpleDialogOption(
             key: const Key('record-programme'),

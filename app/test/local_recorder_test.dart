@@ -167,6 +167,7 @@ void main() {
     free = 1000;
     await tester.tap(button);
     await tester.pump(const Duration(milliseconds: 500));
+    expect(find.textContaining('Lo registra questo dispositivo'), findsOne);
     await tester.tap(find.byKey(const Key('record-60')));
     await _until(tester, () => find.byType(SnackBar).evaluate().isNotEmpty);
     expect(recorder.all, isEmpty);
