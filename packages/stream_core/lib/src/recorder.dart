@@ -355,9 +355,24 @@ final class Recorder {
     }
     final index = File(indexFile);
     if (index.existsSync()) {
-      for (final j in jsonDecode(index.readAsStringSync()) as List) {
-        final r = Recording.fromJson(j as Map<String, Object?>);
-        _all[r.id] = r;
+      try {
+        for (final j in jsonDecode(index.readAsStringSync()) as List) {
+          final r = Recording.fromJson(j as Map<String, Object?>);
+          _all[r.id] = r;
+        }
+      } on FileSystemException {
+        rethrow;
+      } on Object {
+        // A damaged list (power cut) must not keep the server or the app off:
+        // the recorded files are still in their folder.
+        index.copySync('$indexFile.rotto');
+        log(
+          tr(
+            'Unreadable list of recordings set aside: $indexFile.rotto',
+            'Elenco delle registrazioni illeggibile messo da parte: '
+                '$indexFile.rotto',
+          ),
+        );
       }
     }
     unawaited(_tick());
@@ -557,13 +572,31 @@ final class Recorder {
     onChange?.call();
   }
 
+  /// The list could not be written: it is tried again at every check.
+  bool _unsaved = false;
+
   void _store({required bool flush}) {
-    final tmp = File('$indexFile.tmp')
-      ..writeAsStringSync(
-        jsonEncode([for (final r in _all.values) r.toJson()]),
-        flush: flush,
-      );
-    tmp.renameSync(indexFile);
+    try {
+      final tmp = File('$indexFile.tmp')
+        ..writeAsStringSync(
+          jsonEncode([for (final r in _all.values) r.toJson()]),
+          flush: flush,
+        );
+      tmp.renameSync(indexFile);
+      _unsaved = false;
+    } on FileSystemException catch (e) {
+      // Full disk: whoever is watching and the recordings in other folders go
+      // on, and the list stays in memory.
+      if (!_unsaved) {
+        log(
+          tr(
+            'The list of recordings cannot be saved for now: ${e.osError?.message ?? e.message}',
+            'Per ora l\'elenco delle registrazioni non si può salvare: ${e.osError?.message ?? e.message}',
+          ),
+        );
+      }
+      _unsaved = true;
+    }
   }
 
   /// One check at a time; whoever arrives during a round asks for another.
@@ -581,6 +614,7 @@ final class Recorder {
 
   Future<void> _check() async {
     if (_closed) return;
+    if (_unsaved) _store(flush: true);
     // Space problems of every folder needed now.
     final folders = {
       for (final r in _all.values)
@@ -883,9 +917,10 @@ final class _Job {
           ).uri.pathSegments.last
           ..directory = folder == owner.defaultDirectory ? null : folder;
       }
-      // After a restart: with the clock of the source the loss is measured
-      // exactly, otherwise by the time that went by.
-      if (r.health.bytes > 0 && _steady) {
+      // After a restart: with the clock of the source, or the numbers of its
+      // segments, the loss is measured exactly, otherwise by the time that went
+      // by. After an abrupt stop only the file knows that something was there.
+      if (_steady && owner.sizeOf(r) > 0) {
         r.health.resume(owner.fileOf(r)!.lastModifiedSync());
         _broken = true;
       }
@@ -940,6 +975,15 @@ final class _Job {
       at = url.resolve(choice.video);
       playlist = await _source.text(at);
     }
+    // After a restart it goes on from the last segment written.
+    if (_sequence.last == null && _out == null && owner.sizeOf(r) > 0) {
+      if (r.position
+          case {'version': final String version, 'segment': final int segment}
+          when version == _version) {
+        _sequence.last = segment;
+        _map = r.position!['map'] as String?;
+      }
+    }
     while (!_end.isCompleted) {
       final p = MediaPlaylist.parse(playlist);
       if (p.unsupported case final why?) throw _Fatal(why);
@@ -975,6 +1019,12 @@ final class _Job {
           _missing(p.target);
         }
         _sequence.last = p.first + i;
+        r.position = {
+          'version': _version,
+          'segment': _sequence.last,
+          'map': ?_map,
+        };
+        owner._store(flush: false);
       }
       if (p.ended) {
         r.endNow();
@@ -1041,7 +1091,8 @@ final class _Job {
     for (final x in all) {
       if (!merger.tracks.contains(x.track)) merger.tracks.add(x.track);
     }
-    if (r.position case final saved? when resumed) {
+    if (r.position case final saved?
+        when resumed && !saved.containsKey('segment')) {
       final from = merger.restore(saved, (name) => _renditions[name]?.track);
       for (final x in all) {
         // The last segment may have been written only in part.

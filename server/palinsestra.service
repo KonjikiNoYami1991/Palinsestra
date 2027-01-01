@@ -5,6 +5,7 @@
 Description=Palinsestra Server
 After=network-online.target
 Wants=network-online.target
+StartLimitIntervalSec=0
 
 [Service]
 User=palinsestra
@@ -13,6 +14,8 @@ Environment=PALINSESTRA_DATA_DIR=/var/lib/palinsestra
 Environment=PALINSESTRA_SECRETS_FILE=/var/lib/palinsestra/secrets/credentials.json
 ExecStart=/opt/palinsestra/bin/palinsestra_server
 Restart=on-failure
+# It keeps trying, for example while a disk is full or a NAS is still off.
+RestartSec=5
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true

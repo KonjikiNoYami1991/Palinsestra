@@ -4,11 +4,134 @@
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
+import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
+/// The damages a power cut or a bad disk leaves in a file.
+final damages = <String, void Function(File)>{
+  'beginning overwritten': (f) => f.writeAsBytesSync([
+    ...List.filled(200, 7),
+    ...f.readAsBytesSync().skip(200),
+  ]),
+  'pages overwritten': (f) {
+    final bytes = f.readAsBytesSync();
+    for (var at = 8192; at < bytes.length; at += 12288) {
+      bytes.fillRange(at, at + 300, 7);
+    }
+    f.writeAsBytesSync(bytes);
+  },
+  'cut short': (f) => f.writeAsBytesSync(
+    f.readAsBytesSync().sublist(0, f.lengthSync() ~/ 8192 * 4096 + 100),
+  ),
+};
+
 void main() {
+  late Directory tmp;
+  late DataDir data;
+  setUp(() {
+    tmp = Directory.systemTemp.createTempSync('palinsestra-test');
+    data = DataDir.resolve(root: tmp.path)..ensure();
+  });
+  tearDown(() => tmp.deleteSync(recursive: true));
+
+  const guide = EpgFeed(
+    name: 'mine',
+    kind: EpgFeedKind.url,
+    location: 'http://127.0.0.1:9/g.xml',
+  );
+  PlaylistSource source(int i) => PlaylistSource(
+    id: 's$i',
+    name: 'List $i',
+    kind: SourceKind.file,
+    location: '/lists/$i.m3u',
+  );
+  File db(String name) => File(data.databasePath(name));
+
+  for (final MapEntry(key: what, value: damage) in damages.entries) {
+    test('library $what: it starts again from the last copy', () async {
+      final first = AppServices.open(MemoryCredentialVault(), dir: data);
+      for (var i = 0; i < 40; i++) {
+        first.library.saveSource(source(i));
+      }
+      first.library.keepSafeCopy('${db('library.db').path}.safe');
+      await first.close();
+      damage(db('library.db'));
+      suspect(db('library.db').path);
+
+      final again = AppServices.open(MemoryCredentialVault(), dir: data);
+      expect(again.library.sources(), hasLength(40));
+      expect(again.notices.single, contains('library.db'));
+      expect(File('${db('library.db').path}.rotto').existsSync(), isTrue);
+      await again.close();
+      final last = AppServices.open(MemoryCredentialVault(), dir: data);
+      expect(last.notices, isEmpty);
+      await last.close();
+    });
+
+    test('guide $what: emptied, and the guides of the user stay', () async {
+      final first = AppServices.open(MemoryCredentialVault(), dir: data);
+      first.epg.saveFeed(guide);
+      for (var i = 0; i < 200; i++) {
+        first.epg.markChecked('mine');
+        first.epg.saveFeed(
+          EpgFeed(
+            name: 'playlist:$i',
+            kind: EpgFeedKind.url,
+            location: 'http://127.0.0.1:9/$i.xml',
+          ),
+        );
+      }
+      first.rememberGuides();
+      await first.close();
+      damage(db('epg.db'));
+
+      final again = AppServices.open(MemoryCredentialVault(), dir: data);
+      try {
+        again.epg.sourceInfos();
+        again.epg.channels();
+        if (!again.epg.sound) {
+          again.heal(
+            SqliteException(extendedResultCode: 11, message: 'damaged'),
+          );
+        }
+      } on SqliteException catch (e) {
+        again.heal(e);
+      }
+      expect(again.epg.sound, isTrue);
+      expect(again.epg.feeds(), contains(guide));
+      await again.close();
+    });
+  }
+
+  test('without a good copy it starts empty, never fails', () async {
+    final backups = Directory('${tmp.path}/backups')..createSync();
+    File('${backups.path}/library-1.db').writeAsStringSync('not a database');
+    db('library.db').writeAsStringSync('not a database either' * 300);
+    final s = AppServices.open(
+      MemoryCredentialVault(),
+      dir: data,
+      copies: [backups.path],
+    );
+    expect(s.library.sources(), isEmpty);
+    expect(s.notices, hasLength(1));
+    await s.close();
+  });
+
+  test('an archive of a newer version is not touched', () async {
+    await AppServices.open(MemoryCredentialVault(), dir: data).close();
+    final raw = sqlite3.open(db('library.db').path)
+      ..execute('PRAGMA user_version = 999');
+    raw.close();
+    expect(
+      () => AppServices.open(MemoryCredentialVault(), dir: data),
+      throwsStateError,
+    );
+    expect(File('${db('library.db').path}.rotto').existsSync(), isFalse);
+  });
+
   // In the Docker image the system is read-only: only the data folder can be
   // written, and with the system's temporary folder no guide ever arrived.
   test('guides are downloaded inside the data folder', () async {

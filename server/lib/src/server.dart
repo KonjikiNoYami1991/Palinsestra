@@ -10,6 +10,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart' show isDiskFull;
 
 import 'access.dart';
 import 'backup.dart';
@@ -20,6 +21,7 @@ import 'films.dart';
 import 'hls_js.dart';
 import 'protected.dart';
 import 'shaka_js.dart';
+import 'json_file.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'settings.dart';
@@ -432,6 +434,24 @@ final class PalinsestraServer {
     } on VaultReadOnlyException catch (e) {
       await _error(res, HttpStatus.conflict, 'credentials', '$e');
     } on Object catch (e) {
+      if (e is FileSystemException && isDiskFull(e)) {
+        _log(
+          tr(
+            'Disk full: a ${req.method} request was not saved',
+            'Disco pieno: una richiesta ${req.method} non è stata salvata',
+          ),
+        );
+        await _error(
+          res,
+          HttpStatus.insufficientStorage,
+          'disk_full',
+          tr(
+            'The server\'s disk is full: free some space and try again',
+            'Il disco del server è pieno: libera un po\' di spazio e riprova',
+          ),
+        );
+        return;
+      }
       // Only the type: the text could contain addresses.
       _log(
         tr(
@@ -2899,7 +2919,7 @@ final class PalinsestraServer {
       id = await _addSource({'name': 'WorldLiveTV', 'location': url});
     }
     all[id] = {for (final e in picks.entries) e.key: e.value.toList()};
-    _worldLiveFile.writeAsStringSync(jsonEncode(all));
+    writeJsonFile(_worldLiveFile, all);
     return id;
   }
 
