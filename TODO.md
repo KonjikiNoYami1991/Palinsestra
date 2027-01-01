@@ -32,6 +32,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
+- [ ] Rai 4K on the LG TV: HLG now declared always (`tv/webos/service/hlg.js`), to confirm on the real TV with an ipk after 0.9.4;
+      then the same correction in the Dart server, for TVs that use it
 - [ ] New APKs, so that a phone can hand its own copy to the TV
 - [ ] Stores (LG, Amazon, Google) and public download: the user's choices, analysis in `docs/DISTRIBUTION.md`
 - [ ] Maybe: new-version notice in the Android app, taken from the home server

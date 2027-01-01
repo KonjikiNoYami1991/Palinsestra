@@ -262,6 +262,11 @@ port of 127.0.0.1.
   LG forbids Node modules in C/C++ but starting a program of one's own works (tested on webOS with Node 20); the execute
   permission must already be in the ipk, so it is compiled from Linux or macOS. The TV's player has no proxy: channels
   through a VPN go through `/relay`. State and keys are saved by the page, like the lists.
+- **Steady HLG on the LG TV** (`tv/webos/service/hlg.js`): Rai 4K declares BT.2020 SDR in the SPS (transfer 14) and HLG only in an
+  SEI (147), which its packager drops from the first key frame of every 6 s segment: the signalling changes twice per segment. Channels
+  whose name or address says 4K/UHD/HDR/HLG and whose playlist says `VIDEO-RANGE=HLG` go through `/relay`, which writes transfer 18 in
+  the SPS of the header and of the segments: same length, pictures untouched. The link with the HDR notice reappearing on the TV is
+  deduced from the stream, to be confirmed on the TV. The Dart server does not do it yet.
 - **WorldLiveTV on the LG TV** (`tv/webos/service/wltv.js`): the sidecar as a child process, like the VPN, started only if a list has
   its channels or somebody asks for the lists. `tv/webos/python.js` puts in the ipk a Python for the TV (python-build-standalone,
   armv7 **gnueabi**: the programs are 32-bit softfp even if the kernel says aarch64), without what it does not need, and `requests`.
