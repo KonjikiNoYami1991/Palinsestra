@@ -448,6 +448,8 @@ final class PalinsestraServer {
       });
     } on XtreamException catch (e) {
       await _error(res, HttpStatus.badGateway, 'catalogue', e.message);
+    } on WltvException catch (e) {
+      await _error(res, HttpStatus.badGateway, 'worldlive', e.message);
     } on PinRefused catch (e) {
       await _refusedPin(res, e);
     } on VaultReadOnlyException catch (e) {

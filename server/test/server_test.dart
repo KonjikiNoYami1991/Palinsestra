@@ -240,9 +240,14 @@ class FakeResolver implements PluginResolver, WltvCatalog, WltvAddon {
   Future<String?> check() async => null;
 
   @override
-  Future<List<WltvList>> lists() async => const [
-    WltvList('tv', 'Canali di prova', [(id: 'g1', name: 'Piazza')]),
-  ];
+  Future<List<WltvList>> lists() async => away
+      ? throw const WltvException('unreachable', 'component away')
+      : const [
+          WltvList('tv', 'Canali di prova', [(id: 'g1', name: 'Piazza')]),
+        ];
+
+  /// The component does not answer.
+  bool away = false;
 
   @override
   Future<String> listUrl(Map<String, Set<String>> picks) async {
@@ -1780,6 +1785,11 @@ $b/page
         ],
       },
     ]);
+    // The component is starting or has no network: a readable reason, not a 500.
+    resolver.away = true;
+    final away = await api('GET', 'worldlive', status: 502) as Map;
+    expect((away['error'], away['message']), ('worldlive', 'component away'));
+    resolver.away = false;
     await api('POST', 'worldlive', status: 400, body: {'picks': {}});
     final added = await api(
       'POST',

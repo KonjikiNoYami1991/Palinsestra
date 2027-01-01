@@ -280,6 +280,16 @@ Ti stai collegando da fuori. Usa una [VPN](usare-server.md#-fuori-casa), non apr
 Alcuni tipi (`udp://`, `rtp://`, `rtsp://`, `rtmp://`) passano al lettore con l'indirizzo originale: deve saperli
 aprire lui, e deve poterli raggiungere.
 
+### Dopo un aggiornamento è tornata la versione di prima
+
+Non è un errore tuo. Se la versione nuova non parte entro tre minuti, lo script rimette da solo quella di prima, con playlist e
+impostazioni com'erano. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
+
+### «Un archivio è stato riparato»
+
+Capita dopo un blocco improvviso o un disco pieno. Palinsestra ha rimesso l'ultima copia buona: controlla playlist e preferiti, perché
+può mancare l'ultima modifica. La guida TV si riscarica da sola. Se succede spesso, controlla il disco.
+
 ## Registrazioni
 
 ### Nella guida dell'app non c'è «Registra»

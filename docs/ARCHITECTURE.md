@@ -330,6 +330,8 @@ so it withstands a rewritten history. The server has no permission to update its
 `update-request` among the data; `palinsestra-update.path` (systemd) sees it and starts, as administrator, `palinsestra-update.service`,
 which always and only runs `install/server-linux.sh --update`. Steps and outcome are in `/var/lib/palinsestra-update`, which the
 server can only read. The request is refused during a recording. In Docker the page shows the command.
+Before replacing the program both scripts keep the previous one (`/opt/palinsestra.previous`, image tag `:previous`) and a copy of the
+databases (`install/comune.sh`, `save_archives`); if the new server does not answer within three minutes they put both back.
 
 ## Known limits
 
