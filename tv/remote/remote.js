@@ -24,6 +24,8 @@ if (T(true, false)) {
     'Ordine e numeri dei canali': 'Order and numbers of the channels', 'Nazionale o regione': 'National or region',
     'Passa da': 'Goes through', 'Cerca': 'Search', 'Cerca…': 'Search…', 'Mostra tutti': 'Show all', 'Nascondi tutti': 'Hide all',
     'Ordine originale': 'Original order', 'Mostra altri': 'Show more', 'Aggiungi playlist': 'Add playlist',
+    'Addon WorldLiveTV': 'WorldLiveTV add-on', 'Aggiorna adesso': 'Update now', 'Torna alla versione precedente': 'Go back to the previous version',
+    'È la parte che apre i canali WorldLiveTV, fatta dagli autori di WorldLiveTV. Si aggiorna da solo, all\'avvio e ogni 6 ore.': 'It is the part that opens the WorldLiveTV channels, made by the WorldLiveTV authors. It updates by itself, on start and every 6 hours.',
     'Aggiorna tutte': 'Update all', 'Cronologia dell\'ordine': 'History of the order',
     'Scollega questo dispositivo': 'Unlink this device', 'Tipo di lista': 'Type of list',
     'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
@@ -155,7 +157,7 @@ async function go() {
   if (!token) { showLogin(); return; }
   const mine = ++visit;
   const p = new URLSearchParams(location.hash.slice(1));
-  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past') || p.get('import'), import: p.has('import'), admin: p.has('back'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn') };
+  place = { list: p.get('list') || p.get('edit') || p.get('settings') || p.get('past') || p.get('import'), import: p.has('import'), admin: p.has('back'), settings: p.has('settings'), past: p.has('past'), of: p.get('of'), in: p.get('in'), group: p.get('group'), form: p.has('new') || p.has('edit'), vpn: p.has('vpn'), addon: p.has('addon') };
   $('search').value = '';
   $('export-choice').hidden = true;
   try {
@@ -167,7 +169,7 @@ async function go() {
     return;
   }
   if (mine !== visit) return;
-  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.past && !state.history) || (place.import && !state.import)) { location.replace('#'); return; }
+  if ((place.list && !listNow()) || (place.settings && !state.settings) || (place.vpn && !state.vpn) || (place.addon && !state.worldlive) || (place.past && !state.history) || (place.import && !state.import)) { location.replace('#'); return; }
   // Nothing of this list has come in yet: first you choose.
   if (place.list && listNow().pending && state.import && !place.form && !place.settings && !place.past && !place.import) { location.replace(link({ import: place.list })); return; }
   $('login').hidden = true;
@@ -175,15 +177,16 @@ async function go() {
   document.body.className = place.import ? 'importing' : '';
   $('edit').hidden = !place.form;
   $('settings').hidden = !place.settings;
-  $('view').hidden = place.form || place.vpn || place.settings || place.past || place.import;
+  $('addon').hidden = !place.addon;
+  $('view').hidden = place.form || place.vpn || place.addon || place.settings || place.past || place.import;
   $('past').hidden = !place.past;
   $('vpn').hidden = !place.vpn;
-  $('back').hidden = !(place.form || place.list || place.vpn || place.past);
+  $('back').hidden = !(place.form || place.list || place.vpn || place.addon || place.past);
   $('back').href = place.import ? importBack() : (place.form || place.settings || place.past) && place.list ? link({ list: place.list }) : place.group !== null || place.in ? link({ list: place.list }) : '#';
   rows = [];
   $('rows').replaceChildren();
   scrollTo(0, 0);
-  if (place.import) await openImport(); else if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
+  if (place.import) await openImport(); else if (place.settings) await openSettings(); else if (place.vpn) { $('title').textContent = T('VPNs on ', 'VPN su ') + state.device; $('vpn-add').reset(); drawVpn(); } else if (place.addon) { $('title').textContent = T('WorldLiveTV add-on', 'Addon WorldLiveTV'); addon = null; drawAddon(); await runAddon({}); } else if (place.past) await openPast(); else if (place.form) openForm(); else { frame(); await load(); }
   watch();
 }
 
@@ -229,6 +232,7 @@ function frame() {
   $('sort-field').hidden = !inside || !list.enabled;
   if (inside) orders(list.sort);
   $('vpn-link').hidden = !state.vpn;
+  $('addon-link').hidden = !state.worldlive;
   $('order-past').hidden = !state.history || !state.lists.length;
   $('list-past').hidden = !state.history;
   if (inside) $('list-past').href = link({ past: list.id });
@@ -298,6 +302,51 @@ async function load(more) {
   $('more').hidden = rows.length >= total;
   draw();
 }
+
+// --------------------------------------------------- the WorldLiveTV add-on
+
+// Same texts as app/lib/src/ui/addon_section.dart.
+let addon = null, addonBusy = false;
+
+function drawAddon() {
+  const a = addon || {};
+  $('addon-version').textContent = !addon ? T('One moment…', 'Un attimo…') : a.installed ? T('Installed version: ', 'Versione installata: ') + a.installed : T('Not downloaded yet', 'Non ancora scaricato');
+  $('addon-checked').textContent = !addon ? '' : !a.checked ? T('Not checked yet', 'Non ho ancora controllato')
+    : T('Last check: ', 'Ultimo controllo: ') + when(a.checked) + (a.error ? T(', failed (', ', non riuscito (') + a.error + T('). It tries again by itself.', '). Riprova da solo.') : T(', succeeded', ', riuscito'));
+  $('addon-skipped').hidden = !a.skipped;
+  $('addon-skipped').textContent = a.skipped ? T('You set aside version ', 'Hai messo da parte la versione ') + a.skipped + T(': the automatic check skips it until a newer one comes out. “Update now” installs it again.', ': il controllo automatico la salta finché non ne esce una più nuova. «Aggiorna adesso» la rimette.') : '';
+  $('addon-rollback').hidden = !a.previous;
+  $('addon-rollback').textContent = T('Go back to the previous version', 'Torna alla versione precedente') + (a.previous ? ' (' + a.previous + ')' : '');
+  $('addon-update').disabled = $('addon-rollback').disabled = addonBusy;
+}
+
+async function runAddon(data, done) {
+  const mine = visit;
+  addonBusy = true;
+  drawAddon();
+  if (data.do) say(T('One moment…', 'Un attimo…'));
+  let said = '', bad = false;
+  try { addon = await ask('api/addon', data, 200000); if (done) said = done(); } catch (e) {
+    said = e.message;
+    bad = true;
+    // The failed check is written down: version and time are still shown.
+    if (data.do && token) try { addon = await ask('api/addon', {}, 60000); } catch (x) { /* the reason is said below */ }
+  }
+  addonBusy = false;
+  if (mine !== visit) return;
+  if (said || data.do) say(said, bad);
+  drawAddon();
+  if (!bad && addon.updating) setTimeout(() => { if (mine === visit && !addonBusy) runAddon({}); }, 2000);
+}
+
+$('addon-update').onclick = () => {
+  const before = addon && addon.installed;
+  runAddon({ do: 'update' }, () => (addon.installed === before ? T('✓ You already have the latest version.', '✓ Hai già l\'ultima versione.') : T('✓ Updated: ', '✓ Aggiornato: ') + addon.installed + '.'));
+};
+$('addon-rollback').onclick = () => {
+  if (!confirm(T('Go back to ', 'Tornare alla versione ') + addon.previous + '?\n\n' + T('Version ', 'La versione ') + addon.installed + T(' is set aside: the automatic check does not install it again until a newer one comes out. To have it back press “Update now”.', ' viene messa da parte: il controllo automatico non la rimette finché non ne esce una più nuova. Per riaverla premi «Aggiorna adesso».'))) return;
+  runAddon({ do: 'rollback', from: addon.installed }, () => T('✓ You are now using version ', '✓ Adesso usi la versione ') + addon.installed + '.');
+};
 
 // ------------------------------------------------------------------------ rows
 

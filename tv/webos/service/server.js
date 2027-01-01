@@ -508,6 +508,9 @@ class LocalServer {
   /** What WorldLiveTV offers today. */
   async worldlive() { return { lists: await this.wltv.lists() }; }
 
+  /** Version of the WorldLiveTV add-on; `do`: `update` or `rollback`. */
+  async addon(data) { return this.wltv.addon(data.do, data.from); }
+
   /** A playlist with the chosen WorldLiveTV lists and groups; with `id` it changes that one. */
   async worldliveSet(data) {
     const picks = cleanPicks(data.picks);

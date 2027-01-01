@@ -135,8 +135,8 @@ class _AddonSectionState extends State<AddonSection> {
     await _run(
       widget.addon.rollbackAddon,
       (s) => tr(
-        '✓ You are back to version ${s.installed}.',
-        '✓ Sei tornato alla versione ${s.installed}.',
+        '✓ You are now using version ${s.installed}.',
+        '✓ Adesso usi la versione ${s.installed}.',
       ),
     );
   }
@@ -183,10 +183,10 @@ class _AddonSectionState extends State<AddonSection> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               tr(
-                'You went back from version $skipped: the automatic check '
+                'You set aside version $skipped: the automatic check '
                     'skips it until a newer one comes out. “Update now” '
                     'installs it again.',
-                'Sei tornato indietro dalla versione $skipped: il controllo '
+                'Hai messo da parte la versione $skipped: il controllo '
                     'automatico la salta finché non ne esce una più nuova. '
                     '«Aggiorna adesso» la rimette.',
               ),

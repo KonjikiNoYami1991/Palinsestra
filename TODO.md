@@ -191,6 +191,9 @@ are studied, never their implementation.
       catch-up); logos from the guide for channels without their own (EPG database v5: sources are read again)
 - [x] Guides compressed with xz (`xz.dart`, `tv/webos/service/xz.js`): read in pieces, dictionary at most 64 MB (16 on the TV),
       limits against files made to fill memory; channels also found by the name the guide shows, if only one has it
+- [x] WorldLiveTV add-on: installed version with hotfix, last check and outcome, “Update now”, “Go back to the previous version”
+      (user's request of 01/01/2027) in app, server and LG TV, from the phone too. Tried with the real add-on on TV service and server
+      page; never on a real TV, Android, Windows or Mac
 - [x] WorldLiveTV playlists bring their own guides (user's request of 01/01/2027; `wltvGuides`, `playlistGuides`, `GUIDES` in
       `tv/webos/service/wltv.js`): the add-on's own, by epg-guide.com (5 downloads an hour), then Rytec's for Italy for the
       gaps. DTT list: 131 channels of 157 (59 with Rytec alone). On the LG TV what was read is kept (`guide_cache.js`): no

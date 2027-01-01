@@ -365,12 +365,13 @@ async function loadAddon() {
 function showAddon(a) {
   addon = a;
   $('addon').hidden = false;
+  if (a.updating) setTimeout(() => { if (!$('aggiornamenti').hidden) loadAddon(); }, 3000);
   $('addon-version').textContent = a.installed ? T('Installed version: ', 'Versione installata: ') + a.installed : T('Not downloaded yet', 'Non ancora scaricato');
   $('addon-checked').className = a.error ? 'bad' : '';
   $('addon-checked').textContent = !a.checkedAt ? T('Not checked yet', 'Non ho ancora controllato')
     : T('Last check: ', 'Ultimo controllo: ') + when(a.checkedAt) + (a.error ? T(', failed (', ', non riuscito (') + a.error + T('). It tries again by itself.', '). Riprova da solo.') : T(', succeeded', ', riuscito'));
   $('addon-skipped').hidden = !a.skipped;
-  $('addon-skipped').textContent = a.skipped ? T('You went back from version ', 'Sei tornato indietro dalla versione ') + a.skipped + T(': the automatic check skips it until a newer one comes out. “Update now” installs it again.', ': il controllo automatico la salta finché non ne esce una più nuova. «Aggiorna adesso» la rimette.') : '';
+  $('addon-skipped').textContent = a.skipped ? T('You set aside version ', 'Hai messo da parte la versione ') + a.skipped + T(': the automatic check skips it until a newer one comes out. “Update now” installs it again.', ': il controllo automatico la salta finché non ne esce una più nuova. «Aggiorna adesso» la rimette.') : '';
   $('addon-rollback').hidden = !a.previous;
   $('addon-rollback').textContent = T('Go back to the previous version', 'Torna alla versione precedente') + (a.previous ? ' (' + a.previous + ')' : '');
 }
@@ -382,7 +383,7 @@ $('addon-update').onclick = (e) => run(e.target, async () => {
 $('addon-rollback').onclick = (e) => run(e.target, async () => {
   if (!confirm(T('Go back to ', 'Tornare alla versione ') + addon.previous + '?\n\n' + T('Version ', 'La versione ') + addon.installed + T(' is set aside: the automatic check does not install it again until a newer one comes out. To have it back press “Update now”.', ' viene messa da parte: il controllo automatico non la rimette finché non ne esce una più nuova. Per riaverla premi «Aggiorna adesso».'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
   showAddon(await api('POST', 'worldlive/addon/rollback'));
-  return T('✓ You are back to version ', '✓ Sei tornato alla versione ') + addon.installed + '.';
+  return T('✓ You are now using version ', '✓ Adesso usi la versione ') + addon.installed + '.';
 });
 
 const states = { scheduled: T('Scheduled', 'In programma'), recording: T('Recording', 'In registrazione'), done: T('Finished', 'Finita'), failed: T('Failed', 'Non riuscita') };
@@ -1044,6 +1045,7 @@ async function enter() {
     await load();
     $('login').hidden = true;
     $('panel').hidden = $('logout').hidden = false;
+    if (!$('aggiornamenti').hidden) loadAddon();
     say('');
     clearInterval(timer);
     timer = setInterval(() => { if (!document.hidden) { api('GET', 'status').then(showStatus).catch(() => {}); api('GET', 'recordings').then(showRecordings).catch(() => {}); api('GET', 'sources').then(showSources).catch(() => {}); loadDevices(); api('GET', 'vpn').then(showVpn).catch(() => {}); } }, 5000);

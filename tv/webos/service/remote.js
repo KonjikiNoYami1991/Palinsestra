@@ -16,7 +16,7 @@ const { UserError } = require('./http');
 
 // Reads and edits of the playlists, the same for whoever manages from outside and for the TV's
 // "Manage" entry (`/manage/…` in server.js).
-const LOOKS = ['groups', 'channels', 'settings', 'guideSources', 'guideCheck', 'history', 'compare', 'export', 'worldlive'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep', 'worldliveSet'];
+const LOOKS = ['groups', 'channels', 'settings', 'guideSources', 'guideCheck', 'history', 'compare', 'export', 'worldlive', 'addon'], CHANGES = ['add', 'edit', 'move', 'remove', 'refresh', 'show', 'place', 'sort', 'vpn', 'number', 'rules', 'guides', 'restore', 'keep', 'worldliveSet'];
 // Operations that have another name in server.js.
 const METHODS = { vpn: 'changeVpn', keep: 'keepVersion' };
 const PORT = 8755, MAX_DEVICES = 20, MAX_WRONG = 5;

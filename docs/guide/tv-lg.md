@@ -138,6 +138,7 @@ Senza telefono né computer fai le stesse cose dalla voce **Gestisci**, in cima 
 | VPN | **VPN**; per una lista, un gruppo o un canale c'è **Passa da** |
 | Collegare e scollegare altri dispositivi | **Gestisci dal telefono o dal computer** |
 | Scegliere che cosa fanno i tasti mentre guardi | **Tasti del telecomando** |
+| Versione dell'addon WorldLiveTV, aggiornarlo, tornare alla precedente | **Addon WorldLiveTV** |
 | Passare a un server | **Usa un server Palinsestra** |
 
 Due cose dal telecomando non si possono fare: leggere un file da una **chiavetta USB**, perché

@@ -244,6 +244,7 @@
           key: 'versione', name: T('Version and updates', 'Versione e aggiornamenti'), right: version,
           open: () => choose(T('Version and updates', 'Versione e aggiornamenti'), T('Installed version: ', 'Versione installata: ') + (version || T('unknown', 'non si sa')) + T('\n\nOn the TV Palinsestra does not update itself and cannot check for a new version. To update it install the new file over this one, from the computer or the server, with “Install on a TV or a phone”. Lists and choices stay.', '\n\nSulla TV Palinsestra non si aggiorna da sola e non può controllare se c\'è una versione nuova. Per aggiornarla installa il file nuovo sopra questa, dal computer o dal server, con «Installa su una TV o un telefono». Liste e scelte restano.'), [[T('Got it', 'Ho capito'), null]], 0),
         },
+        ...(state.worldlive ? [{ key: 'addon', name: T('WorldLiveTV add-on', 'Addon WorldLiveTV'), text: T('Its version, updating it and going back', 'La sua versione, aggiornarlo e tornare indietro'), open: addonPage }] : []),
       ])),
       empty: T('One moment…', 'Un momento…'),
       closed: () => { clearTimeout(timer); if (state && !state.lists.length) host.settings(); },
@@ -309,6 +310,51 @@
         { name: T('From your phone or computer', 'Dal telefono o dal computer'), text: T('To paste a long address instead of typing it', 'Per incollare un indirizzo lungo invece di scriverlo'), open: pair },
       ],
     });
+  }
+
+  /** Version and updates of the WorldLiveTV add-on: same texts as app/lib/src/ui/addon_section.dart. */
+  async function addonPage() {
+    let now = null, busy = true, again = null;
+    const run = async (data, wait, done) => {
+      clearTimeout(again);
+      busy = true;
+      if (wait) say(wait, false, true);
+      try { now = await host.manage('addon', data); if (wait) say(done ? done() : ''); } catch (e) {
+        // The failed check is written down: version and time are still shown.
+        if (data.do) try { now = await host.manage('addon', {}); } catch (x) { /* the reason is said below */ }
+        say(reason(e), true);
+      }
+      busy = false;
+      if (!panels.includes(p)) return;
+      if (now && now.updating) again = setTimeout(() => run({}), 2000);
+      if (panel() === p) drawPanel();
+    };
+    const update = () => {
+      if (busy) return;
+      const before = now && now.installed;
+      run({ do: 'update' }, T('Updating the WorldLiveTV add-on…', 'Aggiorno l\'addon WorldLiveTV…'), () => (now.installed === before ? T('✓ You already have the latest version.', '✓ Hai già l\'ultima versione.') : T('✓ Updated: ', '✓ Aggiornato: ') + now.installed + '.'));
+    };
+    const rollback = () => {
+      if (busy) return;
+      const { installed, previous } = now;
+      sure(T('Go back to ', 'Tornare alla versione ') + previous + '?', T('Version ', 'La versione ') + installed + T(' is set aside: the automatic check does not install it again until a newer one comes out. To have it back press “Update now”.', ' viene messa da parte: il controllo automatico non la rimette finché non ne esce una più nuova. Per riaverla premi «Aggiorna adesso».'), T('Go back', 'Torna indietro'),
+        () => run({ do: 'rollback', from: installed }, T('Going back…', 'Torno indietro…'), () => T('✓ You are now using version ', '✓ Adesso usi la versione ') + now.installed + '.'));
+    };
+    const p = page({
+      title: T('WorldLiveTV add-on', 'Addon WorldLiveTV'), note: T('It opens the WorldLiveTV channels. It updates by itself, on start and every 6 hours', 'Apre i canali WorldLiveTV. Si aggiorna da solo, all\'avvio e ogni 6 ore'),
+      rows: () => (!now ? (busy ? [] : [{ key: 'again', name: T('Try again', 'Riprova'), open: () => run({}, T('One moment…', 'Un momento…')) }]) : [
+        { key: 'version', name: T('Installed version', 'Versione installata'), right: now.installed || T('Not downloaded yet', 'Non ancora scaricato') },
+        {
+          key: 'checked', name: T('Last check', 'Ultimo controllo'), right: now.checked ? when(now.checked) : T('Never', 'Mai'),
+          text: !now.checked ? '' : now.error ? T('Failed (', 'Non riuscito (') + now.error + T('). It tries again by itself.', '). Riprova da solo.') : T('Succeeded', 'Riuscito'),
+        },
+        ...(now.skipped ? [{ key: 'skipped', name: T('Set aside', 'Messa da parte'), right: now.skipped, text: T('Skipped until a newer one comes out. “Update now” installs it again', 'Saltata finché non ne esce una più nuova. «Aggiorna adesso» la rimette') }] : []),
+        { key: 'update', name: T('Update now', 'Aggiorna adesso'), off: busy, open: update },
+        ...(now.previous ? [{ key: 'rollback', name: T('Go back to the previous version', 'Torna alla versione precedente'), right: now.previous, off: busy, open: rollback }] : []),
+      ]),
+      closed: () => clearTimeout(again),
+    });
+    await run({}, T('Asking the component…', 'Chiedo al componente…'));
   }
 
   /** WorldLiveTV: its component gives the lists, here they are only ticked. `id`: a playlist already there. */

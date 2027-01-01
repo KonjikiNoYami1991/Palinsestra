@@ -348,6 +348,9 @@ importate di nuovo.
 e, dove può, la installa con **Aggiorna adesso**. Con Docker mostra il comando da copiare. Ogni quante ore controllare
 (di norma 6; 0 = mai) si sceglie in **Impostazioni**. I dettagli: [Aggiornare](installare-server.md#-aggiornare).
 
+Se il server ha il componente WorldLiveTV, qui sotto c'è anche la versione del suo addon, con **Aggiorna adesso** e **Torna
+alla versione precedente**: [come funziona](worldlivetv.md).
+
 ## 💾 Backup
 
 Il server copia da solo il suo archivio ogni 24 ore e tiene le ultime 7 copie. **Fai un backup adesso** ne crea una al

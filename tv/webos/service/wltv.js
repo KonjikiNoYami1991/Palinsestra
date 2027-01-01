@@ -18,7 +18,7 @@ const PYTHON = process.env.PALINSESTRA_WLTV_PYTHON || path.join(__dirname, 'pyth
 const DATA = process.env.PALINSESTRA_WLTV_DATA || path.join(__dirname, 'worldlive');
 const KNOWN = path.join(DATA, 'protection.json');
 // How long for the component to start, for one answer and for the add-on to arrive.
-const READY = 30000, ANSWER = 40000, ARRIVE = 60000;
+const READY = 30000, ANSWER = 40000, ARRIVE = 60000, UPDATE = 180000;
 // A site that does not answer holds up the channels after it: beyond this, whoever arrives restarts
 // the component.
 const STUCK = 8000;
@@ -53,6 +53,9 @@ function describe(code) {
 
 function problem(code, status) { return Object.assign(new UserError(describe(code)), { code, status: status || 0 }); }
 
+/** `1.2.14, hotfix 121419`, as in WltvAddonStatus (packages/library_core). */
+const release = (r) => (r ? r.version + (r.hotfix ? ', hotfix ' + r.hotfix : '') : null);
+
 /** Choices as they are kept: `{ list: [groups] }`, without groups the whole list. */
 function cleanPicks(raw) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
@@ -69,6 +72,7 @@ class Wltv {
     this.starting = null;
     this.pending = 0;        // requests under way, and since when it has been on the first one
     this.since = 0;
+    this.updating = 0;       // add-on updates under way: the component must not be restarted
     this.closed = false;
     this.version = 0;        // grows when something more is known about the protected channels
     this.seen = new Map();   // link → whether it turned out to be protected
@@ -143,10 +147,10 @@ class Wltv {
   }
 
   /** One request to the component: its answer, or an error with text for the viewer. */
-  async get(where) {
+  async get(where, method) {
     const { port, token } = await this.start();
     return new Promise((done, failed) => {
-      const req = http.get({ host: '127.0.0.1', port, path: where, headers: { Authorization: 'Bearer ' + token }, agent: false }, (res) => {
+      const req = http.request({ host: '127.0.0.1', port, path: where, method: method || 'GET', headers: { Authorization: 'Bearer ' + token }, agent: false }, (res) => {
         const parts = [];
         res.on('data', (c) => parts.push(c));
         res.on('aborted', () => end(() => failed(problem('unavailable'))));
@@ -158,14 +162,15 @@ class Wltv {
         }));
       });
       const end = (work) => { clearTimeout(timer); work(); };
-      const timer = setTimeout(() => { failed(problem('timeout')); req.destroy(); }, ANSWER);
+      const timer = setTimeout(() => { failed(problem('timeout')); req.destroy(); }, method ? UPDATE : ANSWER);
       req.on('error', () => end(() => failed(problem('unavailable'))));
+      req.end();
     });
   }
 
   /** A request that makes the add-on work: one at a time, and it waits for the add-on to be there. */
   async work(where) {
-    if (this.pending && Date.now() - this.since > STUCK) this.stop();
+    if (this.pending && !this.updating && Date.now() - this.since > STUCK) this.stop();
     for (const until = Date.now() + ARRIVE; ;) {
       await this.start();
       const mine = this.child;
@@ -177,6 +182,28 @@ class Wltv {
       } finally { this.pending--; this.since = Date.now(); }
       await new Promise((done) => setTimeout(done, 700));
     }
+  }
+
+  /**
+   * Version and updates of the add-on. `what`: `update`, `rollback` or nothing, to read only.
+   * `from` is the version the viewer had in front of them: a request repeated because its answer
+   * was lost does not go back twice.
+   */
+  async addon(what, from) {
+    const read = async () => {
+      const s = await this.get('/v1/addon');
+      return { installed: release(s.installed), previous: release(s.previous), skipped: release(s.skipped), checked: s.checked_at ? Math.round(s.checked_at * 1000) : null, error: s.error || null, updating: !!s.updating };
+    };
+    if (what !== 'update' && what !== 'rollback') return read();
+    this.updating++;
+    try {
+      if (what === 'rollback' && from && (await read()).installed !== from) return await read();
+      await this.get('/v1/' + what, 'POST');
+    } finally { this.updating--; }
+    // The add-on may know other broadcasters now.
+    this.freeAt = 0;
+    this.learn();
+    return read();
   }
 
   /** Where a channel is now: `{ url, headers, manifest, drm }`. `via` as in vpn.js. */

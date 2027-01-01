@@ -70,6 +70,7 @@
     <a id="add" class="button main" href="#new">Aggiungi playlist</a>
     <button id="refresh">Aggiorna tutte</button>
     <a id="vpn-link" class="button" href="#vpn">VPN</a>
+    <a id="addon-link" class="button" href="#addon" hidden>Addon WorldLiveTV</a>
     <a id="order-past" class="button" href="#past">Cronologia dell'ordine</a>
   </div>
   <button id="leave" class="quiet">Scollega questo dispositivo</button>
@@ -239,6 +240,17 @@
   <p id="past-info" class="info"></p>
   <label id="past-named" class="check"><input id="past-only" type="checkbox" class="switch" role="switch"> Solo quelle con un nome</label>
   <ul id="versions"></ul>
+</section>
+
+<section id="addon" hidden>
+  <p class="info">È la parte che apre i canali WorldLiveTV, fatta dagli autori di WorldLiveTV. Si aggiorna da solo, all'avvio e ogni 6 ore.</p>
+  <p id="addon-version"></p>
+  <p id="addon-checked" class="info"></p>
+  <p id="addon-skipped" class="info"></p>
+  <div class="row">
+    <button id="addon-update" class="main">Aggiorna adesso</button>
+    <button id="addon-rollback">Torna alla versione precedente</button>
+  </div>
 </section>
 
 <p id="message" role="status" aria-live="polite"></p>

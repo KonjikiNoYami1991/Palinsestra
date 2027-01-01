@@ -127,8 +127,22 @@ Fai clic su un canale.
 - ✅ **Ha funzionato se** parte il video. Da lì in poi i canali si aprono in pochi secondi.
 - Un canale non parte e gli altri sì? Di solito dipende dal sito dell'emittente: vedi [in fondo](#se-un-canale-non-parte).
 
-**Come si aggiorna.** Non devi fare niente: il componente controlla da solo se gli autori ne hanno pubblicato uno nuovo e
-lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima.
+**Come si aggiorna.** Non devi fare niente: il componente controlla da solo, all'avvio e ogni 6 ore, se gli autori ne hanno
+pubblicato uno nuovo e lo scarica. Se un aggiornamento non riesce, resta in uso quello di prima e riprova dopo pochi minuti.
+
+Per vedere che versione hai, quando ha controllato e com'è andata, apri **Addon WorldLiveTV**:
+
+| Dove | Come ci arrivi |
+|---|---|
+| App sul computer | pulsante **Aggiornamenti** sopra i canali, oppure **Impostazioni › Aggiornamenti** |
+| App su Android | **Impostazioni › Aggiornamenti** |
+| Server | **Amministrazione › Aggiornamenti**, solo per gli amministratori |
+| TV LG senza server | **Gestisci › Addon WorldLiveTV**, col telecomando o dal telefono |
+
+- **Aggiorna adesso** controlla e installa subito, senza aspettare.
+- **Torna alla versione precedente** serve se dopo un aggiornamento dei canali non vanno più. La versione appena scartata
+  viene messa da parte: il controllo automatico la salta finché non ne esce una più nuova. Se la rivuoi, premi **Aggiorna
+  adesso**. Il pulsante c'è solo quando una versione precedente è rimasta: la prima volta non c'è ancora.
 
 > [!NOTE]
 > **Che cosa è stato provato** (29 dicembre 2026, da una rete di casa in Italia, con il componente 1.2.14). Palinsestra ha
@@ -218,6 +232,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 | Il componente WorldLiveTV non è completo, o qui manca | il programma è stato spostato senza la sua cartella `sidecar`: rilancia il comando d'installazione |
 | Sul server manca il componente WorldLiveTV | aggiungilo: [Con il server](#con-il-server), passo 1 |
 | Sto ancora scaricando il componente WorldLiveTV | aspetta un minuto: succede solo la prima volta |
+| Dopo un aggiornamento dell'addon più canali non vanno | **Torna alla versione precedente**: [ecco dove](#4-apri-il-primo-canale) |
 | Il componente WorldLiveTV non si è scaricato | controlla la connessione a Internet, poi riapri il canale |
 | Questo canale trasmette solo verso il suo Paese | risulti all'estero: spegni la VPN, o usane una di quel Paese |
 | Il sito del canale non ha risposto in tempo | riprova più tardi |

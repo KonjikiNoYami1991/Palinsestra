@@ -268,6 +268,11 @@ port of 127.0.0.1.
   The add-on is not in the ipk. One process for everything (`PALINSESTRA_WLTV_INPROCESS=1`): a second Python per channel would cost
   time and memory. A site that hangs would hold up the next channels, so after 8 s the next request restarts the component.
   The choices (`picks`) are kept in the list; a link typed by hand removes them.
+- **Updates of the WorldLiveTV add-on** (`updater.py`): `state.json` next to `current.json` keeps the previous copy, the version set
+  aside by `POST /v1/rollback` and the outcome of the last check. The automatic check installs over a version set aside only something
+  newer (version, then hotfix); `POST /v1/update` is always the person's and takes it back. After a failure it tries again in 5
+  minutes, then twice as long each time, up to the usual 6 hours. Interfaces: `WltvAddon` (library_core) with `addon_section.dart`,
+  `/v1/worldlive/addon` on the server (administrators), `addon` of the management protocol on the LG TV.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.

@@ -1172,11 +1172,18 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
   fs.writeFileSync(fake, '#!' + process.execPath + `
     const http = require('http'), fs = require('fs'), log = (x) => fs.appendFileSync(${JSON.stringify(path.join(dir, 'log'))}, x + '\\n');
     if (process.argv.slice(2).join(' ') !== '-I -m wltv_resolver serve --until-eof') process.exit(3);
-    log('start'); let asked = 0;
+    log('start'); let asked = 0, addon = { installed: { version: '1.0', hotfix: 8, installed_at: 1 }, previous: { version: '1.0', hotfix: 0 }, skipped: null, checked_at: 1798000000.5, error: null, updating: false };
     process.stdin.resume(); process.stdin.on('end', () => process.exit(0));
     http.createServer((req, res) => {
       const u = new URL(req.url, 'http://x'), send = (s, d) => { res.statusCode = s; res.end(JSON.stringify(d)); };
       if (req.headers.authorization !== 'Bearer ' + process.env.PALINSESTRA_WLTV_TOKEN) return send(401, {});
+      if (u.pathname === '/v1/addon') return send(200, addon);
+      if (req.method === 'POST') {
+        log('addon ' + u.pathname);
+        if (u.pathname === '/v1/update') return send(502, { error: 'update_failed' });
+        addon = { installed: addon.previous, previous: null, skipped: addon.installed, checked_at: 1798000100, error: null, updating: false };
+        return send(200, addon);
+      }
       if (u.pathname === '/v1/unprotected') return send(200, { broadcasters: ['rai'] });
       if (!asked++) return send(503, { error: 'not_installed' });
       if (u.pathname === '/v1/lists') return send(200, { lists: [{ id: 'dtt', name: 'DTT', groups: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }] });
@@ -1236,6 +1243,13 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     // Remembered also after the service has been closed.
     const again = new server.wltv.constructor();
     assert.deepStrictEqual(['rai/Uno', 'la7/Chiuso', 'yt/Tubo', 'rai/Altro', 'la7/Altro'].map((p) => again.mark('plugin://plugin.video.wltvhelper/play/' + p)), [undefined, 'yes', undefined, undefined, 'maybe']);
+    // Version of the add-on, updating it and going back.
+    assert.deepStrictEqual((await post('addon', {})).json, { installed: '1.0, hotfix 8', previous: '1.0', skipped: null, checked: 1798000000500, error: null, updating: false });
+    assert.ok(/non si è scaricato/.test((await post('addon', { do: 'update' })).json.message));
+    for (let i = 0; i < 2; i++) { // the second time is a repetition: it changes nothing
+      const back = (await post('addon', { do: 'rollback', from: '1.0, hotfix 8' })).json;
+      assert.deepStrictEqual([back.installed, back.previous, back.skipped], ['1.0', null, '1.0, hotfix 8']);
+    }
     // If it drops, the next channel starts it again.
     assert.ok(/non risponde/.test((await source('Fermo')).json.message));
     assert.strictEqual((await source('Uno')).json.kind, 'hls');
@@ -1244,6 +1258,7 @@ test('WorldLiveTV: choice, channels resolved by the component, VPN, protected on
     await source('Uno');
     const log = fs.readFileSync(path.join(dir, 'log'), 'utf8').trim().split('\n');
     assert.deepStrictEqual(log.filter((l) => /start|pick/.test(l)), ['start', 'pick dtt:a', 'pick dtt:', 'start']);
+    assert.deepStrictEqual(log.filter((l) => l.startsWith('addon')), ['addon /v1/update', 'addon /v1/rollback']);
     assert.deepStrictEqual(log.filter((l) => l.startsWith('Uno')), ['Uno ', 'Uno ', 'Uno 127.0.0.1:4321']);
     // Another link typed by hand: the choices are no longer true.
     delete server.vpn.via;
