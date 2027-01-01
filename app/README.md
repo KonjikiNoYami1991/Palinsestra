@@ -1,48 +1,35 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-# Palinsestra – app desktop (Flutter)
+# Palinsestra – the app (Flutter)
 
-Per installarla e usarla: [guide](../docs/guide/README.md). Qui ci sono le note per chi sviluppa.
+To install and use it: [guides](../docs/guide/README.md). Here are the notes for developers.
 
-App per Linux, Windows e macOS, più i progetti `android/` (compilato, mai avviato su un dispositivo) e `ios/` (mai
-compilato): lista canali a gruppi, player libmpv (media_kit) con failover sicuro tra le varianti dello stesso canale,
-guida EPG, registrazioni, editor, VPN. L'elenco di ciò che fa è nel [README](../README.md) del progetto.
+App for Linux, Windows and macOS, plus the `android/` (built, never started on a device) and `ios/` (never built) projects: channel list in groups, libmpv player (media_kit) with safe failover among the variants of the same channel, EPG guide, recordings, editor, VPN. What it does is listed in the project's [README](../README.md).
 
-## Struttura
+## Layout
 
-- `lib/src/services.dart`: archivi (`LibraryStore`, `EpgStore` nella cartella dei dati),
-  `PlaylistLoader`, `RefreshScheduler`, `EpgScheduler`, portachiavi.
-- `lib/src/library_controller.dart`: stato della libreria per l'interfaccia (gruppo scelto,
-  ricerca, errori, aggiunta/rimozione playlist). Le guide `url-tvg` delle playlist diventano
-  sorgenti EPG (credenziali a parte, mai nell'archivio).
-- `lib/src/playback.dart`: `PlaybackController` (cosa si guarda, failover) sopra l'interfaccia
-  `PlaybackEngine`; `media_kit_engine.dart` è il motore vero (`hwdec=auto-safe`).
-- `lib/src/ui/`: pagina principale (gruppi · canali · video), finestre delle playlist.
-- `lib/src/android_wltv.dart`: WorldLiveTV su Android. Il sidecar Python gira dentro l'app con Chaquopy (Python 3.11);
-  sul computer è un processo a parte. In tutti e due i casi l'interfaccia vede un `WltvCatalog`.
+- `lib/src/services.dart`: databases (`LibraryStore`, `EpgStore` in the data folder), `PlaylistLoader`, `RefreshScheduler`, `EpgScheduler`, keychain.
+- `lib/src/library_controller.dart`: state of the library for the interface (chosen group, search, errors, adding/removing playlists). The `url-tvg` guides of the playlists become EPG sources (credentials kept apart, never in the database).
+- `lib/src/playback.dart`: `PlaybackController` (what is being watched, failover) on top of the `PlaybackEngine` interface; `media_kit_engine.dart` is the real engine (`hwdec=auto-safe`).
+- `lib/src/ui/`: main page (groups · channels · video), playlist windows.
+- `lib/src/android_wltv.dart`: WorldLiveTV on Android. The Python sidecar runs inside the app with Chaquopy (Python 3.11); on the computer it is a separate process. In both cases the interface sees a `WltvCatalog`.
 
-Scorciatoie: `F` o doppio clic sul video = solo video, `Esc` = esci, `PagSu`/`PagGiù` = canale
-precedente/successivo.
+Shortcuts: `F` or double click on the video = video only, `Esc` = leave, `PgUp`/`PgDn` = previous/next channel.
 
-## Sviluppo
+## Development
 
 ```bash
-tools/bootstrap.sh --flutter   # installa Flutter 3.50 in /opt/flutter (una volta)
-tools/check.sh app             # formato + analisi + test
-cd app && flutter run -d linux # oppure windows / macos
+tools/bootstrap.sh --flutter   # installs Flutter 3.50 in /opt/flutter (once)
+tools/check.sh app             # format + analysis + tests
+cd app && flutter run -d linux # or windows / macos
 ```
 
-Linux: servono `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev`
-(e un Secret Service attivo, GNOME Keyring o KWallet). Windows: componente C++ ATL di Visual Studio.
-Le dipendenze native (SQLite, mimalloc, libmpv per Windows/macOS/iOS/Android) sono incluse in
-[`third_party/`](../third_party/README.md): le build Linux e Windows non scaricano nulla; su macOS
-eseguire prima `tools/deps.sh install macos` (dopo `flutter pub get`).
+Linux: `clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev libsecret-1-dev` are needed (and a running Secret Service, GNOME Keyring or KWallet). Windows: Visual Studio's C++ ATL component. The native dependencies (SQLite and mimalloc included, libmpv for Windows/macOS/iOS/Android downloaded while building) are described in
+[`third_party/`](../third_party/README.md); on macOS run `tools/deps.sh install macos` first (after `flutter pub get`).
 
-Per distribuire una build, aggiungere gli avvisi di licenza accanto all'eseguibile (la CI lo fa già):
-`dart tool/notices.dart linux build/linux/x64/release/bundle` (o `windows`/`macos` con la loro cartella).
+To distribute a build, add the licence notices next to the executable (CI already does it): `dart tool/notices.dart linux build/linux/x64/release/bundle` (or `windows`/`macos` with their folder).
 
-## Limiti attuali
+## Current limits
 
-- Credenziali nel portachiavi del sistema (`KeychainVault`); senza portachiavi (Linux senza Secret
-  Service) restano solo in memoria con un avviso. Su macOS non ancora provato su un Mac vero.
-- Android: per compilare servono Python 3.11 e `tools/android.sh`; mai avviato su un dispositivo vero.
-- Che cosa manca e che cosa non è stato provato: `TODO.md` e la tabella nel [README](../README.md#-che-cosa-è-stato-provato).
+- Credentials in the system keychain (`KeychainVault`); without a keychain (Linux without a Secret Service) they stay only in memory, with a notice.
+- Android: building needs Python 3.11 and `tools/android.sh`; never started on a real device.
+- What is missing and what has not been tried: `TODO.md` and the table in the [README](../README.md#-what-has-been-tried).

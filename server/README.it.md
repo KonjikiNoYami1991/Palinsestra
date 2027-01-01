@@ -1,6 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Palinsestra Server
 
+[🇬🇧 English](README.md) · 🇮🇹 Italiano
+
 Componente **facoltativo** per l'homelab: tiene playlist e guida in un posto solo e le dà a tutti i
 dispositivi di casa, anche a Kodi, VLC e altri player. L'app funziona anche senza; per collegarla:
 **Aggiungi playlist › Server Palinsestra**, con indirizzo e token. Nell'app resta solo il token
@@ -61,7 +63,7 @@ Guide passo passo per chi lo usa: [installare il server](../docs/guide/installar
 [usare il server](../docs/guide/usare-server.md). Qui c'è il riferimento tecnico.
 
 ## Docker (NAS, VM)
-La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/) scrive il comando, o il `docker-compose.yml`, con le scelte fatte; con `--wizard` gli
+La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) scrive il comando, o il `docker-compose.yml`, con le scelte fatte; con `--wizard` gli
 script fanno una domanda alla volta.
 
 Script facoltativo: `install/server-docker.sh`. A mano:
@@ -77,6 +79,8 @@ I canali WorldLiveTV richiedono le due righe in fondo a `.env` e
 `docker compose --profile wltv up -d --build`.
 
 Per aggiornare: `git pull` e di nuovo `docker compose up -d --build`.
+
+Provato su PC a 64 bit. L'immagine ARM64 non è mai stata costruita.
 
 Nessun volume di Docker: i dati stanno in `data/` e `secrets/`, accanto al file compose. L'immagine non dichiara `VOLUME`, quindi con
 `docker run` va collegata una cartella (`-v /percorso/data:/data`), altrimenti i dati spariscono con il contenitore. Se trova i dati di un
