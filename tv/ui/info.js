@@ -13,8 +13,9 @@
   const speakers = (n) => ({ 1: 'mono', 2: 'stereo', 6: '5.1', 8: '7.1' }[n] || n + T(' channels', ' canali'));
   const rate = (bps) => (bps >= 1e6 ? (bps / 1e6).toFixed(1).replace('.', T('.', ',')) + ' Mbit/s' : Math.round(bps / 1000) + ' kbit/s');
   // "und", "root" and the like mean that the stream does not say it.
-  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q[a-t][a-z])(-|$)/i.test(code);
-  const language = (code) => { try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
+  const known = (code) => /^[a-z]{2,3}(-|$)/i.test(code || '') && !/^(und|mis|mul|zxx|q(?!aa)[a-t][a-z])(-|$)/i.test(code);
+  // `qaa` is the original audio in DVB broadcasts (ETSI EN 300 468).
+  const language = (code) => { if (/^qaa(-|$)/i.test(code)) return T('original language', 'lingua originale'); try { return new Intl.DisplayNames([T('en', 'it')], { type: 'language' }).of(code) || code; } catch (e) { return code; } };
 
   /// The first bytes of [url]; then it closes, without downloading the rest.
   async function start(url, enough) {
@@ -112,7 +113,15 @@
     const track = v && v.audioTracks && [...v.audioTracks].find((t) => t.enabled && known(t.language));
     const languages = track ? [track.language] : (f.languages || []).filter(known);
     const kinds = { hls: 'HLS', dash: 'DASH', ts: T('continuous MPEG-TS', 'MPEG-TS continuo'), file: 'file' };
-    const all = c.variants;
+    const all = c.variants, theirs = onService.active();
+    if (theirs) {
+      return [
+        [T('Player', 'Lettore'), T('official player of ', 'lettore ufficiale di ') + theirs.service],
+        [T('Quality', 'Qualità'), T('chosen by ', 'la sceglie ') + theirs.service],
+        ['VPN', T('no, normal network', 'no, rete normale')],
+        ...(all ? [[T('Version', 'Versione'), (versionOf(c) + 1) + T(' of ', ' di ') + all.length + ': ' + all[versionOf(c)].name]] : []),
+      ];
+    }
     return [
       [T('Resolution', 'Risoluzione'), w ? w + '×' + h + (quality(v) ? ' (' + quality(v) + ')' : '') + (f.interlaced ? T(', interlaced', ', interlacciato') : '') : NA],
       [T('Frame rate', 'Fotogrammi'), f.fps ? f.fps.toFixed(2).replace('.', T('.', ',')) + ' fps' : counted.fps ? T('about ', 'circa ') + Math.round(counted.fps) + ' fps' : NA],
@@ -156,6 +165,7 @@
       draw();
     },
     isOpen: () => open,
+    playlist,
     speakers,
     /// Name of a language, '' if the stream does not say it.
     language: (code) => (known(code) ? language(code) : ''),

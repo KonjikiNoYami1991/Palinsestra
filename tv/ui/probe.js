@@ -279,7 +279,7 @@ const probe = (() => {
 
   /// An HLS playlist: the qualities (`variants`) or the segments.
   function playlist(text) {
-    const variants = [], sounds = [], segments = [];
+    const variants = [], sounds = [], segments = [], used = new Set();
     let next = null, length = 0, map = null;
     for (const line of text.split(/\r?\n/).map((l) => l.trim())) {
       if (line.startsWith('#EXT-X-STREAM-INF:')) next = attributes(line.slice(18));
@@ -289,6 +289,7 @@ const probe = (() => {
       else if (line && line[0] !== '#') {
         if (next) {
           const size = /^(\d+)x(\d+)$/.exec(next.RESOLUTION || ''), group = sounds.filter((s) => s['GROUP-ID'] === next.AUDIO);
+          used.add(next.AUDIO);
           const main = group.find((s) => s.DEFAULT === 'YES') || group[0] || {};
           const range = { PQ: 'HDR10 (PQ)', HLG: 'HLG', SDR: 'no (SDR)' }[next['VIDEO-RANGE']];
           variants.push(Object.assign(named(next.CODECS || ''), {
@@ -299,9 +300,22 @@ const probe = (() => {
         } else segments.push({ uri: line, length });
       }
     }
-    return { variants, segments, map, encrypted: /#EXT-X-KEY:(?!METHOD=NONE)/.test(text) };
+    // The audio tracks, if they are the same whatever the quality: otherwise there is no telling which
+    // list the player has. The entries may also come after the qualities.
+    const lists = [...used].map((id) => sounds.filter((s) => s['GROUP-ID'] === id)), same = (l) => JSON.stringify(l.map((s) => [s.LANGUAGE, s.NAME]));
+    return { variants, segments, map, sounds: lists.length && lists.every((l) => same(l) === same(lists[0])) ? lists[0] : [], encrypted: /#EXT-X-KEY:(?!METHOD=NONE)/.test(text) };
   }
 
-  return { bytes: (d) => ts(d) || mp4(d), playlist, named };
+  /// Which entry of the playlist each of the player's tracks is, `null` where it is not certain: the
+  /// language says so if it is there once on both sides; the position only if the tracks are as many
+  /// as the entries, at least one language agrees and none says otherwise.
+  function matched(tracks, sounds) {
+    const code = (x) => { if (!x || /^(und|mis|mul|zxx)(-|$)/i.test(x)) return ''; try { return Intl.getCanonicalLocales(x)[0].split('-')[0]; } catch (e) { return ''; } };
+    const mine = tracks.map((t) => code(t.language)), theirs = sounds.map((s) => code(s.LANGUAGE)), once = (l, c) => l.filter((x) => x === c).length === 1;
+    const inOrder = mine.length === theirs.length && mine.some((c, i) => c && c === theirs[i]) && mine.every((c, i) => !c || !theirs[i] || c === theirs[i]);
+    return mine.map((c, i) => (inOrder ? sounds[i] : c && once(mine, c) && once(theirs, c) ? sounds[theirs.indexOf(c)] : null));
+  }
+
+  return { matched, bytes: (d) => ts(d) || mp4(d), playlist, named };
 })();
 if (typeof module !== 'undefined') module.exports = probe;

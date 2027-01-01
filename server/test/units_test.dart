@@ -141,7 +141,8 @@ void main() {
       asked++;
       if (r.uri.queryParameters['user'] == 'Prova') {
         r.response.write(
-          '<feed><yt:channelId>abcdefghijklmnopqrstuv</yt:channelId></feed>',
+          '<feed><yt:channelId>abcdefghijklmnopqrstuv</yt:channelId>'
+          '<title>La Prova / The Test</title></feed>',
         );
       } else {
         r.response.statusCode = 404;
@@ -156,6 +157,11 @@ void main() {
     }
     expect(asked, 1);
     expect(await users.channelOf('altro'), isNull);
+    // `@name` and `/c/<name>`: only if the channel found is called like that.
+    expect(await users.channelNamed('Prova', 'Uno'), isNull);
+    expect(await users.channelNamed('Prova', 'La prova'), startsWith('UC'));
+    expect(YoutubeUsers.sameChannel('FRANCE 24 English', ['france24']), false);
+    expect(YoutubeUsers.sameChannel('FRANCE 24', ['france24']), true);
     expect(YoutubeUsers.name.hasMatch('a/b?c'), isFalse);
   });
 

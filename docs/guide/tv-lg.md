@@ -380,13 +380,27 @@ La7, Canale 5 e TwentySeven sono partiti su una TV vera (webOS, serie UT8000).
   dal browser della TV, i canali protetti restano chiusi. Provato in un browser, mai su una TV vera.
 - **`udp` e `rtp` della rete di casa** (multicast): li riceve la TV, se è collegata alla rete dove arrivano. Mai provato su una TV vera.
 
+## YouTube e Twitch
+
+I canali di **YouTube** e **Twitch** si guardano dentro Palinsestra, col lettore ufficiale del servizio, pubblicità compresa. La prima
+volta premi **OK** per accettarlo, poi partono da soli. I tasti restano quelli di sempre: frecce per cambiare canale, OK per l'elenco, Indietro.
+
+- Il lettore non si può coprire: quando si apre la barra o l'elenco si stringe per fare posto, e quando la guida occupa tutto lo schermo si ferma.
+- I suoi pulsanti, come «Salta annuncio», si premono col **puntatore** del telecomando (Magic Remote). Senza puntatore l'annuncio finisce da solo.
+- **Twitch** senza server occupa una pagina sua: ↑ ↓ cambiano canale, OK o Indietro tornano all'elenco. Col server serve l'app per TV LG, non il browser.
+- Lì non valgono la VPN, la registrazione e la scelta di audio e sottotitoli. Un canale con una VPN scelta chiede OK ogni volta.
+- Se lo stesso canale c'è anche in versione aperta (stesso `tvg-id` e stesso nome), parte quella; l'altra è in «Versione».
+- **Quando non si riesce**, c'è scritto il motivo e con OK si apre l'app di YouTube o il browser della TV. Succede se chi trasmette non lo permette,
+  se non è in diretta, o se il link ha solo un nome (`youtube.com/@nome`, `youtube.com/c/nome`) che YouTube non lega con certezza a un canale:
+  con il codice del canale (`youtube.com/channel/UC…`) funziona sempre.
+
+Provato in un browser che imita la TV, con France 24 vero; non ancora su una TV vera.
+
 ## Che cosa non si vede
 
 - Gli indirizzi `rtsp`, `rtmp`, `mms` e `srt`: la TV non li sa leggere. Restano nell'elenco e, se li apri, c'è scritto il motivo.
 - I canali protetti con FairPlay (Apple) o con sistemi che la TV non ha, quelli con chiavi che chi trasmette non ha pubblicato, e
   quelli Smooth Streaming se sono protetti, hanno intestazioni proprie o passano da una VPN.
-- I canali di **YouTube** e **Twitch** compaiono, ma si guardano fuori da Palinsestra: premi **OK** e si apre l'app di YouTube
-  o il browser della TV. Lì la VPN di Palinsestra non vale. Mai provato su una TV vera.
 - Le registrazioni **senza server**: le app per TV LG non possono usare le chiavette né lavorare da chiuse.
 - Un canale resta nero o muto? La TV non conosce quel formato (per esempio l'audio DTS). Non c'è ricodifica.
 - Liste enormi: l'app da sola si ferma a 100.000 canali per lista.

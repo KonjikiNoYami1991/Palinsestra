@@ -44,7 +44,15 @@ enum OfficialKind {
 }
 
 final class OfficialVideo {
-  const OfficialVideo._(this.service, this.kind, this.id, this.page);
+  const OfficialVideo._(
+    this.service,
+    this.kind,
+    this.id,
+    this.page, {
+    this.user,
+    this.name,
+    this.clip,
+  });
 
   final OfficialService service;
   final OfficialKind kind;
@@ -73,16 +81,20 @@ final class OfficialVideo {
       'video': id,
     // For a page that can hold the official player.
     if (embeddable) 'embed': {'kind': kind.name, 'id': id},
+    if (clip != null) 'embed': {'kind': 'clip', 'id': clip},
     'user': ?user,
+    'name': ?name,
   };
 
   /// Old YouTube user name: the service tells which channel it is.
-  String? get user => switch (page.pathSegments) {
-    ['user', final name, ...]
-        when service == OfficialService.youtube && !embeddable =>
-      name,
-    _ => null,
-  };
+  final String? user;
+
+  /// YouTube name that may belong to somebody else among the old user names
+  /// (`@name`, `/c/<name>`): what is found has to be checked.
+  final String? name;
+
+  /// Twitch clip: it has a player of its own, without controls from outside.
+  final String? clip;
 
   /// Recognises [url]: addresses of the two sites and `plugin://` links of
   /// their Kodi add-ons. `null` = it is neither YouTube nor Twitch.
@@ -167,21 +179,47 @@ final class OfficialVideo {
         return _video(second);
       case 'channel':
         return _youtubeLive(second);
-      // The official player wants the channel's identifier, which cannot be
-      // derived from the name: the page remains.
-      case 'c' || 'user' when second != null:
-        return _youtubePage('/${path.first}/$second/live');
+      // The official player wants the channel's identifier: whoever opens it
+      // looks for it, and without it the page remains.
+      case 'c' when second != null:
+        return _youtubePage('/c/$second/live', name: second);
+      case 'user' when second != null:
+        return _youtubePage('/user/$second/live', user: second);
       case final name? when name.length > 1 && name.startsWith('@'):
-        return _youtubePage('/$name/live');
+        return _youtubePage('/$name/live', name: name.substring(1));
+      // The short form of `/c/<name>`.
+      case final name?
+          when second == 'live' &&
+              path.length == 2 &&
+              !_notNames.contains(name):
+        return _youtubePage('/$name/live', name: name);
     }
     return null;
   }
 
-  static OfficialVideo _youtubePage(String path) => OfficialVideo._(
+  /// Pages of youtube.com that are not names of channels.
+  static const _notNames = {
+    'api',
+    'feed',
+    'feeds',
+    'gaming',
+    'hashtag',
+    'playlist',
+    'results',
+    't',
+  };
+
+  static OfficialVideo _youtubePage(
+    String path, {
+    String? user,
+    String? name,
+  }) => OfficialVideo._(
     OfficialService.youtube,
     OfficialKind.page,
     '',
     Uri.https('www.youtube.com', path),
+    user: user,
+    name: name,
   );
 
   static OfficialVideo? _youtubePlugin(
@@ -243,6 +281,7 @@ final class OfficialVideo {
           OfficialKind.page,
           '',
           Uri.https('clips.twitch.tv', '/$slug'),
+          clip: slug,
         );
 
   static OfficialVideo? _twitch(List<String> path) => switch (path) {
