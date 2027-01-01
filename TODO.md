@@ -196,6 +196,8 @@ are studied, never their implementation.
       `tv/webos/service/guide_sources.js`, same rules): lists read from their GitHub repository when the choice is opened (no
       licence there: never copy them here), check that each guide answers, spare servers kept with the guide
       (`EpgFeed.mirrors`, EPG database v6). In app, server, phone page and LG TV. Never tried on real devices
+- [x] Several guides removed together, with "select all" and one confirmation (app, server, phone page, LG TV); a guide removed
+      while it is being downloaded no longer comes back
 - [ ] Say in the guide when a source has stopped updating (seen on 31/12/2026: a guide two days old, today empty)
 - [x] Scheduling of the updates (`EpgScheduler`: interval per source, new attempt with a
       growing wait, "update now", cleanup of old programmes; configuration in `EpgStore.saveFeed`)

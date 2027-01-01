@@ -204,6 +204,14 @@ test('guides by country: lists, check, choice and spare servers', async () => {
     // The first server dies: the other is enough.
     await post('guides', { remove: (await post('settings', {})).guides[0].name });
     assert.strictEqual(s.lists[0].guide, undefined);
+    // Several removed together: nothing of them is left.
+    await post('guides', { url: base + '/uno.xml' });
+    await post('guides', { url: base + '/altra.xml.gz' });
+    await s.loading;
+    assert.strictEqual(s.programmes.size, 1);
+    await post('guides', { remove: (await post('settings', {})).guides.map((g) => g.name) });
+    await s.loading;
+    assert.deepStrictEqual([s.lists[0].guide, s.programmes.size], [undefined, 0]);
     s.guideList.alive.clear();
     await post('guides', { pick: [ids[0]] });
     await s.loading;

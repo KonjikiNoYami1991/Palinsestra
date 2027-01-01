@@ -167,6 +167,10 @@ const remoteHtml = r'''
     <div class="row"><button>Salva l'accesso</button></div>
   </form>
   <h2>Guide TV</h2>
+  <div id="guides-tools" hidden>
+    <label class="check"><input type="checkbox" id="guides-all"> Seleziona tutte</label>
+    <div class="row"><button type="button" id="guides-remove" disabled>Togli le selezionate</button></div>
+  </div>
   <ul id="set-guides"></ul>
   <form id="set-guide">
     <label for="set-guide-url">Aggiungi il link di una guida XMLTV</label>
@@ -373,6 +377,7 @@ if (T(true, false)) {
     'Per cambiare utente, password o token senza riscrivere il link. Quelli salvati non si possono rileggere: lascia vuoto ciò che non cambia.': 'To change user, password or token without typing the link again. The saved ones cannot be read back: leave empty what does not change.',
     'Salva l\'accesso': 'Save the login', 'Guide TV': 'TV guides',
     'Aggiungi il link di una guida XMLTV': 'Add the link of an XMLTV guide', 'Aggiungi la guida': 'Add the guide',
+    'Seleziona tutte': 'Select all', 'Togli le selezionate': 'Remove the selected ones',
     'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
     'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Regole': 'Rules',
@@ -1239,11 +1244,14 @@ const MODES = { contains: T('contains', 'contiene'), equals: T('is', 'è'), rege
 const everyText = (m) => (EVERY.find((x) => x[0] === m) || [0, T('Every ', 'Ogni ') + (m % 60 ? m + T(' minutes', ' minuti') : m / 60 + T(' hours', ' ore'))])[1];
 const onGroup = (action) => action === 'hideGroup' || action === 'renameGroup';
 const ruleText = (r) => ACTIONS[r.action] + T(': if the ', ': se il ') + (onGroup(r.action) ? T('group', 'gruppo') : T('name', 'nome')) + ' ' + MODES[r.mode] + T(' “', ' «') + r.pattern + T('”', '»') + (onGroup(r.action) && r.action !== 'renameGroup' || r.action === 'hideChannel' ? '' : ' → ' + (r.target || T('no group', 'nessun gruppo')));
+let ownGuides = [];
+const tickedGuides = new Set();
 let settings = null, editing = -1; // rule being edited
 
 async function openSettings() {
   $('title').textContent = T('Settings of “', 'Impostazioni di «') + listNow().name + T('”', '»');
   settings = null;
+  tickedGuides.clear();
   for (const f of ['set-agent-form', 'set-login', 'set-guide']) $(f).reset();
   $('guide-choices').hidden = true;
   editRule(-1);
@@ -1268,8 +1276,20 @@ function drawSettings() {
   $('set-agent-form').hidden = s.agent === undefined;
   if (document.activeElement !== $('set-agent')) $('set-agent').value = s.agent || '';
   $('set-login').hidden = !s.login;
+  ownGuides = s.guides.filter((g) => g.mine).map((g) => g.name);
+  for (const name of [...tickedGuides]) if (!ownGuides.includes(name)) tickedGuides.delete(name);
+  countGuides();
   $('set-guides').replaceChildren(...s.guides.map((g) => {
-    const li = element('li', 'vpn'), text = element('div', '', g.name);
+    const li = element('li', 'vpn'), several = g.mine && ownGuides.length > 1, text = element(several ? 'label' : 'div', several ? 'check' : '');
+    if (several) {
+      const box = element('input');
+      box.type = 'checkbox';
+      box.dataset.guide = g.name;
+      box.checked = tickedGuides.has(g.name);
+      box.onchange = () => { if (box.checked) tickedGuides.add(g.name); else tickedGuides.delete(g.name); countGuides(); };
+      text.append(box);
+    }
+    text.append(element('span', '', g.name));
     if (g.error || g.updated) text.append(element('small', g.error ? 'bad' : '', g.error || T('Updated on ', 'Aggiornata il ') + date(g.updated)));
     li.append(text);
     if (g.mine) { const row = element('div', 'row'); row.append(button(T('Remove', 'Togli'), 'guide ' + g.name, () => setting('guides', { remove: g.name }, T('Guide removed.', 'Guida tolta.')))); li.append(row); }
@@ -1340,6 +1360,25 @@ $('set-guide').onsubmit = async (e) => {
   if (await setting('guides', { url }, T('Guide added.', 'Guida aggiunta.'))) $('set-guide').reset();
 };
 // Guides by country: the server reads the lists, here you only tick.
+// Guides to remove together.
+function countGuides() {
+  const n = tickedGuides.size, all = $('guides-all');
+  $('guides-tools').hidden = ownGuides.length < 2;
+  all.checked = n > 0 && n === ownGuides.length;
+  all.indeterminate = n > 0 && n < ownGuides.length;
+  $('guides-remove').disabled = !n;
+  $('guides-remove').textContent = T('Remove the selected ones', 'Togli le selezionate') + (n ? ' (' + n + ')' : '');
+}
+$('guides-all').onchange = (e) => {
+  for (const name of ownGuides) if (e.target.checked) tickedGuides.add(name); else tickedGuides.delete(name);
+  for (const box of $('set-guides').querySelectorAll('[data-guide]')) box.checked = e.target.checked;
+  countGuides();
+};
+$('guides-remove').onclick = async () => {
+  const n = tickedGuides.size;
+  if (!confirm((n === 1 ? T('Remove 1 guide', 'Togliere 1 guida') : T('Remove ', 'Togliere ') + n + T(' guides', ' guide')) + T(' and their programmes?', ' con i loro programmi?'))) return;
+  await setting('guides', { remove: [...tickedGuides] }, n === 1 ? T('Guide removed.', 'Guida tolta.') : n + T(' guides removed.', ' guide tolte.'));
+};
 let guideCountries = [], guideStates = {}, guidePicks = new Set();
 $('guide-open').onclick = async (e) => {
   e.target.disabled = true;

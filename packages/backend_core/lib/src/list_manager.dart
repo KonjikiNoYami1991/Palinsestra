@@ -246,6 +246,8 @@ class ListManager {
       'login': url && !_isXtream(s),
       // Older devices do not have the choice of the guides by country.
       'guideSources': true,
+      // And do not remove several guides together.
+      'removeGuides': true,
       'updated': status?.updatedAt?.millisecondsSinceEpoch,
       'checked': status?.checkedAt?.millisecondsSinceEpoch,
       'fresh':
@@ -371,18 +373,28 @@ class ListManager {
   }
 
   /// Adds a guide (`url`, `name`), those chosen by country (`pick`), or removes
-  /// the one called `remove`.
+  /// those called `remove` (one name or several).
   Future<void> _guides(Map<String, Object?> data) async {
     if (data['pick'] case final pick?) return guideSources.add(pick, library);
-    final remove = _text(data, 'remove', 200);
+    final remove = switch (data['remove']) {
+      final List<Object?> all => all.whereType<String>().toSet(),
+      _ => {_text(data, 'remove', 200)}..remove(''),
+    };
     if (remove.isNotEmpty) {
-      if (!(await library.guides()).any((g) => g.name == remove) ||
-          AppServices.isPlaylistGuide(remove)) {
+      final found = [
+        for (final g in await library.guides())
+          if (remove.contains(g.name) && !AppServices.isPlaylistGuide(g.name))
+            g.name,
+      ];
+      if (found.isEmpty) {
         throw RemoteRefused(
           tr('This guide is no longer there', 'Questa guida non c\'è più'),
         );
       }
-      return library.removeGuide(remove);
+      for (final name in found) {
+        await library.removeGuide(name);
+      }
+      return;
     }
     final problem = await library.addGuide(
       name: _text(data, 'name', 60),

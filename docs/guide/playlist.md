@@ -174,6 +174,10 @@ Paesi. Scegli il Paese, spunta le guide che vuoi, anche di Paesi diversi, e prem
 - C'è anche nelle impostazioni di una playlist da telefono, nell'amministrazione del server e sulla TV LG (**Gestisci**).
   Sulla TV LG le guide scelte valgono al posto di quelle della lista, fino a 6 per lista.
 
+**Ne hai aggiunte troppe?** Premi **Togli più guide…**, spunta quelle da togliere, o **Seleziona tutte**, e conferma una volta
+sola. Sul server le caselle sono già nell'elenco, in **Guide EPG**. Spariscono anche i loro programmi; playlist, abbinamenti e
+guide indicate dalle playlist restano.
+
 I canali si riconoscono dall'identificativo (`tvg-id`): se restano vuoti, [abbinali](#abbinare-la-guida).
 
 ## Tornare a una versione di prima

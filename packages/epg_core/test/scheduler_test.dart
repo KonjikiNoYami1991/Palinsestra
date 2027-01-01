@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:epg_core/epg_core.dart';
@@ -101,6 +102,34 @@ void main() {
     status = 500;
     now = now.add(const Duration(hours: 13));
     expect((await scheduler.refresh()).errors['web'], 'HTTP 404');
+  });
+
+  test('guides removed during a round do not come back', () async {
+    final gate = Completer<void>(), arrived = Completer<void>();
+    final slow = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    slow.listen((req) async {
+      arrived.complete();
+      await gate.future;
+      req.response.write(guide('Tardi'));
+      await req.response.close();
+    });
+    addTearDown(() => slow.close(force: true));
+    for (final (name, url) in [
+      ('a', 'http://127.0.0.1:${slow.port}/g'),
+      ('b', '${base()}/g'),
+    ]) {
+      store.saveFeed(EpgFeed(name: name, kind: EpgFeedKind.url, location: url));
+    }
+    final round = scheduler.refresh();
+    await arrived.future;
+    store
+      ..removeSource('a')
+      ..removeSource('b');
+    gate.complete();
+    expect((await round).updated, isEmpty);
+    expect(store.sourceInfos(), isEmpty);
+    expect(titleAt(evening), '-');
+    expect(requests, isEmpty);
   });
 
   test('configuration saved and migrated', () {

@@ -28,6 +28,7 @@ if (T(true, false)) {
     'Canali gratuiti, scelti per liste e gruppi: nessun link da cercare. WorldLiveTV è un progetto separato da Palinsestra e funziona dall\'Italia. Serve il suo componente sul server: se manca, il pulsante qui sotto dice come aggiungerlo.': 'Free channels, chosen by lists and groups: no links to look for. WorldLiveTV is a project separate from Palinsestra and works from Italy. Its component is needed on the server: if it is missing, the button below tells how to add it.',
     'Scegli o cambia le liste di WorldLiveTV': 'Choose or change the WorldLiveTV lists',
     'Leggi gli elenchi': 'Read the lists',
+    'Seleziona tutte': 'Select all', 'Elimina le selezionate': 'Delete the selected ones',
     'Scegli una guida per Paese': 'Choose a guide by country', 'Paese': 'Country', 'Aggiungi le guide scelte': 'Add the chosen guides',
     'Elenchi di EPGImport, letti adesso da GitHub: le guide le fanno altri, non Palinsestra. Quelle che non rispondono non si possono scegliere.': 'Lists of EPGImport, read now from GitHub: the guides are made by others, not by Palinsestra. Those that do not answer cannot be chosen.',
     'Aggiungi le liste scelte': 'Add the chosen lists', 'Guide EPG': 'EPG guides', 'Aggiungi una guida': 'Add a guide',
@@ -209,6 +210,7 @@ function list(id, items, empty) {
       if (bad) s.className = 'bad';
       box.append(s);
     }
+    if (item.tick) li.append(item.tick);
     li.append(box);
     for (const [label, action] of item.actions || []) {
       const b = document.createElement('button');
@@ -962,7 +964,11 @@ async function load() {
   showSources(sources);
   alerts.guides = guides.filter((g) => g.error).map((g) => [T('A guide does not update', 'Una guida non si aggiorna') + (g.fromPlaylist ? '' : ': ' + g.name), g.error, 'guide']);
   showAlerts();
+  ownGuides = guides.filter((g) => !g.fromPlaylist).map((g) => g.name);
+  for (const name of [...tickedGuides]) if (!ownGuides.includes(name)) tickedGuides.delete(name);
+  countGuides();
   list('guides', guides.map((g) => ({
+    tick: g.fromPlaylist || ownGuides.length < 2 ? null : guideTick(g),
     title: g.fromPlaylist ? T('Declared by a playlist', 'Dichiarata da una playlist') : g.name,
     lines: [[g.location], [T('Imported: ', 'Importata: ') + when(g.importedAt)], ...(g.error ? [[T('Error: ', 'Errore: ') + g.error, true]] : [])],
     actions: g.fromPlaylist ? [] : [[T('Delete', 'Elimina'), () => remove(T('the guide “', 'la guida «') + g.name + T('”', '»'), 'guides/' + encodeURIComponent(g.name))]],
@@ -973,8 +979,38 @@ async function load() {
 async function remove(what, path) {
   if (!confirm(T('Delete ', 'Eliminare ') + what + (what.includes('?') ? '.' : '?'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
   await api('DELETE', path);
-  return 'Eliminata.';
+  return T('Deleted.', 'Eliminata.');
 }
+
+// Guides to delete together: the names ticked, kept when the list is redrawn.
+let ownGuides = [];
+const tickedGuides = new Set();
+function guideTick(g) {
+  const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: tickedGuides.has(g.name) });
+  box.dataset.guide = g.name;
+  box.setAttribute('aria-label', T('Select ', 'Seleziona ') + g.name);
+  box.onchange = () => { if (box.checked) tickedGuides.add(g.name); else tickedGuides.delete(g.name); countGuides(); };
+  return box;
+}
+function countGuides() {
+  const n = tickedGuides.size, all = $('guides-all');
+  $('guides-tools').hidden = ownGuides.length < 2;
+  all.checked = n > 0 && n === ownGuides.length;
+  all.indeterminate = n > 0 && n < ownGuides.length;
+  $('guides-remove').disabled = !n;
+  $('guides-remove').textContent = T('Delete the selected ones', 'Elimina le selezionate') + (n ? ' (' + n + ')' : '');
+}
+$('guides-all').onchange = (e) => {
+  for (const name of ownGuides) if (e.target.checked) tickedGuides.add(name); else tickedGuides.delete(name);
+  for (const box of $('guides').querySelectorAll('[data-guide]')) box.checked = e.target.checked;
+  countGuides();
+};
+$('guides-remove').onclick = (e) => run(e.target, async () => {
+  const names = [...tickedGuides], n = names.length;
+  if (!confirm((n === 1 ? T('Delete 1 guide', 'Eliminare 1 guida') : T('Delete ', 'Eliminare ') + n + T(' guides', ' guide')) + T(' and their programmes? Playlists and matches stay as they are.', ' con i loro programmi? Playlist e abbinamenti restano come sono.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+  await api('POST', 'guides/remove', { names });
+  return n === 1 ? T('1 guide deleted.', '1 guida eliminata.') : n + T(' guides deleted.', ' guide eliminate.');
+}).then(countGuides);
 
 async function enter() {
   try {
