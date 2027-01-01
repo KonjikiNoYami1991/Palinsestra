@@ -118,9 +118,7 @@ Non serve un account GitHub.
 Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sceglierla: `--lang it` (`-Lang it` su Windows).
 
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
-[server](docs/guide/installare-server.md). Android e iPhone non hanno ancora un comando:
-[ecco perché](docs/guide/installare-app.md#-android-android-tv-e-iphone-sperimentale). Dopo si passa ai
-[primi passi](docs/guide/primi-passi.md).
+[server](docs/guide/installare-server.md). Dopo si passa ai [primi passi](docs/guide/primi-passi.md).
 
 ### 📱 Su TV e telefoni
 
