@@ -436,7 +436,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
     ValueListenableBuilder(
       valueListenable: drm.place,
       builder: (_, place, _) => place != null
-          ? DrmSurface(engine: drm)
+          ? DrmSurface(engine: drm, playback: playback)
           : ListenableBuilder(
               listenable: Listenable.merge([slot.engine, playback.aspect]),
               builder: (_, _) {

@@ -95,6 +95,9 @@ abstract interface class ProtectedPlayback {
   Future<DrmSession?> ownStream(String url, {String title});
   Stream<DrmFailure> get failures;
 
+  /// Paused (`true`) or resumed from the player's own controls.
+  Stream<bool> get pauses;
+
   /// The video sits above everything else (system window on Windows): the
   /// controls must go around it.
   ValueListenable<bool> get videoOnTop;
@@ -189,10 +192,18 @@ class PlaybackController extends ChangeNotifier {
     _subs = [
       engine.errors.listen(_onError),
       engine.ended.listen((_) => _onEnded()),
-      if (engine case final ProtectedPlayback p)
+      if (engine case final ProtectedPlayback p) ...[
         p.failures.listen(
-          (f) => _onError(f.message, reason: f.message, retry: f.retry),
+          (f) => f.closed
+              ? _onClosed(f.message)
+              : _onError(f.message, reason: f.message, retry: f.retry),
         ),
+        p.pauses.listen((on) {
+          if (on == _paused || on && _state != PlaybackState.playing) return;
+          _paused = on;
+          notifyListeners();
+        }),
+      ],
       NetworkOptions.routesChanges.listen((_) {
         // Back (or turned off): whoever was waiting starts again at once.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
@@ -950,6 +961,14 @@ class PlaybackController extends ChangeNotifier {
         title: _channel?.name ?? '',
       ),
     );
+  }
+
+  /// The user closed the channel's window: neither another variant nor another
+  /// attempt opens it again. A reason already shown stays.
+  void _onClosed(String message) {
+    if (_state == PlaybackState.failed && _retry == null) return;
+    _cancelRetry();
+    _fail(message);
   }
 
   /// [reason]: cause to show to the user (otherwise a generic message, because

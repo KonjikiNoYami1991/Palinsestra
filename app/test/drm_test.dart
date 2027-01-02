@@ -325,6 +325,30 @@ void main() {
       }
     });
 
+    test(
+      'coming from the browser window: it closes, and gets nothing',
+      () async {
+        host = _Host(DrmPlace.browser)
+          ..window = true
+          ..forApple = own;
+        start(host, _Widevine());
+        await p.play(_node(_protected));
+        await _until(() => host.commands.isNotEmpty);
+        host.say('playing');
+        await _until(() => p.state == PlaybackState.playing);
+        await p.play(_node(la7));
+        await _until(() => host.closed == 1);
+        expect(drm.place.value, DrmPlace.embedded);
+        await host.view(drm.address!);
+        await _until(() => host.commands.length == 2);
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        // Once only, to the page inside the app.
+        expect(host.commands.last['systems'], ['com.apple.fps']);
+        expect(host.commands, hasLength(2));
+        expect(p.state, PlaybackState.opening);
+      },
+    );
+
     test('it does not start: the window with the browser remains', () async {
       await open();
       host.say('error', {'code': 3016});

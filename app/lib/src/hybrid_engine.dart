@@ -25,6 +25,11 @@ final class HybridEngine
 
   bool _useProtected = false;
 
+  /// Grows at every opening and stop: one that had to wait for the other engine
+  /// to close does not open on top of a newer one.
+  int _turn = 0;
+  Future<void>? _clearing;
+
   PlaybackEngine get _active => _useProtected ? protected : clear;
 
   @override
@@ -32,21 +37,29 @@ final class HybridEngine
     String url, {
     Map<String, String> headers = const {},
   }) async {
+    final turn = ++_turn;
     if (_useProtected) {
       _useProtected = false;
       await protected.stop();
+      if (turn != _turn) return;
     }
     await clear.open(url, headers: headers);
   }
 
-  @override
-  Future<void> openProtected(DrmSession session) async {
+  /// False if something else was opened meanwhile.
+  Future<bool> _toProtected() async {
+    final turn = ++_turn;
     if (!_useProtected) {
       _useProtected = true;
-      await clear.stop();
-      if (!_useProtected) return; // something else was opened meanwhile
+      _clearing = clear.stop();
     }
-    await protected.openProtected(session);
+    await _clearing;
+    return turn == _turn;
+  }
+
+  @override
+  Future<void> openProtected(DrmSession session) async {
+    if (await _toProtected()) await protected.openProtected(session);
   }
 
   @override
@@ -55,12 +68,9 @@ final class HybridEngine
 
   @override
   Future<void> openOfficial(OfficialVideo video, {String title = ''}) async {
-    if (!_useProtected) {
-      _useProtected = true;
-      await clear.stop();
-      if (!_useProtected) return; // something else was opened meanwhile
+    if (await _toProtected()) {
+      await protected.openOfficial(video, title: title);
     }
-    await protected.openOfficial(video, title: title);
   }
 
   @override
@@ -70,10 +80,14 @@ final class HybridEngine
   Stream<DrmFailure> get failures => protected.failures;
 
   @override
+  Stream<bool> get pauses => protected.pauses;
+
+  @override
   ValueListenable<bool> get videoOnTop => protected.onTop;
 
   @override
   Future<void> stop() async {
+    _turn++;
     final e = _active;
     _useProtected = false;
     await e.stop();
