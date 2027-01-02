@@ -64,6 +64,15 @@ class RemoteVpn {
   Future<void> change(Map<String, Object?> data) async {
     try {
       await _change(data);
+      if (data['do'] case 'test' || 'disconnect') return;
+      // Done, but only until the app closes: whoever asks from a phone does not
+      // see the notice.
+      await vpn.flush();
+      final problem = switch (data['do']) {
+        'add' || 'login' => vpn.problem,
+        _ => vpn.notSaved,
+      };
+      if (problem != null) throw RemoteRefused(problem);
     } on VpnLoginNeeded {
       throw RemoteRefused(
         tr(

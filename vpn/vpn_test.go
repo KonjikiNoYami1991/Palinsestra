@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"golang.zx2c4.com/wireguard/tun/netstack"
 	"io"
 	"net"
 	"net/http"
@@ -19,6 +18,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/dns/dnsmessage"
+	"golang.zx2c4.com/wireguard/tun/netstack"
 
 	"palinsestra/vpn/fake"
 )
@@ -371,6 +373,198 @@ func (stillUp) allows(netip.Addr) bool                 { return true }
 func (stillUp) probe()                                 {}
 func (stillUp) recover() bool                          { return false }
 func (stillUp) Close()                                 {}
+
+// scripted is a tunnel that says what the test wants.
+type scripted struct {
+	stillUp
+	status *Status
+}
+
+func (s scripted) Status(time.Time) Status { return *s.status }
+
+// scriptedLink is in use, with a tunnel whose state is *status; opened counts the attempts.
+func scriptedLink(block bool, status *Status) (link *Link, opened *int) {
+	opened = new(int)
+	link = newLink(&plan{open: func() (engine, error) { *opened++; return scripted{status: status}, nil }}, block)
+	link.wake()
+	return link, opened
+}
+
+// The server ends the session while a channel goes on asking: the VPN comes back by itself, without
+// insisting with a password that was refused.
+func TestReopensWhatCanPass(t *testing.T) {
+	status := &Status{State: "up"}
+	link, opened := scriptedLink(true, status)
+	link.idle = 1000 * time.Hour // always in use
+	now := time.Now()
+	after := func(d time.Duration, want int) {
+		t.Helper()
+		now = now.Add(d)
+		link.tick(now)
+		if *opened != want {
+			t.Fatalf("%v later, %d attempts instead of %d", d, *opened, want)
+		}
+	}
+	after(3*time.Hour, 1)
+	*status = Status{State: "failed", ended: true}
+	after(time.Second, 1)
+	after(endedAfter, 1)
+	after(time.Second, 2)
+	*status = Status{State: "up"}
+	after(time.Hour, 2)
+	*status = Status{State: "failed", refused: true}
+	after(time.Second, 2)
+	after(refusedAfter, 2)
+	after(time.Second, 3)
+	after(refusedAfter+time.Second, 3)
+	after(refusedAfter, 4)
+	*status = Status{State: "up"}
+	after(time.Second, 4)
+	*status = Status{State: "failed", refused: true}
+	after(time.Second, 4)
+	after(refusedAfter+time.Second, 5)
+	// A wrong certificate stays wrong.
+	*status = Status{State: "up"}
+	after(time.Second, 5)
+	*status = Status{State: "failed"}
+	after(time.Second, 5)
+	after(100*time.Hour, 5)
+}
+
+// With the block on nobody else would say why the channels do not open.
+func TestSilentServerIsReported(t *testing.T) {
+	link, _ := scriptedLink(true, &Status{State: "connecting"})
+	link.tick(time.Now())
+	if s, _ := link.current(); s.Problem != "" {
+		t.Fatal("too early:", s.Problem)
+	}
+	link.tick(time.Now().Add(patience))
+	if s, _ := link.current(); s.State != "connecting" || s.Problem != errSilent.Error() {
+		t.Fatalf("%+v", s)
+	}
+}
+
+// outsideDNS makes every name lead to this computer: a site on the Internet, reachable from the
+// normal network too.
+func outsideDNS(t *testing.T) {
+	t.Helper()
+	c, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		buf := make([]byte, 1500)
+		for {
+			n, from, err := c.ReadFrom(buf)
+			if err != nil {
+				return
+			}
+			var q dnsmessage.Message
+			if q.Unpack(buf[:n]) != nil || len(q.Questions) == 0 {
+				continue
+			}
+			q.Response, q.Additionals = true, nil
+			if q.Questions[0].Type == dnsmessage.TypeA {
+				q.Answers = []dnsmessage.Resource{{
+					Header: dnsmessage.ResourceHeader{
+						Name: q.Questions[0].Name, Type: dnsmessage.TypeA, Class: dnsmessage.ClassINET, TTL: 1,
+					},
+					Body: &dnsmessage.AResource{A: [4]byte{127, 0, 0, 1}},
+				}}
+			}
+			if out, err := q.Pack(); err == nil {
+				_, _ = c.WriteTo(out, from)
+			}
+		}
+	}()
+	old := net.DefaultResolver
+	net.DefaultResolver = &net.Resolver{PreferGo: true, Dial: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		var d net.Dialer
+		return d.DialContext(ctx, "udp", c.LocalAddr().String())
+	}}
+	t.Cleanup(func() { net.DefaultResolver = old; c.Close() })
+}
+
+// A channel that is one long connection started from the normal network while the VPN was down: it
+// is said for as long as it lasts, and when the VPN is back it is closed, so that it starts again
+// inside.
+func TestStreamOutsideComesBackInside(t *testing.T) {
+	outsideDNS(t)
+	site, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer site.Close()
+	go func() {
+		c, err := site.Accept()
+		for err == nil {
+			_, err = c.Write(make([]byte, 100))
+			time.Sleep(5 * time.Millisecond)
+		}
+	}()
+	status := &Status{State: "down"}
+	link, opened := scriptedLink(false, status)
+	link.since = time.Now().Add(-patience) // already waited long enough
+	c, err := link.Dial(t.Context(), fmt.Sprintf("canale.example:%d", site.Addr().(*net.TCPAddr).Port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan struct{})
+	go func() { _, _ = io.Copy(io.Discard, c); close(ended) }()
+	// Without new connections, for longer than it takes to disconnect by itself.
+	link.tick(time.Now().Add(idleAfter + time.Second))
+	if s, direct := link.current(); !direct || s.State != "down" {
+		t.Fatalf("still outside, but %q, direct=%v", s.State, direct)
+	}
+	// Whoever presses Test does not cut it either, if the VPN still does not work.
+	link.connect()
+	link.tick(time.Now())
+	if _, direct := link.current(); !direct || *opened != 2 {
+		t.Fatal("cut by a new attempt")
+	}
+	select {
+	case <-ended:
+		t.Fatal("cut with the VPN still down")
+	case <-time.After(50 * time.Millisecond):
+	}
+	status.State = "up"
+	link.tick(time.Now())
+	if s, direct := link.current(); direct || s.State != "up" {
+		t.Fatalf("%q, direct=%v", s.State, direct)
+	}
+	select {
+	case <-ended:
+	case <-time.After(3 * time.Second):
+		t.Fatal("the VPN is back, but the channel stays outside")
+	}
+}
+
+// Test, or the search by country for another channel, must not cut what is being recorded through
+// the same VPN.
+func TestConnectLeavesWhoIsUsingItAlone(t *testing.T) {
+	s := server(t)
+	l, err := s.Listen(8080)
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		c, err := l.Accept()
+		for err == nil {
+			_, err = c.Write(make([]byte, 1000))
+			time.Sleep(time.Millisecond)
+		}
+	}()
+	c := start(t, s.Config("0.0.0.0/0"))
+	c.waitFor("up")
+	recording := c.connect(fake.Host + ":8080")
+	if _, err := io.ReadFull(recording, make([]byte, 5000)); err != nil {
+		t.Fatal(err)
+	}
+	c.send(`{"connect": true}`)
+	if _, err := io.ReadFull(recording, make([]byte, 300_000)); err != nil {
+		t.Fatal("cut:", err)
+	}
+}
 
 func TestOnlyAllowedNetworks(t *testing.T) {
 	s := server(t)

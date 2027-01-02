@@ -110,6 +110,8 @@ void openUpdates(
   WltvAddon? addon,
 }) {
   if (updater != null &&
+      // Why it failed must still be there to be read.
+      !updater.updateFailed &&
       const {
         UpdateStage.unknown,
         UpdateStage.current,
@@ -267,12 +269,26 @@ class UpdateSection extends StatelessWidget {
         children: [
           Text(
             tr(
-              'This copy does not know where it comes from, so it cannot check '
-                  'nor update itself. Install it once with the command in the guide: '
-                  'from then on it tells you and updates with one click.',
-              'Questa copia non sa da dove viene, quindi non può controllare '
-                  'né aggiornarsi da sola. Installala una volta con il comando '
-                  'della guida: da lì in poi avvisa lei e si aggiorna con un clic.',
+              'Installed version: $appVersion',
+              'Versione installata: $appVersion',
+            ),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'The ready-made packages, like this one, do not check for new '
+                  'versions and do not update themselves. For a new one close '
+                  'Palinsestra and run the installation command again, or '
+                  'download the new file: playlists and settings stay. If you '
+                  'want it to update itself, build it on your computer: it is '
+                  'explained in the guide.',
+              'I pacchetti già pronti, come questo, non controllano se ci sono '
+                  'versioni nuove e non si aggiornano da soli. Per averne una '
+                  'nuova chiudi Palinsestra e rilancia il comando di '
+                  'installazione, o scarica il file nuovo: playlist e '
+                  'impostazioni restano. Se vuoi che si aggiorni da sola, '
+                  'compilala sul tuo computer: è spiegato nella guida.',
             ),
           ),
           const SizedBox(height: 8),
@@ -304,7 +320,7 @@ class UpdateSection extends StatelessWidget {
             '✓ Hai già l\'ultima versione.',
           ),
           UpdateStage.available => tr(
-            'There is a new version${u.latest == null ? '' : ', del ${_date(u.latest!)}'}, '
+            'There is a new version${u.latest == null ? '' : ', from ${_date(u.latest!)}'}, '
                 'with ${_count(u.changes.length)}:',
             'C\'è una versione nuova'
                 '${u.latest == null ? '' : ', del ${_date(u.latest!)}'}, '
@@ -326,7 +342,7 @@ class UpdateSection extends StatelessWidget {
           children: [
             Text(
               tr(
-                'Installed version: ${u.origin.date == null ? '' : 'del ${_date(u.origin.date!)} '}(${u.origin.commit.substring(0, 7)})',
+                'Installed version: ${u.origin.date == null ? '' : 'from ${_date(u.origin.date!)} '}(${u.origin.commit.substring(0, 7)})',
                 'Versione installata: '
                     '${u.origin.date == null ? '' : 'del ${_date(u.origin.date!)} '}'
                     '(${u.origin.commit.substring(0, 7)})',
@@ -368,7 +384,7 @@ class UpdateSection extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
                   tr(
-                    'Step $number of 3: $doing${minutes > 0 ? ' · al lavoro da $minutes min' : ''}',
+                    'Step $number of 3: $doing${minutes > 0 ? ' · working for $minutes min' : ''}',
                     'Passo $number di 3: $doing'
                         '${minutes > 0 ? ' · al lavoro da $minutes min' : ''}',
                   ),
@@ -386,7 +402,8 @@ class UpdateSection extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
             ],
-            if (u.stage == UpdateStage.failed) ...[
+            // That command is in the same folder.
+            if (u.stage == UpdateStage.failed && u.hasSource) ...[
               Text(
                 tr(
                   'The version you are using has stayed as it was. You can try again; '

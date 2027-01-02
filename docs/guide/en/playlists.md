@@ -41,7 +41,7 @@ The icon with the layers, at the top, saves a set of turned-on playlists as a **
 (`webdav://` or `webdavs://`). For a folder of the NAS just choose the file from the share. User name and password have their own boxes and end up in the keychain. Careful:
 `ftp`, `http` and `webdav` send them in clear text, so use them only at home.
 
-You can also open an `.m3u` file from the file manager by choosing Palinsestra: if it is already open, the offer to add it appears there.
+On Windows and Linux you can also open an `.m3u` file from the file manager by choosing Palinsestra: if it is already open, the offer to add it appears there.
 
 ### JSON and XML lists
 

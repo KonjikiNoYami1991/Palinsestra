@@ -22,6 +22,9 @@ final class SystemSecretStore implements SecretStore {
   SystemSecretStore()
     : _storage = const FlutterSecureStorage(
         mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+        // By default one error of the Keystore deletes the entry, or all of
+        // them, and answers that there is nothing.
+        aOptions: AndroidOptions(resetOnError: false),
         // Entries stay on this device only (no synchronisation).
         iOptions: IOSOptions(
           accessibility: KeychainAccessibility.first_unlock_this_device,
@@ -34,8 +37,33 @@ final class SystemSecretStore implements SecretStore {
   Future<String?> read(String key) => _storage.read(key: key);
 
   @override
-  Future<void> write(String key, String value) =>
-      _storage.write(key: key, value: value);
+  Future<void> write(String key, String value) async {
+    try {
+      return await _storage.write(key: key, value: value);
+    } on PlatformException catch (e) {
+      if (!_keyLost(e)) rethrow;
+    }
+    // A hitch goes away by itself.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    try {
+      await _storage.write(key: key, value: value);
+    } on PlatformException catch (e) {
+      if (!_keyLost(e)) rethrow;
+      // Nothing saved here can be read any more, and the plugin refuses
+      // everything, deletions too: it starts over, with what was just typed.
+      await _storage.write(
+        key: key,
+        value: value,
+        aOptions: const AndroidOptions(),
+      );
+    }
+  }
+
+  /// Android: the key that opens all the entries is no longer the one they were
+  /// saved with (`FlutterSecureStorage.handleKeyMismatch`).
+  static bool _keyLost(PlatformException e) =>
+      defaultTargetPlatform == TargetPlatform.android &&
+      (e.message ?? '').startsWith('Migration failed');
 
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
@@ -121,6 +149,48 @@ final class SingleEntryStore implements SecretStore {
   Future<Map<String, String>> readAll() async => {...await _all};
 }
 
+/// On Linux every request to a locked keyring opens the window that asks for its
+/// password, and the whole app stands still behind it. So they are made one at a
+/// time, and a refusal holds until the app restarts, as on macOS.
+final class AskOnceStore implements SecretStore {
+  AskOnceStore(this.inner);
+
+  final SecretStore inner;
+  PlatformException? _refused;
+  Future<void> _last = Future.value();
+
+  Future<T> _ask<T>(Future<T> Function() request) {
+    final done = _last.then((_) async {
+      if (_refused case final e?) throw e;
+      try {
+        return await request();
+      } on PlatformException catch (e) {
+        if (isLocked(e)) _refused = e;
+        rethrow;
+      }
+    });
+    _last = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  /// The user did not unlock the keyring.
+  static bool isLocked(Object e) =>
+      e is PlatformException && e.code == 'KeyringLocked';
+
+  @override
+  Future<String?> read(String key) => _ask(() => inner.read(key));
+
+  @override
+  Future<void> write(String key, String value) =>
+      _ask(() => inner.write(key, value));
+
+  @override
+  Future<void> delete(String key) => _ask(() => inner.delete(key));
+
+  @override
+  Future<Map<String, String>> readAll() => _ask(inner.readAll);
+}
+
 /// [CredentialVault] on the system keychain.
 ///
 /// If the keychain does not answer (on Linux, for example, without a running
@@ -172,14 +242,16 @@ final class KeychainVault implements CredentialVault {
           : SourceCredentials.fromJson(
               (jsonDecode(raw) as Map).cast<String, Object?>(),
             );
+      // Typed again while the keychain was waiting: the new ones hold.
+      if (_cache.containsKey(sourceId)) return _cache[sourceId];
       _cache[sourceId] = creds;
-      _unread.remove(sourceId);
+      _readable(sourceId);
       return creds;
     } on FormatException {
       // Broken entry: treated as missing (the user types it again).
-      _cache[sourceId] = null;
-      return null;
+      return _cache.putIfAbsent(sourceId, () => null);
     } catch (e) {
+      if (_cache.containsKey(sourceId)) return _cache[sourceId];
       _unread.add(sourceId);
       _report(e);
       return null;
@@ -189,10 +261,15 @@ final class KeychainVault implements CredentialVault {
   @override
   Future<void> write(String sourceId, SourceCredentials credentials) async {
     _cache[sourceId] = credentials;
-    // Never over something that could not be read: session only.
-    if (isUnread(sourceId)) return;
+    // Never over something that could not be read: session only. Except on
+    // Android, where nobody can give the permission later: what was just typed
+    // takes the place of what no longer opens.
+    if (isUnread(sourceId) && defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
     try {
       await store.write(keyOf(sourceId), jsonEncode(credentials.toJson()));
+      _readable(sourceId);
     } catch (e) {
       _report(e);
     }
@@ -208,6 +285,10 @@ final class KeychainVault implements CredentialVault {
     }
   }
 
+  void _readable(String sourceId) {
+    if (_unread.remove(sourceId) && _unread.isEmpty) problem.value = null;
+  }
+
   void _report(Object e) {
     // Never the value nor the raw error (it could contain data): only the type.
     debugPrint(
@@ -218,13 +299,23 @@ final class KeychainVault implements CredentialVault {
     );
     // On Linux the desktop may ask for the keychain password, and the person
     // using the app may cancel.
-    final locked = e is PlatformException && e.code == 'KeyringLocked';
-    problem.value = locked
+    problem.value = AskOnceStore.isLocked(e)
         ? tr(
             'Keychain locked: unlock it and restart the app. Until then credentials '
                 'last only for this session.',
             'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '
                 'le credenziali valgono solo per questa sessione.',
+          )
+        : defaultTargetPlatform == TargetPlatform.android
+        ? tr(
+            'Android did not give Palinsestra the saved passwords. Nothing has '
+                'been deleted: close the app and open it again and, if it '
+                'still happens, type them again. Until then credentials last '
+                'only for this session.',
+            'Android non ha dato a Palinsestra le password salvate. Non è '
+                'stato cancellato niente: chiudi e riapri l\'app e, se succede '
+                'ancora, scrivile di nuovo. Fino ad allora le credenziali '
+                'valgono solo per questa sessione.',
           )
         : Platform.isLinux
         ? tr(

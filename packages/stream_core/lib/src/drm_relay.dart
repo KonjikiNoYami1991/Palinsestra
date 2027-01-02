@@ -5,6 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
@@ -13,6 +14,7 @@ import 'package:storage_core/storage_core.dart';
 import 'dash.dart';
 import 'drm_license.dart';
 import 'hls.dart';
+import 'source_cookies.dart';
 
 /// A protected channel to open in the player page.
 final class DrmSession {
@@ -160,7 +162,7 @@ final class DrmRelay {
     }
   }
 
-  final _cookies = <String, Map<String, Cookie>>{};
+  final _cookies = SourceCookies();
 
   static bool _isHttp(Uri? u) =>
       u != null &&
@@ -199,28 +201,14 @@ final class DrmRelay {
           NetworkOptions.current.userAgent,
         );
       headers.forEach(req.headers.set);
-      final cookies = [
-        ?req.headers.value(HttpHeaders.cookieHeader),
-        for (final c in _cookies[_site(uri)]?.values ?? const <Cookie>[])
-          '${c.name}=${c.value}',
-      ];
-      if (cookies.isNotEmpty) {
-        req.headers.set(HttpHeaders.cookieHeader, cookies.join('; '));
-      }
+      _cookies.send(uri, req.headers);
       if (body != null) {
         req
           ..contentLength = body.length
           ..add(body);
       }
-      final res = await req.close();
-      try {
-        final jar = _cookies.putIfAbsent(_site(uri), () => {});
-        for (final c in res.cookies) {
-          jar[c.name] = c;
-        }
-      } on Object {
-        // Cookies badly written by the server: do without.
-      }
+      final res = await req.answer(const Duration(seconds: 30));
+      _cookies.receive(uri, res);
       final to = res.headers.value(HttpHeaders.locationHeader);
       if (!const {301, 302, 303, 307, 308}.contains(res.statusCode) ||
           to == null) {
@@ -231,7 +219,7 @@ final class DrmRelay {
       if (!_isHttp(next)) break;
       if (next.origin != uri.origin) {
         // Credentials written for one site do not go to another.
-        headers = _withoutLogin(headers);
+        headers = withoutLogin(headers);
       }
       uri = next;
       if (method == 'POST' && res.statusCode < 307) {
@@ -242,14 +230,18 @@ final class DrmRelay {
     throw HttpException(tr('Too many redirects', 'Troppi rinvii'));
   }
 
-  static Map<String, String> _withoutLogin(Map<String, String> headers) => {
-    for (final MapEntry(:key, :value) in headers.entries)
-      if (!const {'authorization', 'cookie'}.contains(key.toLowerCase()))
-        key: value,
-  };
-
-  /// Cookies are valid only for the host that gave them.
-  static String _site(Uri u) => u.host.toLowerCase();
+  /// A manifest or a licence: what is declared as one may be a stream that never
+  /// ends.
+  static Future<List<int>> _whole(HttpClientResponse res, int max) async {
+    final out = BytesBuilder(copy: false);
+    await for (final part in res.timeout(const Duration(seconds: 15))) {
+      out.add(part);
+      if (out.length > max) {
+        throw HttpException(tr('Answer too large', 'Risposta troppo grande'));
+      }
+    }
+    return out.takeBytes();
+  }
 
   static Map<String, String> _merge(List<Map<String, String>> all) {
     final out = <String, String>{};
@@ -314,7 +306,7 @@ final class DrmRelay {
       if (up.headers.value(h) case final v?) res.headers.set(h, v);
     }
     if (manifest && req.method == 'GET') {
-      final bytes = [for (final part in await up.toList()) ...part];
+      final bytes = await _whole(up, 8 << 20);
       _learn(bytes, from);
       if (publishedKeysNotAllowed(s.drm, latin1.decode(bytes))) {
         res.statusCode = HttpStatus.forbidden;
@@ -355,7 +347,7 @@ final class DrmRelay {
       return;
     }
     if (plain && up.contentLength >= 0) res.contentLength = up.contentLength;
-    await res.addStream(up);
+    await res.addStream(up.timeout(const Duration(seconds: 30)));
   }
 
   /// Whether the channel is really protected, for one whose playlist does not
@@ -449,7 +441,7 @@ final class DrmRelay {
       _merge([
         // Written by the page: the source's login does not go just anywhere.
         names != null && template == null && !_known.contains(uri.origin)
-            ? _withoutLogin(s.headers)
+            ? withoutLogin(s.headers)
             : s.headers,
         {HttpHeaders.contentTypeHeader: _licenseType(config.system)},
         // PlayReady: SOAPAction and the like are written by the DRM module.
@@ -459,7 +451,7 @@ final class DrmRelay {
       ]),
       body: get ? null : licenseBody(config, c),
     );
-    final bytes = [for (final part in await up.toList()) ...part];
+    final bytes = await _whole(up, 1 << 20);
     if (up.statusCode < 200 || up.statusCode >= 300) {
       req.response.statusCode = up.statusCode;
       return;

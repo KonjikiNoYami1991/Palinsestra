@@ -15,9 +15,21 @@ bool urlHasCredentials(String url) {
   final u = Uri.tryParse(url);
   if (u == null) return false;
   return u.userInfo.isNotEmpty ||
-      u.queryParametersAll.keys.any(
-        (k) => secretQueryKeys.contains(k.toLowerCase()),
-      );
+      u.query
+          .split('&')
+          .any((p) => secretQueryKeys.contains(queryKey(p.split('=').first)));
+}
+
+/// The name of a query parameter in lower case, as it is if it cannot be decoded:
+/// some links carry bytes that are not UTF-8 (`%E0`).
+String queryKey(String raw) {
+  try {
+    return Uri.decodeQueryComponent(raw).toLowerCase();
+  } on FormatException {
+    return raw.toLowerCase();
+  } on ArgumentError {
+    return raw.toLowerCase();
+  }
 }
 
 /// Version of [url] that is safe for logs, error messages and interface:
@@ -33,7 +45,7 @@ String redactUrl(String url) {
     final parts = u.query.split('&').map((p) {
       final eq = p.indexOf('=');
       if (eq < 0) return p;
-      final key = Uri.decodeQueryComponent(p.substring(0, eq)).toLowerCase();
+      final key = queryKey(p.substring(0, eq));
       return secretQueryKeys.contains(key) ? '${p.substring(0, eq)}=***' : p;
     });
     out = out.replace(query: parts.join('&'));

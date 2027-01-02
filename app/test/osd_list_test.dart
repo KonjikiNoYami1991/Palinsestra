@@ -130,7 +130,8 @@ void main() {
     await tester.pump();
     expect(playback.channel!.key, list[(at + 1) % list.length].key);
     await tester.tap(find.byKey(const Key('osd-channel-minus')));
-    await tester.pump();
+    // A second step right after the first waits a moment, see ZapDelay.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(playback.channel!.key, c.key);
 
     // Without variants there is nothing to choose.
@@ -330,6 +331,29 @@ void main() {
     await right(const Offset(1000, 200));
     expect(find.text('Aggiungi playlist…'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an error that is not retried by itself has its button', (
+    tester,
+  ) async {
+    await start(tester);
+    final due = lib.visibleChannels.firstWhere((c) => c.name == 'Due');
+    final from = DateTime.now().subtract(const Duration(hours: 2));
+    await playback.playReplay(
+      due,
+      title: 'Notiziario',
+      start: from,
+      end: from.add(const Duration(minutes: 30)),
+    );
+    engine.fail();
+    await tester.pump();
+    await tester.pump();
+    expect(playback.retryAt, isNull);
+    expect(find.text('Riprova'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('player-retry')));
+    await tester.pump();
+    expect(engine.opened, hasLength(2));
+    expect(playback.replayTitle, 'Notiziario');
   });
 
   testWidgets('miniature and reduced window: single-row bar', (tester) async {

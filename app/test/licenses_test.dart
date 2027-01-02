@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/licenses.dart';
 import 'package:palinsestra/src/ui/about.dart';
+import 'package:storage_core/language.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -39,7 +40,7 @@ void main() {
     expect(linux, isNot(contains('FFmpeg (')));
     expect(linux, contains('pacchetto_dart'));
     final windows = notices('Windows');
-    expect(windows, contains('FFmpeg (GPL-3.0-or-later su Windows'));
+    expect(windows, contains('FFmpeg (GPL-3.0-or-later (Windows, macOS)'));
     expect(windows, contains('ANGLE (BSD-3-Clause)'));
     expect(windows, isNot(contains('mimalloc')));
     expect(windows, isNot(contains('Librerie Dart e Flutter')));
@@ -53,6 +54,16 @@ void main() {
         );
       }
     }
+  });
+
+  test('in English no word of the notices is left in Italian', () {
+    String notices() => buildNotices(platform: 'Windows', readText: (_) => '');
+    final italian = RegExp(r'\b(e|su|per|altre|altrove|tutti)\b');
+    expect(notices(), contains('Incluso in: tutti i sistemi.'));
+    systemLanguage = 'en';
+    addTearDown(() => systemLanguage = 'it');
+    expect(notices(), contains('Included in: all systems.'));
+    expect(notices(), isNot(matches(italian)));
   });
 
   test('the version shown is the one in pubspec.yaml', () {

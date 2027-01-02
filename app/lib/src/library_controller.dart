@@ -11,7 +11,8 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
-import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/storage_core.dart'
+    show NetworkOptions, readDataFile;
 import 'package:storage_core/language.dart';
 
 import 'folders.dart';
@@ -54,16 +55,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// are kept, so they can be reopened and changed. It contains no addresses.
   File? worldLiveFile;
 
+  static Map<String, Map<String, Set<String>>> _picksFrom(Object? json) => {
+    for (final MapEntry(:key, :value) in (json! as Map).entries)
+      '$key': {
+        for (final e in (value as Map).entries)
+          '${e.key}': {for (final g in e.value as List) '$g'},
+      },
+  };
+
   Map<String, Map<String, Set<String>>> _worldLivePicks() {
     try {
-      final data = jsonDecode(worldLiveFile!.readAsStringSync()) as Map;
-      return {
-        for (final MapEntry(:key, :value) in data.entries)
-          '$key': {
-            for (final e in (value as Map).entries)
-              '${e.key}': {for (final g in e.value as List) '$g'},
-          },
-      };
+      return _picksFrom(jsonDecode(worldLiveFile!.readAsStringSync()));
     } on Object {
       return {}; // no file, or unreadable: start from scratch
     }
@@ -92,8 +94,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       id = await addSource(name: 'WorldLiveTV', location: url);
     }
-    if (worldLiveFile case final file?) {
-      final all = _worldLivePicks()
+    final read = worldLiveFile == null
+        ? null
+        : await readDataFile(
+            worldLiveFile!,
+            _picksFrom,
+            name: tr('WorldLiveTV lists', 'Liste WorldLiveTV'),
+            redo: tr('Choose them again', 'Sceglile di nuovo'),
+            log: debugPrint,
+          );
+    if (read?.file case final file?) {
+      final all = {...?read?.data}
         ..removeWhere((k, _) => !_sources.any((s) => s.id == k))
         ..[id] = picks;
       // Never half a file.
@@ -167,6 +178,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Errors of the last update, by source (credentials already removed).
   @override
   Map<String, String> get errors => _errors;
+
+  /// Why there is not a single channel: the playlists that did not load, each
+  /// with its reason. Empty if there are channels.
+  List<(PlaylistSource, String)> get failures => [
+    if (!_loading && _byKey.isEmpty)
+      for (final s in _sources)
+        if (_errors[s.id] case final why?) (s, why),
+  ];
+
   @override
   bool get loading => _loading;
   bool get isEmpty => sources.isEmpty;
@@ -204,10 +224,23 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   bool isFavorite(ChannelKey key) => listsContaining(key).isNotEmpty;
 
+  /// [toggleFavorite] would take the channel away: what its menu entry says.
+  bool isFavoriteHere(ChannelKey key) => switch (_favoriteList) {
+    final id? => _favorites.channels[id]?.contains(key) ?? false,
+    null => isFavorite(key),
+  };
+
   /// Starts the periodic updates (playlists and EPG).
-  Future<void> start() async {
+  ///
+  /// The saved playlists show at once; downloads wait for [network] (the VPNs).
+  Future<void> start({Future<void>? network}) async {
     _setLoading(true);
-    final round = backend.start();
+    final round = network == null
+        ? backend.start()
+        : backend.showCopies().then((_) async {
+            await network;
+            return backend.start();
+          });
     try {
       // They do not depend on the sources: no need to wait for the slowest.
       await Future.wait([_readChoices(), round]);
@@ -404,16 +437,23 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
     if (!hasFilters) return all;
     final source = _filterSource;
+    final favorites = {
+      if (_filterFavorites)
+        for (final l in _favorites.lists) ...?_favorites.channels[l.id],
+    };
     return all.where(
       (c) =>
           (source == null || c.variants.any((v) => v.source.id == source)) &&
           (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
-          (!_filterFavorites || listsContaining(c.key).isNotEmpty) &&
+          (!_filterFavorites || favorites.contains(c.key)) &&
           // A channel never checked stays: nobody knows.
           (!_filterWorking ||
               !c.variants.every((v) => _broken.contains(v.key))),
     );
   }
+
+  /// So many channels that a search takes a moment.
+  bool get isHuge => _byKey.length > 10000;
 
   void search(String text) {
     _query = text.trim();
@@ -1339,19 +1379,31 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<void> removeFavorite(int listId, ChannelNode channel) async =>
       _setFavorites(await backend.removeFavorite(listId, channel.key));
 
-  /// Quick access: adds or removes the channel in the selected list or,
-  /// otherwise, in the first one (created if there is none).
+  /// Quick access: adds or removes the channel in the selected list. Without
+  /// one it is removed from every list or, if it is in none, added to the first
+  /// (created if there is none).
   Future<void> toggleFavorite(ChannelNode channel) async {
+    if (isFavoriteHere(channel.key)) {
+      final lists = switch (_favoriteList) {
+        final id? => [id],
+        null => listsContaining(channel.key),
+      };
+      for (final id in lists) {
+        await removeFavorite(id, channel);
+      }
+      return;
+    }
     final listId =
         _favoriteList ??
         _favorites.lists.firstOrNull?.id ??
-        await createFavoriteList(tr('Favourites', 'Preferiti'));
-    if (_favorites.channels[listId]?.contains(channel.key) ?? false) {
-      await removeFavorite(listId, channel);
-    } else {
-      await addFavorite(listId, channel);
-    }
+        await (_firstList ??= createFavoriteList(tr('Favourites', 'Preferiti'))
+            .whenComplete(() => _firstList = null));
+    await addFavorite(listId, channel);
   }
+
+  /// The first list, while it is being created: two stars in a row want the
+  /// same one.
+  Future<int>? _firstList;
 
   // --------------------------------------------------------- custom order
 
@@ -1394,23 +1446,70 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     list.insert(newIndex.clamp(0, list.length), moved);
     final keys = [for (final c in list) c.key];
     if (_favoriteList case final id?) {
-      // Right away in the view; missing channels stay at the end of the list.
-      final saved = _favorites.channels[id] ?? const <ChannelKey>[];
-      _favorites = (
-        lists: _favorites.lists,
-        channels: {
-          ..._favorites.channels,
-          id: [...keys, ...saved.where((k) => !keys.contains(k))],
-        },
-      );
+      // Right away in the view.
+      _favorites = _withOrder(_favorites, id, keys);
       notifyListeners();
-      _setFavorites(await backend.setFavoriteOrder(id, keys));
+      await _saveOrder(id, const [], keys, (keys) async {
+        _setFavorites(await backend.setFavoriteOrder(id, keys));
+      });
     } else if (_orderableGroup case final g?) {
       g.channels
         ..clear()
         ..addAll(list);
       notifyListeners();
-      _apply(await backend.setCustomOrder(g.pathKey, keys));
+      await _saveGroupOrder(g, keys);
+    }
+  }
+
+  /// [f] with list [id] in the order of [keys]; the channels not among them
+  /// (missing from the playlists) stay at the end.
+  static Favorites _withOrder(Favorites f, int id, List<ChannelKey> keys) {
+    final saved = {...?f.channels[id]}, moved = keys.toSet();
+    return (
+      lists: f.lists,
+      channels: {
+        ...f.channels,
+        id: [
+          ...moved.where(saved.contains),
+          ...saved.where((k) => !moved.contains(k)),
+        ],
+      },
+    );
+  }
+
+  /// Orders changed here and still being saved, by group (`pathKey`) or
+  /// favourites list (id): always the newest.
+  final _moved = <Object, ({List<String> path, List<ChannelKey> keys})>{};
+
+  Future<void> _saveGroupOrder(GroupNode g, List<ChannelKey> keys) =>
+      _saveOrder(g.pathKey, g.path, keys, (keys) async {
+        _apply(await backend.setCustomOrder(g.pathKey, keys));
+      });
+
+  /// One save at a time: with a huge library each takes a while, and its answer
+  /// carries the order of when it was asked, not that of the moves made since.
+  Future<void> _saveOrder(
+    Object of,
+    List<String> path,
+    List<ChannelKey> keys,
+    Future<void> Function(List<ChannelKey> keys) save,
+  ) async {
+    final saving = _moved.containsKey(of);
+    _moved[of] = (path: path, keys: keys);
+    if (saving) return; // whoever is saving goes on with this one
+    try {
+      for (var done = false; !done;) {
+        final sent = _moved[of]!.keys;
+        try {
+          await save(sent);
+        } on Object {
+          // A newer order still has its chance.
+          if (identical(sent, _moved[of]!.keys)) rethrow;
+        }
+        done = identical(sent, _moved[of]!.keys);
+      }
+    } finally {
+      _moved.remove(of);
     }
   }
 
@@ -1425,7 +1524,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<void> resetOrder() async {
     final g = _orderableGroup;
     if (g == null) return;
-    _apply(await backend.setCustomOrder(g.pathKey, const []));
+    await _saveGroupOrder(g, const []);
   }
 
   /// Deletes a playlist. The entries listed in [removeFromChildren] (child →
@@ -1452,7 +1551,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<String?> usernameOf(String sourceId) async =>
       (await backend.credentials.read(sourceId))?.username;
 
-  /// Updates a source's credentials in the keychain and downloads it again.
+  /// Updates a source's credentials in the keychain; then [refreshNow].
   /// `null` (or empty) for [password] and [token] = leave them as they are; an
   /// empty [username] removes it.
   Future<void> updateCredentials(
@@ -1476,7 +1575,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
         values: old.values,
       ),
     );
-    await refreshNow(sourceId: sourceId);
   }
 
   @override
@@ -1548,6 +1646,10 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     _sources = u.sources;
     _statuses = u.statuses;
     _pending = u.pending;
+    // Removed or switched off: nothing of it is left to show.
+    if (!_sources.any((s) => s.id == _filterSource && s.enabled)) {
+      _filterSource = null;
+    }
     // An update of the parents can change the children (pending, missing).
     if (_family.isNotEmpty) unawaited(loadFamily().catchError((Object _) {}));
     if (u.library case final lib?) {
@@ -1569,6 +1671,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       if (_groupPath.isNotEmpty && lib.group(_groupPath) == null) {
         _groupPath = const [];
         _everything = false;
+      }
+      for (final (:path, :keys) in _moved.values) {
+        if (path.isEmpty || keys.isEmpty) continue;
+        if (lib.group(path)?.channels case final channels?) {
+          final list = applyCustomOrder(channels, keys);
+          channels
+            ..clear()
+            ..addAll(list);
+        }
       }
       _everythings.clear();
       _askProtection(lib);
@@ -1609,6 +1720,11 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   void _setFavorites(Favorites f) {
     if (_disposed) return;
+    for (final MapEntry(key: id, :value) in _moved.entries) {
+      if (id is int && f.channels.containsKey(id)) {
+        f = _withOrder(f, id, value.keys);
+      }
+    }
     _favorites = f;
     if (_favoriteList case final id? when !f.lists.any((l) => l.id == id)) {
       _favoriteList = null;

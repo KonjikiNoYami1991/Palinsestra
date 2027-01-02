@@ -52,10 +52,15 @@ final class DashTrack {
     int steps(int ticks) => (ticks / length).round();
     int out() {
       if (_known.isEmpty) return steps(first.at);
+      // Both in order: one pass, also with a whole day of segments.
+      var j = 0;
       for (final (i, s) in now.indexed) {
-        for (final k in _known) {
-          if ((k.at - s.at).abs() * 2 < s.end - s.at) return k.number - i;
+        final near = s.end - s.at;
+        while (j < _known.length && (s.at - _known[j].at) * 2 >= near) {
+          j++;
         }
+        if (j == _known.length) break;
+        if ((_known[j].at - s.at).abs() * 2 < near) return _known[j].number - i;
       }
       final last = _known.last, old = _known.first;
       return first.at > last.at

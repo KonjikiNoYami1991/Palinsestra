@@ -212,4 +212,29 @@ void main() {
     await settle();
     expect(library.sources, isEmpty);
   });
+
+  test('damaged choices: set aside before saving the new ones', () async {
+    HttpOverrides.global = null;
+    final http = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    http.listen((r) => r.response.close());
+    final t = await testBackend();
+    final file = File('${t.dir.path}/worldlive.json')
+      ..writeAsStringSync('{"vecchia": {"tv": ["g1"');
+    final library = LibraryController(t.backend)
+      ..worldLive = _FakeCatalog('http://127.0.0.1:${http.port}')
+      ..worldLiveFile = file;
+    addTearDown(() async {
+      await http.close(force: true);
+      library.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final id = await library.saveWorldLive({
+      'tv': {'g2'},
+    });
+    expect(library.worldLivePicks(id), {
+      'tv': {'g2'},
+    });
+    expect(File('${file.path}.rotto').readAsStringSync(), contains('vecchia'));
+  });
 }

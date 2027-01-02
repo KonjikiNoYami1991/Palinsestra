@@ -735,6 +735,14 @@ final class LibraryStore {
     );
   }
 
+  /// The version of the state of [id], without reading it all (`null` if [id] is
+  /// not a derived playlist).
+  int? derivedVersion(String id) =>
+      _db.select('SELECT version FROM derived WHERE source_id = ?', [
+            id,
+          ]).firstOrNull?['version']
+          as int?;
+
   /// Saves the state (parents and the "follow/frozen" choice too); the version
   /// grows.
   ///

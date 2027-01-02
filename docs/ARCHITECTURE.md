@@ -181,7 +181,8 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
   Recordings ask the source without a limit. With a server the limit belongs to the TV (`/stream/<id>?max=`).
 - **FTP:** `ftpGet` (storage_core) for playlists and guides; date and size act as `ETag`.
 - **Detached windows:** second process of the app, without databases, which asks the first for everything on 127.0.0.1 with a
-  one-time key (`detached.dart`).
+  one-time key (`detached.dart`). The first also tells it, at every change, which channels take the PIN now: there they stay
+  closed, because the PIN is typed only in the main window.
 - **Tiles:** `PipSession` (`pip.dart`) keeps one `PlaybackController` per tile. Swapping does not reopen the streams:
   `EngineSlot.exchange` swaps the engines under the controllers. A refusal by the source stops the tile without automatic
   attempts; if the main channel drops right after opening a tile of the same source, the tile gives way.
@@ -189,8 +190,18 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
   automatic mode filling the speakers is needed only with WASAPI, because on Linux PulseAudio and PipeWire do it. On Windows and macOS the
   libmpv used is the full one (`third_party/README.md`); phones and TVs have the reduced one, without `pan`, `dynaudnorm`
   and passthrough: there the controls are not shown (`fullAudio`).
-- **Single copy:** `single_instance.dart`; the second copy hands the playlist to the first and closes.
-- **Synchronisation:** `SyncState.merge(base, local, remote)` in library_core, `/sync` on the server, `DeviceSync` in the app.
+- **Phones and TVs, out of view:** `OutOfView` stops every player (main, tiles, multiview) with `suspend` and picks them up with
+  `resume`, same programme and same point. On Android Back on the first page is like Home (`popSystemNavigator`), the real exit is
+  `leave()` in `main.dart`; the process may survive it, the embedded Python with it (`wltvToken`). `AudioFocus` takes the sound from
+  the other apps only while the main player plays.
+- **Single copy:** `single_instance.dart`; the first holds a lock of the system for as long as its process lives, the second waits if it is
+  still starting or closing, hands it the playlist and closes.
+- **Start and closing:** the window and the saved playlists first, then the keychain and the VPNs, and only then the downloads
+  (`LibraryController.start(network:)`). Closing is a list of steps, each with its limit (`closing.dart`): none can hold the window.
+- **Small JSON files** (settings, reminders…) are read with `readDataFile` (storage_core): damaged = set aside as `.rotto` and told to the
+  user; impossible to read now = never written in that session.
+- **Synchronisation:** `SyncState.merge(base, local, remote)` in library_core, `/sync` on the server, `DeviceSync` in the app. Data that were
+  lost are not data that were deleted: after a repair here, or if the server's revision goes back, it merges without a base.
 
 ## Protected channels (DRM)
 
@@ -214,6 +225,9 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
 - **Protected channels from a Palinsestra server:** the server does not relay them; the app opens the same channel's `plugin://` link, found in
   its own playlists (`wltvLinks`, by name) or in the server's refusal (`link`), with the module of the device it runs on.
 - `HybridEngine` chooses the engine; failover stays the usual one.
+- Of a live stream Shaka goes on asking without end: the page reports each failed request (`hitch`) and `DrmEngine` turns 30 s of waiting into an
+  error with a new attempt. A window or tab closed by the user (`DrmFailure.closed`) is not an error: no failover, no new attempt.
+- A tab of the default browser stays connected after a clear channel and is used again; a window of its own closes at every stop.
 - `DrmRelay` (`stream_core/drm_relay.dart`) fetches pieces and licences for one channel; the gateway and the server share it.
 - **LG TV:** `tv/ui/tv.js` uses Shaka Player (copied into the ipk by `build.js`) for DASH, FLV and every protected channel. The Node
   service fetches pieces and licences (`/fetch`, `/license`, `service/drm.js`) with the source's headers, cookies and VPN; the page
@@ -283,11 +297,17 @@ network card, driver or administrator. Every configuration in use has its own pr
 port of 127.0.0.1.
 
 - **Where:** `VpnService` (`backend_core`, without Flutter) is the same in the app (`VpnController`, `app/lib/src/vpn.dart`) and in the server.
+  `vpn.json` has names and rules, the keychain the keys. A file that cannot be read, even in part, is set aside as `vpn.json.damaged`
+  before another is written; the file of a VPN whose keys are missing, imported again, gives them back to it with its rules.
 - **Start:** it passes configuration, user name and password on stdin, never in the
   arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
 - **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 30 seconds without
   connections (or 10 minutes with connections that carry nothing) close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
-  it answers 504. So fallback and return do not touch the rest of the app.
+  it answers 504. So fallback and return do not touch the rest of the app. What went out from the normal network for want of the
+  VPN is counted: until it ends the process says `direct` and goes on retrying, and when the VPN is back it is closed, so that the
+  player and the recorder start again inside. `{"connect": true}` leaves alone a VPN that is already connected.
+- **Retries:** every 15 s if the server does not answer; 30 s after the server ends the session; 5 minutes after it refuses user name
+  and password, then 10, so as not to lock the account; never for faults of the configuration (certificates, ciphers).
 - **Rules:** `NetworkOptions.routes` (`NetworkRoutes`), equal in every isolate and in the detached windows. `NetworkOptions.via`
   runs a job on behalf of `ChannelVariant.route` (channel, groups, playlist) with a Dart zone: HTTP client, FTP and
   sidecar look there for which rule applies, and the first wins. Whoever opens something for a channel or a playlist **must** use it.
@@ -302,15 +322,17 @@ port of 127.0.0.1.
   the response (451 or explicit text = declared, 403 = possible, anything else = no, except the channels marked Ⓖ in the playlist), `countriesOf` works out the channel's country and
   `VpnController.through` repeats the test from the VPNs of that country (3 at most, reserved rule `v:<id>`). If it works, it saves a
   rule for the channel with `auto`; any choice of the user about its route wins or deletes it.
-- **Process stopped:** null `proxy`. Without blocking the normal network applies, with blocking `VpnDownException`.
+- **Process stopped:** null `proxy`. Without blocking the normal network applies, with blocking `VpnDownException`. At the start, until
+  `VpnService.ready`, everyone blocks.
 - **DNS:** names are resolved inside the tunnel. Only the name of the VPN server stays outside (and whatever falls back to the normal network).
 - **mpv:** it needs `httpproxy` in media_kit's list of protocols, otherwise HLS segments in https fail;
   `ytdl` stays off, or a channel that does not open would be retried by yt-dlp outside the VPN. Non-HTTP schemes go
   direct, or are refused with blocking; with `no_proxy` towards external names the VPN does not start, because mpv would skip the proxy.
 - **Sidecar:** a single process; the channel's proxy goes with every request (`/v1/resolve?...&proxy=`).
 - **Home network:** direct, except for `AllowedIPs` or `route` that name private networks. Outside the VPN's networks the proxy
-  answers 403.
+  answers 403 with blocking; without, it opens from the normal network.
 - **OpenVPN** (`vpn/ovpn.go`): `tun` only, certificates inside the file; scripts, external files, `tap` and 2FA refused or ignored.
+  With several `remote` lines each server has 10 s (unless the file has its own `hand-window`), and a new tunnel begins with the last one tried.
 - **Android:** from Android 10 only programs in the libraries folder can be run: the component is inside the APK as
   `libpalinsestra_vpn.so` (`tools/android.sh`), extracted on installation (`useLegacyPackaging`). With cgo, because names are
   looked up the way Android does. No Android `VpnService`: it would only serve to divert the whole device.
@@ -369,11 +391,12 @@ other program to distribute. The LG TV's ipk leaves it out (`-tags noinstaller`)
 
 ## Updates of the app
 The ready-made packages of the releases are installed by `install/get.sh` and `get.ps1`: running the same command again updates them, the
-app does not do it by itself. The scripts that compile (`install/app.sh` and `app.ps1`) write `install.json` (clone,
+app does not do it by itself and says so in the Updates window, with its version. The scripts that compile (`install/app.sh` and `app.ps1`) write `install.json` (clone,
 commit, date) inside the app; `app/lib/src/updater.dart` runs `git fetch` in that clone and looks at whether anything that ends up
 in the app changes between that commit and the remote branch. To install, it runs the same script with `PALINSESTRA_UPDATE_DIR` (state and
-messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close,
-swaps the folders (with rollback) and, if it finds the `restart` file, reopens it. The credentials stay those of Git or
+messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close (a copy opened again
+meanwhile too), swaps the folders (with rollback) and, if it finds the `restart` file, reopens it. `script.pid` in the same folder says which script
+is at work: an app closed and reopened during the build follows that one instead of starting another. The credentials stay those of Git or
 of `gh`: the check never opens windows that ask for them. If the published history has been rewritten and the installed
 commit is no longer an ancestor of the remote branch, what is new is counted from the installation date; the script then
 realigns by itself (`install/aggiorna.sh`). In the interface: `UpdateButton` in the bar (always visible on the computer),

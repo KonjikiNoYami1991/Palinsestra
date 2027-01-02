@@ -78,7 +78,7 @@ debugging, but on the TV you have to type an address made of numbers.
    whether to install anyway, confirm.
 8. At the end **Palinsestra opens by itself** on the TV.
 
-✅ **It worked if** the TV shows Palinsestra with **No playlists** and two buttons.
+✅ **It worked if** the TV shows Palinsestra with **No playlists** and three buttons.
 
 ### Debugging turns itself off
 
@@ -104,7 +104,7 @@ your network could try to get into the TV.
 
 ## 📄 The first start: the list without typing it
 
-The first time it opens, Palinsestra shows **No playlists** and two buttons. Here you need a phone connected **to the same Wi-Fi as the
+The first time it opens, Palinsestra shows **No playlists** and three buttons. Here you need a phone connected **to the same Wi-Fi as the
 TV**: on the phone check that the Wi-Fi is on and that the name of the network is the home one.
 
 1. With **↓** go to **Use another device** and press **OK**.

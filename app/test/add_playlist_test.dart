@@ -4,10 +4,8 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/folders.dart';
 import 'package:palinsestra/src/library_controller.dart';
@@ -17,18 +15,6 @@ import 'package:palinsestra/src/ui/playlist_manager.dart';
 import 'package:palinsestra/src/ui/sources_dialog.dart';
 
 import 'helpers.dart';
-
-/// The system's window, which gives the files in [next] one after the other.
-class _Files extends FileSelectorPlatform {
-  final next = <String>[];
-
-  @override
-  Future<XFile?> openFile({
-    List<XTypeGroup>? acceptedTypeGroups,
-    String? initialDirectory,
-    String? confirmButtonText,
-  }) async => XFile(next.removeAt(0));
-}
 
 /// Adding a playlist: cancelled, refused, left half way.
 void main() {
@@ -195,17 +181,10 @@ void main() {
   );
 
   group('on a phone the chosen file is a copy', () {
-    final files = _Files();
-    late FileSelectorPlatform was;
-    setUp(() {
-      was = FileSelectorPlatform.instance;
-      FileSelectorPlatform.instance = files;
-      AppFolders.pretendMobile = true;
-    });
-    tearDown(() {
-      FileSelectorPlatform.instance = was;
-      AppFolders.pretendMobile = null;
-    });
+    /// What the system's window gives, one after the other.
+    final next = <String>[];
+    setUp(() => AppFolders.pretendMobile = true);
+    tearDown(() => AppFolders.pretendMobile = null);
 
     List<String> copies(Directory dir) => [
       for (final f in Directory('${dir.path}/dati/file').listSync())
@@ -222,13 +201,17 @@ void main() {
             ? {'data': '${s.dir.path}/dati', 'cache': '${s.dir.path}/cache2'}
             : null,
       );
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/file_selector'),
+        (_) async => [next.removeAt(0)],
+      );
       File('${s.dir.path}/sbagliata.m3u').writeAsStringSync(list);
       File('${s.dir.path}/giusta.m3u').writeAsStringSync(list);
       return s;
     }
 
     Future<void> browse(WidgetTester tester, String path) async {
-      files.next.add(path);
+      next.add(path);
       await tester.tap(find.byTooltip('Scegli un file'));
       await settle(tester);
     }
@@ -254,7 +237,11 @@ void main() {
       await tester.runAsync(() => s.lib.removeSource(s.lib.sources.single.id));
       expect(copies(s.dir), isEmpty);
       // The user's own files are never touched.
-      expect(File('${s.dir.path}/giusta.m3u').existsSync(), isTrue);
+      await tester.runAsync(() async {
+        await s.lib.addSource(name: '', location: s.file.path);
+        await s.lib.removeSource(s.lib.sources.single.id);
+      });
+      expect(s.file.existsSync(), isTrue);
     });
 
     testWidgets('the same for a guide', (tester) async {

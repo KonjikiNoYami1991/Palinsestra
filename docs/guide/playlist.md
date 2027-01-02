@@ -44,8 +44,8 @@ con un clic.
 Nextcloud, un indirizzo `ftp://` o `ftps://`, oppure WebDAV (`webdav://` o `webdavs://`). Per una cartella del NAS basta
 scegliere il file dalla condivisione. Utente e password hanno i loro campi e finiscono nel portachiavi. Attenzione: `ftp`, `http` e `webdav` li mandano in chiaro, quindi usali solo in casa.
 
-Puoi anche aprire un file `.m3u` dal gestore dei file scegliendo Palinsestra: se è già aperta, la proposta di aggiungerlo
-compare lì.
+Su Windows e Linux puoi anche aprire un file `.m3u` dal gestore dei file scegliendo Palinsestra: se è già aperta, la
+proposta di aggiungerlo compare lì.
 
 ### Liste JSON e XML
 

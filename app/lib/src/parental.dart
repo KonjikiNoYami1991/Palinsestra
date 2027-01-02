@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
+import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'media_library.dart';
 
@@ -32,23 +34,30 @@ class ParentalControl extends ChangeNotifier {
   ChannelLibrary? _cachedFor;
   ParentalView? _view;
 
-  /// Reads [file]; if it is missing or broken the control stays off.
-  static Future<ParentalControl> load(File file) async {
-    final p = ParentalControl(file: file);
-    try {
-      if (await file.exists()) {
-        final data = jsonDecode(await file.readAsString());
-        if (data is Map<String, Object?>) {
-          p
-            .._pin = ParentalPin.fromJson(data)
-            .._rules = ParentalRules.fromJson(data)
-            .._attempts = PinAttempts.fromJson(data['attempts']);
-        }
-      }
-    } on Object {
-      // Unreadable file: control off, as without a file.
-    }
-    return p;
+  /// Reads [file]; if it is missing or broken the control stays off: locking
+  /// everything would leave no PIN to unlock it with. That must be said with
+  /// [log]; see [readDataFile].
+  static Future<ParentalControl> load(
+    File file, {
+    void Function(String message)? log,
+  }) async {
+    final read = await readDataFile(
+      file,
+      (json) {
+        final data = json! as Map<String, Object?>;
+        return ParentalControl(file: file)
+          .._pin = ParentalPin.fromJson(data)
+          .._rules = ParentalRules.fromJson(data)
+          .._attempts = PinAttempts.fromJson(data['attempts']);
+      },
+      name: tr('Parental control is OFF', 'Il controllo parentale è SPENTO'),
+      redo: tr(
+        'Set the PIN and the blocks again, or restore a backup',
+        'Imposta di nuovo il PIN e i blocchi, o ripristina un backup',
+      ),
+      log: log ?? debugPrint,
+    );
+    return read.data ?? ParentalControl(file: read.file);
   }
 
   /// `true` if there is a PIN: only then do blocks and hidden groups apply.

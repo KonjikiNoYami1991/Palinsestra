@@ -281,7 +281,7 @@ final class AppleStreams {
         ..contentLength = body.length
         ..add(body);
     }
-    final res = await req.close();
+    final res = await req.answer(const Duration(seconds: 30));
     if (res.statusCode != HttpStatus.ok) {
       throw HttpException('${res.statusCode}');
     }
