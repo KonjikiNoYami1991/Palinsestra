@@ -290,8 +290,8 @@ aprire lui, e deve poterli raggiungere.
 
 ### Dopo un aggiornamento è tornata la versione di prima
 
-Non è un errore tuo. Se la versione nuova non parte entro tre minuti, lo script rimette da solo quella di prima, con playlist e
-impostazioni com'erano. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
+Non è un errore tuo. Se la versione nuova si chiude da sola o non risponde entro dieci minuti, lo script rimette quella di
+prima, con playlist e impostazioni com'erano, e scrive il motivo. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
 
 ### «Un archivio è stato riparato»
 

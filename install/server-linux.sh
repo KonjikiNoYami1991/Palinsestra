@@ -606,6 +606,7 @@ fi
 run systemctl daemon-reload
 [ "$WLTV" = 0 ] || work "Avvio il componente WorldLiveTV" "Starting the WorldLiveTV component" systemctl enable --now palinsestra-wltv ||
   fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
+started="$(date +%s)" # only the lines of the new version are shown, if it does not answer
 work "Avvio il server" "Starting the server" systemctl enable --now palinsestra || true # checked below
 # A request left there from before must not start another update right away.
 if [ "$page_update" = 1 ]; then
@@ -616,20 +617,35 @@ fi
   "This was only a dry run: nothing was changed."; exit 0; }
 
 read_port # only now is the service loaded with its changes
-# answers: waits for the server. Upgrading the archives can take a while: it gives up early only if the
-# server keeps falling.
+# answers: waits for the server, up to ten minutes as long as it is working: upgrading the archives on a
+# slow disk can take a while. It gives up early if the server keeps falling. $why says what went wrong.
+why=""
 answers() {
-  local n
-  for n in $(seq 1 180); do
+  local begin=$SECONDS told=0 minutes
+  while [ $((SECONDS - begin)) -lt 600 ]; do
     # The service must be exactly ours: something else might answer on the same port.
-    if systemctl is-active --quiet palinsestra && curl -fsS --noproxy '*' -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then return 0; fi
-    if systemctl is-failed --quiet palinsestra || [ "$(systemctl show -p NRestarts --value palinsestra)" -ge 3 ]; then return 1; fi
+    if systemctl is-active --quiet palinsestra && curl -fsS -m 5 --noproxy '*' -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then return 0; fi
+    if systemctl is-failed --quiet palinsestra || [ "$(systemctl show -p NRestarts --value palinsestra)" -ge 3 ]; then
+      why="$(txt "il server si è chiuso da solo più volte ($(systemctl show -p Result --value palinsestra)): il perché è nelle righe qui sopra" \
+        "the server closed by itself several times ($(systemctl show -p Result --value palinsestra)): the lines above say why")"
+      return 1
+    fi
+    minutes=$(((SECONDS - begin) / 60))
+    if [ "$minutes" -gt "$told" ]; then
+      told=$minutes
+      info "… il server è acceso ma non risponde ancora: aspetto (minuto $minutes di 10)" \
+        "… the server is on but does not answer yet: waiting (minute $minutes of 10)"
+    fi
     sleep 1
   done
+  why="$(txt "il server è rimasto acceso 10 minuti senza rispondere sulla porta $port: l'ultima riga qui sopra dice a che punto era" \
+    "the server stayed on for 10 minutes without answering on port $port: the last line above says how far it got")"
   return 1
 }
 if ! answers; then
-  journalctl -u palinsestra -n 20 --no-pager >&2 || true
+  # Only the lines of the new version: those of the previous one look like the reason and are not.
+  journalctl -u palinsestra --since "@$started" -n 40 --no-pager >&2 || true
+  say "Motivo: $why" "Reason: $why"
   if [ -d "$PREVIOUS" ]; then
     say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
     run systemctl stop palinsestra

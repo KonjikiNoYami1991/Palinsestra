@@ -81,6 +81,11 @@ final class DrmGateway {
   void _switch({required bool official}) {
     if (_official == official) return;
     _official = official;
+    release();
+  }
+
+  /// The open page is no longer wanted: what is opened next waits for another.
+  void release() {
     final old = _page;
     _page = null;
     unawaited(old?.close(4000, 'another page'));

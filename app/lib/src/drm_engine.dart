@@ -517,7 +517,10 @@ final class DrmEngine implements PlaybackEngine {
     _patience?.cancel();
     _launching = false;
     place.value = null;
-    _gateway?.stop();
+    // The web view must not receive a stream it has no module for.
+    _gateway
+      ?..stop()
+      ..release();
     other();
     return true;
   }

@@ -106,6 +106,37 @@ void main() {
     });
   }
 
+  test('after an abrupt stop the library is checked, the guide is not', () async {
+    await AppServices.open(MemoryCredentialVault(), dir: data).close();
+    for (final name in ['library.db', 'epg.db']) {
+      // Marked: whoever checks the content removes the mark.
+      final raw = sqlite3.open(db(name).path)
+        ..execute('CREATE TABLE filler(x)')
+        ..execute(
+          'WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n '
+          'WHERE i < 200) INSERT INTO filler SELECT randomblob(3000) FROM n',
+        );
+      final page =
+          raw
+                  .select(
+                    "SELECT rootpage FROM sqlite_schema WHERE name = 'filler'",
+                  )
+                  .first
+                  .columnAt(0)
+              as int;
+      raw.close();
+      // A page nobody needs for starting.
+      final bytes = db(name).readAsBytesSync()
+        ..fillRange((page - 1) * 4096, (page - 1) * 4096 + 300, 7);
+      db(name).writeAsBytesSync(bytes);
+      File('${db(name).path}-journal').writeAsBytesSync([0]);
+    }
+    final s = AppServices.open(MemoryCredentialVault(), dir: data);
+    expect(s.notices.single, contains('library.db'));
+    expect(s.epg.sound, isFalse, reason: 'left as it was, healed when read');
+    await s.close();
+  });
+
   test('without a good copy it starts empty, never fails', () async {
     final backups = Directory('${tmp.path}/backups')..createSync();
     File('${backups.path}/library-1.db').writeAsStringSync('not a database');

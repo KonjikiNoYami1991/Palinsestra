@@ -177,6 +177,7 @@ class DetachedWindows extends ChangeNotifier {
     final lib = library.library;
     final lock = parental;
     final seen = <ChannelKey>{};
+    final links = lib == null ? const <String, String>{} : wltvLinks(lib);
     return {
       'channel': first.key.value,
       'settings': settings.shared(),
@@ -189,7 +190,8 @@ class DetachedWindows extends ChangeNotifier {
           if (c.key == first.key ||
               !(library.isHidden(c) ||
                   (lock != null && lock.requiresPin(c, lib!))))
-            if (seen.add(c.key)) channelToJson(c, number: library.numberOf(c)),
+            if (seen.add(c.key))
+              channelToJson(c, number: library.numberOf(c), links: links),
       ],
     };
   }
@@ -227,7 +229,12 @@ Stream<Map<String, Object?>> messagesOf(Socket socket) => socket
     });
 
 /// What is needed to watch [c] from another window.
-Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
+/// [links]: the WorldLiveTV ones (see [wltvLinks]), for what a server cannot relay.
+Map<String, Object?> channelToJson(
+  ChannelNode c, {
+  num? number,
+  Map<String, String> links = const {},
+}) => {
   'key': c.key.value,
   'logo': ?logoOf(c.primary),
   'number': ?number,
@@ -235,7 +242,13 @@ Map<String, Object?> channelToJson(ChannelNode c, {num? number}) => {
     for (final v in c.variants)
       {
         'title': v.title,
-        'url': ServerLocks.shared.urlFor(v.entry.streamUrl),
+        'url':
+            (v.protection == Protection.protected &&
+                    ServerAdmin.parseStream(v.entry.streamUrl) != null &&
+                    !ServerLocks.shared.closes(v.entry)
+                ? links[v.nameKey]
+                : null) ??
+            ServerLocks.shared.urlFor(v.entry.streamUrl),
         'headers': v.streamHeaders,
         'source': v.source.name,
         'class': v.failoverClass,

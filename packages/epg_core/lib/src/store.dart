@@ -38,6 +38,11 @@ final class EpgImportStats {
       'duplicates: $duplicates, inferred ends: $inferredStops)';
 }
 
+/// The program is closing: see [EpgStore.stopImport].
+final class EpgImportStopped implements Exception {
+  const EpgImportStopped();
+}
+
 /// Type of a configured EPG source.
 enum EpgFeedKind { url, file }
 
@@ -305,16 +310,10 @@ final class EpgStore {
   }
 
   /// v7: the fake programmes («EPG non disponibile») are no longer kept. Those
-  /// already here go at once.
-  void _migrateToV7() {
-    final fake = [
-      for (final r in _db.select('SELECT DISTINCT title FROM programme'))
-        if (r['title'] case final String t when isPlaceholderTitle(t)) t,
-    ];
-    for (final title in fake) {
-      _db.execute('DELETE FROM programme WHERE title = ?', [title]);
-    }
-  }
+  /// already here go when the sources are read again, at the next round: looking
+  /// for them now would read the whole guide, minutes on a slow disk, while
+  /// nobody can use the program yet.
+  void _migrateToV7() => _migrateToV5();
 
   /// Lookup key of the programmes: channel id in lower case.
   static String _key(String channelId) => channelId.toLowerCase();
@@ -414,6 +413,7 @@ final class EpgStore {
     // The first one with programmes stays.
     final declared = <String>{};
     final chosen = <String, String>{};
+    if (_stopImports) throw const EpgImportStopped();
     _db.execute('BEGIN IMMEDIATE');
     final changes = _duringImport = [];
     final insertChannel = _db.prepare(
@@ -424,9 +424,17 @@ final class EpgStore {
       'data) VALUES (?, ?, ?, ?, ?, ?)',
     );
     try {
-      _db.execute('DELETE FROM programme WHERE source = ?', [source]);
+      await _deleteProgrammes(source);
       _db.execute('DELETE FROM channel WHERE source = ?', [source]);
+      // The new programmes come after all the others.
+      final last =
+          _db
+                  .select('SELECT IFNULL(MAX(id), 0) FROM programme')
+                  .first
+                  .columnAt(0)
+              as int;
       await for (final item in items) {
+        if (_stopImports) throw const EpgImportStopped();
         switch (item) {
           case EpgChannel():
             insertChannel.execute([source, item.id, _channelJson(item)]);
@@ -464,8 +472,8 @@ final class EpgStore {
           SELECT MIN(p.start) FROM programme p
           WHERE p.channel_id = programme.channel_id
             AND p.source = programme.source AND p.start > programme.start)
-        WHERE source = ? AND stop IS NULL''',
-        [source],
+        WHERE id > ? AND source = ? AND stop IS NULL''',
+        [last, source],
       );
       final inferred = _db.select('SELECT changes() AS n').first['n'] as int;
       _db.execute(
@@ -507,6 +515,34 @@ final class EpgStore {
       }
     }
   }
+
+  /// A piece at a time: on a slow disk a large guide takes minutes, and meanwhile
+  /// the other requests, and the closing, must not wait.
+  Future<void> _deleteProgrammes(String source) async {
+    const rows = 5000;
+    int? from = 0;
+    while (from != null) {
+      if (_stopImports) throw const EpgImportStopped();
+      final next = _db.select(
+        'SELECT id FROM programme WHERE id > ? ORDER BY id LIMIT 1 OFFSET ?',
+        [from, rows - 1],
+      ).firstOrNull;
+      final to = next?.columnAt(0) as int?;
+      _db.execute(
+        'DELETE FROM programme WHERE id > ? AND source = ?'
+        '${to == null ? '' : ' AND id <= ?'}',
+        [from, source, ?to],
+      );
+      from = to;
+      await Future<void>.delayed(Duration.zero);
+    }
+  }
+
+  bool _stopImports = false;
+
+  /// The program is closing: the import in progress, if any, and the next ones
+  /// fail with [EpgImportStopped] and the data of before stays.
+  void stopImport() => _stopImports = true;
 
   /// Names of the sources, in order of priority.
   List<String> sources() => [for (final s in sourceInfos()) s.name];

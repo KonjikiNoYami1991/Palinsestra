@@ -438,6 +438,7 @@ final class PalinsestraServer {
         e.message,
         official: e.official,
         protected: e.protected,
+        link: e.link,
       );
     } on ConversionException catch (e) {
       res.statusCode = HttpStatus.badGateway;
@@ -496,6 +497,7 @@ final class PalinsestraServer {
     String message, {
     OfficialVideo? official,
     bool protected = false,
+    String? link,
   }) async {
     try {
       res.statusCode = status;
@@ -510,6 +512,7 @@ final class PalinsestraServer {
         'message': message,
         'official': ?official?.toLink(),
         if (protected) 'protected': true,
+        'link': ?link,
       });
     } on Object {
       // Response already begun: all that can be done is close.
