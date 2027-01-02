@@ -54,6 +54,13 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.numpad2);
     await tester.pump();
     expect(find.byKey(const Key('channel-number')), findsOneWidget);
+    // Under the buttons of the corner, not over them.
+    expect(
+      tester.getRect(find.byKey(const Key('channel-number'))).top,
+      greaterThan(
+        tester.getRect(find.byKey(const Key('player-fullscreen'))).bottom,
+      ),
+    );
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/due');

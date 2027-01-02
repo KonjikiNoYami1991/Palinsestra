@@ -1735,7 +1735,8 @@ class _HomePageState extends State<HomePage> {
                     ),
                     if (_zapTo ?? _steps.pending case final c?)
                       Positioned(
-                        top: tv ? TvScope.margin.top : 16,
+                        // Below the buttons in the corner.
+                        top: tv ? TvScope.margin.top : 72,
                         right: tv ? TvScope.margin.right : 72,
                         child: _NumberEntry(
                           typed: _guide.number(c) ?? '',
@@ -1744,8 +1745,8 @@ class _HomePageState extends State<HomePage> {
                       ),
                     if (_typed.isNotEmpty)
                       Positioned(
-                        top: 16,
-                        right: 72,
+                        top: tv ? TvScope.margin.top : 72,
+                        right: tv ? TvScope.margin.right : 72,
                         child: _NumberEntry(
                           typed: _typed,
                           message: _numberMessage,
