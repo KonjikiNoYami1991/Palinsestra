@@ -1258,7 +1258,7 @@ String formatAbout(Duration d) {
 /// "Automatic update" row of a source, with the adaptive one.
 String describeRefresh(PlaylistSource s, SourceStatus? st) {
   final every = s.refreshInterval;
-  if (every == null) return 'manuale';
+  if (every == null) return tr('manual', 'manuale');
   final base = tr('every ${formatEvery(every)}', 'ogni ${formatEvery(every)}');
   if (s.kind != SourceKind.url || !s.adaptive) return base;
   final now = const AdaptiveRefresh().effective(every, st?.nextInterval);
