@@ -347,9 +347,32 @@ void main() {
       );
     });
 
+    test(
+      'a removed source disappears at once, then its programmes go',
+      () async {
+        List<EpgProgramme> found() =>
+            store.programmes('rai1.it', from: utc(2026), to: utc(2027));
+        await load('a', sample);
+        await load('b', sample);
+        store
+          ..removeSource('a')
+          ..removeSource('b');
+        expect(found(), isEmpty);
+        expect(store.guideEnds(), isEmpty);
+        expect(store.channels(), isEmpty);
+        // Added again before the cleaning: the new programmes stay.
+        await load('a', sample);
+        expect(found(), hasLength(3));
+        await store.purge();
+        expect(found(), hasLength(3));
+        expect(store.sources(), ['a']);
+        expect(await store.pruneBefore(utc(2028)), 3);
+      },
+    );
+
     test('cleanup of old programmes', () async {
       await load('a', sample);
-      expect(store.pruneBefore(utc(2026, 12, 17, 21, 30)), 2);
+      expect(await store.pruneBefore(utc(2026, 12, 17, 21, 30)), 2);
       expect(
         store
             .programmes('rai1.it', from: utc(2026), to: utc(2027))

@@ -939,6 +939,8 @@ final class Backend {
     if (w.services.epg.sourceInfo(name) == null) return false;
     w.services.epg.removeSource(name);
     w.services.rememberGuides();
+    // Its programmes are deleted without making anyone wait.
+    unawaited(w.services.epgScheduler.refresh());
     return true;
   });
 
