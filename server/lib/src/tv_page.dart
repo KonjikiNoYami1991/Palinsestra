@@ -532,16 +532,37 @@ function logoOf(c) {
   return e;
 }
 
-let messageTimer;
+let messageTimer, standing = '', told = '';   // the message that stays, and the last one of the lists
 function say(text, bad, stay) {
   clearTimeout(messageTimer);
+  standing = (stay && text) || '';
   write($('message'), text || '');
   $('message').className = bad ? 'bad' : '';
   $('message').hidden = !text;
   if (text && !stay) messageTimer = setTimeout(() => say(''), 5000);
 }
 
+/// What the lists have to say, once. They are read again every few minutes, while someone is watching:
+/// what the channel is saying (the notice of an official player, that it does not start, the pause)
+/// stays, or the screen would be black without a reason.
+function sayOfLists(text, bad, stay) {
+  if (standing && standing !== told) return;
+  if (standing && !text) say('');
+  if (text && (stay || text !== told)) say(text, bad, stay);
+  told = text;
+}
+
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+
+/// The way to the server through this TV (service/tunnel.js) closes when nobody uses it for a while, as
+/// with the app hidden, or if webOS closes the service: it is asked for again. True if it is there.
+const reach = () => new Promise((done) => {
+  if (host || !NEAR.test(location.origin) || !window.PalmServiceBridge) { done(false); return; }
+  const way = new PalmServiceBridge();
+  setTimeout(() => done(false), 5000);
+  way.onservicecallback = (text) => { let answer = {}; try { answer = JSON.parse(text); } catch (e) { /* below */ } done(answer.address === location.origin); };
+  way.call('luna://org.palinsestra.tv.service/tunnel', JSON.stringify({ server }));
+});
 
 async function get(path) {
   const ask = () => fetch(at('tv/' + path), { headers: { Authorization: 'Bearer ' + token } });
@@ -551,7 +572,7 @@ async function get(path) {
     r = await ask().catch(() => null);
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
-    r = await ask();
+    r = await ask().catch(async (e) => { if (!await reach()) throw e; return ask(); });
     // The temporary token of an unlock is gone: back to the TV's own.
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
@@ -599,7 +620,7 @@ async function pair() {
 
 // ---------------------------------------------------------------- channels
 
-let retryTimer;
+let retryTimer, unloaded = 0;   // rounds in a row with a list that did not load
 async function start() {
   clearTimeout(retryTimer);
   try {
@@ -615,17 +636,19 @@ async function start() {
     // Only from the app: the lists that did not load.
     const problem = (data.errors || []).join(' ');
     // In "Manage" the rows of the lists already say so.
-    if (view === 'panel') { /* nothing */ } else if (problem) say(problem, true, !channels.length);
-    else if (!channels.length && host) say(T('No channels to show: open “Manage” to add a list or choose the groups.', 'Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.'), false, true);
-    else if (!channels.length) say(data.skipped ? T('The channels of these playlists cannot be watched on the TV.', 'I canali di queste playlist non si possono vedere sulla TV.') : T('No channels: add a playlist from the server\'s page.', 'Nessun canale: aggiungi una playlist dalla pagina del server.'), false, true);
-    else say('');
-    retryTimer = setTimeout(start, channels.length ? 600000 : 10000);
+    if (view === 'panel') { /* nothing */ } else if (problem) sayOfLists(problem, true, !channels.length);
+    else if (!channels.length && host) sayOfLists(T('No channels to show: open “Manage” to add a list or choose the groups.', 'Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.'), false, true);
+    else if (!channels.length) sayOfLists(data.skipped ? T('The channels of these playlists cannot be watched on the TV.', 'I canali di queste playlist non si possono vedere sulla TV.') : T('No channels: add a playlist from the server\'s page.', 'Nessun canale: aggiungi una playlist dalla pagina del server.'), false, true);
+    else sayOfLists('');
+    // With a list that did not load, sooner: perhaps the network was not ready yet.
+    unloaded = problem ? unloaded + 1 : 0;
+    retryTimer = setTimeout(start, channels.length ? Math.min(600000, problem ? 30000 * Math.pow(2, unloaded) : Infinity) : 10000);
   } catch (e) {
     if (!token && !host) return;
     // 503: the server is starting. Whoever is watching must not be disturbed. "Manage" is needed
     // even if the lists do not arrive.
     if (host && !groups.length) setChannels([]);
-    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') say(host ? T('Loading the lists…', 'Carico le liste…') : T('Waiting for the server…', 'Aspetto il server…'), false, true); }
+    if (!channels.length) { if (host && view === 'pair') show('browse'); if (view !== 'panel') sayOfLists(host ? T('Loading the lists…', 'Carico le liste…') : T('Waiting for the server…', 'Aspetto il server…'), false, true); }
     retryTimer = setTimeout(start, host ? 1000 : 5000);
   }
 }
@@ -669,7 +692,12 @@ function setChannels(all, each) {
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
-  if (playing) playing = joined || all.find((c) => c.id === playing.id) || playing;
+  if (playing) {
+    const { kind } = playing;
+    playing = joined || all.find((c) => c.id === playing.id) || playing;
+    // What was understood from the stream, when the address does not say it.
+    if (!playing.kind) playing.kind = kind;
+  }
   const same = groups.findIndex((g) => entryKey(g) === oldGroup);
   openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
@@ -855,6 +883,10 @@ let attempt = 0;         // changes at every opening: old responses are ignored
 /// What the service found out about a channel that does not start.
 let note = '';
 let engine = null, zapTimer, startTimer, againTimer, failures = 0, paused = false;
+/// When the picture of a channel that was playing went away (0 = it never came): a router that
+/// restarts takes longer than the attempts close together.
+let lost = 0;
+const PATIENCE = 30 * 60000;
 
 function close() {
   official = null;
@@ -918,6 +950,7 @@ function play(channel) {
   detour = null;
   tried = new Set();
   failures = 0;
+  lost = 0;
   note = '';
   if (!channel.item) store.set(LAST, channel.id);
   say('');
@@ -1167,7 +1200,10 @@ function open(channel, index) {
     tried.add(stream.id);
     const spare = !started && (channel.variants || []).find((v) => v.safe && stream.safe && !tried.has(v.id));
     if (spare) { useVersion(channel, spare.id); return; }
+    if (started) lost = Date.now();
     failures = final ? 4 : started ? 1 : failures + 1;
+    // It was playing: it goes on trying, without hurry, under the message.
+    if (failures > 3 && !final && lost && Date.now() - lost < PATIENCE) againTimer = setTimeout(() => open(channel), 30000);
     if (failures > 3) { say(T('“', '«') + channel.name + T('” does not start. ', '» non parte. ') + (note ? note + ' ' : '') + T('OK to try again, ', 'OK per riprovare, ') + (channel.variants ? T('“Version” in the bar (', '«Versione» nella barra (') + (remote.keyOf('bar') || remote.keyOf('menu')) + T(') for another one, ', ') per un\'altra, ') : '') + T('or change channel.', 'oppure cambia canale.'), true, true); return; }
     say(T('No signal from “', 'Nessun segnale da «') + channel.name + T('”. Trying again…', '». Riprovo…'), true, true);
     againTimer = setTimeout(() => open(channel, started ? index : 0), 2000 * failures);
@@ -1180,6 +1216,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
+    failures = 0;
     if (source && source.drm) turnsOutProtected(channel, stream); else if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
@@ -1591,11 +1628,14 @@ $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearTimeout(zapTimer); close(); }
   else {
-    // The TV may have closed the internal service while the app was hidden.
+    // The TV may have closed the internal service while the app was hidden. After standby the network
+    // takes a while to come back: what was playing is waited for.
+    if (playing && failures <= 3) lost = Date.now();
     const again = () => { if (playing) { failures = 0; paused = false; say(''); open(playing); } };
     if (host) host.start().then(again, again); else again();
   }
 });
+window.addEventListener('online', () => { if (playing && failures > 3 && !document.hidden) { failures = 0; say(''); open(playing); } });
 window.addEventListener('resize', () => { render(); if (guide) guide.draw(); });
 
 const tick = () => { $('clock').textContent = new Date().toLocaleTimeString(T('en-GB', 'it-IT'), { hour: '2-digit', minute: '2-digit' }); };
@@ -1970,6 +2010,10 @@ function find() {
 }
 /// Redraws only if [p] is still the open page.
 const redraw = (p) => { if (panel() === p) drawPanel(); };
+/// Somebody is answering a question or typing: another window would take the keys away from them.
+const occupied = () => !!choice || parental.modal() || !!$('type') || document.activeElement === $('panel-input');
+/// What a page says when its request failed, instead of "One moment…" for ever.
+const unread = (what) => T('Cannot read ', 'Non riesco a leggere ') + what + T(': go back and try again.', ': torna indietro e riprova.');
 
 // ------------------------------------------------ favourites and reminders
 
@@ -2024,7 +2068,7 @@ function toggleReminder(c, p) {
 
 const reminded = new Set();
 function checkReminders() {
-  if (choice || document.hidden) return;
+  if (occupied() || document.hidden) return;
   for (const [key, r] of Object.entries(shared.state.reminders)) {
     const start = Date.parse(r.start), now = Date.now();
     if (reminded.has(key) || now < start - 120000 || now > start + 600000) continue;
@@ -2231,6 +2275,8 @@ function playItem(item) {
   item.at = item.at || 0;
   item.groupName = item.about;
   item.back = view === 'panel' || view === 'guide' ? view : 'browse';
+  // The pages it was started from: others may open over the video, such as the one for the audio.
+  item.under = { pages: panels.slice(), from: panelFrom };
   play(item);
 }
 
@@ -2242,7 +2288,8 @@ function seekItem(item, video, step) {
   if (total && to >= total - 5) return;
   const inside = to - (item.skip || 0);
   if (isFinite(video.duration) && video.seekable.length && inside >= 0) video.currentTime = inside;
-  else if (item.where.length) { item.at = to; open(item); item.at = to; }
+  // Closing the video writes where it was: the new place comes after.
+  else if (item.where.length) { close(); item.at = to; open(item); }
 }
 
 let savedAt = 0;
@@ -2325,7 +2372,10 @@ function openTitles(kind, title, query, ready) {
       p.note = total === 1 ? T('1 title', '1 titolo') : total.toLocaleString(T('en-GB', 'it-IT')) + T(' titles', ' titoli');
       p.empty = T('No titles.', 'Nessun titolo.');
       redraw(p);
-    }).then(() => { if (!pages.get(n).length) pages.delete(n); });
+    }).then(() => {
+      if (!pages.get(n).length) pages.delete(n);
+      if (total === null) { p.empty = unread(T('the titles', 'i titoli')); redraw(p); }
+    });
   }
   const p = {
     title: kinds[kind].name + ' · ' + title, count: () => total || 0,
@@ -2581,7 +2631,7 @@ function openRule(rule, done) {
 }
 
 function openRecordings() {
-  let rules = [], alerts = [], known = false;
+  let rules = [], alerts = [], known = false, arrived = false;
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
@@ -2629,12 +2679,13 @@ function openRecordings() {
   openPanel(p);
   attempted(async () => {
     await loadRecordings();
+    arrived = true;
     if (!store.get(CONTROL)) return;
     rules = await recorder('GET', 'rules');
     known = true;
     // An older server has no alerts.
     alerts = await recorder('GET', 'alerts').catch(() => []);
-  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
+  }).then(() => { p.empty = !arrived ? unread(T('the recordings', 'le registrazioni')) : T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
 }
 
 // ------------------------------------------------------------------ search
@@ -2650,8 +2701,9 @@ function openSearch() {
       drawPanel();
       const words = text.toLowerCase().split(/\s+/), q = encodeURIComponent(text), films = features && features.films;
       const none = () => ({ titles: [] });
+      let why = null;   // the guide did not answer: the channels found are shown all the same
       const [shows, movies, series] = await Promise.all([
-        read('v1/search?q=' + q),
+        read('v1/search?q=' + q).catch((e) => { why = e; return []; }),
         films ? read('tv/films/movie?limit=30&q=' + q).catch(none) : none(),
         films ? read('tv/films/series?limit=30&q=' + q).catch(none) : none(),
         loadRecordings().catch(() => {}),
@@ -2662,9 +2714,10 @@ function openSearch() {
         ...movies.titles.map(title('movie')), ...series.titles.map(title('series')),
         ...shows.map((x) => ({ key: x.channelId + x.start, name: x.title, text: x.channel + ' · ' + moment(x.start) + '–' + hour(x.stop), right: T('On TV', 'In TV'), act: () => { const c = channels.find((y) => y.id === x.channelId); if (c) openProgramme(c, x, () => redraw(p)); } })),
       ];
-      p.empty = T('No results for “', 'Nessun risultato per «') + text + T('”.', '».');
+      p.empty = why ? unread(T('the results', 'i risultati')) : T('No results for “', 'Nessun risultato per «') + text + T('”.', '».');
       p.selected = 0;
       redraw(p);
+      if (why) throw why;
     },
   };
   openPanel(p);
@@ -2724,7 +2777,10 @@ extra = {
   panelKey,
   redraw: drawPanel,
   /// End of a film or a catch-up: back to where you started from.
-  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show(item.back === 'guide' ? 'guide' : 'browse'); },
+  closed(item) {
+    if (item.back === 'panel' && item.under.pages.length) { panels.splice(0, panels.length, ...item.under.pages); panelFrom = item.under.from; showPanel(); } else show(item.back === 'guide' ? 'guide' : 'browse');
+  },
+  occupied,
   refresh: () => (features ? loadShared().catch(() => {}) : undefined),
   progress,
   finished(item) { if (item.entry && !item.entry.watched) finished(item, 0); },
@@ -2978,6 +3034,8 @@ const tvGuideJs = r'''
     /// Opens the grid on the chosen channel (or on the one being watched).
     open() {
       if (view === 'watch' && playing && playing.item) return;
+      // From "Search…" and the other entries without channels: the guide of all of them.
+      if (view === 'browse' && groups[group].open && channels.length) { openGuideOfAll(); return; }
       if (view !== 'guide') from = view;
       const here = view === 'watch' ? shown.findIndex((c) => c.id === playing.id) : column === 'channels' ? selected : 0;
       row = Math.max(0, here);
@@ -4311,6 +4369,15 @@ const tvPlaybackJs = r'''
     return list.map((t, i) => ({ t, name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : names[i] + ' (' + (names.slice(0, i).filter((n) => n === names[i]).length + 1) + ')' }));
   }
 
+  /// The names the playlist gives, when the TV does not say which track is which: whoever listens can tell.
+  function unsure() {
+    const v = video(), list = declared.of === attempt && v && !engine ? [...(v.audioTracks || [])] : [];
+    if (!list.length || !declared.sounds.length) return '';
+    const sure = probe.matched(list, declared.sounds);
+    if (list.every((t, i) => sure[i] || info.language(t.language))) return '';
+    return T('the channel has: ', 'il canale ha: ') + [...new Set(declared.sounds.map((x) => x.NAME || info.language(x.LANGUAGE)).filter(Boolean))].join(', ');
+  }
+
   // The choice holds for that channel, and comes back when it is reopened.
   const kept = () => { try { return JSON.parse(store.get(KEPT)) || {}; } catch (e) { return {}; } };
   function remember(what, id) {
@@ -4363,7 +4430,7 @@ const tvPlaybackJs = r'''
     const p = {
       over: true,
       title: T('Audio and subtitles', 'Audio e sottotitoli'),
-      note: playing.name,
+      get note() { return [playing && playing.name, mine === attempt && unsure()].filter(Boolean).join(' · '); },
       empty: T('The channel has stopped: go back to the video.', 'Il canale si è fermato: torna al video.'),
       count: () => (mine === attempt ? rows().length : 0),
       row: (i) => { const r = rows()[i]; return r && { key: r.what + i, name: r.name, right: r.x.active ? '✓' : '' }; },
@@ -4431,7 +4498,7 @@ const tvPlaybackJs = r'''
     if (left > MINUTE || warned || document.hidden || !playing) return;
     warned = true;
     // Not on top of another question, nor of who is typing.
-    if (extra.modal() || $('type') || document.activeElement === $('panel-input')) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
+    if (extra.occupied()) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
     choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Snooze 15 min', 'Rimanda di 15 min'), () => set(15)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
     asking = choice;
   }, 1000);

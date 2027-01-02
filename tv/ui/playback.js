@@ -46,6 +46,15 @@
     return list.map((t, i) => ({ t, name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : names[i] + ' (' + (names.slice(0, i).filter((n) => n === names[i]).length + 1) + ')' }));
   }
 
+  /// The names the playlist gives, when the TV does not say which track is which: whoever listens can tell.
+  function unsure() {
+    const v = video(), list = declared.of === attempt && v && !engine ? [...(v.audioTracks || [])] : [];
+    if (!list.length || !declared.sounds.length) return '';
+    const sure = probe.matched(list, declared.sounds);
+    if (list.every((t, i) => sure[i] || info.language(t.language))) return '';
+    return T('the channel has: ', 'il canale ha: ') + [...new Set(declared.sounds.map((x) => x.NAME || info.language(x.LANGUAGE)).filter(Boolean))].join(', ');
+  }
+
   // The choice holds for that channel, and comes back when it is reopened.
   const kept = () => { try { return JSON.parse(store.get(KEPT)) || {}; } catch (e) { return {}; } };
   function remember(what, id) {
@@ -98,7 +107,7 @@
     const p = {
       over: true,
       title: T('Audio and subtitles', 'Audio e sottotitoli'),
-      note: playing.name,
+      get note() { return [playing && playing.name, mine === attempt && unsure()].filter(Boolean).join(' · '); },
       empty: T('The channel has stopped: go back to the video.', 'Il canale si è fermato: torna al video.'),
       count: () => (mine === attempt ? rows().length : 0),
       row: (i) => { const r = rows()[i]; return r && { key: r.what + i, name: r.name, right: r.x.active ? '✓' : '' }; },
@@ -166,7 +175,7 @@
     if (left > MINUTE || warned || document.hidden || !playing) return;
     warned = true;
     // Not on top of another question, nor of who is typing.
-    if (extra.modal() || $('type') || document.activeElement === $('panel-input')) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
+    if (extra.occupied()) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
     choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Snooze 15 min', 'Rimanda di 15 min'), () => set(15)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
     asking = choice;
   }, 1000);

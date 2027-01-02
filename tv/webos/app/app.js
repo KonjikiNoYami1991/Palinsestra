@@ -59,13 +59,16 @@ function mine() {
   location.href = host.lists().length ? 'tv.html' : 'tv.html#manage';
 }
 
+/** `pause`: at switch-on, with the address of last time; then it keeps trying by itself. */
 async function connect(server, pause) {
   show(null, T('Connecting to ', 'Collegamento a ') + server + (pause ? T('… Press OK to change.', '… Premi OK per cambiare.') : '…'));
   const mine = connecting;
   try {
     await Promise.all([check(server), new Promise((done) => setTimeout(done, pause))]);
   } catch (e) {
-    if (mine === connecting) show('server', T('No Palinsestra server answers at ', 'Nessun server Palinsestra risponde a ') + server + T('. Is it on? Is the TV on the same network?', '. È acceso? La TV è nella stessa rete?'));
+    if (mine !== connecting) return;
+    show('server', T('No Palinsestra server answers at ', 'Nessun server Palinsestra risponde a ') + server + T('. Is it on? Is the TV on the same network?', '. È acceso? La TV è nella stessa rete?') + (pause ? T(' I keep trying.', ' Continuo a provare.') : ''));
+    if (pause) wait(server);
     return;
   }
   if (mine !== connecting) return;
@@ -75,6 +78,14 @@ async function connect(server, pause) {
   const near = /^https:/i.test(server) ? null : await host.tunnel(server);
   if (mine !== connecting) return;
   location.href = server + '/tv' + (near ? '?near=' + encodeURIComponent(near) : '');
+}
+
+/** Perhaps the network or the server was not ready yet: tried again until someone touches the address. */
+function wait(server) {
+  const mine = connecting, still = () => mine === connecting && $('address').value === server;
+  setTimeout(() => {
+    if (still()) check(server).then(() => { if (still()) connect(server, 0); }, () => { if (still()) wait(server); });
+  }, 5000);
 }
 
 $('server').onsubmit = (e) => {
