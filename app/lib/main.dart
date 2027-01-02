@@ -135,6 +135,8 @@ Future<void> _start(List<String> args) async {
   // Databases and schedulers in their own isolate; the keychain stays here.
   final SecretStore secrets = Platform.isMacOS
       ? SingleEntryStore(SystemSecretStore())
+      : Platform.isLinux
+      ? AskOnceStore(SystemSecretStore())
       : SystemSecretStore();
   final backend = await Backend.spawn(
     _openServices(data.root, data.databases, data.cache),
