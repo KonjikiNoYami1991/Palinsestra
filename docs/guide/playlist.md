@@ -133,7 +133,7 @@ Scegli la figlia e apri **Editor**.
 - Spunta più canali, oppure usa **Su tutti i visibili** dopo una ricerca, per **cambiare gruppo**, **trovare e
   sostituire** o **togliere i doppioni** in un colpo solo.
 - **Ctrl+Z** annulla, **Ctrl+Y** ripete.
-- In **Strumenti** trovi la vista del testo M3U.
+- In **Strumenti** trovi la vista del testo M3U. Se è molto lungo si salva su un file, si cambia con un altro programma e si applica da lì.
 - **Cronologia** mostra tutte le versioni della playlist: ogni modifica si salva da sola. Vedi
   [Tornare a una versione di prima](#tornare-a-una-versione-di-prima).
 

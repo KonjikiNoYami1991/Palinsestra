@@ -122,7 +122,7 @@ Choose the child and open **Editor**.
 - The **⋮** menu edits, duplicates or deletes a channel; the arrows move it.
 - Tick several channels, or use the button for all the visible ones after a search, to **change group**, **find and replace** or **remove the duplicates** in one go.
 - **Ctrl+Z** undoes, **Ctrl+Y** redoes.
-- In **Tools** you find the view of the M3U text.
+- In **Tools** you find the view of the M3U text. A very long one is saved to a file, changed with another program and applied from there.
 - **History** shows all the versions of the playlist: every change is saved by itself. See [Going back to an earlier version](#going-back-to-an-earlier-version).
 
 If you and the original playlist change the same thing, the channel appears in **Conflicts**: your version applies until you choose **Use the parent's value**.
