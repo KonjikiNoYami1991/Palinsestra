@@ -30,7 +30,9 @@ class DetachedWindows extends ChangeNotifier {
     this.parental,
     this.resolver,
     this.start = _startProcess,
+    this.patience = const Duration(seconds: 30),
   }) {
+    parental?.addListener(_sendBlocked);
     _routes = NetworkOptions.routesChanges.listen((routes) {
       for (final s in _open) {
         _send(s, {'routes': routes.toJson()});
@@ -48,22 +50,33 @@ class DetachedWindows extends ChangeNotifier {
   final ParentalControl? parental;
   final PluginResolver? resolver;
 
-  /// Starts another copy of the program (replaceable in tests).
-  final Future<void> Function(Map<String, String> environment) start;
+  /// Starts another copy of the program, and says when it has [ended]
+  /// (replaceable in tests).
+  final Future<void> Function(
+    Map<String, String> environment,
+    void Function() ended,
+  )
+  start;
+
+  /// How long a started window may take to connect.
+  final Duration patience;
 
   /// Brings a channel back to the main window.
   void Function(ChannelNode channel)? onReturn;
 
   ServerSocket? _server;
 
-  /// Windows started and not yet connected: key → channel to open.
-  final _waiting = <String, ChannelNode>{};
+  /// Windows started and not yet connected, by key.
+  final _waiting = <String, ({ChannelNode channel, Completer<void> arrived})>{};
   final _open = <Socket>{};
 
   /// Windows open right now.
   int get count => _open.length;
 
-  static Future<void> _startProcess(Map<String, String> environment) async {
+  static Future<void> _startProcess(
+    Map<String, String> environment,
+    void Function() ended,
+  ) async {
     final p = await Process.start(
       Platform.resolvedExecutable,
       const [],
@@ -72,9 +85,11 @@ class DetachedWindows extends ChangeNotifier {
     // The outputs must be read, otherwise the process sooner or later blocks.
     unawaited(p.stdout.drain<void>());
     unawaited(p.stderr.drain<void>());
+    unawaited(p.exitCode.then((_) => ended()));
   }
 
-  /// Opens [channel] in a new window. Throws if it cannot.
+  /// Opens [channel] in a new window, and waits for it to arrive. Throws if it
+  /// does not.
   Future<void> open(ChannelNode channel) async {
     final server = _server ??=
         await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
@@ -83,13 +98,18 @@ class DetachedWindows extends ChangeNotifier {
     final key = [
       for (var i = 0; i < 32; i++) random.nextInt(16).toRadixString(16),
     ].join();
-    _waiting[key] = channel;
-    Timer(const Duration(minutes: 1), () => _waiting.remove(key));
+    final arrived = Completer<void>();
+    // If it ends while [start] is still in progress nobody is listening yet.
+    arrived.future.ignore();
+    _waiting[key] = (channel: channel, arrived: arrived);
     try {
-      await start({variable: '${server.port}:$key'});
-    } on Object {
+      await start({variable: '${server.port}:$key'}, () {
+        if (arrived.isCompleted) return;
+        arrived.completeError(StateError('The window closed at once'));
+      });
+      await arrived.future.timeout(patience);
+    } finally {
       _waiting.remove(key);
-      rethrow;
     }
   }
 
@@ -104,11 +124,13 @@ class DetachedWindows extends ChangeNotifier {
     messagesOf(socket).listen(
       (m) async {
         if (first == null) {
-          first = _waiting.remove(m['key']);
-          if (first == null) return close();
+          final asked = _waiting.remove(m['key']);
+          if (asked == null) return close();
+          first = asked.channel;
           _open.add(socket);
           notifyListeners();
           _send(socket, _hello(first!));
+          if (!asked.arrived.isCompleted) asked.arrived.complete();
           return;
         }
         switch (m) {
@@ -125,7 +147,8 @@ class DetachedWindows extends ChangeNotifier {
           case {'now': final int id, 'channel': final String key}:
             _send(socket, {'id': id, ..._guideOn(key)});
           case {'back': final String key}:
-            if (_find(key) case final c?) onReturn?.call(c);
+            final c = _find(key) ?? (first!.key.value == key ? first : null);
+            if (c != null) onReturn?.call(c);
             close();
         }
       },
@@ -173,6 +196,26 @@ class DetachedWindows extends ChangeNotifier {
     }
   }
 
+  /// Channels that take the PIN now: there is nowhere to type it in the
+  /// windows, which keep them closed.
+  List<String> _blocked() {
+    final lib = library.library, lock = parental;
+    return [
+      if (lib != null && lock != null && lock.active)
+        for (final c in lib.allChannels)
+          if (lock.requiresPin(c, lib)) c.key.value,
+    ];
+  }
+
+  /// Unlocked, locked again, or other blocks chosen.
+  void _sendBlocked() {
+    if (_open.isEmpty) return;
+    final message = {'blocked': _blocked()};
+    for (final s in _open) {
+      _send(s, message);
+    }
+  }
+
   Map<String, Object?> _hello(ChannelNode first) {
     final lib = library.library;
     final lock = parental;
@@ -183,8 +226,11 @@ class DetachedWindows extends ChangeNotifier {
       'settings': settings.shared(),
       // The main window holds the VPNs: their proxies arrive here.
       'routes': NetworkOptions.routes.toJson(),
+      'blocked': _blocked(),
       'channels': [
-        for (final c in lib?.allChannels ?? const <ChannelNode>[])
+        // The chosen one is always there, even if an update of the playlist has
+        // just removed it.
+        for (final c in [...?lib?.allChannels, first])
           // Blocked channels do not leave the window with parental control; the
           // chosen one has already passed the PIN.
           if (c.key == first.key ||
@@ -209,6 +255,7 @@ class DetachedWindows extends ChangeNotifier {
       s.destroy();
     }
     _open.clear();
+    parental?.removeListener(_sendBlocked);
     await _routes.cancel();
     await _server?.close();
   }
@@ -332,7 +379,7 @@ class _DetachedVariant extends ChannelVariant {
 }
 
 /// The detached window's end of the connection.
-class DetachedLink implements PluginResolver {
+class DetachedLink extends ChangeNotifier implements PluginResolver {
   DetachedLink._(this._socket);
 
   final Socket _socket;
@@ -342,6 +389,17 @@ class DetachedLink implements PluginResolver {
   late final List<ChannelNode> channels;
   late final ChannelNode first;
   late final AppSettings settings;
+
+  /// Channels that take the PIN now. Notifies when they change.
+  Set<String> _blocked = const {};
+  List<ChannelNode>? _allowed;
+
+  bool allows(ChannelNode channel) => !_blocked.contains(channel.key.value);
+
+  /// The [channels] that can be watched now.
+  List<ChannelNode> get allowed => _blocked.isEmpty
+      ? channels
+      : _allowed ??= channels.where(allows).toList();
 
   final _closed = Completer<void>();
 
@@ -376,6 +434,12 @@ class DetachedLink implements PluginResolver {
       (m) {
         if (m.containsKey('routes')) {
           NetworkOptions.routes = NetworkRoutes.fromJson(m['routes']);
+        }
+        if (m['blocked'] case final List<Object?> keys) {
+          link
+            .._blocked = {for (final k in keys) '$k'}
+            .._allowed = null
+            ..notifyListeners();
         }
         if (!hello.isCompleted) return hello.complete(m);
         link._answers.remove(m['id'])?.complete(m);

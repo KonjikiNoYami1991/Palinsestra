@@ -1228,6 +1228,8 @@ class _HomePageState extends State<HomePage> {
       await windows.open(channel);
     } on Object {
       if (!mounted) return;
+      // Another one may have been chosen while the window did not arrive.
+      if (player.channel == null) unawaited(player.play(channel));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1235,7 +1237,6 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       );
-      await player.play(channel);
     }
   }
 
