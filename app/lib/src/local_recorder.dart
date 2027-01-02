@@ -12,6 +12,7 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart' show onDisk;
 
 import 'library_controller.dart';
 import 'server_recorder.dart' show ServerRecorder, programmeEnd;
@@ -263,7 +264,17 @@ class LocalRecorder extends ChangeNotifier {
 
   /// Why recording is not possible now (`null` = it is).
   Future<String?> spaceProblem() async {
-    Directory(directory).createSync(recursive: true);
+    final folder = directory;
+    try {
+      await onDisk(
+        folder,
+        () => Directory(folder).create(recursive: true),
+        limit: const Duration(seconds: 5),
+      );
+    } on FileSystemException catch (e) {
+      // Off, or not to be written in: said now, not at the time of recording.
+      return [e.message, e.osError?.message, folder].nonNulls.join(' · ');
+    }
     return _recorder.spaceProblem();
   }
 

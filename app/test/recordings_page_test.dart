@@ -72,6 +72,12 @@ class _SilentFile implements File {
   }
 
   @override
+  Future<bool> exists() => nas.back.future.then((_) => true);
+
+  @override
+  Future<int> length() => nas.back.future.then((_) => 1000000);
+
+  @override
   bool existsSync() {
     nas.held.add(path);
     return true;
@@ -178,6 +184,22 @@ void main() {
     expect(find.byTooltip('Guarda Film 1'), findsOneWidget);
     expect(find.byTooltip('Guarda Film 2'), findsOneWidget);
     expect(find.textContaining('non risponde'), findsNothing);
+  });
+
+  testWidgets('record now with the folder off: it says so without stopping the '
+      'window', (tester) async {
+    final nas = _Nas();
+    IOOverrides.global = nas;
+    final recorder = await open(tester, '/nas/now');
+    await wait(tester);
+    await tester.pump(const Duration(seconds: 6));
+    String? said;
+    unawaited(recorder.spaceProblem().then((t) => said = t));
+    await tester.pump(const Duration(seconds: 6));
+    expect(nas.held, isEmpty);
+    expect(said, 'Il disco non risponde · /nas/now');
+    nas.back.complete();
+    await wait(tester);
   });
 
   testWidgets('a file that was deleted is said to be', (tester) async {
