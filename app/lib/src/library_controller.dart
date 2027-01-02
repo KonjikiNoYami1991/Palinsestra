@@ -663,9 +663,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String name,
     required String location,
     bool choose = false,
-    Duration refreshInterval = const Duration(hours: 12),
+    Duration? refreshInterval,
     String? id,
   }) async {
+    refreshInterval ??= YoutubeChannel.isLink(location)
+        ? YoutubeChannel.refresh
+        : const Duration(hours: 12);
     // Sharing links (Drive, Dropbox, OneDrive): direct download.
     final text = directDownloadUrl(location.trim());
     final isUrl = isRemoteUrl(text);

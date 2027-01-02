@@ -309,6 +309,22 @@ Perché così? YouTube e Twitch permettono di mostrare i loro video fuori dai lo
 davanti e senza togliere la pubblicità ([regole di YouTube](https://developers.google.com/youtube/terms/required-minimum-functionality),
 [regole di Twitch](https://dev.twitch.tv/docs/embed/)). Palinsestra non è collegata ai due servizi.
 
+### Seguire un canale YouTube
+
+Aggiungi il canale come se fosse una playlist: trovi la sua **diretta** e gli **ultimi video** (una quindicina), aggiornati ogni ora. Non serve un account.
+
+1. Su youtube.com apri la pagina del canale e premi la descrizione, sotto il nome.
+2. Premi **Condividi canale**, poi **Copia ID canale**: è un codice che comincia con `UC`.
+3. In Palinsestra scegli **Aggiungi una playlist** › **Canale YouTube** e scrivi `https://www.youtube.com/channel/` seguito dal codice.
+   Dalla pagina del telefono, o se la voce non c'è, mettilo nel link della playlist.
+
+Ha funzionato se compare un gruppo col nome del canale. I link con un nome (`youtube.com/@nome`) valgono solo quando YouTube dice con
+certezza a quale canale portano: altrimenti Palinsestra chiede il codice. «LIVE» parte solo mentre il canale trasmette. Non c'è la
+ricerca, e le tue iscrizioni non arrivano.
+
+Se il lettore chiede di **accedere per confermare che non sei un bot**, è YouTube che non si fida del collegamento o del dispositivo: da
+dentro Palinsestra non si risolve. Prova senza VPN.
+
 ## 📌 Riquadri: altri canali in un angolo
 
 ![Un canale grande e due piccoli nell'angolo](immagini/riquadri.webp)

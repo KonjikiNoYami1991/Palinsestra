@@ -411,6 +411,8 @@ volta premi **OK** per accettarlo, poi partono da soli. I tasti restano quelli d
 - **Twitch** senza server occupa una pagina sua: ↑ ↓ cambiano canale, OK o Indietro tornano all'elenco. Col server il video di Twitch, se resta fermo, si avvia col puntatore, e serve l'app per TV LG, non il browser.
 - Lì non valgono la VPN, la registrazione e la scelta di audio e sottotitoli. Un canale con una VPN scelta chiede OK ogni volta.
 - Se lo stesso canale c'è anche in versione aperta (stesso `tvg-id` e stesso nome), parte quella; l'altra è in «Versione».
+- Puoi anche **seguire un canale YouTube**, con la diretta e gli ultimi video: [come si fa](usare-app.md#seguire-un-canale-youtube).
+- **Twitch** può metterci fino a un minuto per partire.
 - **Se il video resta fermo**, un messaggio lo dice e OK lo avvia. Se non basta, o se YouTube chiede di accedere per confermare che non sei un bot,
   OK apre l'app di YouTube o di Twitch. L'accesso dentro Palinsestra non si può fare.
 - **Quando non si riesce**, c'è scritto il motivo e con OK si apre l'app del servizio o il browser della TV. Succede se chi trasmette non lo permette,

@@ -160,8 +160,11 @@ void main() {
     // `@name` and `/c/<name>`: only if the channel found is called like that.
     expect(await users.channelNamed('Prova', 'Uno'), isNull);
     expect(await users.channelNamed('Prova', 'La prova'), startsWith('UC'));
-    expect(YoutubeUsers.sameChannel('FRANCE 24 English', ['france24']), false);
-    expect(YoutubeUsers.sameChannel('FRANCE 24', ['france24']), true);
+    expect(
+      YoutubeChannel.sameChannel('FRANCE 24 English', ['france24']),
+      false,
+    );
+    expect(YoutubeChannel.sameChannel('FRANCE 24', ['france24']), true);
     expect(YoutubeUsers.name.hasMatch('a/b?c'), isFalse);
   });
 

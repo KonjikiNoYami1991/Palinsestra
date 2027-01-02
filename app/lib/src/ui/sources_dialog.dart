@@ -597,6 +597,16 @@ enum _SourceType {
       'Indirizzo del server, nome utente e password',
     ),
   ),
+  youtube(
+    Icons.smart_display_outlined,
+    ('YouTube channel', 'Canale YouTube'),
+    (
+      'The live stream and the latest videos of a channel, with the official '
+          'player. No account is needed',
+      'La diretta e gli ultimi video di un canale, col lettore ufficiale. '
+          'Non serve un account',
+    ),
+  ),
   file(
     Icons.insert_drive_file_outlined,
     ('File on the device', 'File sul dispositivo'),
@@ -655,6 +665,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   /// `null` = still choosing.
   late _SourceType? _type = switch (widget.location) {
     null => null,
+    final l when YoutubeChannel.isLink(l) => _SourceType.youtube,
     final l when isRemoteUrl(directDownloadUrl(l)) => _SourceType.link,
     _ => _SourceType.file,
   };
@@ -766,6 +777,21 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           login: XtreamLogin(server.base, user, _password.text),
           choose: _choose,
         );
+      case _SourceType.link || _SourceType.youtube
+          when YoutubeChannel.isLink(text):
+        final c = await YoutubeChannel.read(text, name: _name.text);
+        return lib.addSource(
+          name: _name.text.trim().isEmpty ? c.title : _name.text,
+          location: c.link,
+          choose: _choose,
+        );
+      case _SourceType.youtube:
+        throw FormatException(
+          tr(
+            'The link must lead to youtube.com',
+            'Il link deve portare a youtube.com',
+          ),
+        );
       case _SourceType.link:
         if (!isRemoteUrl(directDownloadUrl(text))) {
           throw FormatException(
@@ -825,6 +851,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
         _busy = false;
         _error = switch (e) {
           XtreamException(:final message) => message,
+          YoutubeException(:final message) => message,
           FormatException(:final message) => message,
           _ => tr('Could not add it', 'Aggiunta non riuscita'),
         };
@@ -918,6 +945,10 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
           decoration: InputDecoration(
             labelText: switch (type) {
               _SourceType.link => tr('Playlist link', 'Link della playlist'),
+              _SourceType.youtube => tr(
+                'Link of the channel',
+                'Link del canale',
+              ),
               _SourceType.file => tr('Path of the file', 'Percorso del file'),
               _SourceType.network => tr(
                 'Address of the file',
@@ -930,6 +961,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
                 'For example https://example.com/list.m3u',
                 'Per esempio https://esempio.it/lista.m3u',
               ),
+              _SourceType.youtube => 'https://www.youtube.com/channel/UC…',
               _SourceType.file => null,
               _SourceType.network => tr(
                 'For example ftp://nas/list.m3u or webdavs://nas/list.m3u',
@@ -1020,7 +1052,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
               style: TextStyle(color: theme.colorScheme.error),
             ),
           ),
-        if (type != _SourceType.file)
+        if (type != _SourceType.file && type != _SourceType.youtube)
           Text(
             tr(
               '${type == _SourceType.xtream ? 'You get live channels, TV guide, '

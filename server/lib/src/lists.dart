@@ -178,7 +178,9 @@ final class ServerLists implements ListLibrary {
         kind: SourceKind.url,
         location: saved,
         priority: sources.length,
-        refreshInterval: const Duration(hours: 12),
+        refreshInterval: YoutubeChannel.isLink(saved)
+            ? YoutubeChannel.refresh
+            : const Duration(hours: 12),
       ),
     );
     if (choose) {

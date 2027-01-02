@@ -104,7 +104,7 @@ const remoteHtml = r'''
   </div>
   <p id="keep" class="info">Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.</p>
   <div id="m3u">
-    <label for="url">Link della playlist</label>
+    <label for="url">Link della playlist, o di un canale YouTube</label>
     <input id="url" type="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…">
   </div>
   <div id="xtream">
@@ -565,7 +565,7 @@ if (T(true, false)) {
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
     'Indirizzi e password salvati non si possono rileggere: lascia vuoto ciò che non cambia.': 'Saved addresses and passwords cannot be read back: leave empty what does not change.',
     'I canali sono del progetto WorldLiveTV, non di Palinsestra. Spunta le liste che vuoi; senza gruppi spuntati vale tutta la lista.': 'The channels are from the WorldLiveTV project, not from Palinsestra. Tick the lists you want; without ticked groups the whole list applies.',
-    'Link della playlist': 'Playlist link', 'tv.esempio.it:8080': 'tv.example.com:8080', 'Utente': 'User', 'Nome': 'Name',
+    'Link della playlist, o di un canale YouTube': 'Link of the playlist, or of a YouTube channel', 'tv.esempio.it:8080': 'tv.example.com:8080', 'Utente': 'User', 'Nome': 'Name',
     '(facoltativo)': '(optional)',
     'Link della guida XMLTV (facoltativo: di solito lo dice la lista)': 'Link of the XMLTV guide (optional: usually the list says it)',
     'Salva': 'Save', 'Aggiornamento automatico': 'Automatic update',

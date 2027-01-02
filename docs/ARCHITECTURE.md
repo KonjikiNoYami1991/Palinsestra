@@ -246,6 +246,10 @@ the ads. So the stream is never extracted and the path of the protected channels
 - LG TV, when a player does not start: YouTube's request to sign in is recognised at once (`errorCode` in `videoData`, not documented) and
   never got round; for everything else there is a limit of time, then OK starts the video and, if that is not enough, opens the
   service's app or the browser. The `Referer` is always 127.0.0.1, so `widget_referrer` says which app it is.
+- A YouTube channel chosen by the user is a playlist whose link is on youtube.com: `library_core/youtube_feed.dart` (`YoutubeChannel`) and
+  `service/youtube.js` (`load`) turn YouTube's public feed into M3U (live stream, then the latest videos). So lists, groups, sync and
+  updates are the usual ones; every hour unless chosen otherwise. No search and no account: they need an API key, which a public
+  repository cannot contain (YouTube's developer policies, III.D.1), and no API gives the embedded player an account.
 - The same channel as an open stream (same `tvg-id` and name) comes first: `twin` in `/tv/channels` when it is in another group.
 - `OfficialPane` takes the place of the whole video area: controls in a strip above, never in front.
 - The first use asks for confirmation (`PlaybackController.askOfficial`), with links to terms and privacy. Tiles, multiview and

@@ -3624,13 +3624,23 @@ final class PalinsestraServer {
     } else {
       xtream = null;
     }
-    final location = xtream?.apiUrl ?? _text(body, 'location', max: 4096);
+    var location = xtream?.apiUrl ?? _text(body, 'location', max: 4096);
     if (location == null) {
       throw ApiError(
         400,
         'invalid',
         tr('location: required field', 'location: campo obbligatorio'),
       );
+    }
+    final youtube = YoutubeChannel.isLink(location);
+    String? title;
+    if (youtube) {
+      final found = await ListManager.youtube(
+        location,
+        _text(body, 'name') ?? '',
+      );
+      location = found.link;
+      title = found.name;
     }
     final id =
         _text(body, 'id', max: 64) ??
@@ -3664,6 +3674,7 @@ final class PalinsestraServer {
         id: id,
         name:
             _text(body, 'name') ??
+            title ??
             xtream?.base.host ??
             'Playlist ${all.length + 1}',
         kind: kind,
@@ -3671,7 +3682,8 @@ final class PalinsestraServer {
         priority: all.length,
         userAgent: _text(body, 'userAgent'),
         refreshInterval: kind == SourceKind.url
-            ? hours ?? const Duration(hours: 12)
+            ? hours ??
+                  (youtube ? YoutubeChannel.refresh : const Duration(hours: 12))
             : null,
       ),
     );

@@ -818,6 +818,11 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
       Chromium only). To be tried on the real TV, with the Twitch app's identifier (`tv.twitch.tv.starshot.lg`) too
 - [x] `@name`, `/c/<name>` and `/<name>/live` inside the page when YouTube's public feed leads to a channel called like that (about 1 in 3
       of Free-TV's). The others need the YouTube API (a key)
+- [x] YouTube channels chosen by the user, as playlists: live stream and latest videos (user's choice of 02/01/2027). Tried in Chromium with
+      real channels and the LG interface; the app only with automatic tests. Not in 0.10.1
+- [ ] YouTube asks to sign in on the user's home network (0.10.1 on the real TV, and a page outside Palinsestra too): find out whether it is
+      the network. Twitch on the TV starts by itself in 28-38 seconds: the notice now waits a minute
+- [ ] Search and subscriptions with the user's own API key: only if asked
 - [ ] User's rule (01/01/2027): every source is watched inside the program. Still outside: Android TV and Fire TV (YouTube app), Mac and
       Linux (browser), iPhone and iPad (nothing), and in the app the links with only a name and Twitch's clips
 - [x] App linked to a server: a WorldLiveTV channel of the server that leads to YouTube opens with the official player

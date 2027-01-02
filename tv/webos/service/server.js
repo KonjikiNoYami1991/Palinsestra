@@ -31,7 +31,8 @@ const { LogoCollection } = require('./logo_collection');
 const { GuideSources, guidesOf, guidesText } = require('./guide_sources');
 const { Wltv, isWltv, cleanPicks, GUIDES: WORLD_GUIDES } = require('./wltv');
 const { officialOf } = require('./official');
-const { Youtube, playerPage, playable } = require('./youtube');
+const youtube = require('./youtube');
+const { Youtube, playerPage, playable } = youtube;
 const twitch = require('./twitch');
 const { kindOf } = require('./m3u');
 const { Parental, LockedError, cleanParental, keyOf, KEYWORDS } = require('./parental');
@@ -70,6 +71,9 @@ async function loadLink(url, way) {
   return list;
 }
 
+/** Minutes between reads of a list, if not chosen: the videos of a YouTube channel arrive during the day. */
+const usual = (l) => (youtube.isLink(l.url || '') ? 60 : EVERY);
+
 /** Channels of a list: `{ type: 'm3u', url }` or `{ type: 'xtream', server, username, password }`. */
 async function loadList(list, via) {
   const way = { via, headers: list.agent ? { 'User-Agent': list.agent } : {} };
@@ -79,6 +83,7 @@ async function loadList(list, via) {
     if (!l.username || !l.password) throw new UserError(T('User and password are needed', 'Servono utente e password'));
     return xtream.load(l, way);
   }
+  if (youtube.isLink(list.url || '')) return youtube.load(list.url.trim(), list.name, way);
   const l = xtream.fromLink(list.url || '');
   if (l) {
     // Some providers only have the link: if the API does not work, that is used.
@@ -108,7 +113,7 @@ function cleanList(raw) {
   if (picks) out.picks = picks;
   if (raw && raw.off) out.off = true;
   // Minutes between one update and the next (0 = by hand only).
-  if (raw && Number.isInteger(raw.every) && raw.every >= 0 && raw.every <= 129600 && raw.every !== EVERY) out.every = raw.every;
+  if (raw && Number.isInteger(raw.every) && raw.every >= 0 && raw.every <= 129600 && raw.every !== usual(out)) out.every = raw.every;
   if (s('agent', 300)) out.agent = s('agent', 300).replace(/[^\x20-\x7e]+/g, ' ');
   const rules = cleanRules(raw && raw.rules);
   if (rules.length) out.rules = rules;
@@ -282,7 +287,7 @@ class LocalServer {
   // ---------------------------------------------------------------- lists
 
   isOld(l) {
-    const d = this.data.get(l.id), chosen = l.every === undefined ? EVERY : l.every, every = this.saver !== null && chosen > 0 ? Math.max(chosen, SAVING) : chosen;
+    const d = this.data.get(l.id), chosen = l.every === undefined ? usual(l) : l.every, every = this.saver !== null && chosen > 0 ? Math.max(chosen, SAVING) : chosen;
     return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= RETRY : every > 0 && Date.now() - d.at >= every * 60000);
   }
 
@@ -576,7 +581,7 @@ class LocalServer {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
       from.push([list.id, data.at]);
-      const named = this.guidesFor(list, data), every = list.every || EVERY;
+      const named = this.guidesFor(list, data), every = list.every || usual(list);
       for (const g of named) {
         if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }
         // As often as the list; WorldLiveTV's are made once a day and count the downloads.
@@ -651,6 +656,8 @@ class LocalServer {
   async add(data) {
     const list = cleanList(Object.assign({}, data, { id: null, view: data.choose === true ? { pending: true } : null, changed: Date.now() }));
     const read = await this.check(list);
+    // A YouTube channel says its own name, and the link that always leads there.
+    if (read.title) { list.url = read.url; if (!(typeof data.name === 'string' && data.name.trim())) list.name = read.title.slice(0, 60); }
     this.keep(list, read);
     await this.save(this.lists.concat(list));
   }
@@ -681,6 +688,7 @@ class LocalServer {
     const list = cleanList(next), read = linkOf(list) !== linkOf(old) ? await this.check(list) : null;
     // During the check the list may have been changed on the TV.
     this.find(data);
+    if (read && read.title) list.url = read.url;
     if (read) this.keep(list, read);
     await this.replace(data, list);
   }
@@ -874,7 +882,7 @@ class LocalServer {
     const l = this.lists[this.find(data)], d = this.data.get(l.id), at = d && !d.error ? d.at : null;
     const host = (url) => { try { return new URL(url).host; } catch (e) { return url; } };
     return Promise.resolve({
-      every: l.every === undefined ? EVERY : l.every, agent: l.agent || '', login: l.type !== 'xtream' && !l.picks, guideSources: true, removeGuides: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
+      every: l.every === undefined ? usual(l) : l.every, agent: l.agent || '', login: l.type !== 'xtream' && !l.picks, guideSources: true, removeGuides: true, updated: at, checked: at, fresh: !(l.view && l.view.known), rules: l.rules || [],
       guides: l.guide ? guidesOf(l.guide).map((g) => ({ name: guideName(g, host), mine: true })) : !d ? [] : !d.guides.length ? this.guidesFor(l, d).map((g) => ({ name: 'WorldLiveTV: ' + guideName(g, host), mine: false })) : [{ name: d.guides.length === 1 ? T('From the list: ', 'Dalla lista: ') + host(d.guides[0]) : T('The list gives ', 'La lista ne indica ') + d.guides.length + (d.guides.length > MAX_GUIDES ? T(': using the ', ': uso le ') + MAX_GUIDES + T(' of the countries most in view', ' dei Paesi che si vedono di più') : ''), mine: false }],
     });
   }

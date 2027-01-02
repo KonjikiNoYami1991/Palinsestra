@@ -214,6 +214,25 @@ class ListManager {
     return url;
   }
 
+  /// A link to a YouTube channel is read before adding it: this gives its name
+  /// and the link that always leads there. The others stay as they are.
+  static Future<({String name, String link})> youtube(
+    String link,
+    String name,
+  ) async {
+    if (!YoutubeChannel.isLink(link)) return (name: name, link: link);
+    try {
+      final c = await YoutubeChannel.read(link, name: name);
+      return (name: name.isEmpty ? c.title : name, link: c.link);
+    } on YoutubeException catch (e) {
+      throw RemoteRefused(e.message);
+    } on Exception {
+      throw RemoteRefused(
+        tr('YouTube does not answer', 'YouTube non risponde'),
+      );
+    }
+  }
+
   static XtreamLogin xtreamLogin(
     String server,
     String username,
@@ -427,9 +446,10 @@ class ListManager {
         choose: choose,
       );
     } else {
+      final found = await youtube(_link(data), name);
       await library.addSource(
-        name: name,
-        location: _link(data),
+        name: found.name,
+        location: found.link,
         choose: choose,
       );
     }
@@ -465,7 +485,10 @@ class ListManager {
         location = login.apiUrl;
       }
     } else if (old.kind == SourceKind.url && _text(data, 'url').isNotEmpty) {
-      location = _link(data);
+      location = (await youtube(
+        _link(data),
+        name.isEmpty ? old.name : name,
+      )).link;
       // The old link's credentials do not go to the new one.
       await library.backend.credentials.delete(old.id);
     } else if (old.kind == SourceKind.url) {

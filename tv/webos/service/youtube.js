@@ -5,7 +5,10 @@
 // accepts, through the feed YouTube publishes for news readers. Same rules as
 // server/lib/src/youtube.dart.
 'use strict';
-const { open } = require('./http');
+const { open, readAll, UserError } = require('./http');
+const { M3uReader } = require('./m3u');
+const { officialOf } = require('./official');
+const { T } = require('./lang');
 
 const NAME = /^[\w.-]{1,60}$/, FEED = 'https://www.youtube.com/feeds/videos.xml';
 const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
@@ -20,6 +23,53 @@ const sameChannel = (title, names) => {
   const wanted = names.map(plain).filter(Boolean);
   return [title].concat(title.split(/[/|]|\s[-–]\s/)).some((t) => wanted.includes(plain(t)));
 };
+
+/** An address of YouTube is never a file to download: it is a channel (see `load`). */
+function isLink(link) {
+  try { return /^(youtu\.be|((www|m)\.)?youtube\.com)$/.test(new URL(link.trim()).hostname); } catch (e) { return false; }
+}
+
+const wanted = () => new UserError(T('The link with the channel\'s code is needed: youtube.com/channel/UC…. On the channel\'s page open its description, then “Share channel” and “Copy channel ID”',
+  'Serve il link col codice del canale: youtube.com/channel/UC…. Nella pagina del canale apri la descrizione, poi «Condividi canale» e «Copia ID canale»'));
+const line = (text) => entities(text).replace(/[\x00-\x1f\x7f]+/g, ' ').trim();
+const inside = (re, text) => (re.exec(text) || [])[1];
+
+/** The feed of a channel as a playlist: `{ id, title, text }`, or `null`. */
+function playlist(xml) {
+  const parts = xml.split('<entry>'), head = parts.shift();
+  const code = inside(/<yt:channelId>(?:UC)?([\w-]{22})<\/yt:channelId>/, head), title = inside(/<title>([^<]*)<\/title>/, head);
+  if (!code || title === undefined) return null;
+  const id = 'UC' + code, name = line(title), group = ' group-title="' + name.replace(/"/g, '\'') + '",';
+  let text = '#EXTM3U\n#EXTINF:-1' + group + name + ' · LIVE\nhttps://www.youtube.com/channel/' + id + '/live\n';
+  for (const e of parts) {
+    const video = inside(/<yt:videoId>([\w-]{6,20})<\/yt:videoId>/, e), picture = inside(/<media:thumbnail [^>]*?url="(https:\/\/[^"]+)"/, e);
+    if (video) text += '#EXTINF:-1' + (picture ? ' tvg-logo="' + line(picture) + '"' : '') + group + (line(inside(/<title>([^<]*)<\/title>/, e) || '') || video) + '\nhttps://www.youtube.com/watch?v=' + video + '\n';
+  }
+  return { id, title: name, text };
+}
+
+/**
+ * A YouTube channel as a list: its live stream and its latest videos, from the feed YouTube publishes
+ * for every channel (developers.google.com/youtube/v3/guides/push_notifications). No account, no key,
+ * no page read. Same rules as packages/library_core/lib/src/youtube_feed.dart.
+ */
+async function load(link, name, way, feed) {
+  const o = officialOf(link) || {}, user = o.user || o.name;
+  let id = new URL(link).searchParams.get('channel_id') || (o.embed && o.embed.kind === 'live' ? o.embed.id : '');
+  if (!/^UC[\w-]{22}$/.test(id)) id = null;
+  if (!id && !(user && NAME.test(user))) throw wanted();
+  let xml;
+  try { xml = await readAll((feed || FEED) + (id ? '?channel_id=' + id : '?user=' + encodeURIComponent(user)), Object.assign({ max: 4 * 1024 * 1024 }, way)); } catch (e) {
+    if (e.status === 404) throw id ? new UserError(T('YouTube does not know this channel', 'YouTube non conosce questo canale')) : wanted();
+    throw e;
+  }
+  const found = playlist(xml.toString('utf8'));
+  if (!found) throw new UserError(T('YouTube does not say what is on this channel', 'YouTube non dice che cosa c\'è su questo canale'));
+  if (!id && o.name && !sameChannel(found.title, [o.name, name || ''])) throw wanted();
+  const reader = new M3uReader();
+  reader.write(Buffer.from(found.text));
+  return Object.assign(reader.end(), { title: found.title, url: 'https://www.youtube.com/channel/' + found.id });
+}
 
 class Youtube {
   constructor(feed) {
@@ -89,4 +139,4 @@ function playerPage(kind, id, nonce) {
 
 const playable = (kind, id) => (kind === 'video' && /^[\w-]{6,20}$/.test(id || '')) || (kind === 'live' && /^UC[\w-]{10,30}$/.test(id || ''));
 
-module.exports = { Youtube, sameChannel, playerPage, playable };
+module.exports = { isLink, load, Youtube, sameChannel, playerPage, playable };

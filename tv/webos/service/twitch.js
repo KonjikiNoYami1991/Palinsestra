@@ -52,7 +52,9 @@ function run(o) {
     player.addEventListener(P.OFFLINE, function () { give(o.texts.offline); });
     player.addEventListener(P.ENDED, function () { give(o.texts.ended); });
     player.addEventListener(P.ONLINE, function () { if (opens) { still(); ok(); } });
-    late(20000, still);
+    write(o.texts.loading);
+    // A TV takes up to 40 seconds, adverts included.
+    late(60000, still);
   }
   function ok() {
     if (playing) back(-1);
@@ -60,7 +62,7 @@ function run(o) {
     else if (player) {
       try { player.play(); } catch (e) { /* not ready: below */ }
       write(o.texts.starting);
-      late(10000, function () { give(o.texts.stuck); });
+      late(40000, function () { give(o.texts.stuck); });
     }
   }
   var ways = { 38: -2, 33: -2, 427: -2, 40: -3, 34: -3, 428: -3 }, list = [37, 461, 27, 8, 413];
@@ -96,6 +98,7 @@ function twitchPage(kind, id, name, end, nonce) {
     playing: T('↑ ↓ channel · OK or Back to the list', '↑ ↓ canale · OK o Indietro all\'elenco'),
     plain: T('If it stands still, start it with the pointer · OK or Back to the list', 'Se resta fermo, avvialo col puntatore · OK o Indietro all\'elenco'),
     still: T('OK starts the video · ', 'OK avvia il video · ') + around,
+    loading: T('Twitch is starting, it can take up to a minute · ', 'Twitch si avvia, può volerci fino a un minuto · ') + around,
     starting: T('Starting the video…', 'Avvio il video…'),
     back: T('Back to Palinsestra…', 'Torno a Palinsestra…'),
     offline: T('Not live right now.', 'Adesso non è in diretta.'),

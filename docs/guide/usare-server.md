@@ -76,7 +76,8 @@ il nome di quella da cui viene. È lo stesso nell'app e sulla TV.
 chi trasmette non lo permette, o se il link ha solo un nome (`youtube.com/@nome` o `youtube.com/c/nome`) che YouTube non lega con certezza
 a un canale, trovi **Apri su YouTube**.
 Un link con il codice del canale (`youtube.com/channel/UC…`) si apre sempre nella pagina. **Twitch** si lascia mostrare solo nelle
-pagine HTTPS: col server di casa in HTTP si apre in una scheda a parte.
+pagine HTTPS: col server di casa in HTTP si apre in una scheda a parte. In `/admin` puoi anche aggiungere un
+[canale YouTube](usare-app.md#seguire-un-canale-youtube), con la diretta e gli ultimi video.
 
 ## 📥 Playlist e guide
 

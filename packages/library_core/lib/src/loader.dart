@@ -18,6 +18,7 @@ import 'redact.dart';
 import 'source.dart';
 import 'store.dart';
 import 'xtream.dart';
+import 'youtube_feed.dart';
 
 /// Where the playlist returned by [PlaylistLoader.load] comes from.
 enum LoadOrigin {
@@ -324,6 +325,8 @@ final class PlaylistLoader {
             c.headersFor(source.location),
             conditional ? prev?.etag : null,
           )
+        : YoutubeChannel.isLink('$url')
+        ? await _requestYoutube(source, url)
         : XtreamLogin.isApi(url)
         ? await _requestXtream(source, url, c, now)
         : await _requestHttp(source, url, c, conditional ? prev : null, now);
@@ -425,6 +428,18 @@ final class PlaylistLoader {
       lastModified: null,
       fresh: null,
       body: Stream.value(utf8.encode(text)),
+    );
+  }
+
+  /// A YouTube channel: its live stream and latest videos become a playlist.
+  Future<_Response> _requestYoutube(PlaylistSource source, Uri url) async {
+    final channel = await YoutubeChannel.read('$url', name: source.name);
+    return (
+      status: HttpStatus.ok,
+      etag: null,
+      lastModified: null,
+      fresh: null,
+      body: Stream.value(utf8.encode(channel.toM3u())),
     );
   }
 
@@ -585,6 +600,7 @@ final class PlaylistLoader {
       PlaylistHttpException() ||
       FtpException() ||
       XtreamException() ||
+      YoutubeException() ||
       InvalidPlaylistException() ||
       MissingCredentialsException() => e.toString(),
       TimeoutException() => tr(

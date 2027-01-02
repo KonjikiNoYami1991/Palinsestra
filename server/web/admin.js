@@ -30,6 +30,7 @@ if (T(true, false)) {
     'Aggiungi una playlist': 'Add a playlist', 'Nome': 'Name', 'Utente': 'User name',
     'Tipo di lista': 'Type of list', 'Link (M3U, JSON o XML)': 'Link (M3U, JSON or XML)',
     'Xtream Codes (server, utente, password)': 'Xtream Codes (server, user, password)',
+    'Canale YouTube (diretta e ultimi video)': 'YouTube channel (live stream and latest videos)',
     'FTP o WebDAV (per esempio un NAS)': 'FTP or WebDAV (for example a NAS)',
     'File nella cartella delle playlist': 'File in the playlist folder',
     'Scegli gruppi e canali prima di importare': 'Choose groups and channels before importing',
@@ -1405,6 +1406,7 @@ function sourceFields() {
     link: [T('Playlist link', 'Link della playlist'), 'https://…'],
     xtream: [T('Server address', 'Indirizzo del server'), T('http://tv.example.com:8080', 'http://tv.esempio.it:8080')],
     network: [T('Address of the file', 'Indirizzo del file'), T('ftp://nas/list.m3u or webdavs://nas/list.m3u', 'ftp://nas/lista.m3u o webdavs://nas/lista.m3u')],
+    youtube: [T('Link of the channel', 'Link del canale'), 'https://www.youtube.com/channel/UC…'],
     file: [T('Name of the file', 'Nome del file'), T('list.m3u', 'lista.m3u')],
   }[type];
   $('source-location-label').textContent = label;
@@ -1436,7 +1438,7 @@ $('add-source').onsubmit = (e) => {
       const parts = /^((?:ftps?|webdavs?|https?):\/\/)(?:[^/@]*@)?(.+)$/i.exec(location);
       if (!parts) throw new Error(T('The address must start with ftp://, ftps://, webdav:// or webdavs://', 'L\'indirizzo deve iniziare con ftp://, ftps://, webdav:// o webdavs://'));
       if (user) location = parts[1] + encodeURIComponent(user) + ':' + encodeURIComponent(password) + '@' + parts[2];
-    } else if (type === 'link' && !/^[a-z]+:\/\//i.test(location)) throw new Error(T('The link must start with http:// or https://', 'Il link deve iniziare con http:// o https://'));
+    } else if ((type === 'link' || type === 'youtube') && !/^[a-z]+:\/\//i.test(location)) throw new Error(T('The link must start with http:// or https://', 'Il link deve iniziare con http:// o https://'));
     const choose = $('source-choose').checked;
     const r = await api('POST', 'sources', { name: $('source-name').value, choose, ...(type === 'xtream' ? { server: location, username: user, password } : { location }) });
     e.target.reset();

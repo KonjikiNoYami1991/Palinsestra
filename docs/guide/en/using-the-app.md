@@ -265,6 +265,19 @@ If a channel leads to YouTube or Twitch, Palinsestra opens it with that service'
 Why like this? YouTube and Twitch allow their videos to be shown outside their sites only with their player, with nothing in front and without removing the advertising
 ([YouTube's rules](https://developers.google.com/youtube/terms/required-minimum-functionality), [Twitch's rules](https://dev.twitch.tv/docs/embed/)). Palinsestra is not connected with the two services.
 
+### Following a YouTube channel
+
+Add the channel as if it were a playlist: you find its **live stream** and its **latest videos** (about fifteen), updated every hour. No account is needed.
+
+1. On youtube.com open the channel's page and press its description, under the name.
+2. Press **Share channel**, then **Copy channel ID**: it is a code that starts with `UC`.
+3. In Palinsestra choose **Add a playlist** › **YouTube channel** and type `https://www.youtube.com/channel/` followed by the code. From the phone page or if there is no such entry, put it in the playlist link.
+
+It worked if a group with the channel's name appears. Links with a name (`youtube.com/@name`) are accepted only when YouTube says for certain which channel they lead to: otherwise Palinsestra
+asks for the code. “LIVE” plays only while the channel is broadcasting. There is no search, and your subscriptions do not arrive.
+
+If the player asks to **sign in to confirm you are not a bot**, it is YouTube that does not trust the connection or the device: it cannot be solved from inside Palinsestra. Try without a VPN.
+
 ## 📌 Tiles: other channels in a corner
 
 ![A large channel and two small ones in the corner](images/tiles.webp)

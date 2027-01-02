@@ -63,3 +63,4 @@ export 'src/changes.dart';
 export 'src/choices.dart';
 export 'src/store.dart';
 export 'src/version_diff.dart';
+export 'src/youtube_feed.dart';

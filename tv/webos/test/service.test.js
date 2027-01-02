@@ -139,6 +139,21 @@ test('official players: what they open, and names that are checked', async () =>
   } finally { feed.close(); }
 });
 
+test('a YouTube channel as a list: live stream and latest videos', async () => {
+  const youtube = require('../service/youtube'), id = 'UCabcdefghijklmnopqrstuv', xml = fs.readFileSync(path.join(__dirname, '../../../packages/library_core/test/youtube_feed.xml'));
+  const web = http.createServer((req, res) => { if (!/channel_id=UCabc|user=laprovac$/i.test(req.url)) res.statusCode = 404; res.end(res.statusCode === 404 ? '' : xml); });
+  await new Promise((done) => web.listen(0, '127.0.0.1', done));
+  const feed = 'http://127.0.0.1:' + web.address().port + '/', read = (link, name) => youtube.load(link, name, {}, feed);
+  try {
+    assert.deepStrictEqual(['https://youtube.com/@a', 'https://youtube.com.example.org/a', 'x'].map(youtube.isLink), [true, false, false]);
+    const list = await read('https://www.youtube.com/channel/' + id);
+    assert.deepStrictEqual([list.title, list.url], ['La "Prova" & C', 'https://www.youtube.com/channel/' + id]);
+    assert.deepStrictEqual(list.entries.map((e) => [e.name, e.official.embed.kind, e.logo || '']), [['La "Prova" & C · LIVE', 'live', ''], ['Uno, "due" <tre>', 'video', 'https://i1.ytimg.com/vi/a/hq.jpg'], ['Secondo', 'video', '']]);
+    assert.strictEqual((await read('https://www.youtube.com/@LaProvaC')).url, list.url);
+    for (const link of ['https://www.youtube.com/@other', 'https://youtu.be/M7lc1UVf-VE', 'https://www.youtube.com/channel/UCzzzzzzzzzzzzzzzzzzzzzz']) await assert.rejects(read(link), /YouTube|youtube/);
+  } finally { web.close(); }
+});
+
 test('YouTube: the open stream of the same channel comes first, in another group too', async () => {
   const list = '#EXTM3U\n#EXTINF:-1 tvg-id="f.fr" group-title="A",France 24\nhttps://www.youtube.com/c/FRANCE24/live\n#EXTINF:-1 tvg-id="f.en" group-title="A",France 24\nhttps://www.youtube.com/c/france24english/live\n'
     + '#EXTINF:-1 tvg-id="f.fr" group-title="B",France 24\nhttp://s/1.m3u8\n#EXTINF:-1 tvg-id="g.it" group-title="C",Gi\nhttps://youtu.be/M7lc1UVf-VE\n#EXTINF:-1 tvg-id="g.it" group-title="C",Gi\nhttp://s/2.m3u8\n';

@@ -321,6 +321,7 @@
       rows: () => [
         { name: 'Link', text: T('A single address: M3U, JSON (W3U, JSPF) or XML (XSPF)', 'Un indirizzo solo: M3U, JSON (W3U, JSPF) o XML (XSPF)'), open: () => addForm(home, 'm3u') },
         { name: 'Xtream Codes', text: T('Server, user and password', 'Server, utente e password'), open: () => addForm(home, 'xtream') },
+        { name: T('YouTube channel', 'Canale YouTube'), text: T('Its live stream and latest videos, with the official player', 'La diretta e gli ultimi video, col lettore ufficiale'), open: () => addForm(home, 'youtube') },
         ...(state.worldlive ? [{ name: 'WorldLiveTV', text: T('The channels of the WorldLiveTV project: you only tick lists and groups', 'I canali del progetto WorldLiveTV: spunti soltanto liste e gruppi'), open: () => worldPage(home) }] : []),
         { name: T('From your phone or computer', 'Dal telefono o dal computer'), text: T('To paste a long address instead of typing it', 'Per incollare un indirizzo lungo invece di scriverlo'), open: pair },
       ],
@@ -423,13 +424,13 @@
     const send = async (values) => {
       const known = state.lists.map((l) => l.id), rest = {};
       for (const k of ['name', 'guide', 'username', 'password']) if (values[k]) rest[k] = values[k];
-      const add = (data) => change('add', Object.assign({ type: kind, choose: true }, rest, data), '', T('Checking the list…', 'Controllo la lista…'));
+      const add = (data) => change('add', Object.assign({ type: xtream ? kind : 'm3u', choose: kind !== 'youtube' }, rest, data), '', T('Checking the list…', 'Controllo la lista…'));
       const ok = xtream ? await add({ server: values.server }) : await reach(values.url, (url, end) => quietly(end, () => add({ url })));
       if (!ok) return false;
       // As soon as it is added you choose what to import: until then nothing is seen.
       const added = state.lists.find((l) => !known.includes(l.id));
       backTo(home);
-      if (added) { home.selected = state.lists.indexOf(added); say(''); listPage(added.id); importPage(added.id); }
+      if (added) { home.selected = state.lists.indexOf(added); say(''); listPage(added.id); if (kind !== 'youtube') importPage(added.id); }
       return true;
     };
     const more = [
@@ -437,14 +438,15 @@
       { key: 'guide', name: T('TV guide', 'Guida TV'), about: T('Optional: usually the list says it', 'Facoltativo: di solito la dice la lista') },
     ];
     const p = form({
-      title: xtream ? T('Add Xtream Codes', 'Aggiungi Xtream Codes') : T('Add a link', 'Aggiungi un link'), note: T('What you type stays, if you leave', 'Ciò che scrivi resta, se esci'), label: T('Add', 'Aggiungi'), kind, send,
+      title: xtream ? T('Add Xtream Codes', 'Aggiungi Xtream Codes') : kind === 'youtube' ? T('Add a YouTube channel', 'Aggiungi un canale YouTube') : T('Add a link', 'Aggiungi un link'), note: T('What you type stays, if you leave', 'Ciò che scrivi resta, se esci'), label: T('Add', 'Aggiungi'), kind, send,
       fields: (xtream
         ? [{ key: 'server', name: 'Server', needed: true, help: T('For example tv.example.com:8080', 'Per esempio tv.esempio.it:8080') }, { key: 'username', name: T('User', 'Utente'), needed: true }, { key: 'password', name: 'Password', needed: true, secret: true }]
+        : kind === 'youtube' ? [{ key: 'url', name: T('Link of the channel', 'Link del canale'), needed: true, help: T('youtube.com/channel/UC…: from the phone it is easier to paste', 'youtube.com/channel/UC…: dal telefono è più facile incollarlo') }]
         : [{
           key: 'url', name: T('Playlist link', 'Link della playlist'), needed: true, help: T('“https://” can be left out: it is tried for you.', '«https://» si può omettere: provo io.'),
           // A `get.php` link is an Xtream Codes: this way its fields come along.
           typed: (text) => { const login = loginOf(text); if (login) { forget('m3u'); closePanel(); addForm(home, 'xtream', login); say(T('It is an Xtream Codes link: the fields have been filled in for you.', 'È un link Xtream Codes: ho riempito io i campi.')); } },
-        }]).concat(more),
+        }]).concat(kind === 'youtube' ? more.slice(0, 1) : more),
     });
     // A password found in the link does not stay among the things typed.
     if (given) { const all = drafts(); delete all[kind].password; store.set(DRAFT, JSON.stringify(all)); }
