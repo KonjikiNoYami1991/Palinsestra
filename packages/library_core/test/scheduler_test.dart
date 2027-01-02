@@ -105,6 +105,39 @@ void main() {
     expect(hits, 2);
   });
 
+  test(
+    'copies shown before the first round, which checks them anyway',
+    () async {
+      store.saveSource(url());
+      expect(sched.showCopies().playlists, isEmpty);
+      await sched.refresh();
+
+      final again = RefreshScheduler(
+        store: store,
+        loader: loader,
+        clock: () => now,
+      );
+      addTearDown(again.dispose);
+      final copies = again.showCopies();
+      expect(copies.changed, {'u'});
+      expect(titles(copies), ['Uno']);
+      expect(hits, 1); // no request
+
+      final same = await again.refresh();
+      expect(hits, 2);
+      expect(same.changed, isEmpty);
+      expect(titles(same), ['Uno']);
+      await again.refresh();
+      expect(hits, 2);
+
+      // The link changed: the old copy is not its content.
+      store.saveSource(url().copyWith(location: '${url().location}?x'));
+      final other = RefreshScheduler(store: store, loader: loader);
+      addTearDown(other.dispose);
+      expect(other.showCopies().playlists, isEmpty);
+    },
+  );
+
   test('"update now" with nothing new does not rebuild the library', () async {
     store.saveSource(url());
     await sched.refresh();

@@ -856,7 +856,9 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [x] Windows: `d3dcompiler_47.dll` (Microsoft proprietary) excluded from the package, the system's one is used;
       check in CI
 - [ ] Windows: test on a real PC that the video starts without `d3dcompiler_47.dll` in the package
-- [x] System keychain behind `CredentialVault` (`KeychainVault`; cleanup of the entries of removed sources)
+- [x] System keychain behind `CredentialVault` (`KeychainVault`; entries go only when a source is removed in the app: no cleanup at start,
+      which with another data folder or an older backup deleted good passwords). macOS: one entry for all (`SingleEntryStore`),
+      so one permission per build; the migration from separate entries is to be confirmed on the real Mac
 - [x] Databases in a separate isolate (`packages/backend_core`, shared with the server): databases, playlist loading, schedulers,
       building the tree and synchronising the `url-tvg` guides run there; the interface receives copies
       (`LibraryUpdate`) and asks for "now/next" in bulk, with a cache until the end of the programme.

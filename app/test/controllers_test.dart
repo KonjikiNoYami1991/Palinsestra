@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
@@ -12,6 +13,18 @@ import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/remote_lists.dart';
 
 import 'helpers.dart';
+
+/// Keychain waiting for the user to answer its question.
+class _WaitingVault implements CredentialVault {
+  final answer = Completer<SourceCredentials?>();
+
+  @override
+  Future<SourceCredentials?> read(String sourceId) => answer.future;
+  @override
+  Future<void> write(String sourceId, SourceCredentials c) async {}
+  @override
+  Future<void> delete(String sourceId) async {}
+}
 
 void main() {
   test('declared guides: attribute names ignoring case', () {
@@ -75,6 +88,40 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('saved playlists visible while the keychain still waits', () async {
+      final vault = _WaitingVault();
+      final t = await testBackend(credentials: vault);
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      // Port 9 (discard): the download fails, and only after the keychain.
+      await t.backend.saveSource(
+        const PlaylistSource(
+          id: 'u',
+          name: 'Mia',
+          kind: SourceKind.url,
+          location: 'http://127.0.0.1:9/a.m3u',
+        ),
+      );
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      final seen = Completer<void>();
+      c.addListener(() {
+        if (c.sources.isNotEmpty && !seen.isCompleted) seen.complete();
+      });
+      final started = c.start();
+      expect(c.starting, isTrue);
+      await seen.future.timeout(const Duration(seconds: 10));
+      expect(c.loading, isTrue);
+      expect(c.starting, isFalse);
+
+      vault.answer.complete(null);
+      await started;
+      expect(c.sources.single.name, 'Mia');
+      expect(c.errors['u'], isNotNull);
     });
 
     test('link with credentials: only placeholders in the database', () async {

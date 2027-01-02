@@ -79,6 +79,9 @@ final class RefreshScheduler {
   /// the last synchronisation (if they do not change, it is not redone).
   final _derivedSig = <String, (int, List<M3uDocument?>)>{};
   Set<String> _published = {};
+
+  /// Loaded by [showCopies] and not checked yet.
+  final _unchecked = <String>{};
   Timer? _timer;
   Future<RefreshEvent>? _running;
 
@@ -92,6 +95,35 @@ final class RefreshScheduler {
   DateTime? retryAt(String sourceId) => _retryAt[sourceId];
 
   bool get isRunning => _timer != null;
+
+  /// Before [start]: the playlists as they were last time, from the copies on
+  /// disk. Network and keychain can take long (or wait for the user), and
+  /// meanwhile the library must not look empty. The first round checks them
+  /// all anyway.
+  RefreshEvent showCopies() {
+    final sources = _enabledSources();
+    for (final s in sources) {
+      if (_current.containsKey(s.id)) continue;
+      final copy = s.kind == SourceKind.derived
+          ? switch (store.derivedState(s.id)) {
+              final state? => LoadedPlaylist(s, state.document),
+              _ => null,
+            }
+          : loader.cached(s);
+      if (copy == null) continue;
+      _current[s.id] = copy;
+      _unchecked.add(s.id);
+    }
+    final playlists = _snapshot(sources);
+    final shown = {for (final p in playlists) p.source.id};
+    final changed = shown.difference(_published);
+    _published = shown;
+    return RefreshEvent(
+      playlists: playlists,
+      changed: changed,
+      errors: const {},
+    );
+  }
 
   /// First round at once, then one every [tick].
   Future<RefreshEvent> start() {
@@ -191,7 +223,11 @@ final class RefreshScheduler {
       }
       // New or reconfigured: right away, even during the wait after an error.
       final forced = force && (only == null || s.id == only);
-      final fresh = forced || prev == null || !prev.source.sameFetchAs(s);
+      final fresh =
+          _unchecked.remove(s.id) ||
+          forced ||
+          prev == null ||
+          !prev.source.sameFetchAs(s);
       final waiting = _retryAt[s.id]?.isAfter(now) ?? false;
       if (fresh || (!waiting && loader.hasChanged(s))) {
         todo.add(s);

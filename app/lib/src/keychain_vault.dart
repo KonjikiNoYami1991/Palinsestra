@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:backend_core/backend_core.dart' show DeviceService;
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
 
@@ -45,6 +44,83 @@ final class SystemSecretStore implements SecretStore {
   Future<Map<String, String>> readAll() => _storage.readAll();
 }
 
+/// Every secret of the app in a single entry of [inner].
+///
+/// macOS asks for permission entry by entry, and again for every copy of the
+/// app with a different signature (each build, without an Apple developer's
+/// certificate): with one entry there is one request.
+///
+/// Entries written one by one by older versions are copied here the first time
+/// they are needed, and stay where they are: nothing is lost if the copy fails.
+/// A refusal holds until the app restarts: no request again at every download,
+/// and nothing is written over secrets that could not be read.
+final class SingleEntryStore implements SecretStore {
+  SingleEntryStore(this.inner);
+
+  static const entry = 'palinsestra.secrets';
+
+  final SecretStore inner;
+
+  late final Future<Map<String, String>> _all = _load();
+  final _old = <String, Future<String?>>{};
+  Future<void> _saving = Future.value();
+
+  Future<Map<String, String>> _load() async {
+    final raw = await inner.read(entry);
+    if (raw == null) return {};
+    try {
+      return (jsonDecode(raw) as Map).cast<String, String>().map(MapEntry.new);
+    } on Object {
+      return {}; // Broken entry: the older ones may still be there.
+    }
+  }
+
+  /// One change at a time: each writes the whole entry.
+  Future<void> _change(void Function(Map<String, String> all) change) {
+    final done = _saving.then((_) async {
+      final all = await _all;
+      final next = {...all};
+      change(next);
+      await inner.write(entry, jsonEncode(next));
+      all
+        ..clear()
+        ..addAll(next);
+    });
+    _saving = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  @override
+  Future<String?> read(String key) async =>
+      (await _all)[key] ?? await (_old[key] ??= _readOld(key));
+
+  Future<String?> _readOld(String key) async {
+    final value = await inner.read(key);
+    if (value != null) {
+      try {
+        await _change((all) => all.putIfAbsent(key, () => value));
+      } on Object {
+        // Copied next time.
+      }
+    }
+    return value;
+  }
+
+  @override
+  Future<void> write(String key, String value) =>
+      _change((all) => all[key] = value);
+
+  @override
+  Future<void> delete(String key) async {
+    _old[key] = Future.value();
+    if ((await _all).containsKey(key)) await _change((all) => all.remove(key));
+    await inner.delete(key);
+  }
+
+  @override
+  Future<Map<String, String>> readAll() async => {...await _all};
+}
+
 /// [CredentialVault] on the system keychain.
 ///
 /// If the keychain does not answer (on Linux, for example, without a running
@@ -58,6 +134,13 @@ final class KeychainVault implements CredentialVault {
   /// In-memory copy: it avoids asking the keychain at every download and holds
   /// the credentials if the keychain is not available.
   final _cache = <String, SourceCredentials?>{};
+
+  /// Entries that exist, perhaps, but could not be read (permission refused).
+  final _unread = <String>{};
+
+  /// The credentials of [sourceId] could not be read: not the same as "there
+  /// are none", so nothing may be decided from their absence.
+  bool isUnread(String sourceId) => _unread.contains(sourceId);
 
   /// Message for the user if the keychain does not work (`null`: all is well).
   final problem = ValueNotifier<String?>(null);
@@ -90,12 +173,14 @@ final class KeychainVault implements CredentialVault {
               (jsonDecode(raw) as Map).cast<String, Object?>(),
             );
       _cache[sourceId] = creds;
+      _unread.remove(sourceId);
       return creds;
     } on FormatException {
       // Broken entry: treated as missing (the user types it again).
       _cache[sourceId] = null;
       return null;
     } catch (e) {
+      _unread.add(sourceId);
       _report(e);
       return null;
     }
@@ -104,6 +189,8 @@ final class KeychainVault implements CredentialVault {
   @override
   Future<void> write(String sourceId, SourceCredentials credentials) async {
     _cache[sourceId] = credentials;
+    // Never over something that could not be read: session only.
+    if (isUnread(sourceId)) return;
     try {
       await store.write(keyOf(sourceId), jsonEncode(credentials.toJson()));
     } catch (e) {
@@ -118,29 +205,6 @@ final class KeychainVault implements CredentialVault {
       await store.delete(keyOf(sourceId));
     } catch (e) {
       _report(e);
-    }
-  }
-
-  /// Deletes from the keychain the credentials of sources that no longer exist
-  /// (e.g. a database restored from an older backup).
-  Future<int> prune(Set<String> keep) async {
-    try {
-      var n = 0;
-      for (final key in (await store.readAll()).keys) {
-        final id = idOf(key);
-        // The keys of linked devices do not belong to a playlist.
-        if (id != null &&
-            !id.startsWith(DeviceService.keyPrefix) &&
-            !keep.contains(id)) {
-          await store.delete(key);
-          _cache.remove(id);
-          n++;
-        }
-      }
-      return n;
-    } catch (e) {
-      _report(e);
-      return 0;
     }
   }
 
@@ -170,6 +234,16 @@ final class KeychainVault implements CredentialVault {
             'Portachiavi non disponibile: avvia un servizio Secret Service '
                 '(GNOME Keyring, KWallet o KeePassXC) e riavvia l\'app. Le '
                 'credenziali valgono solo per questa sessione.',
+          )
+        : Platform.isMacOS
+        ? tr(
+            'The keychain did not give Palinsestra the saved passwords: '
+                'restart the app and choose “Always Allow”. Nothing has been '
+                'deleted; until then credentials last only for this session.',
+            'Il portachiavi non ha dato a Palinsestra le password salvate: '
+                'riavvia l\'app e scegli «Sempre». Non è stato cancellato '
+                'niente; fino ad allora le credenziali valgono solo per questa '
+                'sessione.',
           )
         : tr(
             'Keychain not available: credentials last only for this session.',

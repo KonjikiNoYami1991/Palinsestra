@@ -9,6 +9,7 @@ import 'package:palinsestra/src/keychain_vault.dart';
 /// Fake keychain; with [broken] every operation fails.
 class FakeSecretStore implements SecretStore {
   final data = <String, String>{};
+  final reads = <String>[];
   bool broken = false;
   String code = 'no-keyring';
 
@@ -18,6 +19,7 @@ class FakeSecretStore implements SecretStore {
 
   @override
   Future<String?> read(String key) async {
+    reads.add(key);
     _check();
     return data[key];
   }
@@ -84,16 +86,64 @@ void main() {
     expect(await KeychainVault(store).read('s1'), isNull);
   });
 
-  test('prune: away with the credentials of sources that are gone', () async {
-    final store = FakeSecretStore()..data['altra.app.chiave'] = 'x';
-    final v = KeychainVault(store);
-    await v.write('s1', creds);
-    await v.write('s2', creds);
-    await v.write('device:abc', creds);
-    expect(await v.prune({'s1'}), 1);
-    expect(await v.read('device:abc'), isNotNull);
-    expect(await v.read('s2'), isNull);
-    expect(await v.read('s1'), isNotNull);
-    expect(store.data, contains('altra.app.chiave'));
+  test(
+    'refused permission: nothing is written over what was not read',
+    () async {
+      final store = FakeSecretStore();
+      await KeychainVault(store).write('s1', creds);
+      final saved = {...store.data};
+      final v = KeychainVault(store);
+      store.broken = true;
+      expect(await v.read('s1'), isNull);
+      expect(v.isUnread('s1'), isTrue);
+      store.broken = false;
+      await v.write('s1', const SourceCredentials(username: 'altro'));
+      expect(store.data, saved);
+      expect((await v.read('s1'))?.username, 'altro');
+      expect((await KeychainVault(store).read('s1'))?.password, 'segreta');
+    },
+  );
+
+  group('single entry (macOS)', () {
+    test('older entries are copied once, and stay', () async {
+      final store = FakeSecretStore()..data.addAll({'a': '1', 'b': '2'});
+      final first = SingleEntryStore(store);
+      expect(await Future.wait([first.read('a'), first.read('b')]), ['1', '2']);
+      expect(await first.read('c'), isNull);
+      expect(store.data, containsPair('a', '1'));
+
+      store.reads.clear();
+      final again = SingleEntryStore(store);
+      expect(await Future.wait([again.read('a'), again.read('b')]), ['1', '2']);
+      expect(store.reads, [SingleEntryStore.entry]);
+    });
+
+    test('changes made together are all kept; deleted is deleted', () async {
+      final store = FakeSecretStore()..data['a'] = 'old';
+      final s = SingleEntryStore(store);
+      await Future.wait([s.write('a', 'new'), s.write('b', '2')]);
+      await s.delete('b');
+      final again = SingleEntryStore(store);
+      expect(await again.read('a'), 'new');
+      expect(await again.read('b'), isNull);
+      await again.delete('a');
+      expect(await again.read('a'), isNull);
+      expect(await SingleEntryStore(store).read('a'), isNull);
+    });
+
+    test('refused: asked once, nothing overwritten', () async {
+      final store = FakeSecretStore();
+      await SingleEntryStore(store).write('a', '1');
+      final saved = {...store.data};
+      store.reads.clear();
+      final s = SingleEntryStore(store);
+      store.broken = true;
+      await expectLater(s.read('a'), throwsA(isA<PlatformException>()));
+      store.broken = false;
+      await expectLater(s.read('a'), throwsA(isA<PlatformException>()));
+      await expectLater(s.write('b', '2'), throwsA(isA<PlatformException>()));
+      expect(store.reads, hasLength(1));
+      expect(store.data, saved);
+    });
   });
 }

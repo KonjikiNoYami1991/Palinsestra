@@ -75,6 +75,11 @@ User name or password have changed or expired. **Playlist manager › Overview �
 
 The system's keychain is missing. On Linux install and unlock GNOME Keyring or KWallet, or turn on KeePassXC's secret service, then restart the app.
 
+### The Mac asks for permission to use “flutter_secure_storage_service”
+
+It is the keychain, where the passwords of your playlists are kept. Type the Mac's password and press **Always Allow**. After an update the request
+comes back once, because for macOS the new app is another program. **Deny** deletes nothing: restart the app and choose **Always Allow**.
+
 ### I see the channels twice
 
 You created a child and the parent is still on: [turn the parent off](playlists.md#creating-a-child-and-editing-it). Otherwise use **Duplicates**.

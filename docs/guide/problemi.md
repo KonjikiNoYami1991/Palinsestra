@@ -81,6 +81,12 @@ Utente o password sono cambiati o scaduti. **Gestore playlist › Panoramica ›
 
 Manca il portachiavi del sistema. Su Linux installa e sblocca GNOME Keyring o KWallet, oppure attiva il servizio segreti di KeePassXC, poi riavvia l'app.
 
+### Il Mac chiede il permesso di usare «flutter_secure_storage_service»
+
+È il portachiavi, dove stanno le password delle tue playlist. Scrivi la password del Mac e premi **Sempre**. Dopo un aggiornamento la
+richiesta torna una volta, perché per macOS l'app nuova è un altro programma. Con **Rifiuta** non si cancella niente: riavvia l'app e
+scegli **Sempre**.
+
 ### Vedo i canali due volte
 
 Hai creato una figlia e la madre è ancora accesa: [spegni la madre](playlist.md#creare-una-figlia-e-modificarla).

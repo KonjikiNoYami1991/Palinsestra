@@ -3295,7 +3295,13 @@ class _EmptyState extends StatelessWidget {
         children: [
           const Icon(Icons.live_tv_outlined, size: 72),
           const SizedBox(height: 16),
-          Text(tr('No playlists', 'Nessuna playlist'), style: t.headlineSmall),
+          // Saved playlists still being read: "no playlists" would be false.
+          Text(
+            library.starting
+                ? tr('Opening your playlists…', 'Apro le tue playlist…')
+                : tr('No playlists', 'Nessuna playlist'),
+            style: t.headlineSmall,
+          ),
           const SizedBox(height: 8),
           Text(
             tr(

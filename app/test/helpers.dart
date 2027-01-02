@@ -223,8 +223,9 @@ plugin://plugin.video.wltvhelper/?x=1
 
 /// In-memory databases in the worker isolate, temporary folder, in-memory
 /// keychain (never on disk).
-Future<({Backend backend, Directory dir, File playlistFile})>
-testBackend() async {
+Future<({Backend backend, Directory dir, File playlistFile})> testBackend({
+  CredentialVault? credentials,
+}) async {
   final dir = Directory.systemTemp.createTempSync('app');
   final file = File('${dir.path}/lista.m3u')..writeAsStringSync(playlist);
   final cacheDir = '${dir.path}/cache';
@@ -236,7 +237,7 @@ testBackend() async {
       credentials: vault,
       tick: const Duration(hours: 1),
     ),
-    credentials: MemoryCredentialVault(),
+    credentials: credentials ?? MemoryCredentialVault(),
   );
   return (backend: backend, dir: dir, playlistFile: file);
 }
