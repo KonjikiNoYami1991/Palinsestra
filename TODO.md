@@ -25,8 +25,10 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 - [x] Page: "TVs and phones" (Fire TV, Android TV, LG TV, phones, browsers of other TVs) and `site/tv/` to open with Downloader (user
       request). It asks GitHub whether the release files are there: while they are missing it says so, then the links appear by themselves
 - [x] After 0.10.1: README, guides and command page start from the ready-made packages (the app is the page's first target)
-- [ ] When the version after 0.10.1 comes out (not before): the guides stop asking ready-made packages for Python. Both languages: "WorldLiveTV"
-      (table of point 1, "On a Mac", the "requests" row at the bottom) and "Installing the app" (the lines on Python before "Building the app")
+- [x] Ready-made server in the releases, x64 and ARM64, and commands that use it instead of compiling (user request, 02/01/2027): tried on GitHub's
+      runners (Linux and Docker) and with a simulated Proxmox. [ ] On a real Proxmox and on an ARM NAS
+- [ ] Next release (not before): apply the patch with README, guides and command page (server commands from the release, no more Python to install),
+      kept by the release thread in the project files (`next-release/docs.patch`); add the two server archives to the files and to `SHA256SUMS.txt`
 - [ ] Test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
 - [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
       wrong file ("Choose the version yourself" remains)

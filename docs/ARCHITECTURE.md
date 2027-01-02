@@ -367,6 +367,14 @@ realigns by itself (`install/aggiorna.sh`). In the interface: `UpdateButton` in 
 `UpdateNotice` above the channels, `UpdateSection` in Settings and in the menu window; on phones and TVs `MobileUpdateInfo`.
 
 ## Updates of the server
+The server comes ready-made from the releases: `tools/server_package.sh` (workflow `server`, x64 and ARM64) makes
+`palinsestra-server-linux-<x64|arm64>.tar.gz`; `install/server.sh` downloads the one of the latest release, checks its sha256 and
+starts the script inside it (`server-linux.sh` in `/opt/palinsestra-server`, `server-docker.sh` in `~/palinsestra-server`). From a clone the same
+scripts fetch the package too; `--build` compiles the folder's code instead and is remembered. Releases without the package (up to 0.10.1) are
+compiled. The package says its version in `release.json`, and an installed server newer than the release is left alone: an older program could not
+read its archives. `tools/try_server.sh` tries all this for real, only on throwaway computers.
+
+Ready-made servers look for a newer release that has the package; those built with `--build` for what is new on `main`.
 The scripts write `install.json` next to the program (commit, date, `linux` or `docker`, command to update by hand; with
 Docker it goes through the build argument `PALINSESTRA_INSTALL`). `server/lib/src/updates.dart` asks GitHub's public API for the
 commits after that date in the folders that end up in the server, every `updateHours` hours: by date and not by ancestors,
