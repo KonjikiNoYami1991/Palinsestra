@@ -17,7 +17,7 @@ import '../playback.dart';
 import 'alert_tile.dart';
 import 'context_menu.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime, shortDays;
-import 'pick_file.dart' show NoPlaceToSave, saveTextFile;
+import 'pick_file.dart' show NoPlaceToSave, askReplace, saveTextFile;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 import 'server_recordings.dart';
@@ -442,6 +442,8 @@ class _RecordingsPageState extends State<RecordingsPage> {
         'palinsestra-rules',
         'json',
         _recorder.exportRules(),
+        replace: askReplace(context),
+        own: _recorder.library.ownFiles,
       );
       if (to == null) return;
       _tell(tr('Rules saved in $to', 'Regole salvate in $to'));

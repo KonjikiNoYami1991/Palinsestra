@@ -90,7 +90,44 @@ class NoPlaceToSave implements Exception {
 /// changed.
 class OwnPlaylistFile implements Exception {
   const OwnPlaylistFile();
+
+  @override
+  String toString() => tr(
+    'Palinsestra reads a playlist from that file and never changes it: '
+        'choose another name',
+    'Palinsestra legge una playlist da quel file e non lo cambia mai: '
+        'scegli un altro nome',
+  );
 }
+
+/// The question of [saveTextFile] before replacing a file.
+Future<bool> Function(String name) askReplace(BuildContext context) =>
+    (name) async =>
+        context.mounted &&
+        (await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(tr('Replace “$name”?', 'Sostituire «$name»?')),
+                content: Text(
+                  tr(
+                    'There is already a file with this name.',
+                    'C\'è già un file con questo nome.',
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(tr('Cancel', 'Annulla')),
+                  ),
+                  FilledButton(
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(tr('Replace', 'Sostituisci')),
+                  ),
+                ],
+              ),
+            ) ??
+            false);
 
 /// Saves [text] to a file chosen in the system's window, initially
 /// `<name>.<extension>`. Returns where, or `null` if cancelled.
@@ -101,7 +138,7 @@ Future<String?> saveTextFile(
   String name,
   String extension,
   String text, {
-  Future<bool> Function(String name)? replace,
+  required Future<bool> Function(String name) replace,
   Iterable<String> own = const [],
 }) async {
   // A playlist added from a file is often called "list.m3u" already.
@@ -162,9 +199,7 @@ Future<String?> saveTextFile(
   }
   final title = path.split(RegExp(r'[/\\]')).last;
   // GTK's window replaces without asking, and nobody knew of the extension.
-  if (exists &&
-      (Platform.isLinux || !whole) &&
-      !(await replace?.call(title) ?? false)) {
+  if (exists && (Platform.isLinux || !whole) && !await replace(title)) {
     return null;
   }
   // A full disk must not cost the old file.

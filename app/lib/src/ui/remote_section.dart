@@ -56,7 +56,7 @@ class _RemoteSectionState extends State<RemoteSection> {
       final theme = Theme.of(context);
       final code = _remote.code;
       final devices = _remote.devices;
-      final address = _remote.urls.join('  o  ');
+      final address = _remote.urls.join(tr('  or  ', '  o  '));
       final big = theme.textTheme.headlineSmall?.copyWith(
         color: theme.colorScheme.primary,
       );

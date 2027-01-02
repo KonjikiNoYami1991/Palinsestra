@@ -13,7 +13,8 @@ import 'export_dialog.dart';
 import 'guide_sources_dialog.dart';
 import 'playlist_manager.dart' show formatEvery, formatWhen;
 import 'several_dialog.dart';
-import 'source_history.dart' show RuleDialog, describeRule, ruleIcon;
+import 'source_history.dart'
+    show RuleDialog, describeRule, placeOfRule, ruleIcon;
 
 typedef _Json = Map<String, Object?>;
 
@@ -115,6 +116,9 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     final List<Object?> all => all.whereType<_Json>().toList(),
     _ => const [],
   };
+
+  List<SourceRule> get _rules =>
+      _all('rules').map(SourceRule.fromJson).nonNulls.toList();
 
   Future<void> _chooseEvery(int now) async {
     final picked = await showDialog<int>(
@@ -254,7 +258,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       for (final g in guides)
         if (g['mine'] == true) '${g['name']}',
     ];
-    final rules = _all('rules').map(SourceRule.fromJson).nonNulls.toList();
+    final rules = _rules;
     final on = rules.where((r) => r.enabled).length;
     DateTime? when(Object? ms) =>
         ms is int ? DateTime.fromMillisecondsSinceEpoch(ms) : null;
@@ -404,6 +408,10 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
             MaterialPageRoute(
               builder: (_) => _RulesPage(
                 rules: rules,
+                read: () async {
+                  await _load();
+                  return _error == null ? _rules : null;
+                },
                 groups: widget.groups,
                 save: (all) => _send('rules', {
                   'rules': [for (final r in all) r.toJson()],
@@ -437,9 +445,17 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
 
 /// The rules, from first to last: every change is saved at once.
 class _RulesPage extends StatefulWidget {
-  const _RulesPage({required this.rules, required this.save, this.groups});
+  const _RulesPage({
+    required this.rules,
+    required this.read,
+    required this.save,
+    this.groups,
+  });
 
   final List<SourceRule> rules;
+
+  /// The rules of the device as they are now (`null`: it does not answer).
+  final Future<List<SourceRule>?> Function() read;
   final Future<bool> Function(List<SourceRule>) save;
   final Future<List<String>> Function()? groups;
 
@@ -450,26 +466,54 @@ class _RulesPage extends StatefulWidget {
 class _RulesPageState extends State<_RulesPage> {
   late List<SourceRule> _rules = widget.rules;
 
-  Future<void> _save(List<SourceRule> rules) async {
-    if (await widget.save(rules) && mounted) setState(() => _rules = rules);
+  int _waiting = 0;
+  Future<void> _saving = Future.value();
+
+  /// Applies [change], after the ones before it, to the rules the device has by
+  /// then: others may have arrived from elsewhere. `null`: it can no longer be
+  /// made.
+  Future<void> _save(List<SourceRule>? Function(List<SourceRule> now) change) {
+    setState(() => _waiting++);
+    return _saving = _saving.then((_) async {
+      String? said;
+      final now = await widget.read();
+      final rules = now == null ? null : change(now.toList());
+      if (now == null) {
+        said = tr(
+          'The device does not answer: nothing has changed',
+          'Il dispositivo non risponde: non è cambiato niente',
+        );
+      } else if (rules == null) {
+        said = tr(
+          'The rules have changed meanwhile: check and try again',
+          'Le regole nel frattempo sono cambiate: controlla e riprova',
+        );
+      }
+      final saved = rules != null && await widget.save(rules);
+      if (!mounted) return;
+      setState(() {
+        _waiting--;
+        _rules = (saved ? rules : now) ?? _rules;
+      });
+      if (said != null) {
+        ScaffoldMessenger.of(context)
+          ..clearSnackBars()
+          ..showSnackBar(SnackBar(content: Text(said)));
+      }
+    });
   }
 
-  Future<void> _edit([int? i]) async {
+  Future<void> _edit([int? i, SourceRule? old]) async {
     final rule = await showDialog<SourceRule>(
       context: context,
-      builder: (_) => RuleDialog(
-        groups: widget.groups?.call(),
-        initial: i == null ? null : _rules[i],
-      ),
+      builder: (_) => RuleDialog(groups: widget.groups?.call(), initial: old),
     );
-    if (rule == null) return;
-    final all = [..._rules];
-    if (i == null) {
-      all.add(rule);
-    } else {
-      all[i] = rule;
-    }
-    await _save(all);
+    if (rule == null || !mounted) return;
+    await _save((now) {
+      final at = i == null || old == null ? -1 : placeOfRule(now, i, old);
+      // New, or removed elsewhere meanwhile: it goes at the end.
+      return at < 0 ? (now..add(rule)) : (now..[at] = rule);
+    });
   }
 
   Future<void> _options(int i) async {
@@ -480,26 +524,26 @@ class _RulesPageState extends State<_RulesPage> {
         title: Text(describeRule(r)),
         children: [
           for (final (n, (label, run)) in <(String, VoidCallback)>[
-            (tr('Edit…', 'Modifica…'), () => _edit(i)),
+            (tr('Edit…', 'Modifica…'), () => _edit(i, r)),
             (
               r.enabled ? tr('Turn off', 'Spegni') : tr('Turn on', 'Accendi'),
-              () => _save([
-                for (final x in _rules)
-                  identical(x, r)
-                      ? SourceRule(
-                          action: r.action,
-                          pattern: r.pattern,
-                          mode: r.mode,
-                          target: r.target,
-                          enabled: !r.enabled,
-                        )
-                      : x,
-              ]),
+              () => _save((now) {
+                final at = placeOfRule(now, i, r);
+                return at < 0
+                    ? null
+                    : (now..[at] = r.copyWith(enabled: !r.enabled));
+              }),
             ),
-            if (i > 0) (tr('Move up', 'Sposta su'), () => _move(i, i - 1)),
+            if (i > 0) (tr('Move up', 'Sposta su'), () => _move(i, r, -1)),
             if (i < _rules.length - 1)
-              (tr('Move down', 'Sposta giù'), () => _move(i, i + 1)),
-            (tr('Remove', 'Togli'), () => _save([..._rules]..removeAt(i))),
+              (tr('Move down', 'Sposta giù'), () => _move(i, r, 1)),
+            (
+              tr('Remove', 'Togli'),
+              () => _save((now) {
+                final at = placeOfRule(now, i, r);
+                return at < 0 ? null : (now..removeAt(at));
+              }),
+            ),
           ].indexed)
             ListTile(
               autofocus: n == 0,
@@ -512,15 +556,27 @@ class _RulesPageState extends State<_RulesPage> {
     picked?.call();
   }
 
-  void _move(int from, int to) {
-    final all = [..._rules];
-    all.insert(to, all.removeAt(from));
-    unawaited(_save(all));
-  }
+  void _move(int i, SourceRule rule, int by) => unawaited(
+    _save((now) {
+      final at = placeOfRule(now, i, rule), to = at + by;
+      if (at < 0) return null;
+      return to < 0 || to >= now.length
+          ? now
+          : (now..insert(to, now.removeAt(at)));
+    }),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Rules', 'Regole'))),
+    appBar: AppBar(
+      title: Text(tr('Rules', 'Regole')),
+      bottom: _waiting > 0
+          ? const PreferredSize(
+              preferredSize: Size.fromHeight(4),
+              child: LinearProgressIndicator(),
+            )
+          : null,
+    ),
     body: ListView(
       padding: const EdgeInsets.only(bottom: 88),
       children: [

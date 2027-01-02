@@ -29,6 +29,45 @@ import 'keychain_vault.dart';
 /// ready to become a file.
 typedef ExportedList = ({String text, int count, int secrets});
 
+/// Prepares a playlist to export. It runs in the archives' isolate, with its
+/// own copy of the channels: with a huge list it takes more than a second, and
+/// copying the library to another isolate would stop the interface as long.
+ExportedList? Function(AppServices) _export(
+  String id, {
+  required bool credentials,
+  required ({Map<String, List<String>> groupOrder, Map<String, int> numbers})?
+  seen,
+}) => (services) {
+  final loaded = services.refresh.playlists;
+  final M3uDocument? doc;
+  if (seen != null) {
+    final now = {for (final s in services.library.sources()) s.id: s};
+    doc = loaded.isEmpty
+        ? null
+        : documentAsSeen(
+            LibraryBuilder(services.library.loadRules()).build([
+              for (final p in loaded)
+                if (now[p.source.id] case final s?)
+                  LoadedPlaylist(s, p.document),
+            ]),
+            id,
+            groupOrder: seen.groupOrder,
+            numbers: seen.numbers,
+          );
+  } else {
+    doc =
+        services.library.derivedState(id)?.document ??
+        loaded.where((p) => p.source.id == id).firstOrNull?.document;
+  }
+  if (doc == null) return null;
+  final clean = withoutCredentials(doc);
+  return (
+    text: (credentials ? doc : clean.document).toText(),
+    count: doc.entries.length,
+    secrets: clean.secrets,
+  );
+};
+
 class LibraryController extends ChangeNotifier implements ListLibrary {
   LibraryController(this.backend, {DateTime Function()? clock, this._probe})
     : _now = clock ?? DateTime.now {
@@ -1034,24 +1073,13 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id, {
     bool seen = true,
     bool credentials = false,
-  }) async {
-    final M3uDocument doc;
-    if (seen) {
-      final all = library;
-      if (all == null) return null;
-      doc = documentAsSeen(all, id, groupOrder: groupOrder, numbers: numbers);
-    } else {
-      final text = await exportDerived(id, withCredentials: true);
-      if (text == null) return null;
-      doc = M3uDocument.parseString(text);
-    }
-    final clean = withoutCredentials(doc);
-    return (
-      text: (credentials ? doc : clean.document).toText(),
-      count: doc.entries.length,
-      secrets: clean.secrets,
-    );
-  }
+  }) => backend.run(
+    _export(
+      id,
+      credentials: credentials,
+      seen: seen ? (groupOrder: groupOrder, numbers: numbers) : null,
+    ),
+  );
 
   /// Version history. `RemoteLists` replaces it to follow order changes on its
   /// own, as it also knows about playlists in LCN order.

@@ -58,9 +58,6 @@ void main() {
     expect(old.readAsStringSync(), 'new');
     expect(asked, ['lista.m3u', 'lista.m3u']);
     expect(files(), ['lista.m3u']);
-    // Nobody to ask: nothing is replaced.
-    expect(await saveTextFile('Casa', 'm3u', 'newer'), isNull);
-    expect(old.readAsStringSync(), 'new');
   });
 
   test('not saved: nothing is left half written', () async {
@@ -75,7 +72,7 @@ void main() {
 
   test('the suggested name has one extension', () async {
     chosen = '${dir.path}/a.m3u';
-    await saveTextFile('lista.M3U', 'm3u', 'x');
+    await saveTextFile('lista.M3U', 'm3u', 'x', replace: (_) async => true);
     expect(suggested, 'lista.m3u');
     await saveTextFile('Rai 1.2', 'csv', 'x', replace: (_) async => true);
     expect(suggested, 'Rai 1.2.csv');
