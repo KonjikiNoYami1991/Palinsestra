@@ -213,6 +213,7 @@ class _FakeResolver implements PluginResolver {
     return switch (answers[url]) {
       final ResolvedStream s => s,
       final WltvException e => throw e,
+      final StateError e => throw e,
       _ => throw const WltvException('not_found', 'Non disponibile'),
     };
   }
@@ -291,6 +292,32 @@ void wltvTests() {
         expect(p.message, contains('Il sito non ha risposto. Nuovo tentativo'));
         async.elapse(const Duration(seconds: 5));
         expect(resolver.asked, hasLength(2));
+      });
+    });
+
+    test('an unforeseen error does not leave it on "opening"', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final resolver = _FakeResolver({_wltv: StateError('boh')})
+          ..gate = Completer<void>();
+        final p = PlaybackController(engine, pluginResolver: resolver);
+        final channel = _channel(
+          '#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n',
+        );
+        p.play(channel);
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.opening);
+        // Of a channel already left: it concerns nobody.
+        p.play(_channel(_two));
+        resolver.gate!.complete();
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.opening);
+        expect(engine.opened, ['http://s/hd']);
+
+        p.play(channel);
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.failed);
+        expect(p.retryAt, isNotNull);
       });
     });
 

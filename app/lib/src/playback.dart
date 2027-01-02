@@ -745,8 +745,16 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// From the channel's VPN, if it has one.
-  Future<void> _open(ChannelVariant v) =>
-      NetworkOptions.via(v.route, () => _openRouted(v));
+  Future<void> _open(ChannelVariant v, {bool own = true, String? link}) =>
+      NetworkOptions.via(v.route, () async {
+        final seq = _openSeq + 1;
+        try {
+          await _openRouted(v, own: own, link: link);
+        } on Object catch (e) {
+          // Whatever it is, the channel must not stay on "opening" for ever.
+          if (seq == _openSeq && !_disposed) _onError('$e');
+        }
+      });
 
   Future<void> _openClear(String url, Map<String, String> headers) {
     if (NetworkOptions.tunnel case final t? when !t.block) {
@@ -808,12 +816,7 @@ class PlaybackController extends ChangeNotifier {
             return p.openProtected(
               session.withOtherwise(() {
                 if (seq != _openSeq) return;
-                unawaited(
-                  NetworkOptions.via(
-                    v.route,
-                    () => _openRouted(v, own: false, link: link),
-                  ),
-                );
+                unawaited(_open(v, own: false, link: link));
               }),
             );
           }
@@ -1086,7 +1089,7 @@ class PlaybackController extends ChangeNotifier {
       }
       if (why != null && why.protected) {
         if (why.link ?? ownLink?.call(v) case final link?) {
-          return _openRouted(v, link: link);
+          return _open(v, link: link);
         }
       }
       if (why != null && why.locked) {
