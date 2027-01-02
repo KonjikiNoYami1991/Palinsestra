@@ -140,10 +140,20 @@ class ParentalControl extends ChangeNotifier {
     } else {
       _unlockedUntil = _now().add(duration);
       // When it expires it locks by itself (and listeners know right away).
-      _relock = Timer(duration, lockNow);
+      _waitForEnd();
     }
     _changed(save: false);
     return true;
+  }
+
+  /// In steps, looking at the clock each time: timers stop while the device
+  /// sleeps, and on waking the unlock may have expired hours ago.
+  void _waitForEnd() {
+    final left = _unlockedUntil!.difference(_now());
+    _relock = Timer(
+      left > const Duration(seconds: 30) ? const Duration(seconds: 30) : left,
+      () => unlocked ? _waitForEnd() : lockNow(),
+    );
   }
 
   /// Locks again right away.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -120,6 +121,39 @@ void main() {
     p.dispose();
     again.dispose();
   });
+
+  // The clock goes on while the device sleeps, the timers do not.
+  test(
+    'an unlock that expired during a sleep is announced on waking',
+    () async {
+      var now = DateTime(2026, 12, 19, 22);
+      final p = ParentalControl(now: () => now);
+      await p.setPin('1234');
+      final timers = <(Duration, void Function())>[];
+      await runZoned(
+        () => p.unlock('1234', duration: const Duration(hours: 1)),
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, wait, run) {
+            timers.add((wait, run));
+            return parent.createTimer(zone, const Duration(days: 1), run);
+          },
+        ),
+      );
+      var told = 0;
+      p.addListener(() => told++);
+      final (wait, check) = timers.last;
+      expect(wait, lessThan(const Duration(minutes: 1)));
+      now = now.add(wait);
+      check();
+      expect(told, 0, reason: 'still unlocked');
+
+      now = now.add(const Duration(hours: 9)); // opened the next morning
+      timers.last.$2();
+      expect(p.active, isTrue);
+      expect(told, 1, reason: 'who listens stops the blocked channel');
+      p.dispose();
+    },
+  );
 
   testWidgets('blocked channel: no video without the PIN', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
