@@ -493,6 +493,8 @@ servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella 
   del tutto.
 - Per guardare un canale bloccato si scrive il PIN, che vale per il tempo scelto: 30 minuti, un'ora, tre ore o fino
   alla chiusura.
+- Anche le sue registrazioni chiedono il PIN, e così quelle di un canale che non è più nelle tue playlist: l'app non può sapere
+  se era bloccato.
 
 I canali presi da un server Palinsestra hanno [il suo controllo parentale](usare-server.md#-controllo-parentale), col suo PIN, che vale
 su tutti i dispositivi collegati.

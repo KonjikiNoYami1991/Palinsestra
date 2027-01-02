@@ -104,13 +104,12 @@ class _RecordingsPageState extends State<RecordingsPage> {
 
   Future<void> _watch(Recording r) async {
     // Blocked live, blocked when recorded too.
-    if (_recorder.nodeOf(r) case final node?
-        when !(await _recorder.allowed?.call(node) ?? true)) {
-      return;
-    }
-    if (!mounted) return;
-    unawaited(widget.playback.play(_recorder.asChannel(r)));
+    final film = _recorder.asChannel(r);
+    final channel = _recorder.nodeOf(r) ?? film;
+    if (!(await _recorder.allowed?.call(channel) ?? true) || !mounted) return;
+    // First the page, then the player: it may have something to ask.
     await Navigator.of(context).maybePop();
+    unawaited(widget.playback.play(film));
   }
 
   Future<void> _remove(Recording r) async {

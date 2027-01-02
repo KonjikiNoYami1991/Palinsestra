@@ -14,8 +14,18 @@ import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
-import 'server_recorder.dart' show programmeEnd;
+import 'server_recorder.dart' show ServerRecorder, programmeEnd;
 import 'settings.dart';
+
+/// A recording being watched, of this device or of a server: not a channel.
+bool isRecording(ChannelNode c) => const {
+  LocalRecorder.recordingSource,
+  ServerRecorder.recordingSource,
+}.contains(c.primary.source.id);
+
+/// The channel a recording being watched was made from, for the parental
+/// control (none: it is no longer in the playlists).
+final recordedFrom = Expando<ChannelKey>();
 
 /// Records on the computer, without a server: same engine as Palinsestra
 /// Server.
@@ -412,7 +422,9 @@ class LocalRecorder extends ChangeNotifier {
         M3uDocument.parseString('#EXTM3U\n#EXTINF:1,$title\n$path\n'),
       ),
     ]);
-    return library.root.allChannels.first;
+    final node = library.root.allChannels.first;
+    recordedFrom[node] = nodeOf(r)?.key;
+    return node;
   }
 
   Future<String?> _titleFor(String id, DateTime from, DateTime to) async {

@@ -1053,10 +1053,7 @@ class AppSettings extends ChangeNotifier {
       if (key == null || key == playing) return;
       // A recording or a film is not "the last channel".
       if (MediaLibrary.isMedia(playback.channel)) return;
-      if (playback.channel?.primary.source.id ==
-          LocalRecorder.recordingSource) {
-        return;
-      }
+      if (isRecording(playback.channel!)) return;
       playing = key;
       lastChannel = key;
       // A "successful" search (it led to a new channel) is remembered.

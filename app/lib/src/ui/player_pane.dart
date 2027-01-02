@@ -1261,9 +1261,7 @@ class _InfoBar extends StatelessWidget {
   ) {
     final i = playback.variantIndex;
     // For a film or a recording the origin says nothing.
-    final plain =
-        !MediaLibrary.isMedia(channel) &&
-        variant.source.id != LocalRecorder.recordingSource;
+    final plain = !MediaLibrary.isMedia(channel) && !isRecording(channel);
     final group = variant.entry.group;
     final where = [
       if (plain) ...[

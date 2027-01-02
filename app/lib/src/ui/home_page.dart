@@ -385,9 +385,7 @@ class _HomePageState extends State<HomePage> {
     );
     // Unlock expired: a blocked channel does not go on in the background.
     final current = player.channel, library = lib.library;
-    if (current != null &&
-        library != null &&
-        parental.requiresPin(current, library)) {
+    if (current != null && parental.requiresPin(current, library)) {
       player.stop();
     }
     if (library != null) {
@@ -458,7 +456,7 @@ class _HomePageState extends State<HomePage> {
   Future<bool> _allowed(ChannelNode channel) async {
     final library = lib.library;
     (String, Duration?)? typed;
-    if (library != null && parental.requiresPin(channel, library)) {
+    if (parental.requiresPin(channel, library)) {
       if (!mounted) return false;
       final ok = await askUnlock(
         context,

@@ -8,6 +8,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/server_recorder.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/sleep_timer.dart';
 import 'package:palinsestra/src/ui/app.dart';
@@ -215,6 +216,39 @@ void main() {
     expect(p2.channel?.name, 'Due');
     expect(engine.opened.last, 'http://flussi.example/due');
     p2.dispose();
+  });
+
+  test('a recording of the server is not "the last channel"', () async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'P', location: t.playlistFile.path);
+    final playback = PlaybackController(FakeEngine());
+    final settings = AppSettings(resumeLastChannel: true);
+    final unbind = settings.bind(lib, playback);
+    addTearDown(() async {
+      unbind();
+      playback.dispose();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    await playback.play(lib.visibleChannels.firstWhere((c) => c.name == 'Due'));
+    expect(settings.lastChannel, 'id:due.it');
+    await playback.play(
+      ServerRecorder.asChannel(
+        ServerRecording(
+          id: '1',
+          channelId: '0' * 20,
+          title: 'Film di ieri',
+          start: DateTime.utc(2026, 12, 19, 21),
+          stop: DateTime.utc(2026, 12, 19, 23),
+          state: 'done',
+          url: 'http://192.168.1.5:8750/recordings/1?token=t',
+        ),
+      ),
+    );
+    expect(playback.channel!.name, 'Film di ieri');
+    expect(settings.lastChannel, 'id:due.it');
   });
 
   testWidgets('Settings: the theme changes right away', (tester) async {

@@ -411,6 +411,7 @@ On this computer playlists, **favourites, reminders and parental control are sha
 - You block whole **playlists**, **groups** or single **channels**.
 - The **groups for adults** are recognised by their name and blocked by themselves. You can add other words, or hide them altogether.
 - To watch a blocked channel you type the PIN, which applies for the time chosen: 30 minutes, an hour, three hours or until the app is closed.
+- Its recordings ask for the PIN too, and so do those of a channel that is no longer in your playlists: the app cannot tell whether it was blocked.
 
 ✅ **It worked if** opening a blocked channel you are asked for the PIN.
 

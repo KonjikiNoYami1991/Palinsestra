@@ -114,7 +114,7 @@ Every text for the user exists in English and Italian, side by side where it is 
 One set of rules (`ParentalRules`, `ParentalPin`, `PinAttempts` in `library_core/parental.dart`; the same in `tv/webos/service/parental.js`, which
 reads the same PIN record) enforced by whoever hands out the channel, never only by the page:
 
-- **App**: `PlaybackController.gate`, `LibraryController` filter. **Server**: `server/lib/src/parental.dart`, every address of a blocked channel
+- **App**: `PlaybackController.gate`, `LibraryController` filter; a recording follows the channel it was made from (`recordedFrom`), and asks for the PIN if that is gone. **Server**: `server/lib/src/parental.dart`, every address of a blocked channel
   (stream, catch-up, film, recording, conversion, link, guide) answers 423 `locked`. **LG TV without a server**: `need`, `locks` and `watched` in
   `tv/webos/service/server.js`. New features that open or list a channel must go through these.
 - `POST /parental/unlock` gives a **temporary token that takes the place of the viewer's**, so the addresses made with it stop working when it
