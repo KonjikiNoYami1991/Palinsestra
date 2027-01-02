@@ -171,7 +171,7 @@ jobs:
               side="$app/Contents/Resources/sidecar"; py="$side/python/bin/python3"; lipo "$py" -verify_arch arm64 x86_64 ;;
           esac
           before=$(find "$try" -type f | wc -l)
-          export PALINSESTRA_DATA_DIR="$RUNNER_TEMP/wltv-data"
+          export PALINSESTRA_DATA_DIR="$RUNNER_TEMP/wltv-data" PYTHONIOENCODING=utf-8
           cd "$side/wltv_resolver"
           ok=""
           for attempt in 1 2 3; do

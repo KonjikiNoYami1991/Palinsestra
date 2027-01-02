@@ -79,5 +79,5 @@ rm -f "$out/wltv_resolver/wltv_resolver/android.py"
 # Already compiled: it starts sooner, and Python never writes inside the app (on macOS that would spoil its signature).
 (cd "$out" && "$exe" -I -B -m compileall -q -f --invalidation-mode unchecked-hash \
   "python${lib#"$py"}" wltv_resolver >&2)
-"$exe" -I -B -c 'import requests, ssl, sqlite3, ctypes, lzma, bz2, sys; print("✓ Python", sys.version.split()[0], "with requests", requests.__version__)' ||
+"$exe" -I -B -c 'import requests, ssl, sqlite3, ctypes, lzma, bz2, sys; print("OK: Python", sys.version.split()[0], "with requests", requests.__version__)' ||
   { echo "the Python just prepared does not work" >&2; exit 1; }
