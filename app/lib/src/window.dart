@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart' show ThemeMode;
@@ -194,6 +196,35 @@ final class NativeWindow implements WindowControl {
 
   static void Function(bool on)? _metered;
 
+  /// Android: takes the sound from the other apps, or gives it back.
+  static Future<void> setAudio(bool on) => _ask('setAudio', on);
+
+  /// What happens to the sound taken with [setAudio]: `lost`, `lent`, `back`.
+  static void onAudio(void Function(String what)? listener) {
+    _audio = listener;
+    _listen();
+  }
+
+  static void Function(String what)? _audio;
+
+  /// [player] has opened [url] (`null` = it has stopped). On Wi-Fi many Android
+  /// devices only receive the home network's udp:// and rtp:// channels while
+  /// an app asks for them.
+  static void opened(Object player, String? url) {
+    if (defaultTargetPlatform != TargetPlatform.android) return;
+    final asked = _multicast.isNotEmpty;
+    if (const {'udp', 'rtp'}.contains(Uri.tryParse(url ?? '')?.scheme)) {
+      _multicast.add(player);
+    } else {
+      _multicast.remove(player);
+    }
+    if (_multicast.isNotEmpty != asked) {
+      unawaited(_ask('setMulticast', !asked));
+    }
+  }
+
+  static final _multicast = Set<Object>.identity();
+
   /// Android: closes the app, after everything has been closed in order here.
   static Future<void> exit() => _ask('exit', null);
 
@@ -217,6 +248,8 @@ final class NativeWindow implements WindowControl {
         _leftFullscreen?.call();
       case 'metered':
         _metered?.call(call.arguments == true);
+      case 'audio':
+        _audio?.call('${call.arguments}');
       case 'systemDark':
         systemDark.value = call.arguments == true;
     }

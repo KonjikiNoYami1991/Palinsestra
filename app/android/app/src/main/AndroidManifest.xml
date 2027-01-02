@@ -3,6 +3,8 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Data saving "only on metered networks": it tells mobile data from Wi-Fi. Nothing to ask the user. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- The home network's udp:// and rtp:// channels on Wi-Fi. Nothing to ask the user. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- Televisions too: touch is not required, entry on the TV apps screen. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />

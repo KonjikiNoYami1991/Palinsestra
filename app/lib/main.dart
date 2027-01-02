@@ -26,6 +26,7 @@ import 'package:storage_core/language.dart';
 
 import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
+import 'src/audio_focus.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
 import 'src/device_sync.dart';
@@ -415,11 +416,21 @@ Future<void> _start(List<String> args) async {
   );
   unawaited(library.start());
   if (AppFolders.mobile) {
+    AudioFocus? sound;
+    if (Platform.isAndroid) {
+      sound = AudioFocus(
+        playback,
+        webView: drm.place,
+        take: NativeWindow.setAudio,
+      );
+      NativeWindow.onAudio(sound.told);
+    }
     OutOfView(
       () => [playback],
       pip: pip,
       before: media.flush,
       elsewhere: () => drm.place.value == DrmPlace.outside,
+      interrupted: () => sound?.lent ?? false,
     );
   }
   AppLifecycleListener(

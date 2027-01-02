@@ -7,13 +7,20 @@ import android.app.Activity
 import android.app.PictureInPictureParams
 import android.app.UiModeManager
 import android.content.ActivityNotFoundException
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Environment
 import android.provider.OpenableColumns
@@ -90,6 +97,11 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "getMetered" -> result.success(watchMetered())
+                    "setAudio" -> result.success(setAudio(call.arguments == true))
+                    "setMulticast" -> {
+                        setMulticast(call.arguments == true)
+                        result.success(true)
+                    }
                     // Dart has already closed everything in order.
                     "exit" -> {
                         result.success(true)
@@ -235,7 +247,65 @@ class MainActivity : FlutterActivity() {
         return manager.isActiveNetworkMetered
     }
 
+    /** The sound taken from the other apps, as long as it is ours. */
+    private var focus: AudioFocusRequest? = null
+
+    private val unplugged = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) = tellAudio("lost")
+    }
+
+    private fun tellAudio(what: String) = runOnUiThread { channel?.invokeMethod("audio", what) }
+
+    /** Takes the sound (the other apps stop theirs) or gives it back. */
+    private fun setAudio(on: Boolean): Boolean {
+        val manager = getSystemService(AudioManager::class.java)
+        if (!on) {
+            focus?.let {
+                manager.abandonAudioFocusRequest(it)
+                unregisterReceiver(unplugged)
+            }
+            focus = null
+            return true
+        }
+        val request = focus ?: AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
+                    .build(),
+            )
+            .setOnAudioFocusChangeListener { change ->
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS -> tellAudio("lost")
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> tellAudio("lent")
+                    AudioManager.AUDIOFOCUS_GAIN -> tellAudio("back")
+                }
+            }
+            .build()
+            .also {
+                // Headphones unplugged, or switched off.
+                registerReceiver(unplugged, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+                focus = it
+            }
+        return manager.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
+
+    private var multicast: WifiManager.MulticastLock? = null
+
+    /** Many devices drop multicast packets on Wi-Fi unless an app asks for them. */
+    private fun setMulticast(on: Boolean) {
+        if (on && multicast == null) {
+            multicast = applicationContext.getSystemService(WifiManager::class.java)
+                ?.createMulticastLock("palinsestra")?.apply { acquire() }
+        } else if (!on) {
+            multicast?.release()
+            multicast = null
+        }
+    }
+
     override fun onDestroy() {
+        setAudio(false)
+        setMulticast(false)
         network?.let { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(it) }
         network = null
         super.onDestroy()

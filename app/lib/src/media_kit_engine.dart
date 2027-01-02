@@ -18,6 +18,7 @@ import 'light_master.dart';
 import 'playback.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
+import 'window.dart';
 
 /// [PlaybackEngine] on libmpv (media_kit), with automatic hardware decoding
 /// (see [hardwareDecoder]).
@@ -74,6 +75,7 @@ final class MediaKitEngine implements PlaybackEngine {
     _opened++;
     _reported = false;
     _asked = (url, headers);
+    NativeWindow.opened(this, url);
     _choices = null;
     _light = false;
     var media = Media(url, httpHeaders: headers);
@@ -220,6 +222,7 @@ final class MediaKitEngine implements PlaybackEngine {
     _opened++;
     _asked = null;
     _remote = false;
+    NativeWindow.opened(this, null);
     return player.stop();
   }
 
@@ -691,6 +694,7 @@ final class MediaKitEngine implements PlaybackEngine {
 
   @override
   Future<void> dispose() async {
+    NativeWindow.opened(this, null);
     await _audio.cancel();
     await _devices.cancel();
     await _log.cancel();
