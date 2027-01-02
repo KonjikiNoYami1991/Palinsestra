@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/local_recorder.dart';
+import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/rule_dialog.dart';
 
@@ -26,6 +27,103 @@ Future<void> _until(WidgetTester tester, bool Function() done) async {
 
 void main() {
   setUp(() => HttpOverrides.global = null);
+
+  testWidgets('rule window: hidden groups are named neither among the channels '
+      'nor in the preview', (tester) async {
+    tester.view.physicalSize = const Size(1200, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n'
+      '#EXTINF:-1 tvg-id="uno.it" group-title="Italia",Uno\nhttp://127.0.0.1:9/1.ts\n'
+      '#EXTINF:-1 tvg-id="due.it" group-title="Adulti",Notte\nhttp://127.0.0.1:9/2.ts\n',
+    );
+    final now = DateTime.now().toUtc();
+    await tester.runAsync(
+      () => t.backend.run(
+        importXmltv(
+          xmltv([
+            ('uno.it', now.add(const Duration(hours: 2)), 'Tg 1'),
+            ('due.it', now.add(const Duration(hours: 3)), 'Tg di notte'),
+          ]),
+        ),
+      ),
+    );
+    final lib = LibraryController(t.backend);
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    final parental = ParentalControl();
+    await tester.runAsync(() => parental.setPin('2468'));
+    lib.setVisibilityFilter(
+      channel: parental.hides,
+      group: parental.hidesGroup,
+    );
+    final recorder = (await tester.runAsync(
+      () => LocalRecorder.start(
+        library: lib,
+        settings: AppSettings(),
+        root: t.dir.path,
+        directory: '${t.dir.path}/video',
+        free: (_) async => 1 << 50,
+      ),
+    ))!;
+    addTearDown(
+      () => tester.runAsync(() async {
+        await recorder.close();
+        parental.dispose();
+        lib.dispose();
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showRuleDialog(context, recorder),
+              child: const Text('apri'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('rule-text')), 'tg');
+    await tester.ensureVisible(find.byKey(const Key('rule-preview')));
+    await tester.tap(find.byKey(const Key('rule-preview')));
+    await _until(
+      tester,
+      () => find.textContaining('Tg 1').evaluate().isNotEmpty,
+    );
+    expect(find.textContaining('Tg di notte'), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('rule-places')));
+    await tester.tap(find.byKey(const Key('rule-places')));
+    await tester.pumpAndSettle();
+    expect(find.text('Gruppo: Italia'), findsOneWidget);
+    expect(find.text('Gruppo: Adulti'), findsNothing);
+    expect(find.text('Notte'), findsNothing);
+
+    // The chosen one goes on top; while searching the order stays.
+    await tester.tap(find.text('Uno'));
+    await tester.pump();
+    List<String> names() => [
+      for (final w in tester.widgetList<CheckboxListTile>(
+        find.byType(CheckboxListTile),
+      ))
+        if (w.secondary != null) (w.title! as Text).data!,
+    ];
+    expect(names(), ['Uno', 'Gruppo: Italia']);
+    await tester.enterText(find.byKey(const Key('places-search')), 'a');
+    await tester.pump();
+    expect(names(), ['Gruppo: Italia']);
+    await tester.enterText(find.byKey(const Key('places-search')), '');
+    await tester.pump();
+    expect(names(), ['Uno', 'Gruppo: Italia']);
+  });
 
   testWidgets('rule window: the few things first, the rest opens; rules '
       'travel in a file', (tester) async {

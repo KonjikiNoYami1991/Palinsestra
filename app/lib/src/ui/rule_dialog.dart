@@ -74,7 +74,8 @@ final class _OnDevice implements _Keeper {
   @override
   Future<List<_Channel>> channels() async => [
     for (final c in recorder.index.channels)
-      (id: c.id, name: c.node.name, group: c.group),
+      if (!recorder.library.isHidden(c.node))
+        (id: c.id, name: c.node.name, group: c.group),
   ];
 
   @override
@@ -83,12 +84,13 @@ final class _OnDevice implements _Keeper {
     Map<String, String> blocked,
   ) async => [
     for (final f in await recorder.preview(rule, blocked: blocked))
-      (
-        title: f.programme.title,
-        channel: f.channel.node.name,
-        start: f.start,
-        stop: f.stop,
-      ),
+      if (!recorder.library.isHidden(f.channel.node))
+        (
+          title: f.programme.title,
+          channel: f.channel.node.name,
+          start: f.start,
+          stop: f.stop,
+        ),
   ];
 
   @override
@@ -1004,22 +1006,39 @@ class _PlacePickerState extends State<_PlacePicker> {
       for (final c in widget.channels) _Place(c.name, id: c.id),
     ];
   }();
-  String _words = '';
+
+  /// Labels as the search reads them, prepared once: with a hundred thousand
+  /// channels the window would stop at every letter.
+  late final _folded = [for (final p in _all) ProgrammeQuery.fold(p.label)];
+
+  /// Result of the search (`null`: nothing is being searched).
+  List<_Place>? _matches;
 
   static const _shown = 200;
 
+  void _search(String text) {
+    final words = ProgrammeQuery.fold(text).split(' ')
+      ..removeWhere((w) => w.isEmpty);
+    setState(
+      () => _matches = words.isEmpty
+          ? null
+          : [
+              for (final (i, p) in _all.indexed)
+                if (words.every(_folded[i].contains)) p,
+            ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final words = ProgrammeQuery.fold(_words).split(' ')
-      ..removeWhere((w) => w.isEmpty);
-    final found = [
-      // What is already chosen stays on top, so it can be removed.
-      if (words.isEmpty) ..._chosen.values,
-      for (final p in _all)
-        if (!(words.isEmpty && _chosen.containsKey(p.key)) &&
-            words.every(ProgrammeQuery.fold(p.label).contains))
-          p,
-    ];
+    final found =
+        _matches ??
+        [
+          // What is already chosen stays on top, so it can be removed.
+          ..._chosen.values,
+          for (final p in _all)
+            if (!_chosen.containsKey(p.key)) p,
+        ];
     return AlertDialog(
       title: Text(tr('Channels or groups', 'Canali o gruppi')),
       content: SizedBox(
@@ -1037,7 +1056,7 @@ class _PlacePickerState extends State<_PlacePicker> {
                   'Cerca un canale o un gruppo',
                 ),
               ),
-              onChanged: (v) => setState(() => _words = v),
+              onChanged: _search,
             ),
             Expanded(
               child: ListView.builder(
