@@ -51,6 +51,55 @@ void main() {
   );
   File db(String name) => File(data.databasePath(name));
 
+  test('files chosen on a phone are found again if the data moved', () async {
+    const before = '/var/mobile/Containers/Data/Application/1111/Library/file';
+    Directory('${data.root}/file').createSync();
+    for (final name in ['mine.m3u', 'mine.xml', '7.m3u']) {
+      File('${data.root}/file/$name').writeAsStringSync('x');
+    }
+    final first = AppServices.open(MemoryCredentialVault(), dir: data);
+    first.library
+      ..saveSource(
+        const PlaylistSource(
+          id: 'a',
+          name: 'A',
+          kind: SourceKind.file,
+          location: '$before/mine.m3u',
+        ),
+      )
+      ..saveSource(
+        const PlaylistSource(
+          id: 'b',
+          name: 'B',
+          kind: SourceKind.file,
+          location: '$before/gone.m3u',
+        ),
+      )
+      ..saveSource(source(7)); // a file of the user with the same name
+    first.epg
+      ..saveFeed(guide)
+      ..saveFeed(
+        const EpgFeed(
+          name: 'chosen',
+          kind: EpgFeedKind.file,
+          location: '$before/mine.xml',
+        ),
+      );
+    await first.close();
+
+    final again = AppServices.open(MemoryCredentialVault(), dir: data);
+    expect(
+      [for (final s in again.library.sources()) s.location],
+      ['${data.root}/file/mine.m3u', '$before/gone.m3u', '/lists/7.m3u'],
+    );
+    expect(
+      {for (final f in again.epg.feeds()) f.name: f.location},
+      {'mine': guide.location, 'chosen': '${data.root}/file/mine.xml'},
+    );
+    expect(again.library.guides, contains('${data.root}/file/mine.xml'));
+    await again.close();
+  });
+
   for (final MapEntry(key: what, value: damage) in damages.entries) {
     test('library $what: it starts again from the last copy', () async {
       final first = AppServices.open(MemoryCredentialVault(), dir: data);

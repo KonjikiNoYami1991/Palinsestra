@@ -93,6 +93,7 @@ final class AppServices {
     epg.feeds().any((f) => !isPlaylistGuide(f.name))
         ? services.rememberGuides()
         : services._restoreGuides();
+    services._findPicked();
     services._copying = Timer(const Duration(seconds: 30), () {
       try {
         library.keepSafeCopy(safe);
@@ -145,6 +146,41 @@ final class AppServices {
       stderr.writeln(
         tr('Guides not restored: $e', 'Guide non ripristinate: $e'),
       );
+    }
+  }
+
+  /// Files chosen on a phone are copied to `<data>/file`, and iOS may move the
+  /// data at an update of the app: they are looked for where they are now.
+  void _findPicked() {
+    final here = '${dataDir!.root}/file';
+    if (!Directory(here).existsSync()) return;
+    String? moved(String location) {
+      if (!File(location).parent.path.endsWith('/file')) return null;
+      if (File(location).existsSync()) return null;
+      final now = '$here/${location.split('/').last}';
+      return File(now).existsSync() ? now : null;
+    }
+
+    for (final s in library.sources()) {
+      if (s.kind != SourceKind.file) continue;
+      if (moved(s.location) case final now?) {
+        library.saveSource(s.copyWith(location: now));
+      }
+    }
+    for (final f in epg.feeds()) {
+      if (f.kind != EpgFeedKind.file) continue;
+      if (moved(f.location) case final now?) {
+        epg.saveFeed(
+          EpgFeed(
+            name: f.name,
+            kind: f.kind,
+            location: now,
+            refreshInterval: f.refreshInterval,
+            mirrors: f.mirrors,
+          ),
+        );
+        rememberGuides();
+      }
     }
   }
 
