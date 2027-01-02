@@ -45,7 +45,11 @@ class SleepTimer extends ChangeNotifier {
   bool _programmeEnd = false;
   bool _warning = false;
   double? _volumeBefore;
+  bool _fading = false;
   int? _lastMinutes;
+
+  /// The volume is going down by itself: it is not the one chosen.
+  bool get fading => _fading;
 
   SleepAction _action = SleepAction.stopPlayback;
 
@@ -125,7 +129,8 @@ class SleepTimer extends ChangeNotifier {
       _warning = true;
       changed = true;
     }
-    if (left <= fade && playback.channel != null) {
+    if (left <= fade && playback.channel != null && !playback.muted) {
+      _fading = true;
       final before = _volumeBefore ??= playback.volume;
       final level = before * left.inMilliseconds / fade.inMilliseconds;
       unawaited(playback.setVolume(level));
@@ -147,14 +152,21 @@ class SleepTimer extends ChangeNotifier {
     cancel();
     await playback.stopAll();
     // The volume goes back to what it was for the next viewing.
-    if (volume != null) await playback.setVolume(volume);
+    if (volume != null) await _putBack(volume);
     if (close) await onCloseApp?.call();
   }
 
   void _restoreVolume() {
     final v = _volumeBefore;
     _volumeBefore = null;
-    if (v != null) unawaited(playback.setVolume(v));
+    if (v != null) unawaited(_putBack(v));
+  }
+
+  Future<void> _putBack(double volume) async {
+    final muted = playback.muted; // while it was going down
+    _fading = false;
+    await playback.setVolume(volume);
+    if (muted) await playback.toggleMute();
   }
 
   @override

@@ -70,6 +70,38 @@ void main() {
     });
   });
 
+  test('muted before or during the fade: still muted afterwards', () {
+    for (final before in [true, false]) {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine);
+        final t = SleepTimer(
+          p,
+          now: async.getClock(DateTime(2026, 12, 19, 22)).now,
+        );
+        p
+          ..play(_channel())
+          ..setVolume(70);
+        async.flushMicrotasks();
+        if (before) p.toggleMute();
+        t.start(const Duration(minutes: 2));
+        async.elapse(const Duration(seconds: 100));
+        expect(t.fading, !before);
+        if (!before) p.toggleMute();
+        async.elapse(const Duration(seconds: 10));
+        expect(p.muted, isTrue);
+        async.elapse(const Duration(seconds: 20));
+        expect(p.channel, isNull);
+        expect((p.muted, engine.volume, t.fading), (true, 0, false));
+        p.toggleMute();
+        async.flushMicrotasks();
+        expect(engine.volume, 70);
+        t.dispose();
+        p.dispose();
+      });
+    }
+  });
+
   test('at the end of the programme, cancel, close the app', () {
     fakeAsync((async) {
       final engine = FakeEngine();

@@ -1026,7 +1026,9 @@ class MediaLibrary extends ChangeNotifier {
       playback.showInfo();
       return;
     }
-    if (_droppedAt case final d? when line.position - d < tick * 6) return;
+    if (_droppedAt case final d? when line.position - d < tick * 6) {
+      return playback.dropped();
+    }
     _droppedAt = line.position;
     await playback.reopen(); // and it resumes from where it was
   }

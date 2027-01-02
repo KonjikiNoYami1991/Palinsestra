@@ -204,6 +204,38 @@ void main() {
     },
   );
 
+  test('film that drops twice at the same point: it says so', () async {
+    final s = await setup();
+    addTearDown(s.close);
+    final m = s.media;
+    final film = (await m.titles(
+      CatalogQuery(sourceId: m.sources.single.id, kind: MediaKind.movie),
+      offset: 0,
+      limit: 1,
+    )).single;
+    await m.playMovie(film);
+    s.engine.line = at(2000);
+    s.engine.ready();
+    await pause();
+    s.engine.end();
+    await pause(20);
+    s.engine.ready();
+    await pause();
+    final opened = s.engine.opened.length;
+    s.engine.end();
+    await pause(20);
+    expect(s.engine.opened, hasLength(opened));
+    expect(s.playback.state, PlaybackState.failed);
+    expect(s.playback.message, contains('La connessione è caduta'));
+    // "Try again", from there.
+    await s.playback.retryNow();
+    s.engine
+      ..seeks.clear()
+      ..ready();
+    await pause();
+    expect(s.engine.seeks.single.inSeconds, 1997);
+  });
+
   test('series: next episode, "Continue watching", another user', () async {
     final s = await setup();
     addTearDown(s.close);

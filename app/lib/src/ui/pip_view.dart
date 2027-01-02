@@ -185,7 +185,7 @@ class _TileState extends State<_Tile> {
                     ),
                   ),
                 ),
-                if (_player.state == PlaybackState.opening)
+                if (_player.state == PlaybackState.opening || _player.stalled)
                   const Center(
                     child: SizedBox.square(
                       dimension: 24,

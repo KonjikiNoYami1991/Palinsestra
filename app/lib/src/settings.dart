@@ -15,6 +15,7 @@ import 'package:storage_core/language.dart';
 import 'audio_output.dart';
 import 'data_saver.dart';
 import 'device_class.dart';
+import 'folders.dart';
 import 'key_bindings.dart';
 import 'library_controller.dart';
 import 'local_recorder.dart';
@@ -98,6 +99,7 @@ class AppSettings extends ChangeNotifier {
     Set<String> closedGroups = const {},
     Map<String, int> channelNumbers = const {},
     Map<AppAction, List<LogicalKeyboardKey>> keyBindings = const {},
+    this._volume = 100,
     this._volumeNormalization = false,
     this._audioOutput = AudioOutput.auto,
     this._audioPassthrough = false,
@@ -268,6 +270,10 @@ class AppSettings extends ChangeNotifier {
         final int v when v >= 0 && v <= maxInfoBarSeconds => v,
         _ => 5,
       },
+      volume: switch (data['volume']) {
+        final num v when v > 0 && v <= 100 => v.toDouble(),
+        _ => 100,
+      },
       volumeNormalization: data['volumeNormalization'] == true,
       audioOutput: pick(AudioOutput.values, 'audioOutput', AudioOutput.auto),
       audioPassthrough: data['audioPassthrough'] == true,
@@ -298,6 +304,7 @@ class AppSettings extends ChangeNotifier {
     'networkTimeout',
     'userAgent',
     'deinterlace',
+    'volume',
     'audioOutput',
     'audioPassthrough',
     'recordingsDir',
@@ -503,6 +510,7 @@ class AppSettings extends ChangeNotifier {
 
   /// Only the actions whose keys differ from the defaults.
   final Map<AppAction, List<LogicalKeyboardKey>> _keys;
+  double _volume;
   bool _volumeNormalization;
   AudioOutput _audioOutput;
   bool _audioPassthrough;
@@ -813,6 +821,11 @@ class AppSettings extends ChangeNotifier {
   bool get deinterlace => _deinterlace;
   set deinterlace(bool v) => _set(() => _deinterlace = v, _deinterlace != v);
 
+  /// The player's volume, on computers: on phones and TVs the system's keys
+  /// rule, and the player stays at 100.
+  double get volume => _volume;
+  set volume(double v) => _set(() => _volume = v, _volume != v);
+
   /// Volume levelled between programmes and ads.
   bool get volumeNormalization => _volumeNormalization;
   set volumeNormalization(bool v) =>
@@ -906,6 +919,7 @@ class AppSettings extends ChangeNotifier {
         for (final MapEntry(:key, :value) in _keys.entries)
           key.name: [for (final k in value) k.keyId],
       },
+    'volume': _volume,
     'volumeNormalization': _volumeNormalization,
     'audioOutput': _audioOutput.name,
     'audioPassthrough': _audioPassthrough,
@@ -1041,6 +1055,24 @@ class AppSettings extends ChangeNotifier {
     }
     var sound = (_audioOutput, _audioPassthrough);
     if (sound != (AudioOutput.auto, false)) applySound(playback.engine);
+    if (!AppFolders.mobile && _volume != playback.volume) {
+      unawaited(playback.setVolume(_volume));
+    }
+    var heard = playback.volume;
+    Timer? settled;
+    // The one chosen, a moment after the last change: not silence, nor what the
+    // sleep timer does.
+    void fromVolume() {
+      if (AppFolders.mobile || playback.volume == heard) return;
+      heard = playback.volume;
+      settled?.cancel();
+      settled = Timer(const Duration(seconds: 1), () {
+        if (playback.volume > 0 && !playback.sleepTimer.fading) {
+          volume = playback.volume;
+        }
+      });
+    }
+
     var languages = (_audioLanguage, _subtitleLanguage);
     void applyLanguages() => unawaited(
       playback.engine.setPreferredLanguages(
@@ -1160,12 +1192,15 @@ class AppSettings extends ChangeNotifier {
 
     library.addListener(fromLibrary);
     playback.addListener(fromPlayback);
+    playback.addListener(fromVolume);
     playback.sleepTimer.addListener(fromTimer);
     addListener(toOthers);
     resume();
     return () {
       library.removeListener(fromLibrary);
       playback.removeListener(fromPlayback);
+      playback.removeListener(fromVolume);
+      settled?.cancel();
       playback.sleepTimer.removeListener(fromTimer);
       removeListener(toOthers);
     };

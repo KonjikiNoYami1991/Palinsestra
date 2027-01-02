@@ -82,5 +82,11 @@ void main() {
     expect(engine.opened.last, 'http://x/fhd');
     await p.play(channel);
     expect(engine.opened.last, 'http://x/sd');
+    // In pause it would start playing again, from another point.
+    await p.setPaused(true);
+    max = null;
+    p.savingChanged();
+    await Future<void>.delayed(Duration.zero);
+    expect((engine.opened.last, p.paused), ('http://x/sd', true));
   });
 }

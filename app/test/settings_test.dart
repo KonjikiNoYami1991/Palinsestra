@@ -207,6 +207,35 @@ void main() {
     playback.dispose();
   });
 
+  test('the volume comes back at the next start', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final file = File('${dir.path}/volume.json');
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    Future<double> left(Future<void> Function(PlaybackController p) use) async {
+      final s = await AppSettings.load(file);
+      final p = PlaybackController(engine);
+      final unbind = s.bind(lib, p);
+      final found = engine.volume;
+      await use(p);
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await s.flush();
+      unbind();
+      p.dispose();
+      engine.volume = 100;
+      return found;
+    }
+
+    expect(await left((p) => p.setVolume(40)), 100);
+    expect(await left((p) => p.toggleMute()), 40);
+    expect(await left((p) => p.setVolume(0)), 40);
+    expect(await left((_) async {}), 40);
+  });
+
   test('resumes the last channel when the library arrives', () async {
     final t = await testBackend();
     addTearDown(() async {
