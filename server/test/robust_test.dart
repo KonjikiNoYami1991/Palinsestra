@@ -243,6 +243,172 @@ void main() {
     });
   });
 
+  group('from one playlist to several, and back', () {
+    late Home home;
+
+    setUp(() async {
+      home = await Home.start();
+      await home.add(
+        'a',
+        channel('Uno', group: 'News') +
+            channel('Due', group: 'Cinema') +
+            channel('Notte', group: 'Adulti') +
+            channel('Gol', group: 'Sport'),
+      );
+    });
+
+    Future<void> second() => home.add(
+      'b',
+      channel('Altro', group: 'Cinema') + channel('Vario', group: 'Vari'),
+    );
+    Future<void> change(String id, Object fields) =>
+        home.api('PATCH', 'sources/$id', body: fields);
+
+    /// Channels in the order of the server: group and name.
+    Future<List<String>> channels() async => [
+      for (final c
+          in ((await home.api('GET', 'channels'))! as List)
+              .cast<Map<String, Object?>>())
+        '${(c['group']! as List).join(' › ')}: ${c['name']}',
+    ];
+
+    test('the groups hidden from a user stay hidden', () async {
+      await home.api('POST', 'users', body: {'name': 'Anna'});
+      Future<Map<String, Object?>> user() async =>
+          ((await home.api('GET', 'users'))! as List).single
+              as Map<String, Object?>;
+      Future<void> hide(List<String> groups) => home.api(
+        'PATCH',
+        'users/${home.server.users.all.single.id}',
+        body: {'hiddenGroups': groups},
+      );
+      Future<Set<String>> seen() async {
+        final url = Uri.parse('${(await user())['playlistUrl']}');
+        final (status, text) = await home.ask(
+          'GET',
+          '${url.path}?${url.query}',
+        );
+        expect(status, 200);
+        return {
+          for (final name in ['Uno', 'Due', 'Notte', 'Gol', 'Altro', 'Vario'])
+            if (text.contains(',$name\n')) name,
+        };
+      }
+
+      await hide(['Adulti', 'Cinema']);
+      expect(await seen(), {'Uno', 'Gol'});
+      await second();
+      expect(await seen(), {'Uno', 'Gol', 'Altro', 'Vario'});
+      expect((await user())['hiddenGroups'], ['a | Adulti', 'a | Cinema']);
+      // Another name for the playlist, and for the other one the old name.
+      await change('a', {'name': 'Casa'});
+      await change('b', {'name': 'a'});
+      expect(await seen(), {'Uno', 'Gol', 'Altro', 'Vario'});
+      // By itself again, and then the other one only.
+      await change('b', {'enabled': false});
+      expect(await seen(), {'Uno', 'Gol'});
+      await change('b', {'enabled': true});
+      await change('a', {'enabled': false});
+      expect(await seen(), {'Altro', 'Vario'});
+      await change('a', {'enabled': true});
+      expect(await seen(), {'Uno', 'Gol', 'Altro', 'Vario'});
+      // Shown again from the page, which knows the names of today.
+      await hide(['Casa | Adulti']);
+      expect(await seen(), {'Uno', 'Due', 'Gol', 'Altro', 'Vario'});
+    });
+
+    test('hidden groups saved by an older version', () async {
+      await home.api('POST', 'users', body: {'name': 'Anna'});
+      final file = File('${home.dir.path}/users.json');
+      final data = jsonDecode(file.readAsStringSync()) as List;
+      (data.single as Map)
+        ..['hiddenGroups'] = ['Adulti', 'Film | Cinema', 'a | Sport']
+        ..remove('hiddenKeys');
+      file.writeAsStringSync(jsonEncode(data));
+      final users = ServerUsers.load(file, (_) {})
+        ..follow(GroupDirectory(home.server.lists.library!));
+      // In doubt it is hidden; films and series have names of their own.
+      expect(users.all.single.hiddenGroups, {
+        'Adulti',
+        'Film | Cinema',
+        'Sport',
+      });
+    });
+
+    test('the order of the groups stays', () async {
+      final view = home.server.lists.view;
+      const own = ['Sport: Gol', 'News: Uno', 'Cinema: Due', 'Adulti: Notte'];
+      await view.place('a', {'key': 'sport', 'to': 0});
+      expect(await channels(), own);
+      await second();
+      expect(await channels(), [
+        for (final c in own) 'a › $c',
+        'b › Cinema: Altro',
+        'b › Vari: Vario',
+      ]);
+      expect((await view.choices('a'))['groups'], ['Sport']);
+      await view.place('b', {'key': 'vari', 'to': 0});
+      await change('b', {'enabled': false});
+      expect(await channels(), own);
+      await change('b', {'enabled': true});
+      expect(await channels(), [
+        for (final c in own) 'a › $c',
+        'b › Vari: Vario',
+        'b › Cinema: Altro',
+      ]);
+      await view.place('a', {'reset': true});
+      expect((await channels()).first, 'a › News: Uno');
+    });
+
+    test('a manual order of the channels can be put back', () async {
+      final lists = home.server.lists;
+      await home.add('c', channel('Uno') + channel('Due') + channel('Tre'));
+      await change('a', {'enabled': false});
+      expect(await channels(), ['G: Uno', 'G: Due', 'G: Tre']);
+      final key = lists.library!.allChannels.last.key.value;
+      await lists.view.place('c', {'group': 'g', 'key': key, 'to': 0});
+      expect(await channels(), ['G: Tre', 'G: Uno', 'G: Due']);
+      await change('a', {'enabled': true});
+      const moved = ['c › G: Tre', 'c › G: Uno', 'c › G: Due'];
+      expect((await channels()).skip(4), moved);
+      await lists.view.place('c', {'group': 'g', 'reset': true});
+      expect((await channels()).skip(4), [
+        'c › G: Uno',
+        'c › G: Due',
+        'c › G: Tre',
+      ]);
+    });
+
+    test('a recording rule on a group still finds it', () async {
+      await home.api(
+        'POST',
+        'rules',
+        body: {
+          'text': 'Telegiornale',
+          'groups': [
+            ['News'],
+          ],
+        },
+      );
+      Future<Object?> groups() async =>
+          ((await home.api('GET', 'rules'))! as List)
+              .cast<Map<String, Object?>>()
+              .single['groups'];
+      await second();
+      expect(await groups(), [
+        ['a', 'News'],
+      ]);
+      await change('a', {'name': 'Casa'});
+      expect(await groups(), [
+        ['Casa', 'News'],
+      ]);
+      await change('b', {'enabled': false});
+      expect(await groups(), [
+        ['News'],
+      ]);
+    });
+  });
+
   test('full disk: the credentials file stays whole', () async {
     final dir = Directory.systemTemp.createTempSync('palinsestra-full');
     addTearDown(() => dir.deleteSync(recursive: true));

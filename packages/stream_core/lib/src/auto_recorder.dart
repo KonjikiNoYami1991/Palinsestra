@@ -87,6 +87,7 @@ final class RecordRule {
     this.channelIds = const [],
     this.channelNames = const [],
     this.groups = const [],
+    this.groupKeys = const {},
     this.days = const {},
     this.fromMinute,
     this.toMinute,
@@ -231,6 +232,11 @@ final class RecordRule {
       channelIds: ids,
       channelNames: names,
       groups: [for (final g in groups) (g! as List<Object?>).cast<String>()],
+      groupKeys: {
+        for (final MapEntry(:key, :value)
+            in (of<Map<String, Object?>>('groupKeys') ?? const {}).entries)
+          if (value is List<Object?>) key: value.whereType<String>().toSet(),
+      },
       days: days.cast<int>(),
       fromMinute: within('fromMinute', 0, 24 * 60 - 1),
       toMinute: within('toMinute', 0, 24 * 60 - 1),
@@ -273,6 +279,10 @@ final class RecordRule {
 
   /// Paths of groups of the library: their channels, sub-groups included.
   final List<List<String>> groups;
+
+  /// For each of [groups], by name, how to find it again if the playlists
+  /// change: see [GroupDirectory].
+  final Map<String, Set<String>> groupKeys;
 
   /// Start days, from 1 (Monday) to 7; empty = all.
   final Set<int> days;
@@ -386,6 +396,35 @@ final class RecordRule {
   RecordRule copyWith({bool? enabled}) =>
       RecordRule.fromJson({...toJson(), 'enabled': enabled ?? this.enabled});
 
+  /// The same rule with its [groups] called as they are today.
+  RecordRule followed(GroupDirectory directory) {
+    if (groups.isEmpty) return this;
+    final chosen = {
+      for (final g in groups)
+        GroupDirectory.nameOf(g):
+            groupKeys[GroupDirectory.nameOf(g)] ?? const <String>{},
+    };
+    final now = directory.follow(chosen);
+    if (jsonEncode(_plain(now)) == jsonEncode(_plain(groupKeys)) &&
+        now.keys.every(chosen.containsKey)) {
+      return this;
+    }
+    final paths = {for (final g in groups) GroupDirectory.nameOf(g): g};
+    return RecordRule.fromJson({
+      ...toJson(),
+      'groups': [
+        for (final name in now.keys)
+          directory.pathOf(name) ?? paths[name] ?? [name],
+      ],
+      'groupKeys': _plain(now),
+    });
+  }
+
+  static Map<String, List<String>> _plain(Map<String, Set<String>> keys) => {
+    for (final MapEntry(:key, :value) in keys.entries)
+      if (value.isNotEmpty) key: [...value],
+  };
+
   Map<String, Object?> toJson() => {
     'id': id,
     'text': text,
@@ -397,6 +436,7 @@ final class RecordRule {
       'channelIds': channelIds,
       'channelNames': channelNames,
       if (groups.isNotEmpty) 'groups': groups,
+      if (groupKeys.isNotEmpty) 'groupKeys': _plain(groupKeys),
     },
     // For the clients written before several channels: one id, one name.
     'channelId': ?channelId,
@@ -644,6 +684,21 @@ final class AutoRecorder {
     await _running;
   }
 
+  /// To be called when the channels change: the groups chosen in the rules are
+  /// still those, even if a playlist was renamed or added.
+  void followGroups() {
+    final directory = index()?.groups;
+    if (directory == null) return;
+    var changed = false;
+    for (final (i, rule) in _rules.indexed) {
+      final now = rule.followed(directory);
+      if (identical(now, rule)) continue;
+      _rules[i] = now;
+      changed = true;
+    }
+    if (changed) _store();
+  }
+
   /// Adds or replaces a rule.
   Future<void> save(RecordRule rule) async {
     final i = _rules.indexWhere((r) => r.id == rule.id);
@@ -681,6 +736,7 @@ final class AutoRecorder {
   }) async {
     final channels = index();
     if (channels == null) return const [];
+    rule = rule.followed(channels.groups);
     final now = _now();
     final found = await findProgrammes(
       backend,
@@ -744,6 +800,7 @@ final class AutoRecorder {
 
   Future<void> _apply() async {
     var changed = false;
+    followGroups();
     for (final rule in _rules.toList()) {
       if (_closed) return;
       if (!rule.enabled) {

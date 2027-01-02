@@ -140,21 +140,21 @@ class LibraryBuilder {
     root.groups.removeWhere(
       (g) => g.unit != null && g.groups.isEmpty && g.channels.isEmpty,
     );
-    return ChannelLibrary(root, norm);
+    return ChannelLibrary(
+      root,
+      norm,
+      unitNames.length == 1 ? unitNames.keys.first : null,
+    );
   }
 
   /// Orders saved when the units were different (a single playlist ↔ several
   /// playlists): same key with or without the unit's prefix.
-  static String _legacyOrderKey(String pathKey, Iterable<String> units) {
-    const sep = GroupNode.pathKeySeparator;
-    if (pathKey.startsWith(GroupNode.unitKeyPrefix)) {
-      final i = pathKey.indexOf(sep);
-      return i < 0 ? '' : pathKey.substring(i + 1);
-    }
-    return units.length == 1
-        ? '${GroupNode.unitKeyPrefix}${units.first}$sep$pathKey'
-        : pathKey;
-  }
+  static String _legacyOrderKey(String pathKey, Iterable<String> units) =>
+      pathKey.startsWith(GroupNode.unitKeyPrefix)
+      ? GroupNode.ownPath(pathKey)
+      : units.length == 1
+      ? GroupNode.inUnit(units.first, pathKey)
+      : pathKey;
 
   List<String> splitGroupPathFor(String? raw) =>
       splitGroupPath(raw, rules.groupSeparators);
