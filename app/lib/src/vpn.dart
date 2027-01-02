@@ -21,8 +21,9 @@ class VpnController extends VpnService with ChangeNotifier {
     super.environment,
   }) : super(log: debugPrint);
 
-  /// Must be awaited before any download. [apply] takes the rules to all
-  /// isolates; [helper] is the support program, if it is not next to the app.
+  /// [ready] must be awaited before any download. [apply] takes the rules to
+  /// all isolates; [helper] is the support program, if it is not next to the
+  /// app.
   static Future<VpnController> load(
     File file, {
     required SecretStore secrets,
@@ -37,7 +38,7 @@ class VpnController extends VpnService with ChangeNotifier {
       helper: helper,
       environment: environment,
     );
-    await vpn.start();
+    await vpn.open();
     return vpn;
   }
 

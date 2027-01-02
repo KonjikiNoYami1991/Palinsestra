@@ -208,8 +208,8 @@ Future<void> _start(List<String> args) async {
     network = now;
     unawaited(backend.setNetwork(settings.network));
   });
-  // VPNs too before the first download: everyone must already know which way to
-  // go.
+  // VPNs too before the first download: from here on what goes through them is
+  // closed, until they are ready.
   final vpn = AppFolders.mobile && folders.vpnHelper == null
       ? null
       : await VpnController.load(
@@ -387,7 +387,13 @@ Future<void> _start(List<String> args) async {
       reminders: reminders,
     ),
   );
-  unawaited(library.start());
+  // The window first: on Linux the keychain stops the whole app until the user
+  // answers. Then the VPNs, and only then the downloads.
+  final shown = WidgetsBinding.instance.waitUntilFirstFrameRasterized.timeout(
+    const Duration(seconds: 3),
+    onTimeout: () {},
+  );
+  unawaited(library.start(network: shown.then((_) => vpn?.ready)));
   if (AppFolders.mobile) {
     // App no longer in view: the connection to the source is dropped, and
     // playback resumes from there on return. A recording in progress goes on

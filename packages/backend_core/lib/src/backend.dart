@@ -236,6 +236,11 @@ final class Backend {
   /// First round: loads the playlists and starts the schedulers.
   Future<LibraryUpdate> start() => _update((w) => w.start());
 
+  /// The playlists as they were last time, for whoever has to wait before
+  /// [start].
+  Future<LibraryUpdate> showCopies() =>
+      _update((w) => w._publish(w.services.refresh.showCopies()));
+
   /// "Update now" (one source or all).
   Future<LibraryUpdate> refreshNow({String? sourceId}) =>
       _update((w) => w.refreshNow(sourceId));

@@ -215,9 +215,16 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   bool isFavorite(ChannelKey key) => listsContaining(key).isNotEmpty;
 
   /// Starts the periodic updates (playlists and EPG).
-  Future<void> start() async {
+  ///
+  /// The saved playlists show at once; downloads wait for [network] (the VPNs).
+  Future<void> start({Future<void>? network}) async {
     _setLoading(true);
-    final round = backend.start();
+    final round = network == null
+        ? backend.start()
+        : backend.showCopies().then((_) async {
+            await network;
+            return backend.start();
+          });
     try {
       // They do not depend on the sources: no need to wait for the slowest.
       await Future.wait([_readChoices(), round]);
