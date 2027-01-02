@@ -37,12 +37,36 @@ class _StatsViewState extends State<StatsView> {
 
   Future<PlaylistStats?> _load() => widget.library.sourceStats(widget.sourceId);
 
+  void _again() => setState(() {
+    _stats = _load();
+  });
+
   @override
   Widget build(BuildContext context) => FutureBuilder<PlaylistStats?>(
     future: _stats,
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
         return const Center(child: CircularProgressIndicator());
+      }
+      if (snap.hasError) {
+        return Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                tr(
+                  'The statistics could not be read',
+                  'Non riesco a leggere le statistiche',
+                ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _again,
+                child: Text(tr('Try again', 'Riprova')),
+              ),
+            ],
+          ),
+        );
       }
       final s = snap.data;
       if (s == null) {
@@ -83,7 +107,7 @@ class _StatsViewState extends State<StatsView> {
             IconButton(
               tooltip: tr('Recalculate', 'Ricalcola'),
               icon: const Icon(Icons.refresh),
-              onPressed: () => setState(() => _stats = _load()),
+              onPressed: _again,
             ),
           ],
         ),
