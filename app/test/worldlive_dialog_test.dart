@@ -104,7 +104,13 @@ void main() {
     await tester.tap(find.byKey(const Key('worldlive-list-radio')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('worldlive-add')));
-    await settle(10);
+    for (
+      var i = 0;
+      i < 30 && find.byKey(const Key('worldlive-add')).evaluate().isNotEmpty;
+      i++
+    ) {
+      await settle(2);
+    }
 
     expect(catalog.asked, {
       'tv': {'g2'},
