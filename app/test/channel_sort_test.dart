@@ -128,4 +128,38 @@ void main() {
       await again.flush();
     },
   );
+
+  test(
+    'order and collapsed groups survive a second playlist, and its removal',
+    () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final lib = LibraryController(t.backend);
+      final settings = AppSettings();
+      final unbind = settings.bind(lib, PlaybackController(FakeEngine()));
+      addTearDown(unbind);
+      await lib.addSource(name: 'A', location: t.playlistFile.path);
+      final musica = lib.topGroups.last;
+      lib
+        ..moveGroup(musica, -1)
+        ..toggleGroup(musica);
+
+      final other = File('${t.dir.path}/b.m3u')
+        ..writeAsStringSync(
+          '#EXTM3U\n#EXTINF:-1 group-title="Sport",Gara\nhttp://s/gara\n',
+        );
+      final b = await lib.addSource(name: 'B', location: other.path);
+      final a = lib.topGroups.firstWhere((g) => g.name == 'A');
+      expect([for (final g in lib.subgroups(a)) g.name], ['Musica', 'Italia']);
+      expect(lib.isClosed(lib.subgroups(a).first), isTrue);
+
+      await lib.removeSource(b);
+      expect([for (final g in lib.topGroups) g.name], ['Musica', 'Italia']);
+      expect(lib.isClosed(lib.topGroups.first), isTrue);
+      expect(settings.groupOrder, lib.groupOrder);
+    },
+  );
 }

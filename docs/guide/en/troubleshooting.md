@@ -258,7 +258,7 @@ Some types (`udp://`, `rtp://`, `rtsp://`, `rtmp://`) are passed to the player w
 
 ### After an update the previous version came back
 
-It is not your mistake. If the new version closes by itself or does not answer within ten minutes, the script puts the previous one back, with playlists and settings as they were, and writes the reason. Try again later, or [ask for help](#asking-for-help) attaching what the script wrote.
+It is not your mistake. If the new version closes by itself or does not answer within ten minutes, the script puts the previous one back, with playlists and settings as they were, and writes the reason. The same happens if the update stops half-way, for example because the disk is full or you close it with Ctrl+C. Try again later, or [ask for help](#asking-for-help) attaching what the script wrote.
 
 ### “An archive was repaired”
 

@@ -1064,14 +1064,17 @@ class AppSettings extends ChangeNotifier {
     }
 
     // While preferences are being applied the others still have old values:
-    // they must not come back (a user change alters many at once).
+    // they must not come back (a user change alters many at once). The same the
+    // other way round.
     var applying = false;
     void fromLibrary() {
       if (applying) return;
+      applying = true;
       channelSort = library.channelSort;
       groupOrder = library.groupOrder;
       closedGroups = library.closedGroups;
       channelNumbers = library.numbers;
+      applying = false;
       resume();
     }
 
@@ -1080,6 +1083,7 @@ class AppSettings extends ChangeNotifier {
     }
 
     void toOthers() {
+      if (applying) return;
       applying = true;
       if (library.channelSort != _channelSort) {
         library.setChannelSort(_channelSort);
