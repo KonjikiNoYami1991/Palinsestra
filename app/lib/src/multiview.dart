@@ -113,7 +113,7 @@ class MultiviewSession extends ChangeNotifier {
             ..gate = (gate == null ? null : _ask)
             ..saving = (() => settings?.saving)
             ..rescue = support.rescue;
-      unawaited(settings?.applyTo(p.engine, small: true));
+      unawaited(settings?.applyTo(p.engine, grid: true));
       p.addListener(notifyListeners);
       _tiles.add(p);
     }

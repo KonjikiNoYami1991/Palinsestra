@@ -309,7 +309,7 @@ Press **V**.
 
 You hear only one pane at a time: click it, move to it with the **arrows**, or press its number from **1** to **4**. **Enter** (**OK** on the remote) chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
 
-Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault. When the channel offers several qualities, the panes use the lowest, like the tiles.
+Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault. On a slow connection, **Data saving** applies to the panes too.
 
 ## 🛡️ VPN
 

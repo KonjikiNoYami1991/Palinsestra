@@ -362,7 +362,7 @@ Si sente un solo riquadro alla volta: cliccalo, raggiungilo con le **frecce**, o
 Puoi scegliere tra quattro disposizioni.
 
 Molti fornitori permettono **una sola connessione alla volta**: in quel caso i riquadri in più non partono. È un limite
-dell'abbonamento, non un guasto. Quando il canale offre più qualità, qui si usa la più bassa, come nei riquadri piccoli.
+dell'abbonamento, non un guasto. Con una connessione lenta, il **Risparmio dati** vale anche qui.
 
 ## 🛡️ VPN
 

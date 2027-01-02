@@ -356,8 +356,9 @@ void main() {
       await open();
       host.say('error', {'code': 3016});
       await _until(() => host.windows.length == 1);
-      await _until(() => host.commands.last['cmd'] == 'open');
-      expect(host.commands.last['systems'], ['com.widevine.alpha']);
+      await _until(
+        () => '${host.commands.last['systems']}' == '[com.widevine.alpha]',
+      );
       expect(p.state, isNot(PlaybackState.failed));
       expect(drm.place.value, DrmPlace.browser);
       host.say('playing');

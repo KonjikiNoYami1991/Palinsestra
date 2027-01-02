@@ -146,7 +146,7 @@ void main() {
     expect(engine.hardwareDecoding, isFalse);
     for (final e in tiles) {
       expect(e.hardwareDecoding, isFalse);
-      expect(e.qualityLimit, 0, reason: 'the lightest, as in the small tiles');
+      expect(e.qualityLimit, 480);
       expect(e.languages?.$1, contains('it'));
     }
   });

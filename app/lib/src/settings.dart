@@ -972,17 +972,25 @@ class AppSettings extends ChangeNotifier {
   /// [small]: for a tile. The lightest quality if the channel offers it, little memory
   /// (it is never paused), and no compressed audio, which cannot be turned
   /// down. This runs again at every swap, so everything is written.
-  Future<void> applyTo(PlaybackEngine engine, {bool small = false}) async {
+  ///
+  /// [grid]: for a tile of the multiview, which can be half the screen or all of
+  /// it: like [small], with the chosen quality.
+  Future<void> applyTo(
+    PlaybackEngine engine, {
+    bool small = false,
+    bool grid = false,
+  }) async {
+    final tile = small || grid;
     NetworkOptions.current = network;
     await engine.setHardwareDecoding(_hardwareDecoding);
-    await engine.setTimeshift(small ? smallTimeshiftMb : _timeshiftMb);
+    await engine.setTimeshift(tile ? smallTimeshiftMb : _timeshiftMb);
     await engine.setBuffer(Duration(seconds: _bufferSeconds));
     await engine.setQualityLimit(small ? 0 : saving);
     await engine.setDeinterlace(_deinterlace);
     await engine.setVolumeNormalization(_volumeNormalization);
     await engine.setAudioOutput(
       _audioOutput,
-      passthrough: _audioPassthrough && !small,
+      passthrough: _audioPassthrough && !tile,
     );
     await engine.setPreferredLanguages(
       audio: languageCodes(_audioLanguage),
