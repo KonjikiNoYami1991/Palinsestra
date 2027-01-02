@@ -69,6 +69,7 @@ import 'media_page.dart';
 import 'multiview_page.dart';
 import 'record_now.dart';
 import 'recordings_page.dart';
+import 'reminder_notice.dart';
 import 'remote_section.dart';
 import 'device_lists_page.dart';
 import 'devices_page.dart';
@@ -1124,8 +1125,70 @@ class _HomePageState extends State<HomePage> {
 
   /// "Watch" on a reminder: the channel, if it is still in the library.
   void _watchReminder(Reminder r) {
+    final channel = _reminderChannel(r);
+    if (channel == null) {
+      // The reminder stays: the playlist may be on its way.
+      _sayAboutReminder(
+        tr(
+          '“${r.channelName}” is not in your playlists now',
+          '"${r.channelName}" adesso non è nelle tue playlist',
+        ),
+      );
+      return;
+    }
     widget.reminders.dismiss(r);
-    if (_reminderChannel(r) case final channel?) player.play(channel);
+    player.play(channel);
+  }
+
+  /// The same from the notice, which can be above another page.
+  Future<void> _watchFromNotice(Reminder r) async {
+    if (_reminderChannel(r) != null) {
+      if (!await _backHome()) {
+        _sayAboutReminder(
+          tr(
+            'Close this page first, then press Watch',
+            'Chiudi prima questa pagina, poi premi Guarda',
+          ),
+        );
+        return;
+      }
+      if (_tv) _showBrowser(false);
+    }
+    _watchReminder(r);
+  }
+
+  void _sayAboutReminder(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  /// Closes what is open above the main page one step at a time, like Back: a
+  /// page with something to lose asks first, and then it stays (`false`).
+  Future<bool> _backHome() async {
+    final navigator = Navigator.of(context);
+    Route<void> top() {
+      late Route<void> found;
+      navigator.popUntil((r) {
+        found = r;
+        return true;
+      });
+      return found;
+    }
+
+    var steps = 0;
+    for (var page = top(); !page.isFirst;) {
+      await navigator.maybePop();
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return false;
+      final now = top();
+      // Still there, under a question or after going back inside it.
+      if (page.isActive && (now != page || ++steps > 3)) return false;
+      if (now != page) steps = 0;
+      page = now;
+    }
+    return mounted;
   }
 
   ChannelNode? _reminderChannel(Reminder r) => lib.library?.root.allChannels
@@ -1550,19 +1613,18 @@ class _HomePageState extends State<HomePage> {
                         child: body,
                       ),
                     ),
-                    Positioned(
-                      left: 16,
-                      // Above the messages at the bottom, which would otherwise
-                      // cover it.
-                      bottom: 72,
-                      child: _ReminderBanner(
+                    if (tv && _browsing) _tvBrowser(),
+                    ReminderNotice(
+                      reminders: widget.reminders,
+                      listOpen: _browsing,
+                      notice: (r) => _ReminderBanner(
+                        reminder: r,
                         reminders: widget.reminders,
-                        onWatch: _watchReminder,
+                        onWatch: _watchFromNotice,
                         canRecord: _canRecordReminder,
                         onRecord: _recordReminder,
                       ),
                     ),
-                    if (tv && _browsing) _tvBrowser(),
                     if (_zapTo case final c?)
                       Positioned(
                         top: TvScope.margin.top,
@@ -2989,12 +3051,14 @@ class _HomePageState extends State<HomePage> {
 /// screen readers.
 class _ReminderBanner extends StatelessWidget {
   const _ReminderBanner({
+    required this.reminder,
     required this.reminders,
     required this.onWatch,
     required this.canRecord,
     required this.onRecord,
   });
 
+  final Reminder reminder;
   final Reminders reminders;
   final void Function(Reminder) onWatch;
   final bool Function(Reminder) canRecord;
@@ -3007,11 +3071,9 @@ class _ReminderBanner extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: reminders,
-    builder: (context, _) {
-      final r = reminders.due.firstOrNull;
-      if (r == null) return const SizedBox.shrink();
+  Widget build(BuildContext context) => Builder(
+    builder: (context) {
+      final r = reminder;
       return Semantics(
         liveRegion: true,
         container: true,

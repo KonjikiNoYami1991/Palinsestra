@@ -628,7 +628,7 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       put back), list and series in Settings; `app/lib/src/reminders.dart`, `reminders.json`
 - [~] Discreet notification before the start (configurable advance) with actions: "Watch", "Record", "Ignore".
       Done: notice at the bottom 1/2/5/10/15 minutes before (Settings › Reminders), read by screen readers, with
-      "Watch", "Record" and "Ignore"; system notifications with the app closed are missing
+      "Watch", "Record" and "Ignore", above every page (`ui/reminder_notice.dart`); system notifications with the app closed are missing
 - [x] Option of automatic switch to the channel at the start of the programme (only if chosen by the user: Settings ›
       Reminders; it goes through the parental control PIN if the channel is blocked)
 - [x] Manageable list of reminders (Settings, with "remove"); overlaps between reminders of different channels

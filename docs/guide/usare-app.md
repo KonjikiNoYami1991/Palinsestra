@@ -203,7 +203,7 @@ Premi **G**. Con un clic su un programma si apre la sua scheda:
 ![La scheda di un programma nella guida](immagini/programma.webp)
 
 - **Guarda ora** passa al canale.
-- **Promemoria** ti avvisa poco prima dell'inizio, e dall'avviso puoi guardare o **registrare**; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
+- **Promemoria** ti avvisa poco prima dell'inizio, e dall'avviso puoi guardare o **registrare**; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida. L'avviso compare anche sopra la guida, i film, il multiview e le registrazioni; su una TV **↑**, **↓** o **Indietro** lo mettono da parte finché non torni al video.
 - **Rivedi** e **Dall'inizio** compaiono solo se il tuo fornitore offre il replay.
 - **Registra** e **Registra sempre…**: vedi [Registrare](#️-registrare).
 

@@ -178,7 +178,7 @@ Press **G**. With a click on a programme its card opens:
 ![The card of a programme in the guide](images/programme.webp)
 
 - **Watch now** goes to the channel.
-- **Reminder** warns you shortly before the start, and from the notice you can watch or **record**; **All episodes** does it every time the title comes back in the guide.
+- **Reminder** warns you shortly before the start, and from the notice you can watch or **record**; **All episodes** does it every time the title comes back in the guide. The notice also appears over the guide, films, multiview and recordings; on a TV **↑**, **↓** or **Back** sets it aside until you return to the video.
 - **Watch again** and **From the start** appear only if your provider offers catch-up.
 - **Record** and **Always record…**: see [Recording](#️-recording).
 
