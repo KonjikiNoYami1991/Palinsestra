@@ -12,7 +12,10 @@ if ! command -v dart >/dev/null 2>&1; then
     tmp="$(mktemp -d)"
     curl -sSfL --retry 3 -o "$tmp/dart.zip" \
       https://storage.googleapis.com/dart-archive/channels/stable/release/latest/sdk/dartsdk-linux-x64-release.zip
-    unzip -q -o "$tmp/dart.zip" -d /opt
+    unzip -q "$tmp/dart.zip" -d "$tmp"
+    # Whole, or not at all: half an SDK left by an interruption would be taken as good by the next run.
+    rm -rf "$SDK"
+    mv "$tmp/dart-sdk" "$SDK"
     rm -rf "$tmp"
   fi
   ln -sf "$SDK/bin/dart" /usr/local/bin/dart
@@ -21,9 +24,14 @@ if [ "${1:-}" = "--flutter" ] && ! command -v flutter >/dev/null 2>&1; then
   FLUTTER_VERSION=3.50.4   # Dart 3.14, like the packages
   if [ ! -x /opt/flutter/bin/flutter ]; then
     echo "Downloading Flutter $FLUTTER_VERSION..."
+    rm -rf /opt/flutter.new
+    mkdir /opt/flutter.new
     curl -sSfL --retry 3 \
       "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_${FLUTTER_VERSION}-stable.tar.xz" \
-      | tar -xJ -C /opt
+      | tar -xJ -C /opt/flutter.new
+    rm -rf /opt/flutter
+    mv /opt/flutter.new/flutter /opt/flutter
+    rmdir /opt/flutter.new
     git config --global --add safe.directory /opt/flutter
   fi
   ln -sf /opt/flutter/bin/flutter /usr/local/bin/flutter

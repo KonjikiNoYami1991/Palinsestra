@@ -148,6 +148,6 @@ install_deps() {
 case "${1:-verify}" in
   verify) verify "${2:-}" ;;
   fetch) fetch "${2:-}" ;;
-  install) install_deps "${2:?indicare la piattaforma}" ;;
+  install) install_deps "${2:?which platform: macos, ios or android}" ;;
   *) sed -n '3,12p' "$0"; exit 2 ;;
 esac

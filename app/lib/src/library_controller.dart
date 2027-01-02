@@ -433,6 +433,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   @override
   void setGroupOrder(Map<String, List<String>> order) {
+    if (_library case final lib?) order = rekeyGroups(order, lib);
     _groupOrder = {
       for (final e in order.entries)
         if (e.value.isNotEmpty) e.key: List.unmodifiable(e.value),
@@ -1528,6 +1529,16 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     // An update of the parents can change the children (pending, missing).
     if (_family.isNotEmpty) unawaited(loadFamily().catchError((Object _) {}));
     if (u.library case final lib?) {
+      // One playlist or several: the same group has another key.
+      final before = _library?.only;
+      _groupOrder = rekeyGroups(_groupOrder, lib, before: before);
+      _closedGroups = {
+        ...rekeyGroups(
+          {for (final k in _closedGroups) k: true},
+          lib,
+          before: before,
+        ).keys,
+      };
       _library = lib;
       _byKey = {};
       for (final c in lib.allChannels) {

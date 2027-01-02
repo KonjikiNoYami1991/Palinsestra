@@ -115,7 +115,7 @@ One set of rules (`ParentalRules`, `ParentalPin`, `PinAttempts` in `library_core
 reads the same PIN record) enforced by whoever hands out the channel, never only by the page:
 
 - **App**: `PlaybackController.gate`, `LibraryController` filter. **Server**: `server/lib/src/parental.dart`, every address of a blocked channel
-  (stream, catch-up, film, recording, conversion, link, guide) answers 423 `locked`. **LG TV without a server**: `need`, `locks` and `watched` in
+  (stream, catch-up, film, recording, conversion, link) answers 423 `locked`; titles in guide and search stay readable. **LG TV without a server**: `need`, `locks` and `watched` in
   `tv/webos/service/server.js`. New features that open or list a channel must go through these.
 - `POST /parental/unlock` gives a **temporary token that takes the place of the viewer's**, so the addresses made with it stop working when it
   expires; what is open is cut. In the app `ServerLocks` swaps it into addresses and requests, and never saves it.
@@ -342,6 +342,10 @@ port of 127.0.0.1.
   saves them (`keep` in the answers, `host.js`). `films.js` splits the catalogue while it arrives and writes it to a file: in memory there are 24 bytes
   a title plus the names, for five minutes after the last look. `catchup.js` follows `library_core/catchup.dart`, same cases in
   `library_core/test/catchup.json`. Everything asks `locks` and `locksFilm`. Recording is left out: no USB for apps, and the service ends with the app.
+- **Slow or missing network on the LG TV:** lists are read one at a time, but one whose site says nothing for 4 s (`patience`) is left behind: the
+  others are shown with its name in `waiting`, and the page asks again every 3 s. What fails keeps its last channels and is asked again after a few
+  seconds, then more and more rarely. A channel that was playing and drops is tried again every 30 s for half an hour (`PATIENCE` in `tv/ui/tv.js`).
+  `tools/test_tv.js` (in `tools/check.sh tv`) tries the interface in Chromium with a stand-in for the video: keys, time, network that comes and goes.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.
@@ -364,7 +368,8 @@ other program to distribute. The LG TV's ipk leaves it out (`-tags noinstaller`)
 - Stores and public download: [DISTRIBUTION.md](DISTRIBUTION.md).
 
 ## Updates of the app
-The ready-made packages of the releases do not update themselves: the Updates window says so, with the version. When the app is built, the install scripts write `install.json` (clone,
+The ready-made packages of the releases are installed by `install/get.sh` and `get.ps1`: running the same command again updates them, the
+app does not do it by itself and says so in the Updates window, with its version. The scripts that compile (`install/app.sh` and `app.ps1`) write `install.json` (clone,
 commit, date) inside the app; `app/lib/src/updater.dart` runs `git fetch` in that clone and looks at whether anything that ends up
 in the app changes between that commit and the remote branch. To install, it runs the same script with `PALINSESTRA_UPDATE_DIR` (state and
 messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close (a copy opened again
@@ -385,7 +390,7 @@ read its archives. `tools/try_server.sh` tries all this for real, only on throwa
 
 **When something goes wrong.** Every script prepares the new version beside the one in use (`.new`), and touches the latter only when the former is
 whole: a full disk changes nothing. From the moment the server is switched off until the new one answers, whatever stops the script (an error,
-Ctrl+C) puts the previous program and its archives back and switches it on; a connection that drops does not stop it. An update cut by a power cut is
+Ctrl+C) puts the previous program and its archives back and switches it on; a connection that drops does not stop it. The same on Proxmox when the folders of a container change (`change_mounts`): halfway it would stay off. An update cut by a power cut is
 found at the next run (`.previous`, `.old`). `tools/test_install.sh` (`tools/check.sh install`) tries these cases with a fake system in a separate
 namespace: nothing of the computer changes.
 

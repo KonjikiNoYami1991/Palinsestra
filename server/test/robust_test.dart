@@ -11,12 +11,13 @@ import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:palinsestra_server/palinsestra_server.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 import 'package:storage_core/storage_core.dart';
 import 'package:test/test.dart';
 
-import 'server_test.dart' show FakeDevice, servicesIn;
+import 'server_test.dart' show FakeDevice, Upstream, servicesIn;
 
 const admin = 'token-di-prova-abbastanza-lungo';
 
@@ -407,6 +408,351 @@ void main() {
         ['News'],
       ]);
     });
+  });
+
+  group('the addresses of the source stay on the server', () {
+    test('hidden names: folders keep their depth', () {
+      final names = HiddenAddresses('k');
+      final real = Uri.parse(
+        'http://tv.example:81/live/mario/segreta/a.mpd?t=1',
+      );
+      final shown = names.hide(real);
+      expect('$shown', isNot(matches('mario|segreta|tv.example|t=1')));
+      expect(shown.path, endsWith('.mpd'));
+      expect(names.reveal(shown), real);
+      expect(names.hide(real), shown);
+      for (final next in [
+        'v/1.m4s?x=2',
+        '../b.m4s',
+        '/root.m4s',
+        './$real',
+        'http://other.example/c.m4s',
+      ]) {
+        final link = next.replaceFirst('./http', 'http');
+        expect(names.reveal(shown.resolve(link)), real.resolve(link));
+      }
+      expect(
+        '${names.reveal(shown.replace(query: '_HLS_msn=3'))}',
+        '$real&_HLS_msn=3',
+      );
+      expect(
+        names.reveal(Uri.parse('https://h9.k.invalid/x')).host,
+        'h9.k.invalid',
+      );
+    });
+
+    test(
+      'protected channels do not tell them, the others do not open',
+      () async {
+        final seen = <String, String?>{};
+        final provider = await HttpServer.bind('127.0.0.1', 0);
+        final other = await HttpServer.bind('127.0.0.1', 0);
+        addTearDown(() => provider.close(force: true));
+        addTearDown(() => other.close(force: true));
+        final cdn = 'http://127.0.0.1:${other.port}';
+        other.listen((req) async {
+          seen['cdn${req.uri.path}'] = req.headers.value('authorization');
+          req.response.write('PEZZO');
+          await req.response.close();
+        });
+        provider.listen((req) async {
+          seen[req.uri.path] = req.headers.value('authorization');
+          switch (req.uri.pathSegments.last) {
+            case 'drm.mpd':
+              req.response.write(
+                '<MPD><Period><AdaptationSet><ContentProtection/>'
+                '</AdaptationSet></Period></MPD>',
+              );
+            case 'cdn.mpd':
+              req.response.write(
+                '<MPD><BaseURL>$cdn/</BaseURL><Period><AdaptationSet>'
+                '<ContentProtection/></AdaptationSet></Period></MPD>',
+              );
+            case 'open.mpd':
+              req.response.write('<MPD><Period/></MPD>');
+            case 'tv.ts':
+              // It never ends, like every live channel.
+              req.response.bufferOutput = false;
+              while (true) {
+                req.response.add(List.filled(188, 0x47));
+                try {
+                  await req.response.flush();
+                } on Object {
+                  return;
+                }
+                await Future<void>.delayed(const Duration(milliseconds: 5));
+              }
+            default:
+              req.response.write('SEGMENTO');
+          }
+          await req.response.close();
+        });
+        final base = 'http://127.0.0.1:${provider.port}/live/mario/segreta';
+        final home = await Home.start();
+        String login(String name) => channel(
+          name,
+          url: '$base/$name|Authorization=Basic%20c2VncmV0bw==',
+        );
+        await home.add(
+          'a',
+          ['tv.ts', 'open.mpd', 'drm.mpd', 'cdn.mpd'].map(login).join(),
+        );
+        final guest = home.server.tokens.player;
+        final ids = {
+          for (final c in home.server.lists.library!.allChannels)
+            c.name: ChannelIndex.of(home.server.lists.library!).channels
+                .firstWhere((x) => x.node == c)
+                .id,
+        };
+        Future<(int, String)> open(String name) =>
+            home.ask('GET', '/tv/protected/${ids[name]}', token: guest);
+
+        for (final name in ['tv.ts', 'open.mpd']) {
+          final (status, text) = await open(name);
+          expect(status, 502, reason: name);
+          expect(text, isNot(contains('segreta')));
+        }
+
+        final (status, text) = await open('drm.mpd');
+        expect(status, 200, reason: text);
+        expect(text, isNot(matches('mario|segreta|${provider.port}')));
+        final found = jsonDecode(text) as Map;
+        Future<(int, String, String?)> piece(
+          Uri url, {
+          String type = 'media',
+        }) async {
+          final req = await home.client.openUrl(
+            'GET',
+            Uri.parse(
+              'http://127.0.0.1:${home.server.port}/${found['fetch']}&t=$type'
+              '&u=${Uri.encodeQueryComponent('$url')}',
+            ),
+          );
+          final res = await req.close();
+          return (
+            res.statusCode,
+            await utf8.decodeStream(res),
+            res.headers.value('x-final-url'),
+          );
+        }
+
+        final manifest = Uri.parse('${found['url']}');
+        final first = await piece(manifest, type: 'manifest');
+        expect(first.$1, 200);
+        expect(first.$2, contains('<MPD>'));
+        final from = Uri.parse(Uri.decodeComponent(first.$3!));
+        expect('$from', isNot(matches('mario|segreta')));
+        expect((await piece(from.resolve('v/1.m4s'))).$2, 'SEGMENTO');
+        expect(seen['/live/mario/segreta/v/1.m4s'], isNotNull);
+
+        // Not a way into another program of the same computer, nor a way to get
+        // the login: the manifest does not lead there.
+        expect((await piece(Uri.parse('$cdn/admin'))).$1, 502);
+        expect(seen, isNot(contains('cdn/admin')));
+      },
+    );
+  });
+
+  group('each one only what is theirs', () {
+    late Upstream up;
+    late Home home;
+    setUp(() async {
+      up = Upstream();
+      await up.start();
+      addTearDown(() => up.http.close(force: true));
+      home = await Home.start();
+      await home.add(
+        'a',
+        channel('Uno', group: 'News', url: '${up.base}/live/a') +
+            channel('Due', group: 'Cinema', url: '${up.base}/live/b'),
+      );
+    });
+
+    String idOf(String name) =>
+        ChannelIndex.of(home.server.lists.library!).channels
+            .firstWhere((c) => c.node.name == name)
+            .id;
+    Future<ServerUser> anna() async {
+      await home.api('POST', 'users', body: {'name': 'Anna'});
+      return home.server.users.all.single;
+    }
+
+    test('a user removed or limited stops watching', () async {
+      for (final change in <Future<Object?> Function(String id)>[
+        (id) => home.api('POST', 'users/$id/token'),
+        (id) => home.api(
+          'PATCH',
+          'users/$id',
+          body: {
+            'hiddenGroups': ['News'],
+          },
+        ),
+        (id) => home.api('DELETE', 'users/$id'),
+      ]) {
+        final user = await anna();
+        final req = await home.client.getUrl(
+          Uri.parse(
+            'http://127.0.0.1:${home.server.port}/stream/${idOf('Uno')}'
+            '?token=${user.token}',
+          ),
+        );
+        final res = await req.close();
+        expect(res.statusCode, 200);
+        expect(
+          res.headers.value('content-security-policy'),
+          contains("default-src 'none'"),
+        );
+        final done = Completer<void>();
+        void end(Object? _) => done.isCompleted ? null : done.complete();
+        res.listen((_) {}, onDone: () => end(null), onError: end);
+        await change(user.id);
+        await done.future.timeout(const Duration(seconds: 5));
+        if (home.server.users[user.id] != null) {
+          await home.api('DELETE', 'users/${user.id}');
+        }
+      }
+    });
+
+    test('importing rules does not touch those of others', () async {
+      await home.api(
+        'POST',
+        'rules',
+        body: {
+          'text': 'Montalbano',
+          'groups': [
+            ['Cinema'],
+          ],
+        },
+      );
+      final rule = home.server.auto.rules.single;
+      final user = await anna();
+      final (status, text) = await home.ask(
+        'POST',
+        '/v1/rules/import',
+        token: home.server.tokens.controlOf(user.token),
+        body: {
+          'rules': [
+            {
+              'id': rule.id,
+              'text': 'Altro',
+              'channelIds': [idOf('Uno')],
+            },
+          ],
+        },
+      );
+      expect(status, 200, reason: text);
+      final all = home.server.auto.rules;
+      expect([for (final r in all) r.text], ['Montalbano', 'Altro']);
+      expect(all.first.id, rule.id);
+    });
+
+    test('a new address does not get the login of the old one', () async {
+      await home.api(
+        'POST',
+        'sources',
+        body: {
+          'id': 'b',
+          'name': 'B',
+          'location': '${home.provider}/a.m3u?username=mario&password=segreta',
+        },
+      );
+      Future<SourceCredentials?> login() =>
+          ServerVault('${home.dir.path}/secrets.json').read('b');
+      expect((await login())?.username, 'mario');
+      await home.api(
+        'PATCH',
+        'sources/b',
+        body: {'location': 'http://localhost:${home._http.port}/a.m3u'},
+      );
+      expect(await login(), isNull);
+    });
+
+    test(
+      'what is blocked has no address, and no rule without the PIN',
+      () async {
+        await home.add(
+          'b',
+          channel('Radio', group: 'Casa', url: 'udp://@239.0.0.7:1234') +
+              channel(
+                'Video',
+                group: 'Casa',
+                url: 'https://youtu.be/dQw4w9WgXcQ',
+              ),
+        );
+        await home.api(
+          'PATCH',
+          'parental',
+          body: {
+            'pin': '2468',
+            'items': [
+              for (final g in home.server.lists.library!.root.allGroups)
+                if (g.name == 'Casa' || g.name == 'Cinema')
+                  {'kind': 'group', 'id': g.pathKey, 'on': true},
+            ],
+          },
+        );
+        final player = home.server.tokens.player;
+        final (_, list) = await home.ask('GET', '/playlist.m3u?token=$player');
+        expect(list, contains(',Radio'));
+        expect(list, isNot(contains('239.0.0.7')));
+        final (_, tv) = await home.ask('GET', '/tv/channels', token: player);
+        expect(tv, contains('"Video"'));
+        expect(tv, isNot(contains('dQw4w9WgXcQ')));
+
+        await home.ask(
+          'POST',
+          '/v1/rules',
+          token: home.server.tokens.control,
+          body: {'text': 'Montalbano'},
+        );
+        final rule = home.server.auto.rules.single;
+        expect(rule.withoutPin, isTrue);
+        final due = ChannelIndex.of(home.server.lists.library!)[idOf('Due')]!;
+        expect(home.server.auto.problemOf!(due, rule), contains('PIN'));
+        final uno = ChannelIndex.of(home.server.lists.library!)[idOf('Uno')]!;
+        expect(home.server.auto.problemOf!(uno, rule), isNull);
+      },
+    );
+
+    test('logins in the addresses, and titles on several lines', () {
+      final library = const LibraryBuilder().build([
+        LoadedPlaylist(
+          const PlaylistSource(
+            id: 'a',
+            name: 'A',
+            kind: SourceKind.url,
+            location: '',
+          ),
+          M3uDocument.parseString(
+            '#EXTM3U\n#EXTINF:-1,Chiuso\n'
+            '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+            'http://tv.example/live/mario/segreta/1.mpd\n',
+          ),
+        ),
+      ]);
+      String list({required bool links}) => buildPlaylist(
+        ChannelIndex.of(library),
+        base: 'http://server',
+        token: 't',
+        providerLinks: links,
+      );
+      expect(list(links: false), isNot(contains('segreta')));
+      expect(list(links: true), contains('segreta'));
+      final entry = playlistEntry(
+        title: 'Film\n#EXTINF:-1,Falso\nhttp://altrove.example/x.ts\n#',
+        group: 'Registrazioni',
+        url: 'http://server/r',
+        seconds: 0,
+      );
+      expect('\n'.allMatches(entry), hasLength(2));
+    });
+
+    test('the folders with the playlists are only for their owner', () {
+      for (final name in ['db', 'cache']) {
+        final mode = Directory('${home.dir.path}/$name').statSync().mode;
+        expect(mode & 0x3f, 0, reason: name);
+      }
+    }, testOn: 'linux');
   });
 
   test('full disk: the credentials file stays whole', () async {

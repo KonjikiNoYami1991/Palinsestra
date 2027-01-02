@@ -58,7 +58,7 @@ copy_wltv() {
   find build/wltv -name __pycache__ -prune -exec rm -rf {} +
   command -v python3.11 >/dev/null 2>&1 ||
     { echo "✗ Python 3.11 is missing: it is needed to compile the Python part of the app (apt install python3.11)" >&2; exit 1; }
-  echo "✓ componente WorldLiveTV"
+  echo "✓ WorldLiveTV component"
 }
 [ -n "${ANDROID_HOME:-}" ] || { echo "✗ ANDROID_HOME is not set" >&2; exit 1; }
 build_vpn
