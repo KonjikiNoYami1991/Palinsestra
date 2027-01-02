@@ -70,6 +70,24 @@ void main() {
       c.search('DUE');
       expect(c.visibleChannels.single.name, 'Due');
 
+      // With huge lists searching and sorting take time: what does not change
+      // the channels (the guide arriving while scrolling) does not repeat it.
+      c
+        ..search('')
+        ..setChannelSort(ChannelSort.name);
+      final shown = c.visibleChannels;
+      expect(identical(c.visibleChannels, shown), isTrue);
+      await c.loadFamily();
+      expect(identical(c.visibleChannels, shown), isTrue);
+      c.setNumbers({shown.last.key.value: 1});
+      expect(identical(c.visibleChannels, shown), isFalse);
+      c.setChannelSort(ChannelSort.number);
+      expect(c.visibleChannels.first.key, shown.last.key);
+      c
+        ..setChannelSort(ChannelSort.playlist)
+        ..setNumbers(const {})
+        ..search('due');
+
       // The playlist's url-tvg → EPG source with placeholders, credentials apart.
       final feed = await feedsSoon(t.backend);
       expect(feed.location, contains('password={{password}}'));

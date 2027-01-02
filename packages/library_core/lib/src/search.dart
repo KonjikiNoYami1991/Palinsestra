@@ -22,6 +22,10 @@ class ChannelSearch {
     _tokens = _words(_text);
   }
 
+  /// Simplified texts of the channels already searched: working them out is
+  /// most of the time, and the same channels are searched at every letter.
+  static final _texts = Expando<_Texts>();
+
   final NameNormalizer normalizer;
   final num? Function(ChannelNode c) numberOf;
   final String _text;
@@ -40,21 +44,19 @@ class ChannelSearch {
   int? score(ChannelNode c) {
     if (isEmpty) return 0;
     if (_number != null && numberOf(c) == _number) return 0;
-    final name = _clean(normalizer.fold(c.name));
+    var texts = _texts[c];
+    if (texts == null || !identical(texts.normalizer, normalizer)) {
+      _texts[c] = texts = _Texts(c, normalizer);
+    }
+    final name = texts.name;
     if (name == _text) return 0;
     if (name.startsWith(_text)) return 1;
     if (_tokens.every(name.contains)) return 2;
 
-    final fields = <String>{name};
-    for (final v in c.variants) {
-      fields.add(_clean(normalizer.fold(v.title)));
-      if (v.entry.tvgName case final n?) fields.add(normalizer.fold(n));
-      if (v.entry.group case final g?) fields.add(normalizer.fold(g));
-    }
-    final all = fields.join(' ');
+    final all = texts.all;
     if (_tokens.every(all.contains)) return 3;
 
-    final words = _words(all);
+    final words = texts.words;
     for (final t in _tokens) {
       if (all.contains(t)) continue;
       final max = t.length >= 8 ? 2 : (t.length >= 4 ? 1 : 0);
@@ -106,4 +108,25 @@ class ChannelSearch {
     }
     return prev[b.length];
   }
+}
+
+/// The texts of a channel that the search looks at.
+class _Texts {
+  _Texts(this._channel, this.normalizer)
+    : name = ChannelSearch._clean(normalizer.fold(_channel.name));
+
+  final ChannelNode _channel;
+  final NameNormalizer normalizer;
+  final String name;
+
+  late final String all = {
+    name,
+    for (final v in _channel.variants) ...[
+      ChannelSearch._clean(normalizer.fold(v.title)),
+      if (v.entry.tvgName case final n?) normalizer.fold(n),
+      if (v.entry.group case final g?) normalizer.fold(g),
+    ],
+  }.join(' ');
+
+  late final List<String> words = ChannelSearch._words(all);
 }

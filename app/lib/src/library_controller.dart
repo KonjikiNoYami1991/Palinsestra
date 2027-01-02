@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 import 'dart:io' show File;
 
@@ -122,7 +123,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     _guide.clear();
     guide.clear();
     unawaited(_loadGuideLogos());
-    notifyListeners();
+    _sameChannels();
   }
 
   KeychainVault? get _keychain => switch (backend.credentials) {
@@ -568,7 +569,24 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
 
   /// Channels to show: those of the selected group (with its subgroups) and, if
   /// there is a search, only those that match it (see `ChannelSearch`).
-  List<ChannelNode> get visibleChannels {
+  ///
+  /// Kept until something that decides it changes: with huge lists searching or
+  /// sorting takes time, and the interface asks at every draw.
+  List<ChannelNode> get visibleChannels =>
+      _view ??= UnmodifiableListView(_visible());
+  List<ChannelNode>? _view;
+
+  /// Everything that decides [visibleChannels] passes from here.
+  @override
+  void notifyListeners() {
+    _view = null;
+    super.notifyListeners();
+  }
+
+  /// Something to redraw, but the channels to show are the same.
+  void _sameChannels() => super.notifyListeners();
+
+  List<ChannelNode> _visible() {
     final lib = _library;
     if (lib == null) return const [];
     final Iterable<ChannelNode> all;
@@ -881,7 +899,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final f = await backend.derivedFamily();
     if (_disposed) return;
     _family = f;
-    notifyListeners();
+    _sameChannels();
   }
 
   /// Creates a child of [parents]; returns its id.
@@ -1070,13 +1088,13 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
           ),
       save: backend.saveHealth,
     );
-    notifyListeners();
+    _sameChannels();
     unawaited(
       // An error while saving (database closed) must do no harm.
       run.start().catchError((Object _) {}).whenComplete(() {
         probe?.close();
         if (_filterWorking) unawaited(_readBroken());
-        if (!_disposed) notifyListeners();
+        if (!_disposed) _sameChannels();
       }),
     );
     return run;
@@ -1128,7 +1146,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final p = await backend.profiles();
     if (_disposed) return;
     _profiles = p;
-    notifyListeners();
+    _sameChannels();
   }
 
   /// Saves the playlists on right now as a profile (new, or [id] to update).
@@ -1350,7 +1368,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// position, like `ReorderableListView.onReorderItem`).
   Future<void> reorder(int oldIndex, int newIndex) async {
     if (!canReorder) return;
-    final list = visibleChannels;
+    final list = [...visibleChannels];
     if (oldIndex < 0 || oldIndex >= list.length || oldIndex == newIndex) {
       return;
     }
@@ -1480,7 +1498,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       for (final MapEntry(:key, :value) in result.entries) {
         _guide[key] = (value: value, until: _validUntil(value, at));
       }
-      notifyListeners();
+      _sameChannels();
     } on Object catch (e) {
       debugPrint(tr('Guide not available: $e', 'Guida non disponibile: $e'));
     } finally {
@@ -1535,7 +1553,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
           found.entries.every((e) => listEquals(_otherLogos[e.key], e.value));
       if (_disposed || same) return;
       _otherLogos = found;
-      notifyListeners();
+      _sameChannels();
     } on Object catch (e) {
       // Without them there are the initials.
       debugPrint('Guide logos: $e');
@@ -1577,7 +1595,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   void _setLoading(bool v) {
     if (_disposed) return;
     _loading = v;
-    notifyListeners();
+    _sameChannels();
   }
 
   @override
