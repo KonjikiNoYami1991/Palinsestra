@@ -309,11 +309,11 @@ function showStatus(s) {
     [T('Free space', 'Spazio libero')]: s.recordingSpace.free === null ? T('cannot be read', 'non si legge') : size(s.recordingSpace.free),
     [T('Conversions for the browsers', 'Conversioni per i browser')]: !s.conversion.available ? T('ffmpeg is missing', 'manca ffmpeg') : s.conversion.active ? s.conversion.active + T(' in progress', ' in corso') + (s.conversion.video ? ', ' + s.conversion.video + T(' with the video', ' con il video') : T(', audio or container only', ', solo audio o contenitore')) : T('none in progress', 'nessuna in corso'),
     [T('On since', 'Acceso dalle')]: when(s.startedAt),
-    [T('Version', 'Versione')]: s.update.known ? T('of ', 'del ') + when(s.update.date) : T('unknown', 'non si sa'),
+    [T('Version', 'Versione')]: s.update.version ? s.update.version : s.update.known ? T('of ', 'del ') + when(s.update.date) : T('unknown', 'non si sa'),
   });
   showUpdate(s.update);
   alerts.server = [
-    ...(s.update.stage === 'available' ? [[T('There is a new version of the server', 'C\'è una versione nuova del server'), modifications(s.update.changes.length) + (s.update.canRun ? T(': it installs with one click.', ': si installa con un clic.') : T(': here is how to install it.', ': ti dico come installarla.')), 'aggiornamenti']] : []),
+    ...(s.update.stage === 'available' ? [[T('There is a new version of the server', 'C\'è una versione nuova del server'), (s.update.newVersion || modifications(s.update.changes.length)) + (s.update.canRun ? T(': it installs with one click.', ': si installa con un clic.') : T(': here is how to install it.', ': ti dico come installarla.')), 'aggiornamenti']] : []),
     ...(s.conversion.available ? [] : [[T('ffmpeg is missing: some channels will not play in the browser', 'Manca ffmpeg: nel browser alcuni canali non si vedranno'), T('Run the server\'s installation script again: it adds it.', 'Rilancia lo script d\'installazione del server, che lo aggiunge.'), 'panoramica']]),
     ...(s.ready && !s.channels ? [[T('No channels yet', 'Ancora nessun canale'), T('Start by adding a playlist.', 'Comincia aggiungendo una playlist.'), 'playlist']] : []),
   ];
@@ -334,20 +334,20 @@ let updating = false;
 function showUpdate(u) {
   const job = u.job || {}, step = updateSteps[job.step];
   $('update-version').textContent = u.known
-    ? T('Installed version: of ', 'Versione installata: del ') + when(u.date) + ' (' + u.commit + ')'
+    ? T('Installed version: ', 'Versione installata: ') + (u.version ? u.version + ', ' : '') + T('of ', 'del ') + when(u.date) + ' (' + u.commit + ')'
     : T('This server does not know its version: it was installed by hand, or before the scripts wrote it down. Update it once as explained below: from then on you find it here.', 'Questo server non sa che versione è: è stato installato a mano, oppure prima che gli script lo scrivessero. Aggiornalo una volta come spiegato qui sotto: da lì in poi lo trovi scritto qui.');
   // Just finished: the page itself may have changed.
   if (updating && job.step === 'done') { location.reload(); return; }
   updating = !!step;
   const done = job.step === 'done' ? T(' The last update made from here succeeded, ', ' L\'ultimo aggiornamento fatto da qui è riuscito, ') + when(job.at) + '.' : '';
   let text, bad = false;
-  if (step) text = step[0] ? T('Step ', 'Passo ') + step[0] + T(' of 5: ', ' di 5: ') + step[1] + T('. It takes a few minutes; meanwhile the server works.', '. Ci vogliono alcuni minuti; intanto il server funziona.') : step[1];
+  if (step) text = step[0] ? T('Step ', 'Passo ') + step[0] + T(' of 5: ', ' di 5: ') + step[1] + T('. It can take a few minutes; meanwhile the server works.', '. Possono volerci alcuni minuti; intanto il server funziona.') : step[1];
   else if (job.step === 'failed') { bad = true; text = T('The update failed', 'L\'aggiornamento non è riuscito') + (job.error ? ': ' + job.error : '.') + T(' You can try again, from here or by hand.', ' Puoi riprovare, da qui o a mano.'); }
   else if (job.step === 'ignored') { bad = true; text = T('The server could not start the update by itself: do it by hand once, then the button will work.', 'Il server non è riuscito ad avviare l\'aggiornamento da solo: fallo a mano una volta, poi il pulsante funzionerà.'); }
   else if (!u.known) text = '';
   else if (u.stage === 'checking') text = T('Checking for a new version…', 'Controllo se c\'è una versione nuova…');
   else if (u.stage === 'current') text = T('✓ You already have the latest version. Last check: ', '✓ Hai già l\'ultima versione. Ultimo controllo: ') + when(u.checkedAt) + '.' + done;
-  else if (u.stage === 'available') text = T('There is a new version', 'C\'è una versione nuova') + (u.latest ? T(', of ', ', del ') + when(u.latest) : '') + T(', with ', ', con ') + modifications(u.changes.length).toLowerCase() + ':';
+  else if (u.stage === 'available') text = T('There is a new version', 'C\'è una versione nuova') + (u.newVersion ? ', ' + T('the ', 'la ') + u.newVersion : '') + (u.latest ? T(', of ', ', del ') + when(u.latest) : '') + (u.changes.length ? T(', with ', ', con ') + modifications(u.changes.length).toLowerCase() + ':' : '.');
   else if (u.stage === 'failed') { bad = true; text = u.problem; }
   else text = done ? '✓' + done + T(' Checking shortly if there is more.', ' Tra poco controllo se c\'è altro.') : T('Not checked yet.', 'Non ho ancora controllato.');
   $('update-state').textContent = text;
@@ -379,7 +379,7 @@ $('update-check').onclick = (e) => run(e.target, async () => {
   return u.stage === 'available' ? T('There is a new version.', 'C\'è una versione nuova.') : u.stage === 'current' ? T('You already have the latest version.', 'Hai già l\'ultima versione.') : T('Check failed.', 'Controllo non riuscito.');
 });
 $('update-run').onclick = (e) => run(e.target, async () => {
-  if (!confirm(T('Update the server now?\n\nIt takes a few minutes. At the end the server restarts: whoever is watching sees a pause of a few seconds. Playlists, settings and recordings stay.', 'Aggiornare il server adesso?\n\nCi vogliono alcuni minuti. Alla fine il server si riavvia: chi sta guardando vede una pausa di qualche secondo. Playlist, impostazioni e registrazioni restano.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
+  if (!confirm(T('Update the server now?\n\nIt can take a few minutes. At the end the server restarts: whoever is watching sees a pause of a few seconds. Playlists, settings and recordings stay.', 'Aggiornare il server adesso?\n\nPossono volerci alcuni minuti. Alla fine il server si riavvia: chi sta guardando vede una pausa di qualche secondo. Playlist, impostazioni e registrazioni restano.'))) return T('Nothing has changed.', 'Non è cambiato nulla.');
   await api('POST', 'update/run');
   return T('Update started: you can leave this page open.', 'Aggiornamento avviato: puoi lasciare aperta questa pagina.');
 });

@@ -39,3 +39,4 @@ tv/webos/build/
 /third_party/libmpv/
 /third_party/webos/
 /third_party/python/
+/dist/

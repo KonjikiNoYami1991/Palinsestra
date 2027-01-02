@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The ready-made server of the releases (tools/server_package.sh), for Intel/AMD and ARM, and the commands that
+# install it, tried on a real systemd and with Docker as if it were already in a release.
+name: server
+
+# Manual start only, like the others: nobody gets an email at every push.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, os: ubuntu-latest }
+          - { arch: arm64, os: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.os }}
+    # An older system than the runner: the program works there and on everything more recent.
+    container: ubuntu:22.04
+    timeout-minutes: 30
+    steps:
+      - name: Tools
+        run: |
+          apt-get update -q
+          DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            ca-certificates clang curl git libc6-dev lld llvm python3 unzip xz-utils
+      - uses: actions/checkout@v7
+      - name: Dart and Go, the versions of install/server-linux.sh
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          echo "DART=$(sed -n 's/^DART_VERSION=//p' install/server-linux.sh)" >> "$GITHUB_ENV"
+          echo "GO=$(sed -n 's/^GO_VERSION=\([0-9.]*\).*/\1/p' install/server-linux.sh)" >> "$GITHUB_ENV"
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: ${{ env.DART }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO }}
+          cache: false
+      - run: tools/server_package.sh dist
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        with:
+          name: palinsestra-server-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          retention-days: 14
+
+  try:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        kind: [linux, docker]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: palinsestra-server-${{ matrix.arch }}
+          path: release
+      - name: Install, change, update, uninstall
+        run: tools/try_server.sh ${{ matrix.kind }} release

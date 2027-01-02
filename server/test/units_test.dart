@@ -17,9 +17,10 @@ void main() {
   group('updates', () {
     const sha = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
     ServerUpdates updates(
-      Future<List<Object?>> Function(Uri) fetch, {
+      Future<Object?> Function(Uri) fetch, {
       String kind = 'linux',
       bool prepared = true,
+      bool build = false,
     }) {
       File('${tmp.path}/install.json').writeAsStringSync(
         jsonEncode({
@@ -27,6 +28,7 @@ void main() {
           'date': '2026-12-30T10:00:00+01:00',
           'kind': kind,
           'command': 'sudo /root/Palinsestra/install/server-linux.sh --update',
+          if (build) 'source': 'build' else 'version': '0.10.1',
         }),
       );
       final job = Directory('${tmp.path}/job');
@@ -56,32 +58,77 @@ void main() {
       expect(ServerInstall.read(file), isNull);
     });
 
-    test('asks GitHub only for what concerns the server', () async {
+    test(
+      'whoever builds follows main, only for what concerns the server',
+      () async {
+        final asked = <Uri>[];
+        var news = false;
+        final u = updates((uri) async {
+          asked.add(uri);
+          final part = uri.queryParameters['path'];
+          return [
+            // The installed version may go back: it does not count.
+            if (part == 'server')
+              commit(sha, 'Installata', '2026-12-30T09:00:00Z'),
+            if (news && part == 'server')
+              commit('b' * 40, 'Pagina nuova', '2026-12-31T08:00:00Z'),
+            // The same commit touches two parts: it is counted once.
+            if (news && (part == 'packages' || part == 'vpn'))
+              commit('c' * 40, 'Correzione', '2026-12-31T09:00:00Z'),
+          ];
+        }, build: true);
+        await u.check();
+        expect(u.stage, 'current');
+        expect(
+          asked.map((a) => a.queryParameters['path']),
+          ServerUpdates.parts,
+        );
+        expect(
+          asked.first.queryParameters['since'],
+          '2026-12-30T09:00:01.000Z',
+        );
+        news = true;
+        await u.check();
+        expect(u.stage, 'available');
+        expect(u.changes, ['Correzione', 'Pagina nuova']);
+        expect(u.toJson()['commit'], 'aaaaaaa');
+      },
+    );
+
+    test('otherwise only a newer release with a server counts', () async {
+      var date = '2026-12-30T09:00:00Z';
+      var assets = <Object?>[
+        {'name': ServerUpdates.package},
+      ];
       final asked = <Uri>[];
-      var news = false;
       final u = updates((uri) async {
         asked.add(uri);
-        final part = uri.queryParameters['path'];
+        if (uri.path.endsWith('/releases/latest')) {
+          return {'tag_name': 'v0.11.0', 'created_at': date, 'assets': assets};
+        }
         return [
-          // The installed version may go back: it does not count.
-          if (part == 'server')
-            commit(sha, 'Installata', '2026-12-30T09:00:00Z'),
-          if (news && part == 'server')
+          if (uri.queryParameters['path'] == 'server')
             commit('b' * 40, 'Pagina nuova', '2026-12-31T08:00:00Z'),
-          // The same commit touches two parts: it is counted once.
-          if (news && (part == 'packages' || part == 'vpn'))
-            commit('c' * 40, 'Correzione', '2026-12-31T09:00:00Z'),
         ];
       });
+      // The release installed here.
       await u.check();
       expect(u.stage, 'current');
-      expect(asked.map((a) => a.queryParameters['path']), ServerUpdates.parts);
-      expect(asked.first.queryParameters['since'], '2026-12-30T09:00:01.000Z');
-      news = true;
+      expect(asked, hasLength(1));
+      date = '2026-12-31T10:00:00Z';
       await u.check();
       expect(u.stage, 'available');
-      expect(u.changes, ['Correzione', 'Pagina nuova']);
-      expect(u.toJson()['commit'], 'aaaaaaa');
+      expect(u.newVersion, '0.11.0');
+      expect(u.changes, ['Pagina nuova']);
+      expect(asked.last.queryParameters['sha'], 'v0.11.0');
+      expect(u.toJson()['version'], '0.10.1');
+      // A release with only the apps.
+      assets = [
+        {'name': 'palinsestra-macos.zip'},
+      ];
+      await u.check();
+      expect(u.stage, 'current');
+      expect(u.newVersion, isNull);
     });
 
     test(

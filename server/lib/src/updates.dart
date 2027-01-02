@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi' show Abi;
 import 'dart:io';
 
 import 'package:storage_core/language.dart';
@@ -15,6 +16,8 @@ final class ServerInstall {
     required this.date,
     required this.kind,
     this.command,
+    this.version,
+    this.fromSource = false,
   });
 
   final String commit;
@@ -25,6 +28,13 @@ final class ServerInstall {
 
   /// The command that updates by hand.
   final String? command;
+
+  /// Number of the release, when it comes from a ready-made package.
+  final String? version;
+
+  /// Whoever installed it asked to build it (`--build`): it follows the latest
+  /// code, not the releases.
+  final bool fromSource;
 
   /// `null` if the file is missing or damaged: the server does not know which
   /// version it is.
@@ -45,6 +55,8 @@ final class ServerInstall {
           date: date,
           kind: kind,
           command: all['command'] is String ? all['command'] as String : null,
+          version: all['version'] is String ? all['version'] as String : null,
+          fromSource: all['source'] == 'build',
         );
       }
     } on Object {
@@ -69,7 +81,7 @@ final class ServerUpdates {
     required this.jobDir,
     required this.hours,
     required this.log,
-    Future<List<Object?>> Function(Uri uri)? fetch,
+    Future<Object?> Function(Uri uri)? fetch,
   }) : _fetch = fetch ?? _github;
 
   /// The project on GitHub, public: it can be read without logging in.
@@ -91,7 +103,12 @@ final class ServerUpdates {
   /// Every how many hours to check by itself (zero = never).
   final int Function() hours;
   final void Function(String message) log;
-  final Future<List<Object?>> Function(Uri uri) _fetch;
+  final Future<Object?> Function(Uri uri) _fetch;
+
+  /// The ready-made server of a release for this processor.
+  static final package =
+      'palinsestra-server-linux-'
+      '${Abi.current() == Abi.linuxArm64 ? 'arm64' : 'x64'}.tar.gz';
 
   /// `unknown`, `checking`, `current`, `available`, `failed`.
   String stage = 'unknown';
@@ -99,6 +116,9 @@ final class ServerUpdates {
   /// What changed, most recent first.
   List<String> changes = const [];
   DateTime? latest;
+
+  /// Number of the new release; `null` if what is new is only on `main`.
+  String? newVersion;
   DateTime? checkedAt;
   String? problem;
 
@@ -120,7 +140,8 @@ final class ServerUpdates {
 
   void close() => _timer?.cancel();
 
-  /// Asks GitHub what has changed since the installed version. With [quiet] an
+  /// Asks GitHub for a release newer than the installed version, or what has
+  /// changed on `main` for whoever builds the server. With [quiet] an
   /// error (for example without a network) is not shown.
   Future<void> check({bool quiet = false}) async {
     final from = install;
@@ -128,11 +149,12 @@ final class ServerUpdates {
     final before = stage;
     stage = 'checking';
     try {
+      final release = from.fromSource ? null : await _release(from);
       final found = <String, (DateTime, String)>{};
-      for (final part in parts) {
+      for (final part in [if (from.fromSource || release != null) ...parts]) {
         final list = await _fetch(
           Uri.https('api.github.com', '/repos/$repository/commits', {
-            'sha': 'main',
+            'sha': release?.$1 ?? 'main',
             'path': part,
             'since': from.date
                 .toUtc()
@@ -141,7 +163,7 @@ final class ServerUpdates {
             'per_page': '30',
           }),
         );
-        for (final item in list) {
+        for (final item in list! as List<Object?>) {
           if (item
               case {
                 'sha': final String sha,
@@ -164,10 +186,11 @@ final class ServerUpdates {
       final sorted = found.values.toList()
         ..sort((a, b) => b.$1.compareTo(a.$1));
       changes = [for (final (_, title) in sorted) title];
-      latest = sorted.isEmpty ? null : sorted.first.$1;
+      latest = release?.$2 ?? sorted.firstOrNull?.$1;
+      newVersion = release?.$1.replaceFirst('v', '');
       checkedAt = DateTime.now();
       problem = null;
-      stage = sorted.isEmpty ? 'current' : 'available';
+      stage = release == null && sorted.isEmpty ? 'current' : 'available';
     } on Object catch (e) {
       log(
         tr(
@@ -187,6 +210,26 @@ final class ServerUpdates {
       );
       stage = 'failed';
     }
+  }
+
+  /// Tag and date of the latest release, if it is newer than [from] and has a
+  /// server for this computer.
+  Future<(String, DateTime)?> _release(ServerInstall from) async {
+    final release = await _fetch(
+      Uri.https('api.github.com', '/repos/$repository/releases/latest'),
+    );
+    if (release case {
+      'tag_name': final String tag,
+      // The date of the commit, like the one in `install.json`.
+      'created_at': final String date,
+      'assets': final List<Object?> assets,
+    }) {
+      final at = DateTime.tryParse(date);
+      final ready = assets.any((a) => a is Map && a['name'] == package);
+      if (at != null && ready && at.isAfter(from.date)) return (tag, at);
+      return null;
+    }
+    throw const FormatException('release');
   }
 
   /// How far the update requested from the page has got.
@@ -261,9 +304,11 @@ final class ServerUpdates {
       'date': i.date.toUtc().toIso8601String(),
       'kind': i.kind,
       'command': i.command,
+      'version': i.version,
     },
     'stage': stage,
     'changes': changes.take(30).toList(),
+    'newVersion': newVersion,
     'latest': latest?.toUtc().toIso8601String(),
     'checkedAt': checkedAt?.toUtc().toIso8601String(),
     'problem': problem,
@@ -271,7 +316,7 @@ final class ServerUpdates {
     'job': job,
   };
 
-  static Future<List<Object?>> _github(Uri uri) async {
+  static Future<Object?> _github(Uri uri) async {
     final client = HttpClient()
       ..connectionTimeout = const Duration(seconds: 15)
       ..findProxy = HttpClient.findProxyFromEnvironment
@@ -284,7 +329,7 @@ final class ServerUpdates {
       if (res.statusCode != HttpStatus.ok) {
         throw HttpException('GitHub ${res.statusCode}', uri: uri);
       }
-      return jsonDecode(text) as List<Object?>;
+      return jsonDecode(text);
     } finally {
       client.close(force: true);
     }
