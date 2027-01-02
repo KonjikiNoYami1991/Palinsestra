@@ -15,6 +15,7 @@ import 'export_dialog.dart';
 import 'family_view.dart';
 import 'health_view.dart';
 import 'import_dialog.dart';
+import 'page_scaffold.dart';
 import 'profile_menu.dart';
 import 'source_history.dart';
 import 'version_history_page.dart';
@@ -101,7 +102,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
                       final now = _lib.sources
                           .where((x) => x.id == s.id)
                           .firstOrNull;
-                      return Scaffold(
+                      return PageScaffold(
                         appBar: AppBar(title: Text(now?.name ?? s.name)),
                         body: now == null
                             ? Center(
@@ -121,7 +122,7 @@ class _PlaylistManagerPageState extends State<PlaylistManagerPage> {
             }
           },
         );
-        return Scaffold(
+        return PageScaffold(
           appBar: AppBar(
             title: Text(tr('Playlist manager', 'Gestore playlist')),
             actions: [

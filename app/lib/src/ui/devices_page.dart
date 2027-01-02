@@ -10,6 +10,7 @@ import '../device_manager.dart';
 import '../list_sync.dart';
 import 'device_lists_page.dart';
 import 'install_page.dart';
+import 'page_scaffold.dart';
 
 /// TVs and other devices with Palinsestra: find them, link them and manage
 /// their playlists from here.
@@ -79,7 +80,7 @@ class _DevicesPageState extends State<DevicesPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PageScaffold(
     appBar: AppBar(
       title: Text(tr('TVs and other devices', 'TV e altri dispositivi')),
     ),

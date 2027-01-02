@@ -9,6 +9,8 @@ import 'package:storage_core/language.dart';
 import '../library_controller.dart';
 import 'playlist_manager.dart' show formatWhen;
 
+import 'page_scaffold.dart';
+
 /// Opens the version history of a playlist ([source]) or, without it, of the
 /// order of playlists, groups and channels.
 Future<void> showVersionHistory(
@@ -146,7 +148,7 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
                 if (wide) return;
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => Scaffold(
+                    builder: (_) => PageScaffold(
                       appBar: AppBar(title: Text(formatWhen(v.until))),
                       body: _detail(v, pop: true),
                     ),
@@ -157,7 +159,7 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
           ],
         ],
       );
-      return Scaffold(
+      return PageScaffold(
         appBar: AppBar(
           title: Text(_title),
           actions: [

@@ -12,6 +12,7 @@ import '../folders.dart';
 import '../remote_lists.dart';
 import '../tv_install.dart';
 import 'channel_link_dialog.dart' show LinkCode;
+import 'page_scaffold.dart';
 import 'pick_file.dart';
 
 /// Where to install Palinsestra.
@@ -238,7 +239,7 @@ class _InstallPageState extends State<InstallPage> {
     onPopInvokedWithResult: (popped, _) {
       if (!popped && !_installer.stage.busy) _pick(null);
     },
-    child: Scaffold(
+    child: PageScaffold(
       appBar: AppBar(
         title: Text(
           _where?.label ?? tr('Install on a TV', 'Installa su una TV'),

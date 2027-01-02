@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../playback.dart';
+import 'page_scaffold.dart';
 import 'settings_entries.dart';
 
 /// Width of the settings when they sit next to the channel being watched;
@@ -175,7 +176,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 );
               },
           },
-          child: Scaffold(
+          child: PageScaffold(
             key: const Key('settings-page'),
             appBar: AppBar(
               automaticallyImplyLeading: false,

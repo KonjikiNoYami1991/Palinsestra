@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import 'page_scaffold.dart';
 import 'theme.dart';
 
 /// Shown in place of the app when it cannot start (full disk, folder that
@@ -36,7 +37,7 @@ class StartProblem extends StatelessWidget {
     home: Builder(
       builder: (context) {
         final text = Theme.of(context).textTheme;
-        return Scaffold(
+        return PageScaffold(
           body: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),

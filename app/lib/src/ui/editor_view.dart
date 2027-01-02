@@ -12,6 +12,7 @@ import 'context_menu.dart';
 import 'editor_tools.dart';
 import 'export_dialog.dart';
 import 'family_view.dart';
+import 'page_scaffold.dart';
 import 'version_history_page.dart';
 
 /// "Editor" tab: table of the channels of a child playlist, with search,
@@ -1101,7 +1102,7 @@ class _EntryDialogState extends State<_EntryDialog> {
     );
     if (phone) {
       return Dialog.fullscreen(
-        child: Scaffold(
+        child: PageScaffold(
           appBar: AppBar(
             title: title,
             leading: IconButton(

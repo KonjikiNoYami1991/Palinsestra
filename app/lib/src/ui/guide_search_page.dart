@@ -11,6 +11,7 @@ import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'guide_page.dart' show formatDay, formatSpan;
+import 'page_scaffold.dart';
 
 /// Searches for a programme in the whole guide, on all channels, from now to
 /// the next 7 days.
@@ -85,7 +86,7 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             Navigator.of(context).maybePop(),
       },
-      child: Scaffold(
+      child: PageScaffold(
         appBar: AppBar(
           title: Text(tr('Search the guide', 'Cerca nella guida')),
         ),

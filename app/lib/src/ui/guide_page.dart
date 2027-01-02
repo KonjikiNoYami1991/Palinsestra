@@ -22,6 +22,7 @@ import 'drm_badge.dart';
 import 'guide_search_page.dart';
 import 'guides_dialog.dart';
 import 'home_page.dart' show ChannelLogo;
+import 'page_scaffold.dart';
 import 'record_now.dart';
 import 'record_section.dart';
 import 'touch_scope.dart';
@@ -352,7 +353,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
       autofocus: true,
       // Only to receive the keys: the arrows must not end up here.
       skipTraversal: true,
-      child: Scaffold(
+      child: PageScaffold(
         appBar: AppBar(
           title: Text(
             tr('Guide · $_title', 'Guida · $_title'),

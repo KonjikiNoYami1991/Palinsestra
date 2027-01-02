@@ -19,6 +19,7 @@ import 'package:palinsestra/src/remote_lists.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/tv_install.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/app_menu.dart';
 import 'package:palinsestra/src/ui/tv_scope.dart';
 import 'package:palinsestra/src/vpn.dart';
 
@@ -116,13 +117,17 @@ void main() {
 
   /// The whole app on a TV, watching the first channel, with a film and a
   /// finished recording.
-  Future<LibraryController> start(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(960, 540);
+  Future<LibraryController> start(
+    WidgetTester tester, {
+    TvUi tvUi = TvUi.always,
+    Size size = const Size(960, 540),
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final t = (await tester.runAsync(testBackend))!;
     final lib = LibraryController(t.backend);
-    final settings = AppSettings(tvUi: TvUi.always);
+    final settings = AppSettings(tvUi: tvUi);
     final playback = PlaybackController(FakeEngine());
     final now = DateTime.now().toUtc();
     File('${t.dir.path}/prova.ts').writeAsStringSync('x' * 2000);
@@ -235,6 +240,7 @@ void main() {
       ),
     );
     await settle(tester, 4);
+    if (tvUi == TvUi.never) return lib;
     await press(tester, LogicalKeyboardKey.select); // watches the first one
     await tester.pump(const Duration(seconds: 1));
     return lib;
@@ -291,6 +297,92 @@ void main() {
     expect(stuck, isEmpty, reason: 'Back does not leave');
     expect(tester.takeException(), isNull);
   });
+
+  // Android 15 and later and every iPhone draw the pages under the status bar,
+  // the navigation bar and the notch: what is there cannot be tapped.
+  testWidgets('the pages on a phone: nothing under the system bars', (
+    tester,
+  ) async {
+    const window = Size(1280, 800);
+    await start(tester, tvUi: TvUi.never, size: window);
+    const others = ['Guida TV', 'Film e serie', 'Registrazioni'];
+    // The menu of computers gives all the entries at once.
+    List<MenuCommand> commands() => [
+      for (final g in tester.widget<AppMenuBar>(find.byType(AppMenuBar)).menus)
+        ...g.commands,
+    ];
+    final entries = [
+      for (final c in commands())
+        if (c.onSelected != null &&
+            (c.label.endsWith('…') || others.contains(c.label)))
+          c.label,
+    ];
+    final pages = <String>[], covered = <String>[];
+    final hour = RegExp(r'^\d\d:\d\d$');
+    for (final label in entries) {
+      commands().firstWhere((c) => c.label == label).onSelected!();
+      await settle(tester, 4);
+      final page = find
+          .bySubtype<Scaffold>()
+          .hitTestable()
+          .evaluate()
+          .lastOrNull;
+      // The system bars are already left out of the dialogs.
+      if (page != null &&
+          ModalRoute.of(page) is PageRoute &&
+          !ModalRoute.of(page)!.isFirst) {
+        pages.add(label);
+        for (final (size, bars) in const [
+          (Size(400, 860), FakeViewPadding(top: 48, bottom: 48)),
+          (
+            Size(860, 400),
+            FakeViewPadding(left: 48, right: 48, top: 24, bottom: 21),
+          ),
+        ]) {
+          tester.view
+            ..physicalSize = size
+            ..padding = bars
+            ..viewPadding = bars;
+          await settle(tester);
+          // Every list scrolled to its end.
+          for (final e in find.byType(Scrollable).hitTestable().evaluate()) {
+            final at =
+                ((e as StatefulElement).state as ScrollableState).position;
+            if (at.axis == Axis.vertical) at.jumpTo(at.maxScrollExtent);
+          }
+          await settle(tester, 2);
+          for (final f in [
+            find.byType(IconButton),
+            find.bySubtype<ButtonStyleButton>(),
+            find.byType(EditableText),
+            // The hours of the guide go beyond its sides.
+            find.byWidgetPredicate(
+              (w) => w is Text && !hour.hasMatch(w.data ?? ''),
+            ),
+          ]) {
+            for (final e in f.hitTestable().evaluate()) {
+              final r = tester.getRect(find.byElementPredicate((x) => x == e));
+              if (r.left < bars.left ||
+                  r.right > size.width - bars.right ||
+                  r.bottom > size.height - bars.bottom) {
+                covered.add('$label: ${e.widget} $r');
+              }
+            }
+          }
+        }
+        tester.view
+          ..physicalSize = window
+          ..padding = FakeViewPadding.zero
+          ..viewPadding = FakeViewPadding.zero;
+      }
+      navigator(tester).popUntil((r) => r.isFirst);
+      await settle(tester);
+    }
+    expect(pages, containsAll(['Impostazioni…', ...others]));
+    expect(covered, isEmpty);
+    // The home page behind, with the menu bar, is not made for a phone.
+    tester.takeException();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
   testWidgets('Recordings: from the list to the buttons of a row', (
     tester,

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'page_scaffold.dart';
 
 /// Opens the duplicate cleanup.
 Future<void> showDuplicates(BuildContext context, LibraryController library) =>
@@ -164,7 +165,7 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
             ],
           );
     if (widget.embedded) return body;
-    return Scaffold(
+    return PageScaffold(
       appBar: AppBar(
         title: Text(tr('Duplicate cleanup', 'Pulizia doppioni')),
         actions: [

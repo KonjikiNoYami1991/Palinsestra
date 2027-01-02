@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../device_manager.dart';
+import 'page_scaffold.dart';
 
 typedef _Json = Map<String, Object?>;
 
@@ -336,7 +337,7 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
   @override
   Widget build(BuildContext context) {
     final versions = _versions;
-    return Scaffold(
+    return PageScaffold(
       appBar: AppBar(
         title: Text(widget.title),
         bottom: _busy || (versions == null && _error == null)

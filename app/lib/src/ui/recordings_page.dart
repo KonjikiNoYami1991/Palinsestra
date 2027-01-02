@@ -16,6 +16,7 @@ import '../playback.dart';
 import 'alert_tile.dart';
 import 'context_menu.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime, shortDays;
+import 'page_scaffold.dart';
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 import 'server_recordings.dart';
@@ -512,7 +513,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
     child: Focus(
       autofocus: true,
       skipTraversal: true,
-      child: Scaffold(
+      child: PageScaffold(
         appBar: AppBar(
           title: Text(tr('Recordings', 'Registrazioni')),
           actions: [

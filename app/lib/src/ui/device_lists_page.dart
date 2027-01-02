@@ -14,6 +14,7 @@ import 'device_history_page.dart';
 import 'export_dialog.dart';
 import 'list_import_page.dart';
 import 'list_settings_page.dart';
+import 'page_scaffold.dart';
 import 'several_dialog.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
@@ -938,7 +939,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
       icon: const Icon(Icons.checklist),
       label: Text(tr('Select several…', 'Scegli più voci…')),
     );
-    final page = Scaffold(
+    final page = PageScaffold(
       appBar: AppBar(
         title: Text(
           widget.title ??

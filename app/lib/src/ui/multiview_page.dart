@@ -17,6 +17,7 @@ import '../settings.dart';
 import 'context_menu.dart';
 import 'drm_badge.dart';
 import 'player_pane.dart' show StopNotices;
+import 'page_scaffold.dart';
 import 'source_badge.dart';
 import 'zap_delay.dart';
 
@@ -232,7 +233,7 @@ class _MultiviewPageState extends State<MultiviewPage> {
           }
         },
       },
-      child: Scaffold(
+      child: PageScaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(
           title: const Text('Multiview'),

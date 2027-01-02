@@ -14,6 +14,7 @@ import '../media_library.dart';
 import '../parental.dart';
 import 'context_menu.dart';
 import 'media_details_page.dart';
+import 'page_scaffold.dart';
 
 /// Films and series of the Xtream Codes accounts.
 Future<void> showMedia(
@@ -266,7 +267,7 @@ class _MediaPageState extends State<MediaPage> {
         builder: (context, _) {
           final s = _source;
           final wide = MediaQuery.sizeOf(context).width >= 900;
-          return Scaffold(
+          return PageScaffold(
             appBar: AppBar(
               title: Text(tr('Films and series', 'Film e serie')),
               actions: [

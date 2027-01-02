@@ -10,6 +10,7 @@ import 'package:storage_core/language.dart';
 
 import '../media_library.dart';
 import 'context_menu.dart';
+import 'page_scaffold.dart';
 import 'media_page.dart' show Poster, formatRating, watchMedia;
 import 'transport_bar.dart' show formatClock;
 
@@ -339,7 +340,7 @@ class _MediaDetailsPageState extends State<MediaDetailsPage> {
     child: Focus(
       focusNode: _pageFocus,
       autofocus: true,
-      child: Scaffold(
+      child: PageScaffold(
         appBar: AppBar(
           title: Text(_series ? tr('Series', 'Serie') : tr('Film', 'Film')),
         ),

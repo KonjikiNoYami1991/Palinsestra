@@ -7,6 +7,7 @@ import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
 import 'export_dialog.dart';
+import 'page_scaffold.dart';
 import 'version_history_page.dart';
 
 /// Tools of the child editor: raw view, guide matching, version history.
@@ -145,7 +146,7 @@ class _RawTextPageState extends State<RawTextPage> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PageScaffold(
     appBar: AppBar(
       title: Text(
         tr('Text of ${widget.source.name}', 'Testo di ${widget.source.name}'),

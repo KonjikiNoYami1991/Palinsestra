@@ -11,6 +11,7 @@ import 'package:storage_core/language.dart';
 import '../device_manager.dart' show DeviceException;
 import 'app_menu.dart';
 import 'device_lists_page.dart' show ListsCall;
+import 'page_scaffold.dart';
 import 'tv_menu.dart';
 import 'tv_scope.dart';
 
@@ -303,7 +304,7 @@ class _ListImportPageState extends State<ListImportPage> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(_back());
       },
-      child: Scaffold(
+      child: PageScaffold(
         appBar: AppBar(
           title: Text(
             tr(
