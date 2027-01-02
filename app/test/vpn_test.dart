@@ -240,6 +240,99 @@ void main() {
     file.writeAsStringSync(saved);
   });
 
+  test('a file that cannot be read is set aside, not thrown away', () async {
+    final first = await load();
+    final p = await first.add('Casa', 'BUONA');
+    await first.setRule(via(p, rsi));
+    await first.close();
+    final saved = file.readAsStringSync();
+    file.writeAsStringSync(saved.substring(0, saved.length - 3));
+    final again = await load();
+    expect(again.problem, contains('Non riesco a leggere'));
+    await again.add('Lavoro', 'BUONA');
+    await again.flush();
+    expect(
+      File('${file.path}.damaged').readAsStringSync(),
+      contains('RSI LA 1'),
+    );
+    await again.close();
+    expect((await load()).profiles.single.name, 'Lavoro');
+  });
+
+  test('an odd entry does not take the others away', () async {
+    final first = await load();
+    final p = await first.add('Casa', 'BUONA');
+    await first.setRule(via(p, rsi));
+    await first.close();
+    final data = jsonDecode(file.readAsStringSync()) as Map;
+    (data['profiles'] as List).add({'id': 'x', 'name': 'Rotta', 'kind': 3});
+    (data['rules'] as List)
+      ..insert(0, {'target': 'c:x', 'label': 'X', 'auto': 'boh'})
+      ..add(7);
+    file.writeAsStringSync(jsonEncode(data));
+    final again = await load();
+    expect(again.profiles.single.name, 'Casa');
+    expect(again.rules.single.label, 'RSI LA 1');
+    expect(again.stateOf(p.id), VpnState.idle);
+    expect(again.problem, contains('sono state saltate'));
+    await again.clearRule(rsi.target);
+    expect(again.problem, isNull);
+    await again.flush();
+    expect(File('${file.path}.damaged').readAsStringSync(), contains('Rotta'));
+  });
+
+  test('choices that cannot be saved: it says so until they can', () async {
+    final vpn = await load();
+    await vpn.add('Casa', 'BUONA');
+    await vpn.flush();
+    expect(vpn.problem, isNull);
+    final blocked = Directory('${file.path}.tmp')..createSync();
+    vpn.setAuto(true);
+    await vpn.flush();
+    expect(vpn.problem, contains('non si possono salvare'));
+    blocked.deleteSync();
+    vpn.setAuto(false);
+    await vpn.flush();
+    expect(vpn.problem, isNull);
+  });
+
+  test('keys lost: importing the file again repairs it', () async {
+    final first = await load();
+    final p = await first.add('Casa', 'BUONA');
+    await first.add('Casa', 'BUONA');
+    await first.setRule(via(p, rsi));
+    await first.close();
+    secrets.all.remove('palinsestra.vpn.${p.id}');
+    final again = await load();
+    expect(again.problemOf(p.id), contains('importa di nuovo'));
+    expect((await again.add('Casa', 'BUONA')).id, p.id);
+    expect(again.profiles, hasLength(2));
+    expect(again.stateOf(p.id), VpnState.idle);
+    expect(NetworkOptions.tunnelFor(const ['c:rsi']), ready);
+    // With its keys in place, it is another VPN.
+    expect((await again.add('Casa', 'BUONA')).name, 'Casa 3');
+  });
+
+  test('a keychain that refuses is not the same as no keys', () async {
+    final first = await load();
+    final p = await first.add('Casa', 'BUONA');
+    await first.setRule(via(p, rsi));
+    await first.close();
+    secrets.broken = true;
+    final again = await load();
+    expect(again.stateOf(p.id), VpnState.failed);
+    expect(again.problemOf(p.id), contains('non dà le chiavi'));
+    expect(again.problemOf(p.id), isNot(contains('importa')));
+    await expectLater(
+      again.setLogin(p.id, 'io', 'nuova'),
+      throwsA(isA<VpnException>()),
+      reason: 'nothing was saved: whoever asked must know',
+    );
+    secrets.broken = false;
+    await again.retry(p.id);
+    expect(again.stateOf(p.id), VpnState.idle);
+  });
+
   test('the program goes down: it starts again by itself', () async {
     final vpn = await load();
     final p = await vpn.add('Casa', 'BUONA cade');
@@ -313,14 +406,33 @@ cat >/dev/null
     expect(vpn.problem, contains('Portachiavi'));
     await vpn.setEverything(p.id);
     expect(vpn.state, VpnState.idle);
+    expect(vpn.problem, contains('Casa'));
+    // As soon as it takes something, it takes what was left behind too.
+    secrets.broken = false;
+    await vpn.add('Lavoro', 'BUONA');
+    expect(vpn.problem, isNull);
+    expect(secrets.all, hasLength(2));
+    secrets.broken = true;
+    final other = await vpn.add('Ufficio', 'BUONA');
+    expect(vpn.problem, contains('Ufficio'));
+    await vpn.remove(other.id);
+    expect(vpn.problem, isNull);
   });
 
-  test('no_proxy with home addresses only is fine', () async {
-    final vpn = await load(env: {'no_proxy': 'localhost,127.0.0.1,*.local'});
-    final p = await vpn.add('Casa', 'BUONA');
-    await vpn.setEverything(p.id);
-    expect(vpn.state, VpnState.idle);
-  });
+  for (final (names, state) in [
+    ('localhost,127.0.0.1,::1,*.local,192.168.0.0/16', VpnState.idle),
+    // For libmpv these mean every site, or all those that end that way.
+    ('*', VpnState.failed),
+    ('localhost,com', VpnState.failed),
+    ('*.it', VpnState.failed),
+  ]) {
+    test('no_proxy=$names: ${state.name}', () async {
+      final vpn = await load(env: {'no_proxy': names});
+      final p = await vpn.add('Casa', 'BUONA');
+      await vpn.setEverything(p.id);
+      expect(vpn.state, state);
+    });
+  }
 
   test(
     'the channel waits for the VPN and restarts as soon as it is there',

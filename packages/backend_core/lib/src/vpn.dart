@@ -125,7 +125,7 @@ final class VpnRule {
       target: target,
       label: label,
       vpn: data['vpn'] as String?,
-      auto: (data['auto'] as List?)?.cast(),
+      auto: (data['auto'] as List?)?.cast<String>().toList(),
     ),
     _ => null,
   };
@@ -158,6 +158,18 @@ final class VpnLoginNeeded extends VpnException {
       );
 }
 
+/// The keychain answers, but the keys are not there.
+final class _KeysMissing extends VpnException {
+  _KeysMissing(String name)
+    : super(
+        tr(
+          'The keys of “$name” are not in the keychain: import the file again',
+          'Le chiavi di "$name" non sono nel portachiavi: importa di nuovo il '
+              'file',
+        ),
+      );
+}
+
 /// The app's VPNs: it imports the configuration files and decides what goes
 /// through which. It only applies to Palinsestra, not to the rest of the
 /// computer.
@@ -181,6 +193,7 @@ class VpnService {
     required this._apply,
     String? helper,
     Map<String, String>? environment,
+    this._patience = const Duration(seconds: 30),
     this.log,
   }) : _helper = helper ?? findHelper(),
        _environment = environment ?? Platform.environment;
@@ -200,15 +213,25 @@ class VpnService {
   final String? _helper;
   final Map<String, String> _environment;
 
+  /// How long the support program may take to answer.
+  final Duration _patience;
+
   final _profiles = <VpnProfile>[];
   final _rules = <String, VpnRule>{};
   String? _everything;
   bool _enabled = true;
   bool _auto = false;
-  String? _problem;
+  String? _problem, _notSaved;
+
+  /// The file could not be read, or not all of it: it is set aside before
+  /// writing another one in its place.
+  bool _damaged = false;
 
   /// Secrets of this session: the keychain may not be there.
   final _known = <String, _VpnSecret>{};
+
+  /// Those the keychain did not take.
+  final _unsaved = <String>{};
   final _runners = <String, _Runner>{};
 
   /// Configurations being tested, even if nothing goes through them, and how
@@ -246,7 +269,21 @@ class VpnService {
   String? get everything => _everything;
 
   /// What is wrong, besides the single VPNs.
-  String? get problem => _problem;
+  String? get problem =>
+      _problem ??
+      _notSaved ??
+      switch (_profiles.where((p) => _unsaved.contains(p.id)).firstOrNull) {
+        final p? => tr(
+          'Keychain not available: “${p.name}” lasts only while Palinsestra '
+              'stays open',
+          'Portachiavi non disponibile: "${p.name}" vale solo finché '
+              'Palinsestra resta aperto',
+        ),
+        _ => null,
+      };
+
+  /// The last choices could not be written to disk, and why it matters.
+  String? get notSaved => _notSaved;
 
   /// Which VPN [route] goes through now (`null` = normal network).
   VpnProfile? profileOf(List<String> route) {
@@ -314,17 +351,30 @@ class VpnService {
     try {
       if (!_file.existsSync()) return;
       final data = jsonDecode(await _file.readAsString()) as Map;
-      _profiles.addAll([
-        for (final p in data['profiles'] as List) ?VpnProfile.fromJson(p),
-      ]);
-      for (final r in data['rules'] as List? ?? const []) {
-        if (VpnRule.fromJson(r) case final rule?) _rules[rule.target] = rule;
+      _profiles.addAll(_entries(data['profiles'] as List, VpnProfile.fromJson));
+      for (final rule in _entries(data['rules'], VpnRule.fromJson)) {
+        _rules[rule.target] = rule;
       }
       // `selected`: the first version, with a single VPN for everything.
-      _everything = (data['everything'] ?? data['selected']) as String?;
+      switch (data['everything'] ?? data['selected']) {
+        case final String? id:
+          _everything = id;
+        default:
+          _damaged = true;
+      }
       _enabled = data['enabled'] != false;
       _auto = data['auto'] == true;
+      if (_damaged) {
+        _problem = tr(
+          'Some VPN settings cannot be read and were skipped: check what goes '
+              'through the VPNs. Meanwhile the normal network is used',
+          'Alcune impostazioni della VPN non si leggono e sono state saltate: '
+              'controlla che cosa passa dalle VPN. Intanto si usa la rete '
+              'normale',
+        );
+      }
     } on Object {
+      _damaged = true;
       _profiles.clear();
       _rules.clear();
       _everything = null;
@@ -341,7 +391,27 @@ class VpnService {
     await _sync().timeout(const Duration(seconds: 8), onTimeout: () {});
   }
 
+  /// What can be read of [list]: an odd entry does not take the others away.
+  List<T> _entries<T extends Object>(
+    Object? list,
+    T? Function(Object? data) read,
+  ) {
+    final out = <T>[];
+    for (final data in list is List ? list : [?list]) {
+      T? entry;
+      try {
+        entry = read(data);
+      } on TypeError {
+        // A value of another kind.
+      }
+      entry == null ? _damaged = true : out.add(entry);
+    }
+    return out;
+  }
+
   /// Checks and adds a configuration (the text of a `.conf` or `.ovpn` file).
+  /// The file of a VPN whose keys were lost gives them back to it, with
+  /// everything that had been chosen for it.
   /// Throws [VpnLoginNeeded] if user name and password are needed,
   /// [VpnException] if it is no good.
   Future<VpnProfile> add(
@@ -357,17 +427,35 @@ class VpnService {
       16,
       (_) => Random.secure().nextInt(16).toRadixString(16),
     ).join();
-    final clean = name.trim();
+    final clean = name.trim().isEmpty ? 'VPN' : name.trim();
+    final endpoint = about['endpoint'] as String? ?? '';
+    final kind = about['kind'] as String? ?? '';
+    _problem = null;
+    final sameName = RegExp('^${RegExp.escape(clean)}( \\d+)?\$');
+    for (final p in _profiles.toList()) {
+      if (p.kind == kind &&
+          p.endpoint == endpoint &&
+          sameName.hasMatch(p.name) &&
+          await _lost(p)) {
+        await _remember(p, secret);
+        await _restart(p.id);
+        return p;
+      }
+    }
+    // Two with the same name could not be told apart.
+    var unique = clean;
+    for (var n = 2; _profiles.any((p) => p.name == unique); n++) {
+      unique = '$clean $n';
+    }
     final profile = VpnProfile(
       id: id,
-      name: clean.isEmpty ? 'VPN' : clean,
-      endpoint: about['endpoint'] as String? ?? '',
-      kind: about['kind'] as String? ?? '',
+      name: unique,
+      endpoint: endpoint,
+      kind: kind,
       full: about['full'] != false,
       login: username.isNotEmpty,
-      country: countryOfVpn(clean, about['endpoint'] as String? ?? '') ?? '',
+      country: countryOfVpn(clean, endpoint) ?? '',
     );
-    _problem = null;
     await _remember(profile, secret);
     _profiles.add(profile);
     _save();
@@ -377,56 +465,72 @@ class VpnService {
 
   Future<void> _remember(VpnProfile p, _VpnSecret secret) async {
     _known[p.id] = secret;
-    try {
-      await _secrets.write('$_secretPrefix${p.id}', secret.encode());
-    } on Object catch (e) {
-      log?.call(
-        tr(
-          'Keychain not available (${e.runtimeType})',
-          'Portachiavi non disponibile (${e.runtimeType})',
-        ),
-      );
-      _problem = tr(
-        'Keychain not available: “${p.name}” lasts only while Palinsestra '
-            'stays open',
-        'Portachiavi non disponibile: "${p.name}" vale solo finché '
-            'Palinsestra resta aperto',
-      );
+    // Those it refused before too: it may be working again.
+    for (final id in {p.id, ..._unsaved}) {
+      final keys = _known[id];
+      if (keys == null) continue; // Removed meanwhile.
+      try {
+        await _secrets.write('$_secretPrefix$id', keys.encode());
+        _unsaved.remove(id);
+      } on Object catch (e) {
+        _noKeychain(e);
+        _unsaved.add(id);
+      }
     }
   }
 
-  /// New user name and password for a configuration that asks for them.
+  void _noKeychain(Object e) => log?.call(
+    tr(
+      'Keychain not available (${e.runtimeType})',
+      'Portachiavi non disponibile (${e.runtimeType})',
+    ),
+  );
+
+  /// New user name and password for a configuration that asks for them. Throws
+  /// [VpnException] if its keys cannot be read: nothing has changed then.
   Future<void> setLogin(String id, String username, String password) async {
     final p = profile(id);
     if (p == null) return;
-    final _VpnSecret secret;
-    try {
-      secret = await _secretOf(p);
-    } on VpnException catch (e) {
-      _problem = e.message;
-      notifyListeners();
-      return;
-    }
+    final secret = await _secretOf(p);
+    _problem = null;
     await _remember(p, _VpnSecret(secret.config, username, password));
     await _restart(id);
   }
 
   Future<_VpnSecret> _secretOf(VpnProfile p) async {
+    if (_known[p.id] case final known?) return known;
+    final String? text;
     try {
-      return _known[p.id] ??= _VpnSecret.decode(
-        await _secrets.read('$_secretPrefix${p.id}') ??
-            (throw const FormatException()),
-      );
-    } on Object {
+      text = await _secrets.read('$_secretPrefix${p.id}');
+    } on Object catch (e) {
+      _noKeychain(e);
       throw VpnException(
         tr(
-          'The keys of “${p.name}” are not in the keychain: import the file '
-              'again',
-          'Le chiavi di "${p.name}" non sono nel portachiavi: importa di nuovo '
-              'il file',
+          'The keychain does not give the keys of “${p.name}”. Unlock it or '
+              'allow access, then try again; if it no longer asks, reopen '
+              'Palinsestra',
+          'Il portachiavi non dà le chiavi di "${p.name}". Sbloccalo o '
+              'consenti l\'accesso, poi riprova; se non lo chiede più, riapri '
+              'Palinsestra',
         ),
       );
     }
+    try {
+      return _known[p.id] = _VpnSecret.decode(text!);
+    } on Object {
+      throw _KeysMissing(p.name);
+    }
+  }
+
+  Future<bool> _lost(VpnProfile p) async {
+    try {
+      await _secretOf(p);
+    } on _KeysMissing {
+      return true;
+    } on VpnException {
+      // Only closed: they are there.
+    }
+    return false;
   }
 
   Future<Map<String, Object?>> _check(_VpnSecret secret) async {
@@ -442,7 +546,7 @@ class VpnService {
       );
     }
     try {
-      await for (final m in _messages(process)) {
+      await for (final m in _messages(process).timeout(_patience)) {
         switch (m) {
           case {'event': 'checked'}:
             return m;
@@ -455,16 +559,18 @@ class VpnService {
             );
         }
       }
+    } on TimeoutException {
+      // Said below.
     } finally {
       process.kill();
     }
-    throw VpnException(
-      tr(
-        'The VPN component does not answer',
-        'Il componente della VPN non risponde',
-      ),
-    );
+    throw VpnException(_mute);
   }
+
+  static String get _mute => tr(
+    'The VPN component does not answer',
+    'Il componente della VPN non risponde',
+  );
 
   /// Removes a configuration and the rules that use it.
   Future<void> remove(String id) async {
@@ -472,17 +578,13 @@ class VpnService {
     _rules.removeWhere((_, r) => r.vpn == id);
     if (_everything == id) _everything = null;
     _known.remove(id);
+    _unsaved.remove(id);
     _testing.remove(id);
     await _changed();
     try {
       await _secrets.delete('$_secretPrefix$id');
     } on Object catch (e) {
-      log?.call(
-        tr(
-          'Keychain not available (${e.runtimeType})',
-          'Portachiavi non disponibile (${e.runtimeType})',
-        ),
-      );
+      _noKeychain(e);
     }
   }
 
@@ -593,6 +695,7 @@ class VpnService {
   }
 
   Future<void> _changed() {
+    _problem = null;
     _save();
     notifyListeners();
     return _sync();
@@ -636,6 +739,10 @@ class VpnService {
   static String _only(String id) => 'v:$id';
 
   Future<String?> _connect(String id) async {
+    // It did not even start (the keychain was closed): now it can.
+    if (_runners[id] case _Runner(process: null, state: VpnState.failed)) {
+      _runners.remove(id)?.stop();
+    }
     await _sync();
     final runner = _runners[id];
     if (runner == null) {
@@ -795,7 +902,7 @@ class VpnService {
         );
       },
     );
-    await ready.future;
+    await ready.future.timeout(_patience, onTimeout: () => fail(_mute));
   }
 
   void _onStatus(
@@ -822,7 +929,8 @@ class VpnService {
   }
 
   /// libmpv skips the proxy for the names in `no_proxy`, and there is no way to
-  /// tell it not to: it is fine only if they are home addresses.
+  /// tell it not to: it is fine only if they are home addresses. To it `*` is
+  /// everything, and a name without dots is the end of others (`com`).
   bool _leakyNoProxy() {
     final names = [
       for (final MapEntry(:key, :value) in _environment.entries)
@@ -830,8 +938,13 @@ class VpnService {
           ...value.split(RegExp(r'[,\s]+')).where((n) => n.isNotEmpty),
     ];
     return names.any((n) {
-      final host = n.replaceFirst(RegExp(r'^\*?\.'), '').split('/').first;
-      return host != 'local' && host != 'lan' && !NetworkOptions.isLocal(host);
+      final host = n
+          .toLowerCase()
+          .replaceFirst(RegExp(r'^\*?\.'), '')
+          .split('/')
+          .first;
+      if (const {'localhost', 'local', 'lan'}.contains(host)) return false;
+      return !host.contains(RegExp('[.:]')) || !NetworkOptions.isLocal(host);
     });
   }
 
@@ -891,10 +1004,23 @@ class VpnService {
         await _file.parent.create(recursive: true);
         final tmp = File('${_file.path}.tmp');
         await tmp.writeAsString(text, flush: true);
+        if (_damaged && _file.existsSync()) {
+          await _file.rename('${_file.path}.damaged');
+        }
+        _damaged = false;
         await tmp.rename(_file.path);
+        if (_notSaved == null) return;
+        _notSaved = null;
       } on FileSystemException {
-        // It holds for this session anyway.
+        if (_notSaved != null) return;
+        _notSaved = tr(
+          'The choices about the VPNs cannot be saved (disk full or folder not '
+              'writable): they last only while Palinsestra stays open',
+          'Le scelte sulle VPN non si possono salvare (disco pieno o cartella '
+              'non scrivibile): valgono solo finché Palinsestra resta aperto',
+        );
       }
+      notifyListeners();
     });
   }
 

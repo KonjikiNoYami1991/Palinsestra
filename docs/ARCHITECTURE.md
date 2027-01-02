@@ -283,6 +283,8 @@ network card, driver or administrator. Every configuration in use has its own pr
 port of 127.0.0.1.
 
 - **Where:** `VpnService` (`backend_core`, without Flutter) is the same in the app (`VpnController`, `app/lib/src/vpn.dart`) and in the server.
+  `vpn.json` has names and rules, the keychain the keys. A file that cannot be read, even in part, is set aside as `vpn.json.damaged`
+  before another is written; the file of a VPN whose keys are missing, imported again, gives them back to it with its rules.
 - **Start:** it passes configuration, user name and password on stdin, never in the
   arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
 - **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 30 seconds without
