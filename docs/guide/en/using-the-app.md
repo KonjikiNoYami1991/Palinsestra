@@ -534,6 +534,7 @@ On Android TV, Google TV, Fire TV and boxes the app switches by itself to the **
 | **0…9** | goes to the channel; **0** alone goes back to the previous one | goes to the channel | goes to the channel |
 
 - **Few keys, as on the Fire TV?** Arrows, OK and Back are enough. From the **Quick menu** you get to everything: guide, recordings, films, audio and, in **All the functions**, the rest. If ☰ is missing, hold **OK**, or use the **Menu** entry at the top of the groups.
+- **Leaving**: on Android TV and Fire TV, **Back** pressed twice does what **Home** does. What you were watching stops, and when you return it goes on from there. To really close the app: **Quick menu › Exit Palinsestra**.
 - **Fast zapping**: holding ↑ or ↓ the names scroll and only the last channel opens.
 - **Films and episodes**: ← → jump 30 seconds, OK pauses, ↑ ↓ show the controls.
 - **A key that does nothing, or something else?** In **Settings › Keyboard and remote control** press **+** next to the action and then the key. It also works with many keys Android cannot name: they appear as “Key 300”. You cannot change Home, the microphone and the keys of the apps (Netflix,

@@ -550,30 +550,31 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
       ),
     ),
     // Timers and reminders
-    SettingEntry(
-      SettingsSection.timers,
-      tr('Sleep timer', 'Timer di spegnimento'),
-      keywords: tr(
-        'at the end close the app sleep',
-        "alla fine chiudi l'app sleep dormire",
-      ),
-      heading: true,
-      build: (context) => SwitchListTile(
-        key: const Key('settings-sleep-close'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr('At the end close the app', "Alla fine chiudi l'app")),
-        subtitle: Text(
-          tr(
-            'Off: only playback stops and the app stays open.',
-            'Spento: si ferma solo la riproduzione e l\'app resta aperta.',
-          ),
+    if (SleepTimer.canCloseApp)
+      SettingEntry(
+        SettingsSection.timers,
+        tr('Sleep timer', 'Timer di spegnimento'),
+        keywords: tr(
+          'at the end close the app sleep',
+          "alla fine chiudi l'app sleep dormire",
         ),
-        value: s.sleepAction == SleepAction.closeApp,
-        onChanged: (on) => s.sleepAction = on
-            ? SleepAction.closeApp
-            : SleepAction.stopPlayback,
+        heading: true,
+        build: (context) => SwitchListTile(
+          key: const Key('settings-sleep-close'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('At the end close the app', "Alla fine chiudi l'app")),
+          subtitle: Text(
+            tr(
+              'Off: only playback stops and the app stays open.',
+              'Spento: si ferma solo la riproduzione e l\'app resta aperta.',
+            ),
+          ),
+          value: s.sleepAction == SleepAction.closeApp,
+          onChanged: (on) => s.sleepAction = on
+              ? SleepAction.closeApp
+              : SleepAction.stopPlayback,
+        ),
       ),
-    ),
     SettingEntry(
       SettingsSection.timers,
       tr('Are you still watching?', 'Stai ancora guardando?'),

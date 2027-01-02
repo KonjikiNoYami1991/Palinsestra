@@ -33,6 +33,9 @@ class SleepTimer extends ChangeNotifier {
 
   /// Closes the app (in the real app: exit request to the system).
   Future<void> Function()? onCloseApp;
+
+  /// iPhones and iPads do not let an app close itself.
+  static bool get canCloseApp => defaultTargetPlatform != TargetPlatform.iOS;
   final Duration warnBefore;
   final Duration fade;
   final DateTime Function() _now;
@@ -49,6 +52,7 @@ class SleepTimer extends ChangeNotifier {
   /// What to do at the end (notifies listeners: the preferences remember it).
   SleepAction get action => _action;
   set action(SleepAction v) {
+    if (v == SleepAction.closeApp && !canCloseApp) return;
     if (v == _action) return;
     _action = v;
     notifyListeners();

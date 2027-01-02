@@ -1879,13 +1879,14 @@ class _SleepButton extends StatelessWidget {
             child: Text(tr('You choose…', 'Scegli tu…')),
           ),
           const PopupMenuDivider(),
-          CheckedPopupMenuItem(
-            value: 'close',
-            checked: timer.action == SleepAction.closeApp,
-            child: Text(
-              tr('At the end close the app', "Alla fine chiudi l'app"),
+          if (SleepTimer.canCloseApp)
+            CheckedPopupMenuItem(
+              value: 'close',
+              checked: timer.action == SleepAction.closeApp,
+              child: Text(
+                tr('At the end close the app', "Alla fine chiudi l'app"),
+              ),
             ),
-          ),
           if (timer.active)
             PopupMenuItem(
               value: 'cancel',

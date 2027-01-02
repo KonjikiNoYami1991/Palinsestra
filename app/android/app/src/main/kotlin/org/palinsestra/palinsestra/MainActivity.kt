@@ -31,7 +31,6 @@ import java.util.Locale
 
 /** Same channel as the desktop runners: screen on, mini player, brightness and folders. */
 class MainActivity : FlutterActivity() {
-    private val pythonLock = Any()
     private var channel: MethodChannel? = null
 
     /** File to copy to the place about to be chosen, and whom to tell. */
@@ -58,15 +57,18 @@ class MainActivity : FlutterActivity() {
             }
             val data = call.argument<String>("data") ?: filesDir.path
             val cache = call.argument<String>("cache") ?: cacheDir.path
-            val token = call.argument<String>("token") ?: ""
+            val proposed = call.argument<String>("token") ?: ""
             Thread {
                 try {
-                    val port = synchronized(pythonLock) {
+                    val started = synchronized(pythonLock) {
+                        val token = wltvToken ?: proposed
                         if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
-                        Python.getInstance().getModule("wltv_resolver.android")
+                        val port = Python.getInstance().getModule("wltv_resolver.android")
                             .callAttr("start", data, cache, token).toInt()
+                        wltvToken = token
+                        mapOf("port" to port, "token" to token)
                     }
-                    runOnUiThread { result.success(port) }
+                    runOnUiThread { result.success(started) }
                 } catch (e: Throwable) {
                     runOnUiThread { result.error("wltv", e.message, null) }
                 }
@@ -88,6 +90,11 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
                     "getMetered" -> result.success(watchMetered())
+                    // Dart has already closed everything in order.
+                    "exit" -> {
+                        result.success(true)
+                        finishAndRemoveTask()
+                    }
                     "isTv" -> result.success(isTv())
                     "saveFile" -> saveFile(
                         File(call.argument<String>("path")!!),
@@ -111,6 +118,12 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+    }
+
+    /** Back on the home page: as with Home, nothing is closed (it would cut a recording). */
+    override fun popSystemNavigator(): Boolean {
+        moveTaskToBack(true)
+        return true
     }
 
     /** Lets the user pick a folder or an app (Drive…) and copies [file] there; the chosen name, or
@@ -230,5 +243,10 @@ class MainActivity : FlutterActivity() {
 
     private companion object {
         const val SAVE_REQUEST = 8755
+
+        /** The embedded Python lasts as long as the process, even if the app is closed and opened
+        again: it keeps the token it started with. */
+        val pythonLock = Any()
+        var wltvToken: String? = null
     }
 }

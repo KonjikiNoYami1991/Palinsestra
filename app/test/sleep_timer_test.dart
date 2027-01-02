@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
@@ -99,6 +100,17 @@ void main() {
       t.dispose();
       p.dispose();
     });
+  });
+
+  test('iPhone: an app cannot close itself, so it only stops', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final p = PlaybackController(FakeEngine());
+    addTearDown(p.dispose);
+    expect(SleepTimer.canCloseApp, isFalse);
+    // Chosen on another device, and arrived with the preferences.
+    p.sleepTimer.action = SleepAction.closeApp;
+    expect(p.sleepTimer.action, SleepAction.stopPlayback);
   });
 
   test('text of the time left', () {

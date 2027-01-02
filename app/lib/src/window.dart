@@ -194,6 +194,17 @@ final class NativeWindow implements WindowControl {
 
   static void Function(bool on)? _metered;
 
+  /// Android: closes the app, after everything has been closed in order here.
+  static Future<void> exit() => _ask('exit', null);
+
+  static Future<void> _ask(String method, Object? value) async {
+    try {
+      await _channel.invokeMethod<bool>(method, value);
+    } on MissingPluginException {
+      // Android only.
+    }
+  }
+
   // There is only one channel, and it has only one listener.
   static void Function(bool on)? _miniPlayer;
   static VoidCallback? _leftFullscreen;

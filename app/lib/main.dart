@@ -311,11 +311,48 @@ Future<void> _start(List<String> args) async {
           folder: Directory('${data.cache}${Platform.pathSeparator}update'),
           quit: quit,
         )..begin());
+  // On closing: databases closed in order (clean journal and WAL). False if the
+  // user prefers to go on recording.
+  Future<bool> closeAll() async {
+    if (recorder case final r?) {
+      if (r.active && !(await r.confirmExit?.call() ?? true)) return false;
+      await r.close();
+    }
+    updater?.dispose();
+    // From here on, whoever reopens the app really starts it.
+    await instance?.close();
+    await settings.flush();
+    await parental.flush();
+    await reminders.flush();
+    await media.flush();
+    media.dispose();
+    sync.dispose();
+    devices.sync?.dispose();
+    remote.dispose();
+    devices.dispose();
+    await windows?.close();
+    pip.dispose();
+    await engine.dispose();
+    await sidecar?.dispose();
+    await vpn?.close();
+    library.dispose();
+    await backend.close();
+    return true;
+  }
+
+  // Android knows nothing of `exitApplication`: the activity closes itself. An
+  // iPhone app cannot.
+  Future<void> leave() async {
+    if (Platform.isIOS) return;
+    if (!Platform.isAndroid) return quit();
+    if (await closeAll()) await NativeWindow.exit();
+  }
+
   // The timer's "Close the app": same orderly exit as the window's.
   playback.sleepTimer.onCloseApp = () async {
     // A recording in progress outranks the timer: the app stays open.
     if (recorder?.active ?? false) return;
-    await quit();
+    await leave();
   };
   runApp(
     PalinsestraApp(
@@ -341,7 +378,11 @@ Future<void> _start(List<String> args) async {
       tools: AppFolders.mobile
           ? (vpn == null && wltv == null
                 ? null
-                : AppTools.mobile(vpn: vpn, addon: wltv as WltvAddon?))
+                : AppTools.mobile(
+                    vpn: vpn,
+                    quit: leave,
+                    addon: wltv as WltvAddon?,
+                  ))
           : AppTools(
               backup: (folder) async {
                 await settings.flush();
@@ -381,36 +422,9 @@ Future<void> _start(List<String> args) async {
       elsewhere: () => drm.place.value == DrmPlace.outside,
     );
   }
-  // On closing: databases closed in order (clean journal and WAL).
   AppLifecycleListener(
-    onExitRequested: () async {
-      if (recorder case final r?) {
-        if (r.active && !(await r.confirmExit?.call() ?? true)) {
-          return AppExitResponse.cancel;
-        }
-        await r.close();
-      }
-      updater?.dispose();
-      // From here on, whoever reopens the app really starts it.
-      await instance?.close();
-      await settings.flush();
-      await parental.flush();
-      await reminders.flush();
-      await media.flush();
-      media.dispose();
-      sync.dispose();
-      devices.sync?.dispose();
-      remote.dispose();
-      devices.dispose();
-      await windows?.close();
-      pip.dispose();
-      await engine.dispose();
-      await sidecar?.dispose();
-      await vpn?.close();
-      library.dispose();
-      await backend.close();
-      return AppExitResponse.exit;
-    },
+    onExitRequested: () async =>
+        await closeAll() ? AppExitResponse.exit : AppExitResponse.cancel,
   );
 }
 

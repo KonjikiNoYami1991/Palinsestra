@@ -635,6 +635,8 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 - **Pochi tasti, come sulla Fire TV?** Bastano frecce, OK e Indietro. Dal **menù rapido** si arriva a tutto: guida,
   registrazioni, film, audio e, in **Tutte le funzioni**, il resto. Se manca ☰, tieni premuto **OK**, oppure usa la voce
   **Menù** in cima ai gruppi.
+- **Uscire**: su Android TV e Fire TV, **Indietro** premuto due volte fa quello che fa **Home**. Quello che guardavi si
+  ferma, e quando torni riprende da lì. Per chiudere davvero l'app: **Menù rapido › Esci da Palinsestra**.
 - **Zapping veloce**: tenendo premuto ↑ o ↓ scorrono i nomi e si apre solo l'ultimo canale.
 - **Film ed episodi**: ← → saltano 30 secondi, OK mette in pausa, ↑ ↓ mostrano i comandi.
 - **Tasto che non fa niente, o fa altro?** In **Impostazioni › Tastiera e telecomando** premi **+** accanto all'azione e
