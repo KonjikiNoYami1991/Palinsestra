@@ -120,9 +120,9 @@ Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sc
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
 [server](docs/guide/installare-server.md). Dopo si passa ai [primi passi](docs/guide/primi-passi.md).
 
-### 💻 Pacchetti pronti per computer
+### 💻 Pacchetti pronti per Windows e Linux
 
-Più rapidi del comando, ma **non firmati** (Windows e macOS mostrano un avviso) e senza aggiornamento dall'app. Si scaricano
+Più rapidi del comando, ma **non firmati** (Windows mostra un avviso) e senza aggiornamento dall'app. Si scaricano
 dall'[ultima versione](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), poi segui la [guida](docs/guide/installare-app.md#-pacchetti-pronti).
 
 ### 📱 Su TV e telefoni

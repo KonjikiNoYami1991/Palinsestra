@@ -28,14 +28,13 @@ tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 | File | Per |
 |---|---|
 | [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) | Windows 10 e 11 a 64 bit |
-| [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
 | [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux a 64 bit |
 
 Se un link non risponde, quel file non è stato pubblicato: usa il comando del tuo sistema, più in basso.
 
 > [!NOTE]
-> I pacchetti per Windows e Linux sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. Nessun pacchetto è **firmato**, quindi Windows e macOS
-> mostrano un avviso: prosegui solo se li hai scaricati da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si riscarica il file.
+> I pacchetti per Windows e Linux sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. Nessun pacchetto è **firmato**, quindi Windows
+> mostra un avviso: prosegui solo se li hai scaricati da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si riscarica il file.
 > Playlist e impostazioni restano, perché stanno altrove.
 
 **Windows**
@@ -44,12 +43,6 @@ Se un link non risponde, quel file non è stato pubblicato: usa il comando del t
 2. Apri la cartella `Palinsestra` estratta e fai doppio clic su **palinsestra**.
 3. Se compare «PC protetto da Windows»: **Ulteriori informazioni**, poi **Esegui comunque**.
 4. Se dice che manca un file come `VCRUNTIME140.dll`, installa i [componenti Visual C++ di Microsoft](https://aka.ms/vs/17/release/vc_redist.x64.exe).
-
-**macOS**
-
-1. Fai doppio clic sul file, poi trascina **Palinsestra** in **Applicazioni**.
-2. Aprila: la prima volta macOS la blocca. Chiudi l'avviso.
-3. Vai in **Impostazioni di Sistema › Privacy e sicurezza**, scorri in basso e premi **Apri comunque**.
 
 **Linux** (una distribuzione recente; la prima riga vale per Debian e Ubuntu), nel [terminale](parole.md):
 

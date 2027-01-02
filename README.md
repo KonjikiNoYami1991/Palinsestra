@@ -121,9 +121,9 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 [server](docs/guide/en/install-server.md). Then move on to the
 [first steps](docs/guide/en/first-steps.md).
 
-### 💻 Ready-made packages for computers
+### 💻 Ready-made packages for Windows and Linux
 
-Quicker than the command, but **not signed** (Windows and macOS show a warning) and they do not update from inside the app. Download them from the
+Quicker than the command, but **not signed** (Windows shows a warning) and they do not update from inside the app. Download them from the
 [latest version](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), then follow the [guide](docs/guide/en/install-app.md#-ready-made-packages).
 
 ### 📱 On TVs and phones
