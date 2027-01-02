@@ -178,6 +178,12 @@ class _Shelf {
   final entries = <String, WatchEntry>{};
   final list = <String, MediaTitle>{};
 
+  /// Removed here and not yet told to the server: source → part → entry.
+  final gone = <String, Map<String, Map<String, Map<String, Object?>>>>{};
+
+  /// Added to [list] and not sent yet: source → entries.
+  final added = <String, Set<String>>{};
+
   Map<String, Object?> toJson() => {
     'entries': [for (final e in entries.values) e.toJson()],
     'list': [
@@ -194,10 +200,33 @@ class _Shelf {
           'rating': ?t.rating,
         },
     ],
+    if (gone.isNotEmpty) 'gone': gone,
+    if (added.isNotEmpty)
+      'added': {
+        for (final MapEntry(:key, :value) in added.entries) key: [...value],
+      },
   };
 
   void read(Object? data) {
     if (data is! Map) return;
+    if (data['gone'] case final Map<String, Object?> sources) {
+      for (final MapEntry(key: source, value: parts) in sources.entries) {
+        if (parts is! Map<String, Object?>) continue;
+        for (final MapEntry(key: part, value: items) in parts.entries) {
+          if (items is! Map<String, Object?>) continue;
+          for (final MapEntry(:key, :value) in items.entries) {
+            if (value is! Map<String, Object?>) continue;
+            ((gone[source] ??= {})[part] ??= {})[key] = value;
+          }
+        }
+      }
+    }
+    if (data['added'] case final Map<String, Object?> sources) {
+      for (final MapEntry(key: source, value: items) in sources.entries) {
+        if (items is! List<Object?>) continue;
+        added[source] = {...items.whereType<String>()};
+      }
+    }
     if (data['entries'] case final List<Object?> all) {
       for (final j in all) {
         if (WatchEntry.fromJson(j) case final e?) entries[e.key] = e;
@@ -247,9 +276,10 @@ class _Playing {
 
   final WatchEntry entry;
 
-  /// The series and all its episodes in a row (empty for a film).
+  /// The series and all its episodes in a row (empty for a film, or until they
+  /// arrive).
   final MediaTitle? series;
-  final List<MediaEpisode> queue;
+  List<MediaEpisode> queue;
 
   int get index => queue.indexWhere((e) => e.id == entry.id);
 }
@@ -289,6 +319,8 @@ class MediaLibrary extends ChangeNotifier {
       file: file,
       shared: shared,
     );
+    final read = Completer<void>();
+    m._fromFile = read.future;
     try {
       if (await file.exists()) {
         final data = jsonDecode(await file.readAsString());
@@ -306,6 +338,7 @@ class MediaLibrary extends ChangeNotifier {
         ),
       );
     }
+    read.complete();
     return m;
   }
 
@@ -337,6 +370,10 @@ class MediaLibrary extends ChangeNotifier {
   late String _user;
   _Shelf get _shelf => _shelves.putIfAbsent(_user, _Shelf.new);
   late final StreamSubscription<void> _ended;
+
+  /// The server is told nothing before the file is read: what was removed and
+  /// not sent yet is in there.
+  Future<void> _fromFile = Future.value();
 
   // ------------------------------------------------------------- catalogue
 
@@ -540,7 +577,9 @@ class MediaLibrary extends ChangeNotifier {
       for (final e in all)
         if (open.contains(e.sourceId) &&
             (e.seriesId == null || seen.add('${e.sourceId}/${e.seriesId}')) &&
-            !e.watched)
+            !e.watched &&
+            // An episode not begun is the next one; a film has to be.
+            (e.seriesId != null || e.position > Duration.zero))
           e,
     ];
   }
@@ -580,9 +619,9 @@ class MediaLibrary extends ChangeNotifier {
   void toggleMyList(MediaTitle t) {
     if (_shelf.list.remove(titleKey(t)) == null) {
       _shelf.list[titleKey(t)] = t;
-      _gone[t.sourceId]?['list']?.remove('${t.kind.name}/${t.id}');
+      _shelf.gone[t.sourceId]?['list']?.remove('${t.kind.name}/${t.id}');
       if (_canShare) {
-        (_added[t.sourceId] ??= {}).add('${t.kind.name}/${t.id}');
+        (_shelf.added[t.sourceId] ??= {}).add('${t.kind.name}/${t.id}');
       }
     } else {
       _removed(t.sourceId, 'list', t.kind, t.id, t.name);
@@ -592,11 +631,6 @@ class MediaLibrary extends ChangeNotifier {
 
   // --------------------------------------------- shared through the server
 
-  /// Removed here and not yet told to the server: source → part → entry.
-  final _gone = <String, Map<String, Map<String, Map<String, Object?>>>>{};
-
-  /// Added to "My list" and not sent yet.
-  final _added = <String, Set<String>>{};
   final _sending = <String, Timer>{};
   final _syncing = <String>{};
   bool _receiving = false;
@@ -609,8 +643,8 @@ class MediaLibrary extends ChangeNotifier {
     String title,
   ) {
     if (!_servers.containsKey(sourceId) || !_canShare) return;
-    _added[sourceId]?.remove('${kind.name}/$id');
-    ((_gone[sourceId] ??= {})[part] ??= {})['${kind.name}/$id'] = {
+    _shelf.added[sourceId]?.remove('${kind.name}/$id');
+    ((_shelf.gone[sourceId] ??= {})[part] ??= {})['${kind.name}/$id'] = {
       'kind': kind.name,
       'id': id,
       'title': title,
@@ -635,11 +669,17 @@ class MediaLibrary extends ChangeNotifier {
   /// Sends what changed here and takes what changed elsewhere; the most recent
   /// version of each entry wins.
   Future<void> syncViewing(String sourceId) async {
+    await _fromFile;
     final server = _servers[sourceId];
     if (server == null || !_canShare || !_syncing.add(sourceId)) return;
-    final user = _user;
-    final gone = _gone.remove(sourceId) ?? {};
-    final added = _added.remove(sourceId) ?? {};
+    final user = _user, shelf = _shelf;
+    // They stay on the shelf, and in the file, until the server has them.
+    final gone = {
+      for (final MapEntry(:key, :value)
+          in (shelf.gone[sourceId] ?? const {}).entries)
+        key: {...value},
+    };
+    final added = {...?shelf.added[sourceId]};
     try {
       final api = ServerViewing(server.target.base, server.token);
       var now = await api.exchange();
@@ -683,18 +723,23 @@ class MediaLibrary extends ChangeNotifier {
       }
       if (entries.isNotEmpty || list.isNotEmpty) {
         now = await api.exchange(entries: entries, list: list);
-        if (_disposed || user != _user) return;
+        for (final MapEntry(key: part, :value) in gone.entries) {
+          // What was removed again in the meantime is still to be sent.
+          shelf.gone[sourceId]?[part]?.removeWhere(
+            (key, v) => identical(v, value[key]),
+          );
+        }
+        shelf.added[sourceId]?.removeAll(added);
+        shelf.gone[sourceId]?.removeWhere((_, items) => items.isEmpty);
+        shelf.gone.removeWhere((_, parts) => parts.isEmpty);
+        shelf.added.removeWhere((_, items) => items.isEmpty);
+        if (_disposed) return;
+        _saveLater();
+        if (user != _user) return;
       }
       _receive(sourceId, now.entries, now.list);
     } on ServerLinkException {
-      // Retried at the next change: what was removed is not lost.
-      for (final MapEntry(key: part, :value) in gone.entries) {
-        final mine = (_gone[sourceId] ??= {})[part] ??= {};
-        for (final e in value.entries) {
-          mine.putIfAbsent(e.key, () => e.value);
-        }
-      }
-      (_added[sourceId] ??= {}).addAll(added);
+      // Retried at the next change, or at the next start.
     } finally {
       _syncing.remove(sourceId);
     }
@@ -711,6 +756,8 @@ class MediaLibrary extends ChangeNotifier {
       if (e == null) continue;
       final old = _shelf.entries[e.key];
       if (old != null && !e.at.isAfter(old.at)) continue;
+      final id = '${e.kind.name}/${e.id}';
+      if (_shelf.gone[sourceId]?['entries']?.containsKey(id) ?? false) continue;
       if (j['removed'] == true) {
         changed = _shelf.entries.remove(e.key) != null || changed;
       } else {
@@ -725,8 +772,8 @@ class MediaLibrary extends ChangeNotifier {
         'title': final String name,
       }) {
         final key = '$sourceId/$kind/$id';
-        if (_added[sourceId]?.contains('$kind/$id') ?? false) continue;
-        if (_gone[sourceId]?['list']?.containsKey('$kind/$id') ?? false) {
+        if (_shelf.added[sourceId]?.contains('$kind/$id') ?? false) continue;
+        if (_shelf.gone[sourceId]?['list']?.containsKey('$kind/$id') ?? false) {
           continue;
         }
         if (j['removed'] == true) {
@@ -815,15 +862,21 @@ class MediaLibrary extends ChangeNotifier {
   /// Resumes from "Continue watching".
   Future<void> resume(WatchEntry e) async {
     if (e.seriesId == null) return _play(_Playing(e, null, const []), false);
-    final series = e.mediaTitle;
-    var queue = const <MediaEpisode>[];
+    final what = _Playing(e, e.mediaTitle, const []);
+    unawaited(_fillQueue(what, e.mediaTitle));
+    return _play(what, false);
+  }
+
+  /// The list of episodes can take minutes to arrive, and is only needed for
+  /// "Next episode".
+  Future<void> _fillQueue(_Playing what, MediaTitle series) async {
     try {
-      queue = [for (final s in (await details(series)).seasons) ...s.episodes];
+      final all = await details(series);
+      what.queue = [for (final s in all.seasons) ...s.episodes];
+      notifyListeners();
     } on Object {
-      // Without the list it can be watched anyway; only "Next episode" is
-      // missing.
+      // Without the list it can be watched anyway.
     }
-    return _play(_Playing(e, series, queue), false);
   }
 
   /// Throws [XtreamException] if the address cannot be composed.
@@ -895,6 +948,12 @@ class MediaLibrary extends ChangeNotifier {
   Timer? _tick;
   Timeline? _line;
 
+  /// Saved point of this opening, until playback gets there: meanwhile nothing
+  /// is written over it, nor does the film count as finished.
+  Duration? _wanted;
+  bool _sought = false;
+  Duration? _waitingAt;
+
   /// Where it was at the last but one reopening after a drop: without progress
   /// there is no point insisting.
   Duration? _droppedAt;
@@ -925,6 +984,7 @@ class MediaLibrary extends ChangeNotifier {
     _tick?.cancel();
     _tick = null;
     _line = null;
+    _wanted = null;
     _ready = false;
     _session++;
     _watching = null;
@@ -941,23 +1001,49 @@ class MediaLibrary extends ChangeNotifier {
     final target = again || saved == null || saved.watched
         ? Duration.zero
         : saved.position;
-    if (target > const Duration(seconds: 10)) {
-      // Right after opening, the file may not know its duration yet.
-      for (var i = 0; i < 40; i++) {
-        final line = await playback.engine.timeline();
-        if (session != _session) return;
-        if (line != null && !line.live && line.end > target) {
-          await playback.engine.seekTo(target - const Duration(seconds: 3));
-          break;
-        }
-        await Future<void>.delayed(seekRetry);
-        if (session != _session) return;
-      }
+    _wanted = target > const Duration(seconds: 10) ? target : null;
+    _sought = false;
+    _waitingAt = null;
+    // Right after opening, the file may not know its duration yet.
+    for (var i = 0; _wanted != null && i < 40; i++) {
+      final line = await playback.engine.timeline();
+      if (session != _session) return;
+      if (line != null && await _arrived(line)) break;
+      await Future<void>.delayed(seekRetry);
+      if (session != _session) return;
     }
     if (session != _session || _disposed) return;
     _ready = true;
     _tick = Timer.periodic(tick, (_) => unawaited(_sample()));
   }
+
+  /// Is playback at the saved point? If not it goes there, as soon as that is
+  /// possible and only once: later it is up to whoever is watching.
+  Future<bool> _arrived(Timeline line) async {
+    final wanted = _wanted;
+    if (wanted == null) return true;
+    if (line.live) return false;
+    final at = line.position, before = _waitingAt;
+    if (!_sought) {
+      if (line.end <= wanted) return false;
+      _sought = true;
+      await playback.engine.seekTo(wanted - const Duration(seconds: 3));
+      return false;
+    }
+    _waitingAt = at;
+    // A jump that is not ours was made by hand.
+    if (at < wanted - const Duration(seconds: 10) &&
+        (before == null || (at - before).abs() < tick * 3)) {
+      return false;
+    }
+    _wanted = null;
+    return true;
+  }
+
+  /// A short clip in place of the film ("too many connections") says nothing
+  /// about the film.
+  static bool _isNotice(Duration total, Duration? known) =>
+      known != null && total < const Duration(minutes: 10) && total * 2 < known;
 
   /// Reads the point reached and remembers it.
   Future<void> _sample() async {
@@ -966,10 +1052,14 @@ class MediaLibrary extends ChangeNotifier {
     final session = _session;
     final line = await playback.engine.timeline();
     if (line == null || line.live || session != _session) return;
-    _line = line;
     final total = line.end, at = line.position;
-    if (total <= Duration.zero) return;
     final old = _shelf.entries[p.entry.key];
+    if (_isNotice(total, old?.duration ?? p.entry.duration)) return;
+    // The saved point is past the end: it was another copy of the film.
+    if (_wanted case final w? when total <= w) _wanted = null;
+    if (!await _arrived(line) || session != _session) return;
+    _line = line;
+    if (total <= Duration.zero) return;
     if (at.inMilliseconds >= total.inMilliseconds * 0.95) {
       if (old?.watched != true) _finish(p, total);
       return;
@@ -1016,11 +1106,16 @@ class MediaLibrary extends ChangeNotifier {
     final p = _playing;
     if (p == null || playback.state != PlaybackState.playing) return;
     final line = _line;
-    final left = line == null ? Duration.zero : line.end - line.position;
-    final short = line != null && left > line.end * 0.05 && left > tick * 6;
+    if (line == null || _wanted != null) {
+      // It ended before getting anywhere: that is not the end of the film.
+      playback.showInfo();
+      return;
+    }
+    final left = line.end - line.position;
+    final short = left > line.end * 0.05 && left > tick * 6;
     if (!short) {
       if (_shelf.entries[p.entry.key]?.watched != true) {
-        _finish(p, line?.end);
+        _finish(p, line.end);
       }
       playback.showInfo();
       return;
@@ -1038,6 +1133,10 @@ class MediaLibrary extends ChangeNotifier {
   void _changed() {
     notifyListeners();
     _sendSoon();
+    _saveLater();
+  }
+
+  void _saveLater() {
     if (file == null || _disposed) return;
     // While watching it changes every few seconds: write less often.
     _later ??= Timer(const Duration(seconds: 15), () {

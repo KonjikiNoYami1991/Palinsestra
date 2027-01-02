@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,11 +19,15 @@ import 'package:palinsestra/src/ui/app.dart';
 
 import 'helpers.dart';
 
+/// If present, the list of the episodes waits for it.
+Completer<void>? episodes;
+
 /// A fake Xtream Codes server: one channel, 200 films, one series.
 Future<HttpServer> fakeXtream() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   server.listen((req) async {
     final q = req.uri.queryParameters;
+    if (q['action'] == 'get_series_info') await episodes?.future;
     Object? answer = switch (q['action']) {
       null => {
         'user_info': {'auth': 1, 'status': 'Active'},
@@ -204,6 +209,120 @@ void main() {
     },
   );
 
+  /// A film left at 3000 seconds of 6000, and opened again.
+  Future<(Setup, WatchEntry Function())> resumed({
+    required Timeline? line,
+  }) async {
+    final s = await setup();
+    addTearDown(s.close);
+    final m = s.media;
+    final id = m.sources.single.id;
+    final film = (await m.titles(
+      CatalogQuery(sourceId: id, kind: MediaKind.movie),
+      offset: 0,
+      limit: 1,
+    )).single;
+    await m.playMovie(film);
+    s.engine.line = at(3000);
+    s.engine.ready();
+    await pause();
+    await s.playback.stop();
+    expect(m.continueWatching.single.position.inSeconds, 3000);
+    s.engine.line = line;
+    await m.resume(m.continueWatching.single);
+    s.engine.ready();
+    return (s, () => m.entry(id, MediaKind.movie, 1)!);
+  }
+
+  test('film resumed and closed at once by the source: point kept', () async {
+    final (s, entry) = await resumed(line: null);
+    s.engine.end();
+    await pause();
+    expect(entry().watched, isFalse, reason: 'nobody saw the end');
+    expect(entry().position.inSeconds, 3000);
+    expect(s.media.continueWatching, hasLength(1));
+  });
+
+  test('film resumed, a short clip in its place: point kept', () async {
+    // "Too many connections": ten seconds.
+    final (s, entry) = await resumed(line: at(0, 10));
+    await pause(300);
+    s.engine.line = at(10, 10);
+    await pause();
+    s.engine.end();
+    await pause();
+    expect(entry().watched, isFalse);
+    expect(entry().position.inSeconds, 3000);
+  });
+
+  test('film resumed, its length arrives late: it still goes there', () async {
+    final (s, entry) = await resumed(line: null);
+    // 40 attempts of [seekRetry]: 10 seconds in the app.
+    await pause(600);
+    s.engine.line = at(20);
+    await pause();
+    expect(s.engine.seeks.single.inSeconds, 2997);
+    expect(entry().position.inSeconds, 3000);
+    // The jump did not work: the beginning is not written over the point.
+    s.engine.end();
+    await pause();
+    expect(entry().position.inSeconds, 3000);
+    expect(entry().watched, isFalse);
+    // Moved by hand: from here on that is the point.
+    s.engine.line = at(700);
+    await pause();
+    expect(entry().position.inSeconds, 700);
+  });
+
+  test('film resumed, then moved back by hand: the new point counts', () async {
+    final (s, entry) = await resumed(line: at(0));
+    await pause();
+    s.engine.line = at(2998);
+    await pause();
+    s.engine.line = at(700);
+    await pause();
+    expect(s.engine.seeks, hasLength(1), reason: 'it does not insist');
+    expect(entry().position.inSeconds, 700);
+  });
+
+  test(
+    'an episode starts without waiting for the list of the others',
+    () async {
+      final s = await setup();
+      addTearDown(s.close);
+      final m = s.media;
+      episodes = Completer();
+      addTearDown(() => episodes = null);
+      await m.resume(
+        WatchEntry(
+          sourceId: m.sources.single.id,
+          kind: MediaKind.series,
+          id: 501,
+          title: 'Parte 1',
+          seriesId: 50,
+          seriesName: 'Il faro',
+          season: 1,
+          number: 1,
+          format: 'mp4',
+          at: DateTime.now(),
+        ),
+      );
+      expect(s.engine.opened.last, endsWith('/501.mp4'));
+      expect(m.neighbour(1), isNull);
+      episodes!.complete();
+      await untilNotified(m);
+      expect(m.neighbour(1)!.id, 502);
+    },
+  );
+
+  test('a film marked as not watched is not half watched', () async {
+    final (s, entry) = await resumed(line: null);
+    s.media.setWatched(entry(), true);
+    expect(s.media.continueWatching, isEmpty);
+    s.media.setWatched(entry(), false);
+    expect(s.media.continueWatching, isEmpty, reason: 'nothing to resume');
+  });
+
   test('series: next episode, "Continue watching", another user', () async {
     final s = await setup();
     addTearDown(s.close);
@@ -229,6 +348,7 @@ void main() {
     expect(s.engine.opened.last, endsWith('/502.mp4'));
     // The "Continue" row also brings back the episode list.
     await m.resume(next);
+    await pause();
     expect(m.neighbour(1)!.id, 503);
     s.settings.addUser('Altro');
     expect(m.continueWatching, isEmpty);
