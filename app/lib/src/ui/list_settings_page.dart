@@ -62,7 +62,8 @@ class ListSettingsPage extends StatefulWidget {
 class _ListSettingsPageState extends State<ListSettingsPage> {
   _Json? _data;
   String? _error;
-  bool _busy = false;
+  int _pending = 0;
+  Future<void> _queue = Future.value();
 
   @override
   void initState() {
@@ -80,10 +81,15 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     if (mounted) setState(() {});
   }
 
-  /// One change at a time, then read again.
-  Future<bool> _send(String path, _Json data, [String? done]) async {
-    if (_busy) return false;
-    setState(() => _busy = true);
+  /// One change at a time, in the order they were made, then read again.
+  Future<bool> _send(String path, _Json data, [String? done]) {
+    setState(() => _pending++);
+    final result = _queue.then((_) => _change(path, data, done));
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<bool> _change(String path, _Json data, String? done) async {
     var ok = false;
     String said;
     try {
@@ -94,11 +100,24 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       said = e.message;
     }
     if (ok) await _load();
+    _pending--;
     if (!mounted) return ok;
-    setState(() => _busy = false);
+    setState(() {});
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(said)));
+    return ok;
+  }
+
+  /// The new rules count at once: whoever reopens their page while they are
+  /// being saved starts from these.
+  Future<bool> _saveRules(List<SourceRule> rules) async {
+    final data = {
+      'rules': [for (final r in rules) r.toJson()],
+    };
+    setState(() => _data = {...?_data, ...data});
+    final ok = await _send('rules', data);
+    if (!ok && mounted) await _load();
     return ok;
   }
 
@@ -212,7 +231,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
             'Impostazioni di «${widget.name}»',
           ),
         ),
-        bottom: _busy || data == null && _error == null
+        bottom: _pending > 0 || data == null && _error == null
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
                 child: LinearProgressIndicator(),
@@ -396,9 +415,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
               builder: (_) => _RulesPage(
                 rules: rules,
                 groups: widget.groups,
-                save: (all) => _send('rules', {
-                  'rules': [for (final r in all) r.toJson()],
-                }),
+                save: _saveRules,
               ),
             ),
           );
@@ -441,8 +458,22 @@ class _RulesPage extends StatefulWidget {
 class _RulesPageState extends State<_RulesPage> {
   late List<SourceRule> _rules = widget.rules;
 
+  /// As the device has them, and the changes on their way.
+  late List<SourceRule> _saved = widget.rules;
+  int _saving = 0;
+
+  /// On screen at once: the next change starts from here.
   Future<void> _save(List<SourceRule> rules) async {
-    if (await widget.save(rules) && mounted) setState(() => _rules = rules);
+    setState(() {
+      _rules = rules;
+      _saving++;
+    });
+    final ok = await widget.save(rules);
+    if (!mounted) return;
+    setState(() {
+      if (ok) _saved = rules;
+      if (--_saving == 0) _rules = _saved;
+    });
   }
 
   Future<void> _edit([int? i]) async {
@@ -511,7 +542,15 @@ class _RulesPageState extends State<_RulesPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(tr('Rules', 'Regole'))),
+    appBar: AppBar(
+      title: Text(tr('Rules', 'Regole')),
+      bottom: _saving > 0
+          ? const PreferredSize(
+              preferredSize: Size.fromHeight(4),
+              child: LinearProgressIndicator(),
+            )
+          : null,
+    ),
     body: ListView(
       padding: const EdgeInsets.only(bottom: 88),
       children: [
