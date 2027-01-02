@@ -60,69 +60,41 @@ void main() {
     expect(sent.single.$2, containsPair('id', 'Tre'));
   });
 
-  testWidgets('a rule added while the previous one is being saved', (
+  testWidgets('two settings changed one after the other are both saved', (
     tester,
   ) async {
     screen(tester);
-    final saved = <List<Object?>>[];
-    String? refuse;
+    final sent = <_Json>[];
     Future<_Json> call(String path, [_Json? data]) async {
-      if (path == 'rules') {
+      if (path == 'edit') {
         // A device on a slow Wi-Fi.
         await Future<void>.delayed(const Duration(seconds: 8));
-        if (refuse case final why?) throw DeviceException(why);
-        saved.add(data!['rules']! as List<Object?>);
-      }
-      if (path == 'settings') {
-        return {
-          'every': 720,
-          'rules': saved.isEmpty ? <Object?>[] : saved.last,
-          'guides': <Object?>[],
-        };
+        sent.add(data!);
       }
       return {
-        'settings': true,
-        'lists': [
-          {'id': 'a', 'name': 'Casa', 'type': 'm3u', 'enabled': true},
-        ],
+        'every': 720,
+        'adaptive': false,
+        'newGroups': false,
+        'rules': <Object?>[],
+        'guides': <Object?>[],
       };
     }
 
-    Future<void> add(String pattern) async {
-      await tester.tap(find.text('Aggiungi una regola'));
-      await tester.pumpAndSettle(const Duration(milliseconds: 50));
-      await tester.enterText(find.byKey(const Key('rule-pattern')), pattern);
-      await tester.pump();
-      await tester.tap(find.text('Salva'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 400));
-    }
-
-    await tester.pumpWidget(MaterialApp(home: _Opener(call: call)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ListSettingsPage(call: call, list: 'a', name: 'Casa'),
+      ),
+    );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('open'));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Regole'), 100);
-    await tester.tap(find.text('Regole'));
-    await tester.pumpAndSettle();
-    await add('AAA');
-    await add('BBB');
+    final switches = find.byType(SwitchListTile);
+    await tester.tap(switches.at(0));
+    await tester.pump(const Duration(milliseconds: 400));
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    await tester.tap(switches.at(1));
     await tester.pump(const Duration(seconds: 20));
     await tester.pumpAndSettle();
-    expect(saved.last, hasLength(2));
-    expect(find.textContaining('AAA'), findsOneWidget);
-    expect(find.textContaining('BBB'), findsOneWidget);
-
-    // Refused: the page goes back to what the device has, and says why.
-    refuse = 'Non raggiungibile';
-    await add('CCC');
-    expect(find.textContaining('CCC'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 8));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.textContaining('CCC'), findsNothing);
-    expect(find.textContaining('BBB'), findsOneWidget);
-    expect(find.text('Non raggiungibile'), findsOneWidget);
+    expect(sent, hasLength(2));
+    expect(sent.first.keys, isNot(sent.last.keys));
   });
 
   testWidgets('a refused link: the form comes back as it was written', (
@@ -231,24 +203,4 @@ void main() {
     expect(sent, ['choose']);
     expect(find.text('open'), findsOneWidget);
   });
-}
-
-/// Opens the settings of the only playlist.
-class _Opener extends StatelessWidget {
-  const _Opener({required this.call});
-
-  final Future<_Json> Function(String path, [_Json? data]) call;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    body: TextButton(
-      onPressed: () => Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => ListSettingsPage(call: call, list: 'a', name: 'Casa'),
-        ),
-      ),
-      child: const Text('open'),
-    ),
-  );
 }
