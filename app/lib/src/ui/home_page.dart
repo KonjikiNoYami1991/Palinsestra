@@ -1572,6 +1572,7 @@ class _HomePageState extends State<HomePage> {
                       )
                     : null;
                 Widget pane = PlayerPane(
+                  key: _playerKey,
                   controls: _controls,
                   onControlsHidden: tv ? _videoFocus.requestFocus : null,
                   guide: _guide,
@@ -2827,6 +2828,10 @@ class _HomePageState extends State<HomePage> {
   );
 
   final _scaffold = GlobalKey<ScaffoldState>();
+
+  /// The player moves, it is not recreated, with full screen and when the phone
+  /// turns: a protected channel would be opened again.
+  final _playerKey = GlobalKey();
   final _searchFocus = FocusNode(
     debugLabel: tr('Search channel', 'Cerca canale'),
   );

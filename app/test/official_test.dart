@@ -322,6 +322,54 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('another page over the player: no second copy of the video', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Material(child: DrmSurface(engine: official)),
+      ),
+    );
+    host.where = DrmPlace.embedded;
+    const protected =
+        '#KODIPROP:inputstream.adaptive.license_type=com.widevine.alpha\n'
+        '#KODIPROP:inputstream.adaptive.license_key=https://lic.example/w\n'
+        'https://cdn.example/x.mpd';
+    for (final url in [_tube, protected]) {
+      await tester.runAsync(() async {
+        await playback.play(_node(url));
+        await _until(() => official.place.value == DrmPlace.embedded);
+      });
+      await tester.pump();
+      const text = 'Questo canale continua dietro questa pagina';
+      expect(find.text(text), findsNothing);
+      // The guide, with the channel in a small frame.
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      unawaited(
+        navigator.push(
+          MaterialPageRoute<void>(
+            builder: (_) => Material(
+              child: Center(
+                child: SizedBox(
+                  width: 320,
+                  height: 180,
+                  child: DrmSurface(engine: official),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(text), findsOneWidget);
+      navigator.pop();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(text), findsNothing);
+    }
+  });
+
   testWidgets('the first time it says whose player it is', (tester) async {
     bool? answer;
     await tester.pumpWidget(

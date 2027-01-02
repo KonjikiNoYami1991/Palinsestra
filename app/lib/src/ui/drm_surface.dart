@@ -37,10 +37,18 @@ class DrmSurface extends StatelessWidget {
     return p.retryNow();
   }
 
+  /// The guide has a frame of its own over the page being watched, which keeps
+  /// its web view: a second one would take the channel away from it, and the
+  /// official players do not fit there. Only the Windows view moves by itself.
+  bool _elsewhere(BuildContext context) =>
+      (!Platform.isWindows || engine.official != null) &&
+      !(ModalRoute.of(context)?.isFirst ?? true);
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: engine.place,
     builder: (context, place, _) => switch (place) {
+      DrmPlace.embedded when _elsewhere(context) => const _Behind(),
       _ when engine.official != null => _Official(
         engine: engine,
         video: engine.official!,
@@ -72,6 +80,26 @@ class DrmSurface extends StatelessWidget {
       ),
       _ => const SizedBox.expand(),
     },
+  );
+}
+
+/// In place of a second copy of the video.
+class _Behind extends StatelessWidget {
+  const _Behind();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(8),
+      child: Text(
+        tr(
+          'This channel goes on behind this page',
+          'Questo canale continua dietro questa pagina',
+        ),
+        textAlign: TextAlign.center,
+        style: const TextStyle(color: Colors.white70),
+      ),
+    ),
   );
 }
 

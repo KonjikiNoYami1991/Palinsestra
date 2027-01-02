@@ -133,6 +133,7 @@ void main() {
       await tester.tap(find.byKey(const Key('player-fullscreen')));
       await tester.pump(const Duration(milliseconds: 400));
       expect(window.fullscreen, [true]);
+      expect(created, 1);
       expect(tester.getRect(find.byType(_Video)), Offset.zero & phone.size);
       expect(find.byKey(const Key('player-fullscreen')), findsOneWidget);
       expect(covered(tester, phone), isEmpty);
@@ -145,21 +146,28 @@ void main() {
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   }
 
-  testWidgets('bars that appear or change do not recreate the video', (
-    tester,
-  ) async {
-    await start(tester, upright);
-    final before = created;
-    tester.view
-      ..padding = FakeViewPadding.zero
-      ..viewPadding = FakeViewPadding.zero;
-    await tester.pump();
-    expect(tester.getTopLeft(find.byType(_Video)), Offset.zero);
-    tester.view
-      ..padding = upright.bars
-      ..viewPadding = upright.bars;
-    await tester.pump();
-    expect(tester.getTopLeft(find.byType(_Video)), const Offset(0, 48));
-    expect(created, before);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+  testWidgets(
+    'bars that change, or the phone turned, do not recreate the video',
+    (tester) async {
+      await start(tester, upright);
+      tester.view
+        ..padding = FakeViewPadding.zero
+        ..viewPadding = FakeViewPadding.zero;
+      await tester.pump();
+      expect(tester.getTopLeft(find.byType(_Video)), Offset.zero);
+      tester.view
+        ..padding = upright.bars
+        ..viewPadding = upright.bars;
+      await tester.pump();
+      expect(tester.getTopLeft(find.byType(_Video)), const Offset(0, 48));
+      tester.view
+        ..physicalSize = sideways.size
+        ..padding = sideways.bars
+        ..viewPadding = sideways.bars;
+      await tester.pump();
+      expect(tester.getTopRight(find.byType(_Video)), const Offset(812, 24));
+      expect(created, 1);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }
