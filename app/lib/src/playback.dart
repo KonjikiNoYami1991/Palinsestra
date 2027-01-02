@@ -95,6 +95,9 @@ abstract interface class ProtectedPlayback {
   Future<DrmSession?> ownStream(String url, {String title});
   Stream<DrmFailure> get failures;
 
+  /// Paused (`true`) or resumed from the player's own controls.
+  Stream<bool> get pauses;
+
   /// The video sits above everything else (system window on Windows): the
   /// controls must go around it.
   ValueListenable<bool> get videoOnTop;
@@ -189,10 +192,18 @@ class PlaybackController extends ChangeNotifier {
     _subs = [
       engine.errors.listen(_onError),
       engine.ended.listen((_) => _onEnded()),
-      if (engine case final ProtectedPlayback p)
+      if (engine case final ProtectedPlayback p) ...[
         p.failures.listen(
-          (f) => _onError(f.message, reason: f.message, retry: f.retry),
+          (f) => f.closed
+              ? _onClosed(f.message)
+              : _onError(f.message, reason: f.message, retry: f.retry),
         ),
+        p.pauses.listen((on) {
+          if (on == _paused || on && _state != PlaybackState.playing) return;
+          _paused = on;
+          notifyListeners();
+        }),
+      ],
       NetworkOptions.routesChanges.listen((_) {
         // Back (or turned off): whoever was waiting starts again at once.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
@@ -734,8 +745,16 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// From the channel's VPN, if it has one.
-  Future<void> _open(ChannelVariant v) =>
-      NetworkOptions.via(v.route, () => _openRouted(v));
+  Future<void> _open(ChannelVariant v, {bool own = true, String? link}) =>
+      NetworkOptions.via(v.route, () async {
+        final seq = _openSeq + 1;
+        try {
+          await _openRouted(v, own: own, link: link);
+        } on Object catch (e) {
+          // Whatever it is, the channel must not stay on "opening" for ever.
+          if (seq == _openSeq && !_disposed) _onError('$e');
+        }
+      });
 
   Future<void> _openClear(String url, Map<String, String> headers) {
     if (NetworkOptions.tunnel case final t? when !t.block) {
@@ -797,12 +816,7 @@ class PlaybackController extends ChangeNotifier {
             return p.openProtected(
               session.withOtherwise(() {
                 if (seq != _openSeq) return;
-                unawaited(
-                  NetworkOptions.via(
-                    v.route,
-                    () => _openRouted(v, own: false, link: link),
-                  ),
-                );
+                unawaited(_open(v, own: false, link: link));
               }),
             );
           }
@@ -952,6 +966,14 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
+  /// The user closed the channel's window: neither another variant nor another
+  /// attempt opens it again. A reason already shown stays.
+  void _onClosed(String message) {
+    if (_state == PlaybackState.failed && _retry == null) return;
+    _cancelRetry();
+    _fail(message);
+  }
+
   /// [reason]: cause to show to the user (otherwise a generic message, because
   /// libmpv errors are technical). [retry] `false`: trying again is pointless
   /// (e.g. DRM), so no automatic attempts.
@@ -1067,7 +1089,7 @@ class PlaybackController extends ChangeNotifier {
       }
       if (why != null && why.protected) {
         if (why.link ?? ownLink?.call(v) case final link?) {
-          return _openRouted(v, link: link);
+          return _open(v, link: link);
         }
       }
       if (why != null && why.locked) {

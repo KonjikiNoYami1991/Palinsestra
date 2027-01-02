@@ -220,6 +220,9 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
 - **Protected channels from a Palinsestra server:** the server does not relay them; the app opens the same channel's `plugin://` link, found in
   its own playlists (`wltvLinks`, by name) or in the server's refusal (`link`), with the module of the device it runs on.
 - `HybridEngine` chooses the engine; failover stays the usual one.
+- Of a live stream Shaka goes on asking without end: the page reports each failed request (`hitch`) and `DrmEngine` turns 30 s of waiting into an
+  error with a new attempt. A window or tab closed by the user (`DrmFailure.closed`) is not an error: no failover, no new attempt.
+- A tab of the default browser stays connected after a clear channel and is used again; a window of its own closes at every stop.
 - `DrmRelay` (`stream_core/drm_relay.dart`) fetches pieces and licences for one channel; the gateway and the server share it.
 - **LG TV:** `tv/ui/tv.js` uses Shaka Player (copied into the ipk by `build.js`) for DASH, FLV and every protected channel. The Node
   service fetches pieces and licences (`/fetch`, `/license`, `service/drm.js`) with the source's headers, cookies and VPN; the page
