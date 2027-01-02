@@ -35,6 +35,9 @@ class DrmSurface extends StatelessWidget {
       DrmPlace.embedded when Platform.isAndroid => _AndroidView(
         address: '${engine.address}',
       ),
+      DrmPlace.embedded when Platform.isMacOS => _MacView(
+        address: '${engine.address}',
+      ),
       DrmPlace.embedded => _WindowsView(address: '${engine.address}'),
       DrmPlace.browser => ValueListenableBuilder(
         valueListenable: engine.inWindow,
@@ -279,6 +282,25 @@ class _AndroidView extends StatelessWidget {
             )
             ..addOnPlatformViewCreatedListener(params.onPlatformViewCreated)
             ..create(),
+    ),
+  );
+}
+
+/// The system's web view, with Apple's official module: a real view under the
+/// app's controls, which keep the mouse (`macos/Runner/DrmView.swift`).
+class _MacView extends StatelessWidget {
+  const _MacView({required this.address});
+
+  final String address;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AppKitView(
+      key: ValueKey(address),
+      viewType: 'palinsestra/drm',
+      hitTestBehavior: PlatformViewHitTestBehavior.transparent,
+      creationParams: address,
+      creationParamsCodec: const StandardMessageCodec(),
     ),
   );
 }

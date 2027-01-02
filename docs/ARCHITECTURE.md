@@ -196,6 +196,12 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
 - **Decryption is done only by the official module (EME)** of whatever opens the page: WebView2 on Windows
   (`runner/drm_view.cpp`), WebView on Android (`DrmView.kt`), on Linux and macOS a
   Chrome, Edge or Vivaldi window with its own profile (`DrmHost.openWindow`), otherwise the default browser.
+- **macOS, inside the window:** WKWebView (`Runner/DrmView.swift`, an `AppKitView` under the controls) has only Apple's module, FairPlay. So
+  for the channels whose own site gives Safari a FairPlay stream (`stream_core/apple_streams.dart`: La7, Mediaset) `PlaybackController` asks
+  `ownStream` before the WorldLiveTV sidecar: address, certificate and access token come from the site, as for any visitor. WebKit plays the
+  HLS by itself, so `get?t=hls` rewrites its addresses to pass through the gateway (headers, VPN, `limitHls`). If it does not start
+  `DrmSession.otherwise` takes the usual route, Widevine in the browser window. Virtual Macs get the licence but do not decode: to check
+  the view there, workflow `mac-fairplay` (`app/tool/mac_drm.dart`). RSI would need a Swiss network to be tried.
 - `HybridEngine` chooses the engine; failover stays the usual one.
 - `DrmRelay` (`stream_core/drm_relay.dart`) fetches pieces and licences for one channel; the gateway and the server share it.
 - **LG TV:** `tv/ui/tv.js` uses Shaka Player (copied into the ipk by `build.js`) for DASH, FLV and every protected channel. The Node
@@ -373,4 +379,4 @@ databases (`install/comune.sh`, `save_archives`); if the new server does not ans
 - VPN: not on iPhone and iPad; no UDP, RTP, RTSP or RTMP from the Internet; the DRM module may connect on its own.
 
 - YouTube and Twitch: no recording, tiles, tracks, VPN; not on iPhone and iPad.
-- Protected channels: no SmoothStreaming (Shaka Player does not read it), no FairPlay on iPhone and iPad.
+- Protected channels: no SmoothStreaming (Shaka Player does not read it), FairPlay only on macOS.

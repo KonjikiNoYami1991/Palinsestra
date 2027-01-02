@@ -49,6 +49,7 @@ final class DrmConfig {
     this.useGet = false,
     this.keys = const {},
     this.certificate,
+    this.contentId,
     this.priority = 100,
   });
 
@@ -80,6 +81,10 @@ final class DrmConfig {
   /// Certificate of the licence server, in base64.
   final String? certificate;
 
+  /// FairPlay only: name of the content for the licence server, when it is not
+  /// the one written in the playlist.
+  final String? contentId;
+
   /// Lower = preferred.
   final int priority;
 
@@ -94,6 +99,7 @@ final class DrmConfig {
     if (useGet) 'get': true,
     if (keys.isNotEmpty) 'keys': keys,
     'certificate': ?certificate,
+    'contentId': ?contentId,
     'priority': priority,
   };
 
@@ -112,6 +118,7 @@ final class DrmConfig {
       useGet: json['get'] == true,
       keys: _strings(json['keys']),
       certificate: json['certificate'] as String?,
+      contentId: json['contentId'] as String?,
       priority: json['priority'] as int? ?? 100,
     );
   }

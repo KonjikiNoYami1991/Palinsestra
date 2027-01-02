@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# By hand: can a protected channel play inside a macOS app, with the system's own web view and Apple's
-# official FairPlay module? See tools/mac_fairplay/.
+# By hand: the frame of the protected channels on a real macOS window, without libmpv (see
+# app/tool/mac_drm.dart). Virtual Macs get the licence but do not decode protected pictures: there
+# only the clear stream that follows is visible.
 name: mac-fairplay
 
 on:
@@ -10,21 +11,49 @@ permissions:
   contents: read
 
 jobs:
-  probe:
+  view:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15-intel]
+        os: [macos-15, macos-15-intel]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 8
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
+      - run: (cd app && flutter pub get) && tools/deps.sh install macos
+      - run: flutter build macos --release -t tool/mac_drm.dart
+        working-directory: app
       - run: |
-          PALINSESTRA_REF=${{ github.sha }} bash tools/mac_fairplay/run.sh & sleep 50
-          screencapture -x "$RUNNER_TEMP/screen.png" || true
-          wait
+          export PROBE_LOG="$RUNNER_TEMP/log.txt"
+          app="$(echo app/build/macos/Build/Products/Release/*.app)"
+          "$app/Contents/MacOS/$(basename "$app" .app)" & sleep 20
+          screencapture -x "$RUNNER_TEMP/la7.png" || true
+          cat > "$RUNNER_TEMP/click.swift" <<'S'
+          import Cocoa
+          let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
+          for w in all where "\(w[kCGWindowOwnerName as String] ?? "")".lowercased().contains("palinsestra") {
+            let r = CGRect(dictionaryRepresentation: w[kCGWindowBounds as String] as! CFDictionary)!
+            print("window", r)
+            let p = CGPoint(x: r.midX, y: r.minY + r.height * 0.75)
+            for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+              CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?
+                .post(tap: .cghidEventTap)
+              usleep(100_000)
+            }
+          }
+          S
+          swift "$RUNNER_TEMP/click.swift" || true
+          sleep 12; screencapture -x "$RUNNER_TEMP/clear.png" || true
+          wait; cat "$PROBE_LOG"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: screen-${{ matrix.os }}
-          path: ${{ runner.temp }}/screen.png
+          name: view-${{ matrix.os }}
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/log.txt

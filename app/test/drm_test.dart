@@ -14,6 +14,7 @@ import 'package:palinsestra/src/hybrid_engine.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/ui/drm_surface.dart';
+import 'package:stream_core/stream_core.dart' show DrmSession;
 
 import 'helpers.dart';
 
@@ -43,6 +44,18 @@ class _Host extends DrmHost {
   _Host(this.where);
 
   final DrmPlace where;
+
+  /// The stream made for Apple's system (a Mac that can show it inside).
+  DrmSession? forApple;
+
+  @override
+  bool get apple => forApple != null;
+
+  @override
+  Future<DrmSession?> appleStream(String url, String title) async => forApple;
+
+  /// The system's web view: it opens the page by itself.
+  Future<void> view(Uri address) => _connect(address);
 
   /// There is a browser that acts as a window.
   bool window = false;
@@ -99,6 +112,21 @@ class _Host extends DrmHost {
   );
 }
 
+/// The WorldLiveTV component, which only knows Widevine.
+class _Widevine implements PluginResolver {
+  @override
+  bool handles(String url) => true;
+
+  @override
+  Future<ResolvedStream> resolve(String url) async => const ResolvedStream(
+    url: 'https://cdn.example/x.mpd',
+    manifest: 'dash',
+    drm: DrmInfo([
+      DrmConfig(DrmSystem.widevine, licenseUrl: 'https://lic.example/w'),
+    ], manifest: 'dash'),
+  );
+}
+
 Future<void> _until(bool Function() ok) async {
   for (var i = 0; i < 200 && !ok(); i++) {
     await Future<void>.delayed(const Duration(milliseconds: 10));
@@ -111,10 +139,10 @@ void main() {
   late DrmEngine drm;
   late PlaybackController p;
 
-  void start(_Host host) {
+  void start(_Host host, [PluginResolver? resolver]) {
     clear = FakeEngine();
     drm = DrmEngine(host: host);
-    p = PlaybackController(HybridEngine(clear, drm));
+    p = PlaybackController(HybridEngine(clear, drm), pluginResolver: resolver);
     addTearDown(() async {
       p.dispose();
       await drm.dispose();
@@ -226,6 +254,71 @@ void main() {
     await _until(() => host.opened.length == 1);
     expect(p.state, isNot(PlaybackState.failed));
     expect(drm.inWindow.value, isFalse);
+  });
+
+  group('Mac, with the protection of its system', () {
+    const la7 =
+        '#EXTM3U\n#EXTINF:-1,La7\n'
+        'plugin://plugin.video.wltvhelper/?play/la7/La7\n';
+    const own = DrmSession(
+      url: 'https://cdn.example/x.m3u8',
+      drm: DrmInfo([
+        DrmConfig(DrmSystem.fairplay, licenseUrl: 'https://lic.example/f'),
+      ], manifest: 'hls'),
+    );
+    late _Host host;
+
+    Future<void> open() async {
+      host = _Host(DrmPlace.browser)
+        ..window = true
+        ..forApple = own;
+      start(host, _Widevine());
+      await p.play(_node(la7));
+      await _until(() => drm.place.value == DrmPlace.embedded);
+      await host.view(drm.address!);
+      await _until(() => host.commands.isNotEmpty);
+    }
+
+    test('inside the window, with the controls above', () async {
+      await open();
+      expect(host.commands.single['url'], own.url);
+      expect(host.commands.single['systems'], ['com.apple.fps']);
+      host.say('playing');
+      await _until(() => p.state == PlaybackState.playing);
+      expect([...host.windows, ...host.opened], isEmpty);
+      expect(drm.onTop.value, isFalse);
+      await p.setVolume(30);
+      await _until(() => host.commands.last['cmd'] == 'volume');
+      // Seen, then broken: it retries the same way, no window appears.
+      host.say('error', {'code': 6007, 'status': 401});
+      await _until(() => p.retryAt != null);
+      expect(host.windows, isEmpty);
+    });
+
+    test('it does not start: the window with the browser remains', () async {
+      await open();
+      host.say('error', {'code': 3016});
+      await _until(() => host.windows.length == 1);
+      await _until(() => host.commands.last['cmd'] == 'open');
+      expect(host.commands.last['systems'], ['com.widevine.alpha']);
+      expect(p.state, isNot(PlaybackState.failed));
+      expect(drm.place.value, DrmPlace.browser);
+      host.say('playing');
+      await _until(() => p.state == PlaybackState.playing);
+      // The next time it tries inside again.
+      await p.stop();
+      await p.play(_node(la7));
+      await _until(() => drm.place.value == DrmPlace.embedded);
+    });
+
+    test('a Mac that cannot do it: it is not tried again', () async {
+      await open();
+      host.say('error', {'code': 6006});
+      await _until(() => host.windows.length == 1);
+      await p.stop();
+      await p.play(_node(la7));
+      await _until(() => host.windows.length == 2);
+    });
   });
 
   test('browsers that act as a window', () {

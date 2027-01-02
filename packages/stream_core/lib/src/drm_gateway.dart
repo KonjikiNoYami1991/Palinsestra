@@ -21,7 +21,12 @@ import 'drm_relay.dart';
 /// sites.
 final class DrmGateway {
   DrmGateway._(this._http, this._assets, this._client) {
-    _http.listen((r) => unawaited(_handle(r)));
+    // On a Mac a connection closed before it is accepted is an error of the
+    // server's own stream: it concerns nobody.
+    runZonedGuarded(
+      () => _http.listen((r) => unawaited(_handle(r))),
+      (_, _) {},
+    );
   }
 
   /// [assets] provides the page's files (`player.html`, `player.js`, …).
@@ -125,6 +130,7 @@ final class DrmGateway {
       'systems': [for (final c in configs) c.system.id],
       'keys': {for (final c in configs) ...c.keys},
       'certificates': {for (final c in configs) c.system.id: ?c.certificate},
+      'contentId': ?configs.firstOrNull?.contentId,
       ...options,
     };
     _send(_open!);
@@ -217,10 +223,19 @@ final class DrmGateway {
         );
       } else if (name == 'get' &&
           (req.method == 'GET' || req.method == 'HEAD')) {
+        final kind = req.uri.queryParameters['t'];
+        final id = '$_id';
         await relay.fetch(
           req,
           target,
-          manifest: req.uri.queryParameters['t'] == 'manifest',
+          manifest: kind == 'manifest' || kind == 'hls',
+          limit: int.tryParse(req.uri.queryParameters['h'] ?? ''),
+          link: kind != 'hls'
+              ? null
+              : (to, {required playlist}) =>
+                    '${address.resolve('get')}'
+                    '?id=$id&t=${playlist ? 'hls' : 'media'}'
+                    '&u=${Uri.encodeQueryComponent('$to')}',
         );
       } else {
         res.statusCode = HttpStatus.notFound;
