@@ -8,12 +8,15 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
 import '../multiview.dart';
+import '../out_of_view.dart';
 import '../playback.dart';
 import '../settings.dart';
 import 'context_menu.dart';
 import 'drm_badge.dart';
+import 'player_pane.dart' show StopNotices;
 import 'source_badge.dart';
 
 /// Opens multiview. The channel being watched goes in the first tile; on exit
@@ -52,15 +55,37 @@ Future<void> showMultiview(
     session.dispose();
     return;
   }
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => MultiviewPage(library: library, session: session),
-    ),
+  final navigator = Navigator.of(context);
+  final page = MaterialPageRoute<void>(
+    builder: (_) =>
+        MultiviewPage(library: library, session: session, player: playback),
   );
-  final back = session.audioChannel;
-  settings?.saveMultiview(session.layout.name, [
+  List<String?> watched() => [
     for (final t in session.tiles) t.channel?.key.value,
-  ]);
+  ];
+  // While the page is open, whatever stops playback by itself (sleep timer, "Are
+  // you still watching?") stops the tiles too, and closes it.
+  List<String?>? stopped;
+  final others = playback.stopOthers;
+  playback
+    ..stopOthers = () async {
+      stopped ??= watched();
+      await others?.call();
+      await Future.wait([for (final t in session.tiles) t.stop()]);
+      if (!page.isActive) return;
+      navigator
+        ..popUntil((r) => r == page)
+        ..pop();
+    }
+    ..idleCheck.elsewhere = () => session.tiles.any((t) => t.channel != null);
+  final away = AppFolders.mobile ? OutOfView(() => session.tiles) : null;
+  await navigator.push(page);
+  away?.dispose();
+  playback
+    ..stopOthers = others
+    ..idleCheck.elsewhere = null;
+  final back = stopped == null ? session.audioChannel : null;
+  settings?.saveMultiview(session.layout.name, stopped ?? watched());
   session.dispose();
   if (back != null) await playback.play(back);
 }
@@ -73,10 +98,15 @@ class MultiviewPage extends StatelessWidget {
     super.key,
     required this.library,
     required this.session,
+    this.player,
   });
 
   final LibraryController library;
   final MultiviewSession session;
+
+  /// The main player, whose sleep timer and "Are you still watching?" hold here
+  /// too.
+  final PlaybackController? player;
 
   static const _digits = [
     LogicalKeyboardKey.digit1,
@@ -182,7 +212,12 @@ class MultiviewPage extends StatelessWidget {
               const SizedBox(width: 8),
             ],
           ),
-          body: _grid(context),
+          body: Column(
+            children: [
+              Expanded(child: _grid(context)),
+              if (player case final p?) StopNotices(playback: p),
+            ],
+          ),
         ),
       ),
     ),

@@ -154,6 +154,19 @@ void main() {
       // Without a channel it asks nothing.
       async.elapse(const Duration(hours: 5));
       expect(idle.asking, isFalse);
+
+      // Multiview: the main player is stopped, the tiles are not.
+      var tiles = true, stops = 0;
+      idle.elsewhere = () => tiles;
+      p.stopOthers = () async {
+        stops++;
+        tiles = false;
+      };
+      idle.activity();
+      async.elapse(const Duration(hours: 2, seconds: 1));
+      expect(idle.asking, isTrue);
+      async.elapse(const Duration(minutes: 1));
+      expect((stops, idle.asking), (1, false));
       idle.dispose();
       p.dispose();
     });

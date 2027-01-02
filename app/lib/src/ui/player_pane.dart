@@ -1400,32 +1400,7 @@ class _InfoBar extends StatelessWidget {
           ),
         ],
       ),
-    if (playback.idleCheck.asking)
-      Semantics(
-        liveRegion: true,
-        child: Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          children: [
-            const Icon(Icons.visibility, size: 16, color: _amber),
-            Text(
-              tr(
-                'Are you still watching? Without an answer playback stops in one '
-                    'minute.',
-                'Stai ancora guardando? Senza risposta la riproduzione '
-                    'si ferma tra un minuto.',
-              ),
-              style: const TextStyle(color: _amber),
-            ),
-            TextButton(
-              key: const Key('still-watching'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: playback.idleCheck.activity,
-              child: Text(tr('Yes, go on', 'Sì, continua')),
-            ),
-          ],
-        ),
-      ),
+    if (playback.idleCheck.asking) _StillWatching(playback.idleCheck),
   ];
 
   void _toggleStats() => playback.showStats.value = !playback.showStats.value;
@@ -1954,6 +1929,68 @@ class _SleepStatus extends StatelessWidget {
       );
     },
   );
+}
+
+/// "Are you still watching?", with its answer.
+class _StillWatching extends StatelessWidget {
+  const _StillWatching(this.check);
+
+  final IdleCheck check;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        const Icon(Icons.visibility, size: 16, color: _amber),
+        Text(
+          tr(
+            'Are you still watching? Without an answer playback stops in one '
+                'minute.',
+            'Stai ancora guardando? Senza risposta la riproduzione '
+                'si ferma tra un minuto.',
+          ),
+          style: const TextStyle(color: _amber),
+        ),
+        TextButton(
+          key: const Key('still-watching'),
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: check.activity,
+          child: Text(tr('Yes, go on', 'Sì, continua')),
+        ),
+      ],
+    ),
+  );
+}
+
+/// The notices that playback is about to stop, where there is no video bar
+/// (multiview). Nothing the rest of the time.
+class StopNotices extends StatelessWidget {
+  const StopNotices({super.key, required this.playback});
+
+  final PlaybackController playback;
+
+  @override
+  Widget build(BuildContext context) {
+    final timer = playback.sleepTimer, check = playback.idleCheck;
+    return ListenableBuilder(
+      listenable: Listenable.merge([timer, check]),
+      builder: (_, _) => timer.warning || check.asking
+          ? Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (timer.warning) _SleepStatus(timer: timer),
+                  if (check.asking) _StillWatching(check),
+                ],
+              ),
+            )
+          : const SizedBox.shrink(),
+    );
+  }
 }
 
 /// Custom duration in minutes (1–720).
