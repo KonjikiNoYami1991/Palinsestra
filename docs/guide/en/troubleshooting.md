@@ -158,7 +158,7 @@ Check the computer's date, time and time zone. If they are right, the mistake is
 
 ### “The VPN component is missing”
 
-During the installation you said no to Go, or something was not downloaded. Run the [installation script](install-app.md) again and answer yes.
+During the installation Go, or something else it needs, was not downloaded. Run the [installation command](install-app.md) again: it downloads only what is missing.
 
 ### The VPN does not connect or “does not answer”
 

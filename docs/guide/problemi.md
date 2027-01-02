@@ -173,8 +173,8 @@ Controlla data, ora e fuso del computer. Se sono giusti, l'errore è nella guida
 
 ### «Manca il componente della VPN»
 
-Durante l'installazione hai detto no a Go, o qualcosa non si è scaricato. Rilancia lo
-[script d'installazione](installare-app.md) e rispondi sì.
+Durante l'installazione Go, o qualcos'altro che serve, non si è scaricato. Rilancia il
+[comando di installazione](installare-app.md): scarica solo quello che manca.
 
 ### La VPN non si collega o «non risponde»
 
