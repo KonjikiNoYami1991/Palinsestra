@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15, macos-15-intel]
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -30,9 +30,6 @@ jobs:
         working-directory: app
       - run: |
           export PROBE_LOG="$RUNNER_TEMP/log.txt"
-          app="$(echo app/build/macos/Build/Products/Release/*.app)"
-          "$app/Contents/MacOS/$(basename "$app" .app)" & sleep 20
-          screencapture -x "$RUNNER_TEMP/la7.png" || true
           cat > "$RUNNER_TEMP/click.swift" <<'S'
           import Cocoa
           let all = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as! [[String: Any]]
@@ -40,15 +37,20 @@ jobs:
             let r = CGRect(dictionaryRepresentation: w[kCGWindowBounds as String] as! CFDictionary)!
             print("window", r)
             let p = CGPoint(x: r.midX, y: r.minY + r.height * 0.75)
-            for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp] {
+            for t in [CGEventType.mouseMoved, .leftMouseDown, .leftMouseUp, .leftMouseDown, .leftMouseUp] {
               CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)?
                 .post(tap: .cghidEventTap)
-              usleep(100_000)
+              usleep(400_000)
             }
           }
           S
-          swift "$RUNNER_TEMP/click.swift" || true
-          sleep 12; screencapture -x "$RUNNER_TEMP/clear.png" || true
+          swiftc -o "$RUNNER_TEMP/click" "$RUNNER_TEMP/click.swift"
+          app="$(echo app/build/macos/Build/Products/Release/*.app)"
+          "$app/Contents/MacOS/$(basename "$app" .app)" &
+          for i in $(seq 60); do sleep 1; grep -q "^clear: 0:00:0[1-9]" "$PROBE_LOG" && break; done
+          screencapture -x "$RUNNER_TEMP/clear.png" || true
+          "$RUNNER_TEMP/click" || true
+          sleep 2; screencapture -x "$RUNNER_TEMP/clicked.png" || true
           wait; cat "$PROBE_LOG"
       - uses: actions/upload-artifact@v7
         if: always()

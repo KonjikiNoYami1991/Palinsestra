@@ -576,6 +576,7 @@ final class DrmEngine implements PlaybackEngine {
       case 'playing':
         waitingForClick.value = false;
         _played = true;
+        _launching = false;
         _patience?.cancel();
         _buffering.add(false);
       case 'buffering':

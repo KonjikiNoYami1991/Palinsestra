@@ -49,10 +49,11 @@ Future<void> main() async {
       ),
     ),
   );
-  Future<void> watch(String name) async {
-    for (var i = 0; i < 4; i++) {
+  Future<void> watch(String name, int times) async {
+    for (var i = 0; i < times; i++) {
       await Future<void>.delayed(const Duration(seconds: 5));
       final t = await engine.timeline(), s = await engine.stats();
+      await log.flush();
       say('$name: ${t?.position} ${s.width}x${s.height} ${s.drm}');
     }
   }
@@ -64,14 +65,14 @@ Future<void> main() async {
     await engine.openProtected(
       own.withOtherwise(() => say('la7: the other route')),
     );
-    await watch('la7');
+    await watch('la7', 3);
     await engine.stop();
   }
   await DrmEngineProbe(engine).clear(
     'https://devstreaming-cdn.apple.com/videos/streaming/examples/'
     'bipbop_16x9/bipbop_16x9_variant.m3u8',
   );
-  await watch('clear');
+  await watch('clear', 9);
   await log.flush();
   exit(0);
 }
