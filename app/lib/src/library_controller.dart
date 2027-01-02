@@ -205,16 +205,30 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Starts the periodic updates (playlists and EPG).
   Future<void> start() async {
     _setLoading(true);
+    final round = backend.start();
     try {
-      _apply(await backend.start());
-      _setFavorites(await backend.favorites());
-      _profiles = await backend.profiles();
-      _family = await backend.derivedFamily();
+      // They do not depend on the sources: no need to wait for the slowest.
+      await Future.wait([_readChoices(), round]);
+      _apply(await round);
+      await loadFamily();
     } finally {
+      _started = true;
       _setLoading(false);
     }
-    unawaited(_pruneCredentials());
   }
+
+  Future<void> _readChoices() async {
+    _setFavorites(await backend.favorites());
+    _profiles = await backend.profiles();
+    _family = await backend.derivedFamily();
+    if (!_disposed) notifyListeners();
+  }
+
+  var _started = false;
+
+  /// The saved playlists are still being read: nobody knows yet whether the
+  /// library is empty.
+  bool get starting => !_started && _sources.isEmpty && _loading;
 
   void selectGroup(List<String> path) {
     _groupPath = path;
@@ -1234,6 +1248,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final c = await backend.credentials.read(newId);
     if (c != null) {
       await backend.credentials.write(oldId, c);
+    } else if (_keychain?.isUnread(newId) ?? false) {
+      // Going on would throw away both logins; the page already says why.
+      return;
     } else {
       await backend.credentials.delete(oldId);
     }
@@ -1547,22 +1564,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
       _reordering = false;
     }
     notifyListeners();
-  }
-
-  /// Removes from the keychain the credentials of sources that no longer exist.
-  Future<void> _pruneCredentials() async {
-    final vault = _keychain;
-    if (vault == null) return;
-    try {
-      await vault.prune(await backend.credentialKeys());
-    } on Object catch (e) {
-      debugPrint(
-        tr(
-          'Keychain cleanup failed: $e',
-          'Pulizia del portachiavi non riuscita: $e',
-        ),
-      );
-    }
   }
 
   static String _defaultName(String location) {

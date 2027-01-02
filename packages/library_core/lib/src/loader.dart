@@ -202,6 +202,22 @@ final class PlaylistLoader {
     }
   }
 
+  /// The last copy kept on disk, without touching network, keychain or the
+  /// source's state (`null`: there is none, or it belongs to another address).
+  LoadedPlaylist? cached(PlaylistSource source) {
+    if (source.kind == SourceKind.url &&
+        store.sourceStatus(source.id)?.fetchedUrl != source.location) {
+      return null;
+    }
+    try {
+      final cache = _cacheFile(source.id);
+      if (!cache.existsSync()) return null;
+      return LoadedPlaylist(source, M3uDocument.parse(cache.readAsBytesSync()));
+    } on FileSystemException {
+      return null; // Unreadable: the normal round will say so.
+    }
+  }
+
   /// Loads all enabled sources in parallel, in the given order. One source's
   /// errors do not stop the others.
   Future<List<({PlaylistSource source, SourceLoad? load, Object? error})>>

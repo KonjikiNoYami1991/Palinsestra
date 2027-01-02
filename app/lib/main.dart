@@ -97,7 +97,9 @@ Future<void> main(List<String> args) async {
     debugPrint(tr('Restore failed: $e', 'Ripristino non riuscito: $e'));
   }
   // Databases and schedulers in their own isolate; the keychain stays here.
-  final secrets = SystemSecretStore();
+  final SecretStore secrets = Platform.isMacOS
+      ? SingleEntryStore(SystemSecretStore())
+      : SystemSecretStore();
   final backend = await Backend.spawn(
     _openServices(data.root, data.databases, data.cache),
     credentials: KeychainVault(secrets),

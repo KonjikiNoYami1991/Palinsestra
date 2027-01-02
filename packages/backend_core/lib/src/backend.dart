@@ -942,18 +942,6 @@ final class Backend {
     return true;
   });
 
-  /// Keychain keys still in use (sources and EPG guides).
-  Future<Set<String>> credentialKeys() => _call(
-    (w) => {
-      for (final s in w.services.library.sources()) ...[
-        s.id,
-        AppServices.serverCredentialKey(s.id),
-      ],
-      for (final f in w.services.epg.feeds())
-        AppServices.epgCredentialKey(f.name),
-    },
-  );
-
   /// Closes databases and schedulers, then the isolate.
   Future<void> close() async {
     if (_closed) return;
@@ -1146,6 +1134,8 @@ final class _BackendWorker {
   }
 
   Future<int> start() async {
+    // Playlists visible at once: the round below waits for the slowest source.
+    _publish(services.refresh.showCopies());
     final seq = _publish(await services.refresh.start());
     unawaited(services.epgScheduler.start());
     return seq;
