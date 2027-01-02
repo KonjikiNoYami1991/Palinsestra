@@ -9,7 +9,7 @@ const crypto = require('crypto');
 const http = require('http');
 const zlib = require('zlib');
 const { StringDecoder } = require('string_decoder');
-const { open, read, readAll, has, UserError } = require('./http');
+const { open, tiedTo, read, readAll, has, UserError } = require('./http');
 const hlg = require('./hlg');
 const { ListReader } = require('./foreign');
 const xtream = require('./xtream');
@@ -46,6 +46,8 @@ const { Remote, LOOKS, CHANGES, cleanDevices, reply, body, sameText } = require(
 
 // How many minutes between reads of a list, if not chosen.
 const EVERY = 720, RETRY = 60000, CHECK = 600000;
+// After how long the guides that did not answer are asked again; then with the lists, as usual.
+const GUIDES_AGAIN = [5, 10, 20, 40, 80].map((m) => m * 60000);
 // Without a sign from Twitch's page for this long, it has been closed.
 const AWAY = 90000;
 /** Of the pages that hold a player of others. */
@@ -205,6 +207,8 @@ class LocalServer {
     this.wanted = null;      // lists of the load under way
     this.shown = null;       // what `answer` is the list of
     this.guidesRead = null;      // guides already read, and for which channels
+    this.guidesMissed = 0;       // times in a row some guide did not answer, and when to ask again
+    this.guidesRetry = Infinity;
     this.icons = new Map();      // tvg-id → logo from the guides, for the channels without their own
     this.spares = new Map();     // logoKey → addresses from the collection, for when the others are missing or gone
     this.logosAt = 0;        // grows when other logos are found: the page draws them at once
@@ -263,7 +267,7 @@ class LocalServer {
         this.logoHttp = http.createServer((req, res) => this.logo(req, res));
         this.logoHttp.on('error', failed);
         // The lists are read again even if nobody touches anything for days.
-        this.clock = setInterval(() => { if (this.lists.some((l) => !l.off && this.isOld(l))) this.refresh(); }, CHECK);
+        this.clock = setInterval(() => { if (Date.now() >= this.guidesRetry || this.lists.some((l) => !l.off && this.isOld(l))) this.refresh(); }, CHECK / 2);
         this.clock.unref();
         this.logoHttp.listen(0, '127.0.0.1', () => this.http.listen(0, '127.0.0.1', () => done({ port: this.http.address().port, logos: this.logoHttp.address().port, token: this.token })));
       });
@@ -288,7 +292,7 @@ class LocalServer {
 
   isOld(l) {
     const d = this.data.get(l.id), chosen = l.every === undefined ? usual(l) : l.every, every = this.saver !== null && chosen > 0 ? Math.max(chosen, SAVING) : chosen;
-    return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= RETRY : every > 0 && Date.now() - d.at >= every * 60000);
+    return !d || d.key !== linkOf(l) || (d.error ? Date.now() - d.at >= (d.entries.length ? RETRY : Math.min(RETRY, 2500 * Math.pow(2, d.tries))) : every > 0 && Date.now() - d.at >= every * 60000);
   }
 
   /** Loads the new, changed or old lists (with `data` all of them, or just `data.id`); for the others it rebuilds the
@@ -317,7 +321,8 @@ class LocalServer {
       try { this.keep(list, await loadList(list, await this.vpn.via(['s:' + list.id]))); } catch (e) {
         // If an update fails, better the previous channels.
         const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
-        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
+        // At switch-on the network may come a little later than the app: the first attempts are close together.
+        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), tries: (last.error ? last.tries : 0) + 1, error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
       }
     }
     if (mine !== this.generation) return;
@@ -556,13 +561,13 @@ class LocalServer {
   async readGuide(servers, wanted, archive, age, route, mine) {
     const kept = await this.guideCache.read(servers[0], wanted, archive);
     if (kept && Date.now() - kept.at < age) return kept;
-    let partial = null;
+    let partial = null, again = false;
     for (const url of servers) {
       const reader = new GuideReader(wanted, Date.now(), archive);
       let whole = true;
       try {
         await read(url, { via: await this.vpn.via([route]) }, (c) => { if (mine !== this.generation) throw new Error('superata'); reader.write(c); });
-      } catch (e) { whole = false; }
+      } catch (e) { whole = false; if (!e.useless) again = true; }
       if (mine !== this.generation) return null;
       const found = { programmes: reader.end(), icons: reader.icons() };
       if (whole) {
@@ -572,7 +577,7 @@ class LocalServer {
       partial = partial && partial.programmes.size ? partial : found;
     }
     // None has answered: better the programmes of before.
-    return kept || partial;
+    return Object.assign({}, kept || partial, { again });
   }
 
   async loadGuides(mine) {
@@ -596,8 +601,10 @@ class LocalServer {
     }
     this.guideCount = urls.length;
     const guides = JSON.stringify([urls, from]);
-    if (!wanted.size || guides === this.guidesRead) return;
-    const all = new Map(), icons = new Map();
+    if (!wanted.size || (guides === this.guidesRead && Date.now() < this.guidesRetry)) return;
+    if (guides !== this.guidesRead) this.guidesMissed = 0;
+    const all = new Map(), icons = new Map(), before = [...this.programmes];
+    let again = false;
     // Guides all removed: their programmes go too.
     if (!urls.length) this.programmes = all;
     for (const servers of urls) {
@@ -606,9 +613,13 @@ class LocalServer {
       // The first guide that has a channel wins, as in the app.
       for (const [id, list] of found.programmes) if (!all.has(id)) all.set(id, list);
       for (const [id, logo] of found.icons) if (!icons.has(id)) icons.set(id, logo);
-      this.programmes = new Map(all);
+      again = again || !!found.again;
+      // Until the last one is read, the programmes of before stay for the channels still missing.
+      this.programmes = new Map(before.concat([...all]));
     }
+    if (!again) this.programmes = all;
     this.guidesRead = guides;
+    this.guidesRetry = again && this.guidesMissed < GUIDES_AGAIN.length ? Date.now() + GUIDES_AGAIN[this.guidesMissed++] : Infinity;
     this.guidesNow = false;
     if (JSON.stringify([...icons]) === JSON.stringify([...this.icons])) return;
     this.icons = icons;
@@ -1592,11 +1603,11 @@ class LocalServer {
 
   /** `/fetch?u=…&t=manifest|media`: a piece for the page's player, just as it arrives (still encrypted). */
   async fetch(req, res, e, u) {
+    const hold = tiedTo(res);
     const via = await this.vpn.via(this.wayOf(e)), at = await this.located(e, via, true), manifest = u.searchParams.get('t') === 'manifest';
     const headers = drm.mergeHeaders(at.headers, manifest ? at.manifestHeaders : at.streamHeaders, req.headers.range ? { Range: req.headers.range } : null);
     let up;
-    try { up = await open(u.searchParams.get('u') || '', { method: req.method, headers, via, jar: e.jar }); } catch (error) { reply(res, error.status || 502, { message: error.message }); return; }
-    res.on('close', () => up.destroy());
+    try { up = await open(u.searchParams.get('u') || '', { method: req.method, headers, via, jar: e.jar, hold }); } catch (error) { reply(res, error.status || 502, { message: error.message }); return; }
     if (manifest && !e.finalUrl) e.finalUrl = up.finalUrl;
     res.statusCode = up.statusCode;
     res.setHeader('X-Final-Url', encodeURIComponent(up.finalUrl));
@@ -1688,13 +1699,13 @@ class LocalServer {
 
   /** Relays a stream with its headers; HLS playlists are rewritten. */
   async relay(req, res, e, id, part, { max, direct }) {
+    const hold = tiedTo(res);
     const via = await this.vpn.via(this.wayOf(e)), entry = await this.located(e, via, true);
     if (!part && multicast.isMulticast(entry.url)) { await multicast.relay(entry.url, res); return; }
     const headers = Object.assign({}, entry.headers);
     if (req.headers.range && (part || entry.kind === 'file')) headers.Range = req.headers.range;
-    const up = await open(part || entry.url, { headers, via });
+    const up = await open(part || entry.url, { headers, via, hold });
     if (!part) e.finalUrl = up.finalUrl;
-    res.on('close', () => up.destroy());
     const type = up.headers['content-type'] || (entry.kind === 'ts' ? 'video/mp2t' : 'application/octet-stream');
     const first = await firstChunk(up);
     if (/mpegurl/i.test(type) || first.toString('latin1', 0, 12).replace(/^\xef\xbb\xbf/, '').startsWith('#EXTM3U')) {

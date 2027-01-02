@@ -69,11 +69,24 @@ function remember(jar, host, res) {
 }
 
 /**
+ * For `hold` of `open`: what is asked of a site lasts as long as the player `res` that is waiting for
+ * it. If it leaves, even before the site answers, the connection is closed: some logins allow only
+ * one, and the next channel would be refused.
+ */
+function tiedTo(res) {
+  let now = null, gone = false;
+  // One that is complete may already be carrying somebody else's request.
+  const stop = () => { if (now && !now.complete) now.destroy(); };
+  res.on('close', () => { gone = true; stop(); });
+  return (x) => { now = x; if (gone) stop(); };
+}
+
+/**
  * Request that follows redirects, a GET if `method` does not say otherwise. It gives the open
- * response, with `finalUrl`.
+ * response, with `finalUrl`. `hold` receives the request, then the response: see `tiedTo`.
  */
 function open(url, options, hops) {
-  const { headers = {}, timeout = 15000, via = null, method = 'GET', body = null, jar = null, gzip = false } = options || {};
+  const { headers = {}, timeout = 15000, via = null, method = 'GET', body = null, jar = null, gzip = false, hold = null } = options || {};
   const left = hops === undefined ? 5 : hops;
   return new Promise(async (done, failed) => {
     let target;
@@ -94,10 +107,18 @@ function open(url, options, hops) {
     let socket = null;
     if (tunnel && target.protocol === 'https:') try { socket = await connect(target, tunnel, timeout); } catch (e) { failed(new UserError(T('The VPN does not reach the site', 'La VPN non raggiunge il sito'))); return; }
     try { req = start(target, sent, tunnel, socket, method, body); } catch (e) { if (socket) socket.destroy(); failed(new UserError(T('Invalid headers in the list', 'Intestazioni della lista non valide'))); return; }
-    const timer = setTimeout(() => { req.destroy(); failed(new UserError(T('The site does not answer in time', 'Il sito non risponde in tempo'))); }, timeout);
-    req.on('error', (e) => { clearTimeout(timer); failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? T('Invalid HTTPS certificate of the site', 'Certificato HTTPS del sito non valido') : T('Site unreachable', 'Sito non raggiungibile'))); });
+    let late = false;
+    const timer = setTimeout(() => { late = true; req.destroy(); failed(new UserError(T('The site does not answer in time', 'Il sito non risponde in tempo'))); }, timeout);
+    if (hold) hold(req);
+    req.on('error', (e) => {
+      clearTimeout(timer);
+      // The site was closing the kept connection just then: on a new one it answers.
+      if (req.reusedSocket && e.code === 'ECONNRESET' && !late) { open(url, options, hops).then(done, failed); return; }
+      failed(new UserError(/CERT|SSL|TLS/i.test(e.code || '') ? T('Invalid HTTPS certificate of the site', 'Certificato HTTPS del sito non valido') : T('Site unreachable', 'Sito non raggiungibile')));
+    });
     req.on('response', (res) => {
       clearTimeout(timer);
+      if (hold) hold(res);
       if (jar) remember(jar, target.host, res);
       const to = res.headers.location;
       if (res.statusCode >= 300 && res.statusCode < 400 && to) {
@@ -110,7 +131,7 @@ function open(url, options, hops) {
         for (const k of Object.keys(headers)) if (next.host === target.host || !/^(authorization|cookie)$/i.test(k)) keep[k] = headers[k];
         // As browsers do: after these a POST becomes a GET.
         const again = res.statusCode >= 307 || method === 'HEAD' ? { method, body } : {};
-        open(next.href, Object.assign({ headers: keep, timeout, via, jar }, again), left - 1).then(done, failed);
+        open(next.href, Object.assign({ headers: keep, timeout, via, jar, gzip, hold }, again), left - 1).then(done, failed);
         return;
       }
       if (res.statusCode < 200 || res.statusCode >= 300) {
@@ -127,7 +148,10 @@ function open(url, options, hops) {
   });
 }
 
-/** Reads a text in pieces, compressed with gzip or xz too. `each` receives the bytes. */
+/**
+ * Reads a text in pieces, compressed with gzip or xz too. `each` receives the bytes. An error that
+ * would be the same at the next attempt is `useless`.
+ */
 async function read(url, options, each) {
   const max = (options && options.max) || 400 * 1024 * 1024;
   const res = await open(url, Object.assign({ timeout: 30000 }, options));
@@ -138,7 +162,7 @@ async function read(url, options, each) {
     const alive = () => { clearTimeout(idle); idle = setTimeout(() => stop(new UserError(T('Download stalled for too long', 'Scaricamento fermo da troppo tempo'))), 30000); };
     const take = (chunk) => {
       size += chunk.length;
-      if (size > max) { stop(new UserError(T('File too large for the TV', 'File troppo grande per la TV'))); return; }
+      if (size > max) { stop(Object.assign(new UserError(T('File too large for the TV', 'File troppo grande per la TV')), { useless: true })); return; }
       try { each(chunk); } catch (e) { stop(e); }
     };
     const finish = () => { clearTimeout(idle); done(); };
@@ -154,7 +178,7 @@ async function read(url, options, each) {
         if (chunk.slice(0, MAGIC.length).equals(MAGIC)) xz = new XzReader((c) => { take(c); if (size > max) throw new XzError(''); });
       }
       if (xz) {
-        try { xz.write(chunk); } catch (e) { stop(e instanceof XzError && e.message ? new UserError(e.message) : e); }
+        try { xz.write(chunk); } catch (e) { stop(e instanceof XzError && e.message ? Object.assign(new UserError(e.message), { useless: true }) : e); }
         return;
       }
       if (!out) {
@@ -185,4 +209,4 @@ async function readAll(url, options) {
   return Buffer.concat(parts);
 }
 
-module.exports = { open, read, readAll, has, isLocal, UserError };
+module.exports = { open, tiedTo, read, readAll, has, isLocal, UserError };
