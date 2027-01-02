@@ -22,10 +22,18 @@ bool looksLikePlaylist(List<int> head) {
 /// tracks, maps and parts. Addresses of other kinds (`data:`, `skd:`) are not
 /// touched.
 String rewriteHls(String text, Uri base, String Function(Uri target) link) {
+  final named = text.contains('#EXT-X-DEFINE') ? _variables(text, base) : null;
   String? map(String raw) {
     final Uri target;
     try {
-      target = base.resolve(raw.trim());
+      target = base.resolve(
+        named == null
+            ? raw.trim()
+            : raw.trim().replaceAllMapped(
+                _variable,
+                (m) => named[m[1]] ?? m[0]!,
+              ),
+      );
     } on FormatException {
       return null;
     }
@@ -41,12 +49,48 @@ String rewriteHls(String text, Uri base, String Function(Uri target) link) {
         final end = line.endsWith('\r') ? '\r' : '';
         if (!body.startsWith('#')) return '${map(body) ?? body}$end';
         if (!body.toUpperCase().startsWith('#EXT')) return line;
+        // Waiting for a piece that is not there yet is between the player and
+        // the source: here whoever asks gets the playlist of now.
+        if (body.startsWith('#EXT-X-SERVER-CONTROL:')) {
+          return line.replaceFirst(_blocking, '');
+        }
         return line.replaceAllMapped(_uriAttribute, (m) {
           final to = m[1]!.isEmpty ? null : map(m[1]!);
           return to == null ? m[0]! : 'URI="$to"';
         });
       })
       .join('\n');
+}
+
+final _variable = RegExp(r'\{\$([a-zA-Z0-9_-]+)\}');
+final _blocking = RegExp(
+  r'(?<=:)CAN-BLOCK-RELOAD=YES,?|,CAN-BLOCK-RELOAD=YES(?=,|\s|$)',
+);
+
+/// The names a playlist gives to pieces of its addresses (`#EXT-X-DEFINE`), from
+/// its own text or from its own address.
+Map<String, String> _variables(String text, Uri base) {
+  final query = base.query.isEmpty ? const <String, String>{} : _query(base);
+  return {
+    for (final line in text.split('\n'))
+      if (line.startsWith('#EXT-X-DEFINE:'))
+        if ({
+              for (final m in _attribute.allMatches(line.substring(14)))
+                m[1]!: m[2]!.trim().replaceAll('"', ''),
+            }
+            case final a)
+          ?(a['NAME'] ?? a['QUERYPARAM']): ?(a['NAME'] == null
+              ? query[a['QUERYPARAM']]
+              : a['VALUE']),
+  };
+}
+
+Map<String, String> _query(Uri u) {
+  try {
+    return u.queryParameters;
+  } on Object {
+    return const {};
+  }
 }
 
 final _attribute = RegExp('([A-Z0-9-]+)=("[^"]*"|[^,]*)');
