@@ -6,11 +6,13 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/local_recorder.dart';
 import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/server_recorder.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
 
@@ -18,6 +20,31 @@ import 'helpers.dart';
 
 void main() {
   setUp(() => HttpOverrides.global = null);
+
+  test('two recordings with the same title: the PIN for each', () async {
+    ChannelNode film(String id) => ServerRecorder.asChannel(
+      ServerRecording(
+        id: id,
+        channelId: '0' * 20,
+        title: 'Vietato',
+        start: DateTime.utc(2026, 12, 19, 21),
+        stop: DateTime.utc(2026, 12, 19, 23),
+        state: 'done',
+        url: 'http://192.168.1.5:8750/recordings/$id?token=t',
+      ),
+    );
+    final asked = <String>[];
+    final p = PlaybackController(FakeEngine())
+      ..gate = (c) async {
+        asked.add(c.key.value);
+        return true;
+      };
+    addTearDown(p.dispose);
+    await p.play(film('1'));
+    await p.play(film('2'));
+    expect(asked, hasLength(2));
+    expect(p.channel!.name, 'Vietato');
+  });
 
   testWidgets('recording of a blocked channel: the PIN, also when the channel '
       'has left the playlists, and again after locking', (tester) async {

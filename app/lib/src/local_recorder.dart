@@ -430,7 +430,10 @@ class LocalRecorder extends ChangeNotifier {
           kind: SourceKind.file,
           location: '',
         ),
-        M3uDocument.parseString('#EXTM3U\n#EXTINF:1,$title\n$path\n'),
+        M3uDocument.parseString(
+          '#EXTM3U\n#EXTINF:1 tvg-id="${ServerRecorder.keyOf(r.id)}",$title\n'
+          '$path\n',
+        ),
       ),
     ]);
     final node = library.root.allChannels.first;

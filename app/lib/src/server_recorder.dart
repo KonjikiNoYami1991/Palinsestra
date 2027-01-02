@@ -84,6 +84,11 @@ final class ServerRecorder {
 
   static const recordingSource = 'registrazioni-server';
 
+  /// So two recordings with the same title are not the same "channel": going
+  /// from one to the other must ask for the PIN again.
+  static String keyOf(String id) =>
+      'recording-${id.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_')}';
+
   /// A finished recording, to watch; [from] is its channel, if it is in the
   /// playlists.
   static ChannelNode asChannel(ServerRecording r, {ChannelNode? from}) {
@@ -99,7 +104,8 @@ final class ServerRecorder {
               location: '',
             ),
             M3uDocument.parseString(
-              '#EXTM3U\n#EXTINF:${seconds < 1 ? 1 : seconds},$title\n'
+              '#EXTM3U\n#EXTINF:${seconds < 1 ? 1 : seconds} '
+              'tvg-id="${keyOf(r.id)}",$title\n'
               '${r.url}\n',
             ),
           ),
