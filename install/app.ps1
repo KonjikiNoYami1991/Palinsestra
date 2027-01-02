@@ -204,6 +204,9 @@ trap {
     break
 }
 
+$New = "$Dest.new"
+# Interrupted right between the two versions (a power cut): the previous one goes back to its place.
+if (-not $DryRun -and -not (Test-Path $Dest) -and (Test-Path (Join-Path "$Dest.old" 'palinsestra.exe'))) { Move-Item "$Dest.old" $Dest }
 # A folder is replaced or removed only if it really contains the app.
 if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
     Stop-Here "$Dest esiste ma non sembra Palinsestra: non la tocco." `
@@ -223,7 +226,23 @@ if ($Uninstall) {
         Write-Info 'Non ho cambiato nulla.' 'Nothing was changed.'
         exit 0
     }
-    foreach ($Path in $Dest, $Shortcut, $Tools) {
+    # The app goes away with one single move, tried for a few seconds: if a file is in use its folder stays whole.
+    # Deleting it instead would leave half of it, which no longer looks like the app.
+    if (-not $DryRun -and (Test-Path $Dest)) {
+        if (Test-Path "$Dest.old") { Remove-Item -Recurse -Force "$Dest.old" }
+        for ($Try = 1; Test-Path $Dest; $Try++) {
+            try { Move-Item $Dest "$Dest.old" }
+            catch {
+                if ($Try -ge 10) {
+                    Stop-Here "Alcuni file di Palinsestra sono in uso: riavvia Windows e rilancia. Non ho cambiato nulla. ($($_.Exception.Message))" `
+                        "Some files of Palinsestra are in use: restart Windows and run this again. Nothing was changed. ($($_.Exception.Message))"
+                }
+                Start-Sleep -Seconds 1
+            }
+        }
+    }
+    # .nuova and .vecchia are the names used until 2/1/2027 and 30/12/2026.
+    foreach ($Path in $Dest, "$Dest.old", $New, "$Dest.nuova", "$Dest.vecchia", $Shortcut, $Tools) {
         if (Test-Path $Path) { Invoke-Step (Select-Text "Rimuovo $Path" "Removing $Path") { Remove-Item -Recurse -Force $Path } }
     }
     Say "Fatto. Playlist, preferiti e impostazioni sono rimasti in $Data" `
@@ -416,7 +435,16 @@ else {
         if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp }
         New-Item -ItemType Directory -Force $Temp | Out-Null
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip
+        for ($Try = 1; ; $Try++) {
+            try { Invoke-WebRequest -UseBasicParsing -Uri $Url -OutFile $Zip; break }
+            catch {
+                if ($Try -ge 3) {
+                    Stop-Here "Flutter non si è scaricato: controlla la connessione, e che in $Tools ci siano 3 GB liberi. Poi rilancia. ($($_.Exception.Message))" `
+                        "Flutter could not be downloaded: check the connection, and that there are 3 GB free in $Tools. Then run this again. ($($_.Exception.Message))"
+                }
+                Start-Sleep -Seconds 3
+            }
+        }
         if ((Get-FileHash $Zip -Algorithm SHA256).Hash -ne $FlutterHash) {
             Remove-Item -Recurse -Force $Temp
             Stop-Here "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." `
@@ -480,14 +508,20 @@ finally { Pop-Location }
 
 # ------------------------------------------------------------- installation
 Say "4/4 - Installo in $Dest" "4/4 - Installing to $Dest"
-$New = "$Dest.nuova"
 Invoke-Step (Select-Text "Copio l'app e il componente WorldLiveTV" "Copying the app and the WorldLiveTV component") {
-    if (Test-Path $New) { Remove-Item -Recurse -Force $New }
-    New-Item -ItemType Directory -Force (Split-Path -Parent $Dest) | Out-Null
-    Copy-Item -Recurse $Built $New
-    $Sidecar = Join-Path $New 'sidecar\wltv_resolver'
-    New-Item -ItemType Directory -Force $Sidecar | Out-Null
-    Copy-Item -Recurse (Join-Path $Root 'sidecar\wltv_resolver\wltv_resolver') $Sidecar
+    foreach ($Path in $New, "$Dest.nuova") { if (Test-Path $Path) { Remove-Item -Recurse -Force $Path } }
+    try {
+        New-Item -ItemType Directory -Force (Split-Path -Parent $Dest) | Out-Null
+        Copy-Item -Recurse $Built $New
+        $Sidecar = Join-Path $New 'sidecar\wltv_resolver'
+        New-Item -ItemType Directory -Force $Sidecar | Out-Null
+        Copy-Item -Recurse (Join-Path $Root 'sidecar\wltv_resolver\wltv_resolver') $Sidecar
+    }
+    catch {
+        Remove-Item -Recurse -Force $New -ErrorAction SilentlyContinue
+        Stop-Here "Non riesco a copiare l'app: la versione installata, se c'era, è rimasta com'era. Il motivo: $($_.Exception.Message)" `
+            "The app cannot be copied: the installed version, if any, is untouched. The reason: $($_.Exception.Message)"
+    }
 }
 if ($DryRun -or (Test-Path $Go)) {
     $VpnExe = Join-Path $New 'palinsestra-vpn.exe'
