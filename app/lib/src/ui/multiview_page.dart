@@ -15,19 +15,24 @@ import '../settings.dart';
 import 'context_menu.dart';
 import 'drm_badge.dart';
 import 'source_badge.dart';
+import 'zap_delay.dart';
 
 /// Opens multiview. The channel being watched goes in the first tile; on exit
 /// it goes back to the channel of the tile with the audio.
+///
+/// [onSession]: the tiles while they are on screen, then `null`.
 Future<void> showMultiview(
   BuildContext context, {
   required LibraryController library,
   required PlaybackController playback,
   required MultiviewSupport support,
   AppSettings? settings,
+  ValueChanged<MultiviewSession?>? onSession,
 }) async {
   final start = playback.channel;
   // The main player stops: one connection and one decoder less.
   await playback.stop();
+  if (!context.mounted) return;
   // It starts from the last configuration (layout and channels); the channel
   // being watched takes the first tile.
   final layout = MultiviewLayout.values
@@ -37,38 +42,45 @@ Future<void> showMultiview(
     support,
     layout: layout ?? MultiviewLayout.four,
     gate: playback.gate,
+    settings: settings,
   );
   final all = library.library?.root.allChannels ?? const <ChannelNode>[];
   final saved = settings?.multiviewChannels ?? const <String?>[];
-  for (var i = 0; i < session.tiles.length; i++) {
-    final channel = i == 0 && start != null
-        ? start
-        : (i < saved.length && saved[i] != null
-              ? all.where((c) => c.key.value == saved[i]).firstOrNull
-              : null);
-    if (channel != null) await session.play(i, channel);
-  }
-  if (!context.mounted) {
+  final ChannelNode? back;
+  try {
+    final closed = Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => MultiviewPage(library: library, session: session),
+      ),
+    );
+    onSession?.call(session);
+    // After the page, which so appears at once: a channel may take seconds to
+    // open, and the request for a PIN goes on top of it.
+    for (var i = 0; i < session.tiles.length; i++) {
+      final channel = i == 0 && start != null
+          ? start
+          : (i < saved.length && saved[i] != null
+                ? all.where((c) => c.key.value == saved[i]).firstOrNull
+                : null);
+      if (channel != null) unawaited(session.play(i, channel));
+    }
+    await closed;
+    back = session.audioChannel;
+    settings?.saveMultiview(session.layout.name, [
+      for (final t in session.tiles) t.channel?.key.value,
+    ]);
+  } finally {
+    onSession?.call(null);
     session.dispose();
-    return;
   }
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      builder: (_) => MultiviewPage(library: library, session: session),
-    ),
-  );
-  final back = session.audioChannel;
-  settings?.saveMultiview(session.layout.name, [
-    for (final t in session.tiles) t.channel?.key.value,
-  ]);
-  session.dispose();
-  if (back != null) await playback.play(back);
+  if (back != null) unawaited(playback.play(back));
 }
 
 /// Several channels together. Keys: 1…4 choose the tile (and its audio),
-/// PgUp/PgDn or CH± change channel in the chosen tile, Enter/OK opens the
-/// channel list, F enlarges, Esc goes back to the grid or exits.
-class MultiviewPage extends StatelessWidget {
+/// the arrows move among the tiles too, PgUp/PgDn or CH± change channel in the
+/// chosen tile, Enter/OK on a tile opens the channel list, F enlarges, Esc goes
+/// back to the grid or exits.
+class MultiviewPage extends StatefulWidget {
   const MultiviewPage({
     super.key,
     required this.library,
@@ -77,6 +89,14 @@ class MultiviewPage extends StatelessWidget {
 
   final LibraryController library;
   final MultiviewSession session;
+
+  @override
+  State<MultiviewPage> createState() => _MultiviewPageState();
+}
+
+class _MultiviewPageState extends State<MultiviewPage> {
+  LibraryController get library => widget.library;
+  MultiviewSession get session => widget.session;
 
   static const _digits = [
     LogicalKeyboardKey.digit1,
@@ -91,17 +111,65 @@ class MultiviewPage extends StatelessWidget {
     LogicalKeyboardKey.numpad4,
   ];
 
-  void _zap(int delta) {
-    final list = library.visibleChannels;
-    if (list.isEmpty) return;
-    final tile = session.tiles[session.selected];
-    final i = tile.channel == null
-        ? -1
-        : list.indexWhere((c) => c.key == tile.channel!.key);
-    session.play(session.selected, list[(i + delta) % list.length]);
+  /// One per tile: the chosen tile has the focus.
+  final _nodes = [
+    for (var i = 0; i < _digits.length; i++)
+      FocusNode(debugLabel: 'Multiview ${i + 1}'),
+  ];
+
+  late final _zapDelay = ZapDelay(
+    // The tiles disappear before the page, which leaves with its animation.
+    current: () => session.tiles.elementAtOrNull(session.selected)?.channel,
+    open: (c) => unawaited(session.play(session.selected, c)),
+  );
+
+  // Always the same one: the page also redraws while it leaves, with the
+  // session already closed.
+  late final _changes = Listenable.merge([session, _zapDelay]);
+
+  @override
+  void initState() {
+    super.initState();
+    _focusTile();
   }
 
-  Future<void> _pick(BuildContext context) async {
+  @override
+  void dispose() {
+    _zapDelay.dispose();
+    for (final n in _nodes) {
+      n.dispose();
+    }
+    super.dispose();
+  }
+
+  /// The focus on the chosen tile, once it is on screen.
+  void _focusTile() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
+      _nodes[session.selected].requestFocus();
+    })
+    ..ensureVisualUpdate();
+
+  void _select(int i) {
+    if (i == session.selected) return;
+    // The channel reached with PgUp/PgDn belongs to the tile being left.
+    _zapDelay.openNow();
+    session.select(i);
+  }
+
+  void _choose(int i) {
+    _select(i);
+    _focusTile();
+  }
+
+  void _toggleMaximized() {
+    session.toggleMaximized();
+    _focusTile();
+  }
+
+  void _zap(int delta) => _zapDelay.step(delta, library.visibleChannels);
+
+  Future<void> _pick() async {
     final channel = await showDialog<ChannelNode>(
       context: context,
       builder: (_) => _ChannelPicker(library: library),
@@ -111,79 +179,80 @@ class MultiviewPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: session,
+    listenable: _changes,
     builder: (context, _) => CallbackShortcuts(
       bindings: {
         for (var i = 0; i < session.tiles.length; i++) ...{
-          SingleActivator(_digits[i]): () => session.select(i),
-          SingleActivator(_numpad[i]): () => session.select(i),
+          SingleActivator(_digits[i]): () => _choose(i),
+          SingleActivator(_numpad[i]): () => _choose(i),
         },
         const SingleActivator(LogicalKeyboardKey.pageDown): () => _zap(1),
         const SingleActivator(LogicalKeyboardKey.pageUp): () => _zap(-1),
         const SingleActivator(LogicalKeyboardKey.channelUp): () => _zap(1),
         const SingleActivator(LogicalKeyboardKey.channelDown): () => _zap(-1),
-        const SingleActivator(LogicalKeyboardKey.enter): () => _pick(context),
-        const SingleActivator(LogicalKeyboardKey.select): () => _pick(context),
-        const SingleActivator(LogicalKeyboardKey.keyF): session.toggleMaximized,
+        const SingleActivator(LogicalKeyboardKey.keyF, includeRepeats: false):
+            _toggleMaximized,
+        // Held down: taken, but it does nothing more.
+        const SingleActivator(LogicalKeyboardKey.keyF): () {},
         const SingleActivator(LogicalKeyboardKey.escape): () {
           if (session.maximized != null) {
-            session.toggleMaximized();
+            _toggleMaximized();
           } else {
             Navigator.of(context).maybePop();
           }
         },
       },
-      child: Focus(
-        autofocus: true,
-        skipTraversal: true,
-        child: Scaffold(
-          backgroundColor: Colors.black,
-          appBar: AppBar(
-            title: const Text('Multiview'),
-            actions: [
-              IconButton(
-                key: const Key('multiview-pick'),
-                tooltip: tr(
-                  'Channel of tile ${session.selected + 1} (Enter)',
-                  'Canale del riquadro ${session.selected + 1} (Invio)',
-                ),
-                onPressed: () => _pick(context),
-                icon: const Icon(Icons.list),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          title: const Text('Multiview'),
+          actions: [
+            IconButton(
+              key: const Key('multiview-pick'),
+              tooltip: tr(
+                'Channel of tile ${session.selected + 1} (Enter)',
+                'Canale del riquadro ${session.selected + 1} (Invio)',
               ),
-              PopupMenuButton<MultiviewLayout>(
-                key: const Key('multiview-layout'),
-                tooltip: tr(
-                  'Layout: ${session.layout.label}',
-                  'Disposizione: ${session.layout.label}',
-                ),
-                icon: const Icon(Icons.dashboard_outlined),
-                onSelected: (l) => session.layout = l,
-                itemBuilder: (_) => [
-                  for (final l in MultiviewLayout.values)
-                    CheckedPopupMenuItem(
-                      value: l,
-                      checked: l == session.layout,
-                      child: Text(l.label),
-                    ),
-                  const PopupMenuDivider(),
-                  PopupMenuItem<MultiviewLayout>(
-                    enabled: false,
-                    child: Text(
-                      tr(
-                        'Every tile uses a decoder and a connection:\nsome providers allow '
-                            'only one.',
-                        'Ogni riquadro usa un decoder e una connessione:\n'
-                            'alcuni provider ne permettono una sola.',
-                      ),
+              onPressed: _pick,
+              icon: const Icon(Icons.list),
+            ),
+            PopupMenuButton<MultiviewLayout>(
+              key: const Key('multiview-layout'),
+              tooltip: tr(
+                'Layout: ${session.layout.label}',
+                'Disposizione: ${session.layout.label}',
+              ),
+              icon: const Icon(Icons.dashboard_outlined),
+              onSelected: (l) {
+                session.layout = l;
+                // The tile that had it may be gone.
+                _focusTile();
+              },
+              itemBuilder: (_) => [
+                for (final l in MultiviewLayout.values)
+                  CheckedPopupMenuItem(
+                    value: l,
+                    checked: l == session.layout,
+                    child: Text(l.label),
+                  ),
+                const PopupMenuDivider(),
+                PopupMenuItem<MultiviewLayout>(
+                  enabled: false,
+                  child: Text(
+                    tr(
+                      'Every tile uses a decoder and a connection:\nsome providers allow '
+                          'only one.',
+                      'Ogni riquadro usa un decoder e una connessione:\n'
+                          'alcuni provider ne permettono una sola.',
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(width: 8),
-            ],
-          ),
-          body: _grid(context),
+                ),
+              ],
+            ),
+            const SizedBox(width: 8),
+          ],
         ),
+        body: _grid(context),
       ),
     ),
   );
@@ -192,9 +261,19 @@ class MultiviewPage extends StatelessWidget {
     Widget tile(int i) => _Tile(
       session: session,
       index: i,
+      focusNode: _nodes[i],
+      next: i == session.selected ? _zapDelay.pending : null,
+      onFocus: () => _select(i),
+      onSelect: () => _choose(i),
+      onMaximize: () {
+        _select(i);
+        _toggleMaximized();
+      },
       onPick: () {
-        session.select(i);
-        _pick(context);
+        _select(i);
+        // On returning from the list.
+        _nodes[i].requestFocus();
+        _pick();
       },
     );
     if (session.maximized case final m?) return tile(m);
@@ -247,11 +326,25 @@ class _Tile extends StatelessWidget {
   const _Tile({
     required this.session,
     required this.index,
+    required this.focusNode,
+    required this.next,
+    required this.onFocus,
+    required this.onSelect,
+    required this.onMaximize,
     required this.onPick,
   });
 
   final MultiviewSession session;
   final int index;
+  final FocusNode focusNode;
+
+  /// Channel reached with PgUp/PgDn held down, about to open.
+  final ChannelNode? next;
+
+  /// The focus arrived, with the arrows for example.
+  final VoidCallback onFocus;
+  final VoidCallback onSelect;
+  final VoidCallback onMaximize;
   final VoidCallback onPick;
 
   @override
@@ -277,7 +370,7 @@ class _Tile extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
-      onTap: () => session.select(index),
+      onTap: onSelect,
       child: ContextArea(
         items: () => [
           contextItem(
@@ -287,16 +380,10 @@ class _Tile extends StatelessWidget {
             onPick,
           ),
           if (channel != null) ...[
-            contextItem(
-              tr('Listen to this one', 'Ascolta questo'),
-              () => session.select(index),
-            ),
+            contextItem(tr('Listen to this one', 'Ascolta questo'), onSelect),
             contextItem(
               tr('Enlarge or shrink', 'Ingrandisci o rimpicciolisci'),
-              () {
-                session.select(index);
-                session.toggleMaximized();
-              },
+              onMaximize,
             ),
             contextItem(
               tr('Empty the tile', 'Svuota il riquadro'),
@@ -305,85 +392,98 @@ class _Tile extends StatelessWidget {
           ],
         ],
         child: GestureDetector(
-          onTap: () => session.select(index),
-          onDoubleTap: () {
-            session.select(index);
-            session.toggleMaximized();
-          },
-          child: Container(
-            margin: const EdgeInsets.all(2),
-            decoration: BoxDecoration(
-              color: Colors.black,
-              // Chosen: thick border, not just a different colour.
-              border: Border.all(
-                color: selected ? scheme.primary : Colors.white24,
-                width: selected ? 3 : 1,
+          onTap: onSelect,
+          onDoubleTap: onMaximize,
+          child: FocusableActionDetector(
+            focusNode: focusNode,
+            onFocusChange: (on) {
+              if (on) onFocus();
+            },
+            actions: {
+              ActivateIntent: CallbackAction<ActivateIntent>(
+                onInvoke: (_) => onPick(),
               ),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (channel != null)
-                  ExcludeSemantics(
-                    child: session.support.video(context, p.engine),
-                  )
-                else
-                  Center(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                      ),
-                      onPressed: onPick,
-                      icon: const Icon(Icons.add),
-                      label: Text(tr('Choose a channel', 'Scegli un canale')),
-                    ),
-                  ),
-                if (p.state == PlaybackState.opening)
-                  const Center(child: CircularProgressIndicator()),
-                if (channel != null)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: ExcludeSemantics(
-                      child: Container(
-                        color: Colors.black54,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
+            },
+            child: Container(
+              margin: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.black,
+                // Chosen: thick border, not just a different colour.
+                border: Border.all(
+                  color: selected ? scheme.primary : Colors.white24,
+                  width: selected ? 3 : 1,
+                ),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (channel != null)
+                    ExcludeSemantics(
+                      child: session.support.video(context, p.engine),
+                    )
+                  else
+                    Center(
+                      // The tile does the same: a single stop for the arrows.
+                      child: ExcludeFocus(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                          ),
+                          onPressed: onPick,
+                          icon: const Icon(Icons.add),
+                          label: Text(
+                            tr('Choose a channel', 'Scegli un canale'),
+                          ),
                         ),
-                        child: Row(
-                          children: [
-                            Text(
-                              '${index + 1}',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                p.message ?? channel.name,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: p.state == PlaybackState.failed
-                                      ? Colors.redAccent
-                                      : Colors.white,
+                      ),
+                    ),
+                  if (p.state == PlaybackState.opening)
+                    const Center(child: CircularProgressIndicator()),
+                  if (channel != null)
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          color: Colors.black54,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          child: Row(
+                            children: [
+                              Text(
+                                '${index + 1}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                            ),
-                            Icon(
-                              audio ? Icons.volume_up : Icons.volume_off,
-                              size: 18,
-                              color: audio ? Colors.white : Colors.white54,
-                            ),
-                          ],
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  next?.name ?? p.message ?? channel.name,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: p.state == PlaybackState.failed
+                                        ? Colors.redAccent
+                                        : Colors.white,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                audio ? Icons.volume_up : Icons.volume_off,
+                                size: 18,
+                                color: audio ? Colors.white : Colors.white54,
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

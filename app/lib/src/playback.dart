@@ -1155,6 +1155,9 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Whatever was halfway opens nothing more.
+    _openSeq++;
+    _request++;
     _cancelRetry();
     sleepTimer.dispose();
     idleCheck.dispose();
