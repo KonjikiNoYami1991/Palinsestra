@@ -464,7 +464,7 @@ Video, network, recordings, VPN and audio output concern the whole program; look
 
 On Android, **Settings › Other devices** opens a page to use with the browser of the phone or the computer: lists, groups, order and TV numbers. [How it is done](manage-from-another-device.md).
 
-The other way round, from **TV and other devices…** this app finds the TVs with Palinsestra in the house and manages their lists.
+The other way round, from **TVs and other devices…** this app finds the TVs with Palinsestra in the house and manages their lists.
 
 ### Favourites and reminders on several devices
 

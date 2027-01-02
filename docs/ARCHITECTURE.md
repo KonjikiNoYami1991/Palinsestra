@@ -364,7 +364,8 @@ other program to distribute. The LG TV's ipk leaves it out (`-tags noinstaller`)
 - Stores and public download: [DISTRIBUTION.md](DISTRIBUTION.md).
 
 ## Updates of the app
-No ready-made packages: the repository has no releases. The install scripts write `install.json` (clone,
+The ready-made packages of the releases are installed by `install/get.sh` and `get.ps1`: running the same command again updates them, the
+app does not do it by itself. The scripts that compile (`install/app.sh` and `app.ps1`) write `install.json` (clone,
 commit, date) inside the app; `app/lib/src/updater.dart` runs `git fetch` in that clone and looks at whether anything that ends up
 in the app changes between that commit and the remote branch. To install, it runs the same script with `PALINSESTRA_UPDATE_DIR` (state and
 messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close,

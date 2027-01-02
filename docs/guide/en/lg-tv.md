@@ -363,6 +363,12 @@ needed. There is also the **green** key, which shows the group you are in. If th
 | OK | what you can do with it: watch, reminder, catch-up and, with the server, record |
 | Back | closes |
 
+### If a channel drops or the network is missing
+
+If a channel you were watching stops, you do not have to do anything. The app tries again right away, then every half a minute for half an hour, and
+at once when the network comes back; meanwhile a notice stays on the screen. It waits by itself too when you switch the TV on and the Wi-Fi or the
+server is not ready yet. To go elsewhere just change channel.
+
 ### Duplicate channels
 
 Piazza Uno, Piazza Uno HD and the spare copy are **a single channel**, marked “3 versions”: while you watch, press **→** and choose **Version**:

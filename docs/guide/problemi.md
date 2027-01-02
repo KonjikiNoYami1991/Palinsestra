@@ -291,7 +291,7 @@ aprire lui, e deve poterli raggiungere.
 ### Dopo un aggiornamento è tornata la versione di prima
 
 Non è un errore tuo. Se la versione nuova si chiude da sola o non risponde entro dieci minuti, lo script rimette quella di
-prima, con playlist e impostazioni com'erano, e scrive il motivo. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
+prima, con playlist e impostazioni com'erano, e scrive il motivo. Lo stesso succede se l'aggiornamento si ferma a metà, per esempio perché il disco è pieno o lo chiudi con Ctrl+C. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
 
 ### «Un archivio è stato riparato»
 

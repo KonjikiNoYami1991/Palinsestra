@@ -371,6 +371,12 @@ da **Gestisci**, aprendo la lista, in **Altre impostazioni**. Lì puoi anche sce
 | OK | che cosa puoi farne: guarda, promemoria, replay e, col server, registra |
 | Indietro | chiude |
 
+### Se un canale cade o manca la rete
+
+Se un canale che stavi guardando si ferma, non devi fare niente. L'app riprova subito, poi ogni mezzo minuto per mezz'ora, e appena torna la
+rete; intanto resta un avviso sullo schermo. Aspetta da sola anche quando accendi la TV e il Wi-Fi o il server non sono ancora pronti. Per
+andare altrove basta cambiare canale.
+
 ### Canali doppi
 
 Piazza Uno, Piazza Uno HD e la copia di riserva sono **un canale solo**, con scritto «3 versioni»: mentre guardi, premi **→** e
