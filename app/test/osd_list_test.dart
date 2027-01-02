@@ -130,7 +130,8 @@ void main() {
     await tester.pump();
     expect(playback.channel!.key, list[(at + 1) % list.length].key);
     await tester.tap(find.byKey(const Key('osd-channel-minus')));
-    await tester.pump();
+    // A second step right after the first waits a moment, see ZapDelay.
+    await tester.pump(const Duration(milliseconds: 300));
     expect(playback.channel!.key, c.key);
 
     // Without variants there is nothing to choose.

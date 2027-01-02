@@ -43,6 +43,29 @@ void main() {
     expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
   });
 
+  test('the filter on a playlist goes away with the playlist', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    for (final gone in <Future<void> Function(PlaylistSource)>[
+      (s) => lib.removeSource(s.id),
+      (s) => lib.editSource(s.copyWith(enabled: false)),
+    ]) {
+      final other = File('${t.dir.path}/other.m3u')
+        ..writeAsStringSync('#EXTM3U\n#EXTINF:-1,Other\nhttp://x/other\n');
+      final id = await lib.addSource(name: 'B', location: other.path);
+      lib.setFilters(source: id);
+      expect(lib.visibleChannels, hasLength(1));
+      await gone(lib.sources.firstWhere((s) => s.id == id));
+      expect(lib.hasFilters, isFalse);
+      expect(lib.visibleChannels, hasLength(greaterThan(1)));
+    }
+  });
+
   test('filters: source, favourites, guide; no reordering', () async {
     final t = await testBackend();
     addTearDown(() async {

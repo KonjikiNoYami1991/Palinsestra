@@ -7,6 +7,10 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   // "palinsestra/window" channel: mini player always on top.
   private var windowChannel: FlutterMethodChannel?
   private var savedFrame: NSRect?
+  // Leaving full screen is an animation: until it ends the window does not have its frame back, and
+  // would not keep a new one. A mini player asked meanwhile waits.
+  private var leavingFullScreen = false
+  private var miniPlayerWaits = false
   // Window above the others, chosen by the user.
   private var alwaysOnTop = false
   // Second click on the title bar, waiting for the finger to be lifted.
@@ -142,14 +146,18 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
     if !styleMask.contains(.fullScreen) {
       collectionBehavior.remove(.fullScreenNone)
       collectionBehavior.insert(.fullScreenPrimary)
+    } else {
+      leavingFullScreen = true
     }
     super.toggleFullScreen(sender)
   }
 
   @objc private func didLeaveFullScreen(_ notification: Notification) {
+    leavingFullScreen = false
     keepZoomButton()
     // Also if it was left with the green button: the app puts menus and columns back.
     windowChannel?.invokeMethod("leftFullscreen", arguments: nil)
+    if miniPlayerWaits { setMiniPlayer(true) }
   }
 
   // Title bar in the same colour as the page, with the channel being watched. macOS's buttons and
@@ -195,8 +203,12 @@ class MainFlutterWindow: NSWindow, NSWindowDelegate {
   // Small 16:9 window above the others, at the bottom right of the screen; then back to the
   // previous position and size.
   private func setMiniPlayer(_ on: Bool) {
+    miniPlayerWaits = on && (leavingFullScreen || styleMask.contains(.fullScreen))
+    if miniPlayerWaits {
+      if !leavingFullScreen { toggleFullScreen(nil) }
+      return
+    }
     if on, savedFrame == nil {
-      if styleMask.contains(.fullScreen) { toggleFullScreen(nil) }
       savedFrame = frame
       let area = screen?.visibleFrame ?? frame
       let size = NSSize(width: 480, height: 270)

@@ -83,6 +83,7 @@ import 'tv_scope.dart';
 import 'user_menu.dart';
 import 'version_history_page.dart';
 import 'vpn_section.dart';
+import 'zap_delay.dart';
 import 'source_badge.dart';
 
 /// Main page (desktop): groups · channels · player.
@@ -230,6 +231,8 @@ class _HomePageState extends State<HomePage> {
     unawaited(_tellNotices());
     lib.guide.addListener(_followGuide);
     lib.addListener(_followGuide);
+    lib.addListener(_onLibrary);
+    FocusManager.instance.addListener(_keepFocus);
     _followGuide();
     // Every key, touch or mouse movement counts as "I am here".
     HardwareKeyboard.instance.addHandler(_onAnyKey);
@@ -280,7 +283,46 @@ class _HomePageState extends State<HomePage> {
     if (now != _keySignature && mounted) setState(() => _keySignature = now);
   }
 
+  /// The key being handled is held down.
+  bool _heldKey = false;
+
+  /// For the actions that go back and forth: a key held a moment too long
+  /// counts once. Its repeats stop here all the same, otherwise something else
+  /// would scroll and macOS would beep.
+  VoidCallback _once(VoidCallback action) => () {
+    if (!_heldKey) action();
+  };
+
+  /// Actions that go on while the key is held down.
+  static const _repeating = {
+    AppAction.channelUp,
+    AppAction.channelDown,
+    AppAction.variantNext,
+    AppAction.variantPrevious,
+    AppAction.volumeUp,
+    AppAction.volumeDown,
+    AppAction.rewind,
+    AppAction.forward,
+  };
+
+  /// Out of a text field (a click elsewhere, the column hidden) the focus stays
+  /// above the page, where its keys are not heard. TVs have [_focusTv].
+  void _keepFocus() {
+    if (!mounted || _tv) return;
+    if (_page.enclosingScope?.hasPrimaryFocus ?? false) _page.requestFocus();
+  }
+
+  /// Without playlists the page has neither video nor controls: nothing goes on
+  /// playing behind it.
+  void _onLibrary() {
+    if (!lib.isEmpty || lib.starting) return;
+    if (player.channel != null) unawaited(player.stop());
+    unawaited(widget.pip?.closeAll());
+  }
+
   bool _onAnyKey(KeyEvent e) {
+    // Before the shortcuts see it.
+    _heldKey = e is KeyRepeatEvent;
     player.idleCheck.activity();
     if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return false;
     // A nameless key, chosen by the user for an action.
@@ -357,6 +399,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     _zapTimer?.cancel();
+    _steps.dispose();
     _alerts?.close();
     _searchFocus.dispose();
     _page.dispose();
@@ -370,6 +413,8 @@ class _HomePageState extends State<HomePage> {
     parental.removeListener(_applyParental);
     lib.guide.removeListener(_followGuide);
     lib.removeListener(_followGuide);
+    lib.removeListener(_onLibrary);
+    FocusManager.instance.removeListener(_keepFocus);
     if (widget.reminders.onStart == _reminderStarted) {
       widget.reminders.onStart = null;
     }
@@ -784,7 +829,7 @@ class _HomePageState extends State<HomePage> {
     // From a film you do not end up on a channel by mistake; in a series you
     // move to the adjacent episode.
     if (MediaLibrary.isMedia(player.channel)) {
-      unawaited(widget.media?.playNeighbour(delta));
+      if (!_heldKey) unawaited(widget.media?.playNeighbour(delta));
       player.showInfo();
       return;
     }
@@ -794,13 +839,14 @@ class _HomePageState extends State<HomePage> {
       _zapTv(delta, list);
       return;
     }
-    final current = player.channel;
-    final i = current == null
-        ? -1
-        : list.indexWhere((c) => c.key == current.key);
-    final next = list[(i + delta) % list.length];
-    player.play(next);
+    _steps.step(delta, list);
   }
+
+  /// Keyboard and wheel; the remote control has [_zapTv].
+  late final _steps = ZapDelay(
+    current: () => player.channel,
+    open: player.play,
+  );
 
   // ---------------------------------------------------------- TV interface
 
@@ -906,7 +952,7 @@ class _HomePageState extends State<HomePage> {
   void _zapTv(int delta, List<ChannelNode> list) {
     final from = _zapTo ?? player.channel;
     final i = from == null ? -1 : list.indexWhere((c) => c.key == from.key);
-    final next = list[(i + delta) % list.length];
+    final next = list[nextIndex(i, delta, list.length)];
     final fast =
         _zapTo != null ||
         _sinceZap.isRunning &&
@@ -1062,7 +1108,7 @@ class _HomePageState extends State<HomePage> {
             MenuCommand(
               tr('In the favourites', 'Tra i preferiti'),
               _toggleCurrentFavorite,
-              checked: lib.isFavorite(channel.key),
+              checked: lib.isFavoriteHere(channel.key),
             ),
           ?commands[AppAction.record],
           ?commands[AppAction.recordings],
@@ -1384,16 +1430,17 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
       // Fixed: Ctrl+…, digits, Enter, Esc and "?".
-      const SingleActivator(LogicalKeyboardKey.keyD, control: true):
-          _toggleCurrentFavorite,
+      const SingleActivator(LogicalKeyboardKey.keyD, control: true): _once(
+        _toggleCurrentFavorite,
+      ),
       const SingleActivator(LogicalKeyboardKey.digit0, control: true): () =>
           lib.selectGroup(const []),
       for (var i = 0; i < _digits.length; i++)
         SingleActivator(_digits[i], control: true): () => _showFavoriteList(i),
-      const SingleActivator(LogicalKeyboardKey.escape): _leaveVideoOnly,
+      const SingleActivator(LogicalKeyboardKey.escape): _once(_leaveVideoOnly),
       for (final (i, (key, pad)) in _plainDigits.indexed) ...{
-        UnlessTyping(SingleActivator(key)): () => _digit(i),
-        UnlessTyping(SingleActivator(pad)): () => _digit(i),
+        UnlessTyping(SingleActivator(key)): _once(() => _digit(i)),
+        UnlessTyping(SingleActivator(pad)): _once(() => _digit(i)),
       },
       if (_typed.isNotEmpty) ...{
         const UnlessTyping(SingleActivator(LogicalKeyboardKey.enter)):
@@ -1401,21 +1448,22 @@ class _HomePageState extends State<HomePage> {
         const UnlessTyping(SingleActivator(LogicalKeyboardKey.numpadEnter)):
             _goToNumber,
       },
-      const UnlessTyping(CharacterActivator('?')): () =>
-          showShortcutsHelp(context, widget.settings),
+      const UnlessTyping(CharacterActivator('?')): _once(
+        () => showShortcutsHelp(context, widget.settings),
+      ),
       // Those of the menus: with ⌘ the macOS bar takes care of them.
       if (windowMenuBar)
         for (final MapEntry(:key, :value) in _menuKeys.entries)
-          SingleActivator(key, control: true): value,
+          SingleActivator(key, control: true): _once(value),
       // Customisable (Settings › Keyboard and remote control); letters do not
       // trigger while typing.
       for (final a in AppAction.values)
         for (final k in widget.settings.keysOf(a))
           isTypingKey(k)
               ? UnlessTyping(SingleActivator(k))
-              : SingleActivator(k): _handler(
-            a,
-          ),
+              : SingleActivator(k): _repeating.contains(a)
+              ? _handler(a)
+              : _once(_handler(a)),
     },
     child: ValueListenableBuilder(
       valueListenable: player.showStats,
@@ -1461,7 +1509,12 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
             body: ListenableBuilder(
-              listenable: Listenable.merge([lib, player, widget.settings]),
+              listenable: Listenable.merge([
+                lib,
+                player,
+                widget.settings,
+                _steps,
+              ]),
               builder: (context, _) {
                 final tv = _tv;
                 final aside = _settingsOpen
@@ -1576,10 +1629,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     if (tv && _browsing) _tvBrowser(),
-                    if (_zapTo case final c?)
+                    if (_zapTo ?? _steps.pending case final c?)
                       Positioned(
-                        top: TvScope.margin.top,
-                        right: TvScope.margin.right,
+                        top: tv ? TvScope.margin.top : 16,
+                        right: tv ? TvScope.margin.right : 72,
                         child: _NumberEntry(
                           typed: _guide.number(c) ?? '',
                           message: c.name,
@@ -2140,7 +2193,7 @@ class _HomePageState extends State<HomePage> {
             'Canale in visione nei preferiti',
           ),
           on: live != null,
-          checked: live != null && lib.listsContaining(live.key).isNotEmpty,
+          checked: live != null && lib.isFavoriteHere(live.key),
           shortcut: LogicalKeyboardKey.keyD,
         ),
         MenuGroup(tr('Show', 'Mostra'), [
@@ -2665,16 +2718,27 @@ class _HomePageState extends State<HomePage> {
   );
 
   /// Channel number: given by the user or `tvg-chno`, otherwise the position in
-  /// the list (the same one typed on the keyboard or remote control).
+  /// the list, if typing it on the keyboard or remote control opens the channel.
   String? _numberOf(ChannelNode channel) {
     if (lib.numberOf(channel) case final n?) {
       return n == n.roundToDouble()
           ? '${n.round()}'
           : '$n'.replaceAll('.', ',');
     }
-    final i = lib.visibleChannels.indexWhere((c) => c.key == channel.key);
-    return i < 0 ? null : '${i + 1}';
+    final list = lib.visibleChannels;
+    if (!identical(list, _places.list)) _places = (list: list, of: {});
+    return _places.of.putIfAbsent(channel.key, () {
+      final n = list.indexWhere((c) => c.key == channel.key) + 1;
+      final found = n > 0 ? lib.channelByNumber(n) : null;
+      return found?.key == channel.key ? '$n' : null;
+    });
   }
+
+  /// Kept as long as the list is the same: the number is asked at every draw.
+  ({List<ChannelNode>? list, Map<ChannelKey, String?> of}) _places = (
+    list: null,
+    of: {},
+  );
 
   final _scaffold = GlobalKey<ScaffoldState>();
   final _searchFocus = FocusNode(
@@ -3997,7 +4061,9 @@ class _ChannelPanel extends StatelessWidget {
                 library.everythingOrder != AllOrder.lcn)
           _LcnHint(order: library.everythingOrder!, onOpen: open),
         Expanded(
-          child: channels.isEmpty
+          child: channels.isEmpty && library.failures.isNotEmpty
+              ? _FailedLists(library: library, onPlaylists: onPlaylists)
+              : channels.isEmpty
               ? Center(
                   child: Text(
                     library.loading
@@ -4101,6 +4167,55 @@ class _ChannelPanel extends StatelessWidget {
     );
     return ContextArea(itemsAt: menu, child: column);
   }
+}
+
+/// In place of the empty list: why the playlists did not arrive, and what can
+/// be done.
+class _FailedLists extends StatelessWidget {
+  const _FailedLists({required this.library, required this.onPlaylists});
+
+  final LibraryController library;
+  final VoidCallback onPlaylists;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            tr('No channels', 'Nessun canale'),
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          for (final (source, why) in library.failures) ...[
+            const SizedBox(height: 12),
+            Text(
+              tr(
+                '“${source.name}” could not be loaded.\n$why',
+                '"${source.name}" non si è caricata.\n$why',
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+          const SizedBox(height: 16),
+          FilledButton.tonalIcon(
+            key: const Key('failed-retry'),
+            onPressed: library.refreshNow,
+            icon: const Icon(Icons.refresh),
+            label: Text(tr('Try again', 'Riprova')),
+          ),
+          const SizedBox(height: 8),
+          TextButton.icon(
+            key: const Key('failed-playlists'),
+            onPressed: onPlaylists,
+            icon: const Icon(Icons.playlist_play),
+            label: Text(tr('Playlist manager', 'Gestore playlist')),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Channel list: those with several variants expand in place, and each variant
@@ -4388,7 +4503,7 @@ Future<void> _showChannelMenu(
   required void Function([ChannelVariant? variant]) onWatch,
   required VoidCallback? onPip,
 }) async {
-  final favorite = library.listsContaining(channel.key).isNotEmpty;
+  final favorite = library.isFavoriteHere(channel.key);
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   final action = await showMenu<VoidCallback>(
     context: context,
@@ -4754,9 +4869,11 @@ class _SearchField extends StatefulWidget {
 
 class _SearchFieldState extends State<_SearchField> {
   late final _text = TextEditingController(text: widget.library.query);
+  Timer? _wait;
 
   @override
   void dispose() {
+    _wait?.cancel();
     _text.dispose();
     super.dispose();
   }
@@ -4764,7 +4881,19 @@ class _SearchFieldState extends State<_SearchField> {
   void _use(String q) {
     _text.text = q;
     _text.selection = TextSelection.collapsed(offset: q.length);
+    _search(q);
+  }
+
+  void _search(String q) {
+    _wait?.cancel();
     widget.library.search(q);
+  }
+
+  /// In a huge library a search is felt: not one for every letter.
+  void _typed(String q) {
+    if (q.isEmpty || !widget.library.isHuge) return _search(q);
+    _wait?.cancel();
+    _wait = Timer(const Duration(milliseconds: 150), () => _search(q));
   }
 
   @override
@@ -4813,7 +4942,8 @@ class _SearchFieldState extends State<_SearchField> {
           isDense: true,
           border: const OutlineInputBorder(),
         ),
-        onChanged: widget.library.search,
+        onChanged: _typed,
+        onSubmitted: _search,
       );
     },
   );
