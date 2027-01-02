@@ -77,7 +77,8 @@ fetch() {
   [ "${got%% *}" = "$expected" ] ||
     die "The downloaded file is not the expected one (different sha256): thrown away. Nothing was changed." \
       "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Non ho cambiato nulla."
-  tar -xzf "$TMP/$file" -C "$TMP" --no-same-owner
+  mkdir "$TMP/palinsestra-server"
+  tar -xzf "$TMP/$file" -C "$TMP/palinsestra-server" --no-same-owner
   installed="$(installed_date "$kind")"
   # An older version could not read the archives of a newer one.
   if [ -n "$installed" ] && older "$(json date <"$TMP/palinsestra-server/release.json")" "$installed"; then return 4; fi
@@ -97,6 +98,13 @@ older() { # DATE DATE: the first is before the second. Without GNU date they cou
   local a b
   a="$(date -d "$1" +%s 2>/dev/null)" && b="$(date -d "$2" +%s 2>/dev/null)" || return 1
   [ "$a" -lt "$b" ]
+}
+
+# start SCRIPT...: in place of this one. The questions of --wizard and --uninstall come from the terminal, because the
+# input here is this script.
+start() {
+  if (: </dev/tty) 2>/dev/null; then exec bash "$@" </dev/tty; fi
+  exec bash "$@" </dev/null
 }
 
 main() {
@@ -136,7 +144,7 @@ main() {
     if [ -e "$dir/.git" ]; then
       # Cloned with git: its own script goes on from there, with the data where they are.
       [ "$remove" = 1 ] || options+=(--update)
-      exec bash "$dir/install/server-docker.sh" ${options[@]+"${options[@]}"} </dev/null
+      start "$dir/install/server-docker.sh" ${options[@]+"${options[@]}"}
     fi
   fi
   if [ "$remove" = 1 ]; then
@@ -154,11 +162,7 @@ main() {
   fi
   clean
   trap - EXIT
-  # The questions of --wizard and --uninstall come from the terminal: the input here is this script.
-  if (: </dev/tty) 2>/dev/null; then
-    exec bash "$dir/install/server-$kind.sh" ${options[@]+"${options[@]}"} </dev/tty
-  fi
-  exec bash "$dir/install/server-$kind.sh" ${options[@]+"${options[@]}"} </dev/null
+  start "$dir/install/server-$kind.sh" ${options[@]+"${options[@]}"}
 }
 
 main "$@"

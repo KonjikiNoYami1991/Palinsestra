@@ -5,9 +5,12 @@ FROM debian:stable-slim
 # To watch from the browser the formats it does not know; the certificates for https.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg && rm -rf /var/lib/apt/lists/*
 COPY bundle /opt/palinsestra
-# Which version it is (JSON, from install/server-docker.sh), as in the Dockerfile that builds.
+COPY release.json /tmp/
+# Which version it is (JSON, from install/server-docker.sh); with a compose file of one's own, the number of the release.
 ARG PALINSESTRA_INSTALL=""
-RUN if [ -n "$PALINSESTRA_INSTALL" ]; then printf '%s\n' "$PALINSESTRA_INSTALL" > /opt/palinsestra/install.json; fi
+RUN if [ -n "$PALINSESTRA_INSTALL" ]; then printf '%s\n' "$PALINSESTRA_INSTALL"; \
+  else sed 's/}$/, "kind": "docker", "command": "docker compose build --pull \&\& docker compose up -d"}/' /tmp/release.json; fi \
+  > /opt/palinsestra/install.json && rm /tmp/release.json
 ENV PALINSESTRA_DATA_DIR=/data
 # Non-root user; with compose it is changed with `user: PUID:PGID`.
 RUN mkdir /data && chown 1000:1000 /data

@@ -72,11 +72,15 @@ for f in comune.sh aggiorna.sh wizard.sh server.sh server-linux.sh server-docker
 for f in palinsestra.service palinsestra-wltv.service docker-compose.yml .env.example; do cp "$ROOT/server/$f" "$out/server/"; done
 cp "$ROOT/server/Dockerfile.package" "$out/server/Dockerfile"
 # Never in the image: data, recordings and credentials, which are in server/.
-printf '*\n!bundle\n' >"$out/server/Dockerfile.dockerignore"
+printf '*\n!bundle\n!release.json\n' >"$out/server/Dockerfile.dockerignore"
 cp -R "$ROOT/sidecar/wltv_resolver/Dockerfile" "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$out/sidecar/wltv_resolver/"
+# The same component with the folder of the package as context: for whoever gives Docker the address of this file.
+sed 's|^COPY wltv_resolver |COPY sidecar/wltv_resolver/wltv_resolver |' "$ROOT/sidecar/wltv_resolver/Dockerfile" >"$out/server/Dockerfile.wltv"
 find "$out/sidecar" -name __pycache__ -prune -exec rm -rf {} +
 printf '{"version": "%s", "commit": "%s", "date": "%s"}\n' "$version" "$commit" "$date" >"$out/release.json"
 chmod -R u=rwX,go=rX "$out"
 name="palinsestra-server-linux-$arch.tar.gz"
-tar -C "$work" --sort=name --mtime="$date" --owner=0 --group=0 --numeric-owner -czf "$dist/$name" palinsestra-server
+# No folder on top: this way Docker can use the address of the file as it is (`build: context:`, command page).
+tar -C "$out" --sort=name --mtime="$date" --owner=0 --group=0 --numeric-owner \
+  -czf "$dist/$name" $(ls "$out")
 echo "OK: $dist/$name ($(du -h "$dist/$name" | cut -f1))"
