@@ -18,6 +18,7 @@ pull_source() {
   fi
   if [ "$DRY" = 1 ]; then info "\$ git -C $dir pull --ff-only"; return 0; fi
   work "Cerco le novità" "Looking for news" as_owner "$as" "${home:-}" git -C "$dir" fetch --quiet || return 1
+  set_builds_aside "$as" "${home:-}" "$dir" || return 1
   if ! as_owner "$as" "${home:-}" git -C "$dir" merge-base --is-ancestor HEAD '@{upstream}' &&
     ! as_owner "$as" "${home:-}" git -C "$dir" merge-base --is-ancestor '@{upstream}' HEAD; then
     # The published history was rewritten: realign to it, setting the previous point aside. `--keep`
@@ -31,6 +32,23 @@ pull_source() {
     return
   fi
   work "Scarico le modifiche" "Downloading the changes" as_owner "$as" "${home:-}" git -C "$dir" pull --quiet --ff-only
+}
+
+# set_builds_aside USER HOME FOLDER: building the app makes Xcode and Flutter rewrite some project files. When the
+# new version changes them too git would stop: they go to the stash, where they can still be found. Any other
+# modified file is left alone.
+set_builds_aside() {
+  local as="$1" home="$2" dir="$3" file incoming
+  local files=()
+  incoming="$(as_owner "$as" "$home" git -C "$dir" diff --name-only HEAD '@{upstream}')" || return 1
+  while IFS= read -r file; do
+    [ -n "$file" ] && grep -Fxq -- "$file" <<<"$incoming" && files+=("$file")
+  done < <(as_owner "$as" "$home" git -C "$dir" diff --name-only HEAD -- \
+    app/macos app/ios app/linux app/windows app/android app/pubspec.lock)
+  [ "${#files[@]}" -gt 0 ] || return 0
+  info "Metto da parte i file cambiati dalla compilazione (si ritrovano con: git stash list)" \
+    "Setting aside the files changed by the build (find them with: git stash list)"
+  as_owner "$as" "$home" git -C "$dir" stash push --quiet -m "palinsestra update" -- "${files[@]}"
 }
 
 # as_owner USER HOME COMMAND...: with an empty USER it runs it as is.

@@ -258,6 +258,16 @@ if ($Update) {
     if (Test-Path (Join-Path $Source '.git')) {
         if (-not $DryRun) {
             Invoke-Tool 'Cerco le novità' 'Looking for news' 'git' @('-C', $Source, 'fetch', '--quiet')
+            # Building the app rewrites some project files. When the new version changes them too git would stop: they go
+            # to the stash, where they can still be found. Any other modified file is left alone.
+            $Incoming = @(& git -C $Source diff --name-only HEAD '@{upstream}')
+            $Built = @(& git -C $Source diff --name-only HEAD '--' app/macos app/ios app/linux app/windows app/android app/pubspec.lock |
+                Where-Object { $Incoming -contains $_ })
+            if ($Built.Count -gt 0) {
+                Write-Info 'Metto da parte i file cambiati dalla compilazione (si ritrovano con: git stash list)' `
+                    'Setting aside the files changed by the build (find them with: git stash list)'
+                Invoke-Tool 'Li metto da parte' 'Setting them aside' 'git' (@('-C', $Source, 'stash', 'push', '--quiet', '-m', 'palinsestra-update', '--') + $Built)
+            }
             & git -C $Source merge-base --is-ancestor HEAD '@{upstream}'
             $behind = $LASTEXITCODE
             & git -C $Source merge-base --is-ancestor '@{upstream}' HEAD
