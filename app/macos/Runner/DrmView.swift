@@ -24,7 +24,6 @@ class DrmView: NSView, WKNavigationDelegate {
     let configuration = WKWebViewConfiguration()
     // The user has already chosen the channel: no second click to hear it.
     configuration.mediaTypesRequiringUserActionForPlayback = []
-    configuration.websiteDataStore = .nonPersistent()
     web = WKWebView(frame: .zero, configuration: configuration)
     host = URL(string: address)
     super.init(frame: .zero)

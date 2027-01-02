@@ -115,6 +115,7 @@ Future<void> main(List<String> args) async {
   final drm = DrmEngine(
     host: DrmHost(
       windowProfile: '${data.cache}${Platform.pathSeparator}player-window',
+      notes: '${data.cache}${Platform.pathSeparator}protected.log',
     ),
   );
   final engine = HybridEngine(clear, drm);

@@ -33,7 +33,26 @@ enum DrmPlace {
 
 /// Parts that depend on the system (fakes in the tests).
 class DrmHost {
-  const DrmHost({this.windowProfile});
+  const DrmHost({this.windowProfile, this.notes});
+
+  /// File with the steps of Apple's protected channels, to understand why one
+  /// does not start (`null` = none). Never addresses, keys or credentials.
+  final String? notes;
+
+  void note(String line, {bool first = false}) {
+    final path = notes;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      final again = first && file.existsSync() && file.lengthSync() > 100000;
+      file.writeAsStringSync(
+        '${DateTime.now().toIso8601String()} $line\n',
+        mode: again ? FileMode.write : FileMode.append,
+      );
+    } on FileSystemException {
+      // The notes are only a help.
+    }
+  }
 
   /// Folder of the browser used as a window without bars (`null` = never):
   /// separate from the everyday one, so it opens and closes on its own.
@@ -275,10 +294,12 @@ final class DrmEngine implements PlaybackEngine {
   bool _apple = false;
   bool _played = false;
 
-  Future<DrmSession?> ownStream(String url, {String title = ''}) async =>
-      host.apple && _embeddedWorks && AppleStreams.knows(url)
-      ? await host.appleStream(url, title)
-      : null;
+  Future<DrmSession?> ownStream(String url, {String title = ''}) async {
+    if (!host.apple || !_embeddedWorks || !AppleStreams.knows(url)) return null;
+    final session = await host.appleStream(url, title);
+    if (session == null) host.note('$title: no stream for Apple from its site');
+    return session;
+  }
 
   Future<void> openProtected(DrmSession session) async {
     final turn = ++_opened;
@@ -288,6 +309,7 @@ final class DrmEngine implements PlaybackEngine {
     _played = false;
     _paused = false;
     _apple = session.forApple && host.apple && _embeddedWorks;
+    if (_apple) host.note('open ${session.title}', first: true);
     var where = _apple ? DrmPlace.embedded : await host.place();
     if (where == DrmPlace.embedded && !_embeddedWorks) where = DrmPlace.browser;
     if (turn != _opened) return;
@@ -447,7 +469,8 @@ final class DrmEngine implements PlaybackEngine {
       }
       if (turn != _opened) return;
     }
-    _patience = Timer(Duration(seconds: browser ? 60 : 25), () {
+    final seconds = browser ? 60 : (_apple ? 18 : 25);
+    _patience = Timer(Duration(seconds: seconds), () {
       if (turn == _opened && _apple && !_played && !_paused) {
         if (_otherwise()) return;
       }
@@ -487,6 +510,7 @@ final class DrmEngine implements PlaybackEngine {
   bool _otherwise() {
     final other = _session?.otherwise;
     if (!_apple || _played || other == null) return false;
+    host.note('no pictures: the other way');
     _opened++;
     _apple = false;
     _session = null;
@@ -530,6 +554,16 @@ final class DrmEngine implements PlaybackEngine {
 
   void _onEvent(Map<String, Object?> e) {
     if (!_open) return;
+    if (_apple) {
+      switch (e['ev']) {
+        case 'trace':
+          host.note('  ${e['what']}');
+        case 'error':
+          host.note('  failed: ${e['code']} ${e['status'] ?? ''}');
+        case 'connected' || 'disconnected' || 'playing' || 'blocked':
+          host.note('  ${e['ev']}');
+      }
+    }
     switch (e['ev']) {
       case 'connected':
         _launching = false;

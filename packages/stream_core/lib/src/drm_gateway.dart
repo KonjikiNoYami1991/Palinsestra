@@ -221,6 +221,11 @@ final class DrmGateway {
           embedded: target,
           about: info is Map ? info : const {},
         );
+        _events.add({
+          'ev': 'trace',
+          'id': _id,
+          'what': 'licence server: ${res.statusCode}',
+        });
       } else if (name == 'get' &&
           (req.method == 'GET' || req.method == 'HEAD')) {
         final kind = req.uri.queryParameters['t'];

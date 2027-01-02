@@ -153,6 +153,7 @@ async function unload() {
 }
 
 async function load(open) {
+  begun = null;
   document.title = open.title ? `${open.title} · Palinsestra` : 'Palinsestra';
   say(T('Opening the channel…', 'Apro il canale…'));
   video.controls = standalone;
@@ -174,7 +175,8 @@ async function load(open) {
     const types = { dash: 'application/dash+xml', hls: 'application/x-mpegurl' };
     await p.load(native(open) ? nativeAddress(open) : open.url, null, types[open.type]);
     if (player !== p) return;
-    say('');
+    if (!native(open)) say('');
+    trace('loaded');
     sendTracks();
     if (!open.paused) await play();
   } catch (e) {
@@ -185,8 +187,9 @@ async function load(open) {
 async function play() {
   try {
     await video.play();
-    say('');
+    if (!waitsForPictures()) say('');
   } catch (e) {
+    trace(`play refused: ${e.name}`);
     if (e.name !== 'NotAllowedError') return;
     // The browser wants a click before it plays audio.
     say(T('The browser is waiting for a click from you to start the video.', 'Il browser aspetta un tuo clic per far partire il video.'), true);
@@ -294,7 +297,37 @@ function connect() {
   };
 }
 
-video.addEventListener('playing', () => { say(''); send('playing'); });
+// Apple's player says "playing" even while it waits for the licence, with a black frame: there only
+// time that moves, with pictures, counts. Otherwise the app would never try the other way.
+let shown = 0; // id of the last channel really seen
+let begun = null;
+function playing() {
+  if (current) shown = current.id;
+  begun = null;
+  say('');
+  send('playing');
+}
+const waitsForPictures = () => current && current.systems && native(current) && shown !== current.id;
+video.addEventListener('playing', () => {
+  if (waitsForPictures()) begun = video.currentTime; else playing();
+});
+video.addEventListener('timeupdate', () => {
+  if (begun == null || !waitsForPictures() || video.currentTime < begun + 0.2) return;
+  const quality = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : null;
+  if (video.videoWidth && quality && !quality.totalVideoFrames) return;
+  playing();
+});
+// What happens on the way, for the app's own notes: never addresses nor keys.
+const trace = (what) => { if (current && current.systems && native(current)) send('trace', { what }); };
+for (const name of ['loadstart', 'loadedmetadata', 'encrypted', 'waitingforkey', 'canplay', 'playing',
+  'waiting', 'stalled', 'error']) {
+  video.addEventListener(name, () => {
+    const q = video.getVideoPlaybackQuality ? video.getVideoPlaybackQuality() : {};
+    trace(`${name} t=${video.currentTime.toFixed(1)} ready=${video.readyState} net=${video.networkState} `
+      + `${video.videoWidth}x${video.videoHeight} frames=${q.totalVideoFrames}`
+      + `${video.error ? ` error=${video.error.code} ${String(video.error.message).replace(/https?:\S+/g, '')}` : ''}`);
+  });
+}
 video.addEventListener('pause', () => send('paused', { on: true }));
 video.addEventListener('play', () => send('paused', { on: false }));
 video.addEventListener('ended', () => send('ended'));
