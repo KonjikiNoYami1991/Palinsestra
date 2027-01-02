@@ -113,6 +113,7 @@ class HomePage extends StatefulWidget {
     this.devices,
     this.windows,
     this.toOpen,
+    this.restored,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -132,6 +133,7 @@ class HomePage extends StatefulWidget {
   final DeviceManager? devices;
   final DetachedWindows? windows;
   final ValueNotifier<String?>? toOpen;
+  final String? restored;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -153,22 +155,32 @@ class _HomePageState extends State<HomePage> {
 
   ParentalControl get parental => widget.parental;
 
-  /// An archive that was damaged and has been replaced at the opening.
+  /// What happened at the opening: a restore, or an archive that was damaged
+  /// and has been replaced.
   Future<void> _tellNotices() async {
-    final List<String> notices;
+    var repaired = const <String>[];
     try {
-      notices = await lib.backend.notices();
+      repaired = await lib.backend.notices();
     } on Object {
-      return;
+      // Nothing to tell.
     }
-    if (notices.isEmpty || !mounted) return;
+    if (widget.restored case final text?) {
+      await _tell(tr('Backup restore', 'Ripristino del backup'), text);
+    }
+    if (repaired.isEmpty) return;
+    await _tell(
+      tr('An archive was repaired', 'Un archivio è stato riparato'),
+      repaired.join('\n\n'),
+    );
+  }
+
+  Future<void> _tell(String title, String text) async {
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          tr('An archive was repaired', 'Un archivio è stato riparato'),
-        ),
-        content: SelectableText(notices.join('\n\n')),
+        title: Text(title),
+        content: SelectableText(text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

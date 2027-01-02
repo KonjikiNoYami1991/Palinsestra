@@ -126,11 +126,7 @@ Future<void> _start(List<String> args) async {
     }
   }
   // A restore chosen last time must happen while the databases are closed.
-  try {
-    AppBackup.applyPending(data);
-  } on Object catch (e) {
-    debugPrint(tr('Restore failed: $e', 'Ripristino non riuscito: $e'));
-  }
+  final restored = AppBackup.restoreAtStart(data);
   // Databases and schedulers in their own isolate; the keychain stays here.
   final SecretStore secrets = Platform.isMacOS
       ? SingleEntryStore(SystemSecretStore())
@@ -337,6 +333,7 @@ Future<void> _start(List<String> args) async {
       devices: devices,
       windows: windows,
       toOpen: toOpen,
+      restored: restored,
       // On phones and TVs the chosen folders are not writable as files.
       tools: AppFolders.mobile
           ? (vpn == null && wltv == null

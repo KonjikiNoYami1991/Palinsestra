@@ -654,10 +654,12 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 
 **Per fare una copia di sicurezza**: **Impostazioni › Backup e controlli › Salva un backup…** e scegli una cartella. Per tornare indietro, o
 passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
-`before-restore`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
-altro computer vanno riscritti; i video registrati non fanno parte del backup.
+`before-restore`, così puoi ripensarci: ripristina quella cartella. Se qualcosa va storto non cambia niente, e l'app
+te lo dice quando si apre. Utenti e password delle playlist restano nel portachiavi del sistema e su un
+altro computer vanno riscritti; i video registrati non fanno parte del backup. La guida TV si riscarica.
 
-Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo.
+Le [VPN](#️-vpn) non sono nel backup, e nemmeno che cosa ci passa: su un altro computer importa di nuovo i loro file e
+rifai le scelte. Se tieni uguali le playlist su più dispositivi, quelle ripristinate arrivano anche agli altri.
 
 L'app non invia statistiche né dati d'uso. Si collega solo agli indirizzi delle tue playlist, guide e loghi.
 
