@@ -14,7 +14,7 @@ A backup is a copy to start again from if a disk breaks or someone makes a mess.
 | **Recordings** | `recordings` folder in the data, or where you chose | they do not come back |
 | The program | it is downloaded again | nothing |
 
-The server already makes by itself one copy a day of its **archive** ([details](using-the-server.md#-backup)), but on the same disk and without passwords or recordings. It protects you from a mistake, not from a broken disk.
+The server already makes by itself one copy a day of its **archive** ([details](using-the-server.md#-backup)), but on the same disk and without the lists' passwords or recordings. It protects you from a mistake, not from a broken disk. Don't give those copies to others if you use [derived playlists](playlists.md#creating-a-child-and-editing-it): they also hold the addresses of their channels, and those of Xtream Codes contain user name and password.
 
 > [!WARNING]
 > These backups contain passwords and tokens. Keep them where only you can read them.

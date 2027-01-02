@@ -188,14 +188,19 @@ class M3uDocument {
     h.line.text = removeAttributeIn(h.line.text, p, key);
   }
 
-  /// Adds a channel at the end (or at position [index] among the channels).
-  void addEntry(M3uEntry entry, {int? index}) {
+  /// Line breaks of this file for a channel that is about to enter it. One moved
+  /// from the end of a file may lack the final one: without it, it would merge
+  /// with the next line.
+  void _prepare(M3uEntry entry) {
     entry.newLineEol = eol;
-    // A channel moved from the end of the file may lack the final line break:
-    // without it, it would merge with the next line.
     for (final l in entry.lines) {
       if (l.eol.isEmpty) l.eol = eol;
     }
+  }
+
+  /// Adds a channel at the end (or at position [index] among the channels).
+  void addEntry(M3uEntry entry, {int? index}) {
+    _prepare(entry);
     if (index == null) {
       _ensureTrailingEol();
       nodes.add(entry);
@@ -209,7 +214,30 @@ class M3uDocument {
     }
   }
 
+  /// Adds several channels together, in the given order, at the end (or from
+  /// position [index] among the channels): the place is looked up only once.
+  void addEntries(List<M3uEntry> added, {int? index}) {
+    if (added.isEmpty) return;
+    final list = index == null ? const <M3uEntry>[] : entries;
+    if (index == null || index >= list.length) {
+      for (final e in added) {
+        addEntry(e);
+      }
+      return;
+    }
+    for (final e in added) {
+      _prepare(e);
+    }
+    nodes.insertAll(nodes.indexOf(list[index]), added);
+  }
+
   bool removeEntry(M3uEntry entry) => nodes.remove(entry);
+
+  /// Removes several channels together.
+  void removeEntries(Iterable<M3uEntry> removed) {
+    final gone = Set<M3uNode>.identity()..addAll(removed);
+    if (gone.isNotEmpty) nodes.removeWhere(gone.contains);
+  }
 
   /// Moves a channel to position [newIndex] among the channels.
   void moveEntry(M3uEntry entry, int newIndex) {

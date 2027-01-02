@@ -194,6 +194,25 @@ void main() {
       );
     });
 
+    test('the journal does not stay large after a large write', () {
+      final path = '${tmp.path}/journal.db',
+          options = const DatabaseOptions(journal: JournalPreference.wal);
+      final db = openDatabase(path, options: options);
+      addTearDown(db.close);
+      db
+        ..execute('CREATE TABLE t(x)')
+        ..execute('PRAGMA wal_autocheckpoint = 0')
+        ..execute('INSERT INTO t VALUES (zeroblob(40000000))');
+      final wal = File('$path-wal');
+      expect(wal.lengthSync(), greaterThan(39000000));
+      // Like the guide after an import: the pages are copied by somebody else.
+      openDatabase(path, options: options)
+        ..execute('PRAGMA wal_checkpoint(PASSIVE)')
+        ..close();
+      db.execute('INSERT INTO t VALUES (1)');
+      expect(wal.lengthSync(), lessThan(20000000));
+    });
+
     test('consistent hot backup', () {
       final db = openDatabase('${tmp.path}/src.db', mountsTable: table('ext4'))
         ..execute('CREATE TABLE t(v); INSERT INTO t VALUES (1), (2);');

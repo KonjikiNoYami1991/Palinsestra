@@ -8,6 +8,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:backend_core/backend_core.dart';
 import 'package:library_core/library_core.dart';
@@ -753,6 +754,62 @@ void main() {
         expect(mode & 0x3f, 0, reason: name);
       }
     }, testOn: 'linux');
+  });
+
+  test('a very long list does not stop who is watching', () async {
+    const n = 40000;
+    final home = await Home.start();
+    await home.add(
+      'big',
+      [
+        for (var i = 0; i < n; i++)
+          channel('Channel $i', group: 'Group ${i % 400}'),
+      ].join(),
+    );
+    await until(() async {
+      final groups = await home.api('GET', 'groups') as List;
+      return groups.length == 400;
+    }, 'library ready');
+
+    /// The time [path] takes and the longest one in which the server did nothing
+    /// else: a channel being watched stays still for just as long.
+    Future<(Duration, Duration, List<int>)> during(String path) async {
+      final all = Stopwatch()..start(), last = Stopwatch()..start();
+      var longest = Duration.zero;
+      final timer = Timer.periodic(const Duration(milliseconds: 5), (_) {
+        if (last.elapsed > longest) longest = last.elapsed;
+        last.reset();
+      });
+      final req = await home.client.getUrl(
+        Uri.parse('http://127.0.0.1:${home.server.port}$path'),
+      );
+      req.headers.set('authorization', 'Bearer $admin');
+      final res = await req.close();
+      final out = BytesBuilder(copy: false);
+      await res.forEach(out.add);
+      expect(res.statusCode, 200);
+      timer.cancel();
+      return (all.elapsed, longest, out.takeBytes());
+    }
+
+    for (final (path, count) in [
+      ('/tv/channels', '"kind"'),
+      ('/v1/channels?guide=0', '"relayed"'),
+      ('/playlist.m3u', '#EXTINF'),
+    ]) {
+      await during(path); // the first time the code is not compiled yet
+      final (time, still, bytes) = await during(path);
+      expect(count.allMatches(utf8.decode(bytes)), hasLength(n), reason: path);
+      expect(still, lessThan(time ~/ 3), reason: '$path: $still of $time');
+    }
+    // Several devices together share the work.
+    final (alone, _, _) = await during('/tv/channels');
+    final w = Stopwatch()..start();
+    final five = await Future.wait([
+      for (var i = 0; i < 5; i++) during('/tv/channels'),
+    ]);
+    expect(w.elapsed, lessThan(alone * 3));
+    expect({for (final (_, _, b) in five) b.length}, hasLength(1));
   });
 
   test('full disk: the credentials file stays whole', () async {

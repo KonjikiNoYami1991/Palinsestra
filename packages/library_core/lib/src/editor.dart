@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:m3u_core/m3u_core.dart';
 import 'package:storage_core/language.dart';
 
@@ -177,16 +180,9 @@ extension DerivedEditing on DerivedState {
   }
 
   /// Removes the entries [indexes].
-  void removeEntries(Set<int> indexes) {
-    final entries = document.entries;
-    for (final i in indexes.toList()..sort((a, b) => b.compareTo(a))) {
-      if (i < 0 || i >= entries.length) continue;
-      document.removeEntry(entries[i]);
-      origins.removeAt(i);
-    }
-  }
+  void removeEntries(Set<int> indexes) => removeEntriesAt(indexes);
 
-  /// Sposta la voce [index] in posizione [to].
+  /// Moves entry [index] to position [to].
   void moveEntryTo(int index, int to) {
     final n = origins.length;
     to = to.clamp(0, n - 1);
@@ -196,29 +192,59 @@ extension DerivedEditing on DerivedState {
   }
 }
 
-/// Unlimited undo/redo for a child: every step is a compact copy of the state
-/// (document and origins).
+/// Undo/redo for a child: every step is a copy of the state (document and
+/// origins), compressed. The number of steps has no limit, the memory does
+/// ([maxBytes]): beyond it the oldest ones go.
 final class EditHistory {
+  EditHistory({this.maxBytes = 48 << 20});
+
+  final int maxBytes;
   final _undo = <_Snapshot>[];
   final _redo = <_Snapshot>[];
 
-  int get undoCount => _undo.length;
+  /// The state before the edit in progress, not compressed yet: the edit may
+  /// change nothing.
+  ({List<int> bytes, String meta, String label})? _open;
+
+  int get undoCount => _undo.length + (_open == null ? 0 : 1);
   int get redoCount => _redo.length;
 
   /// To be called before every edit, with the state as it is now.
   void record(DerivedState state, String label) {
-    _undo.add(_Snapshot.of(state, label));
+    _close();
+    _open = (
+      bytes: state.document.toBytes(),
+      meta: state.encodeMeta(),
+      label: label,
+    );
     _redo.clear();
   }
 
+  void _close() {
+    final open = _open;
+    if (open == null) return;
+    _open = null;
+    _undo.add(_Snapshot(open.bytes, open.meta, open.label));
+    var size = _undo.fold(0, (n, s) => n + s.size);
+    while (_undo.length > 1 && size > maxBytes) {
+      size -= _undo.removeAt(0).size;
+    }
+  }
+
   /// Label of the next "undo" (`null` if there is none).
-  String? get undoLabel => _undo.lastOrNull?.label;
+  String? get undoLabel => _open?.label ?? _undo.lastOrNull?.label;
   String? get redoLabel => _redo.lastOrNull?.label;
 
   /// Previous state, starting from [current] (`null` if there is none).
-  DerivedState? undo(DerivedState current) => _step(_undo, _redo, current);
+  DerivedState? undo(DerivedState current) {
+    _close();
+    return _step(_undo, _redo, current);
+  }
 
-  DerivedState? redo(DerivedState current) => _step(_redo, _undo, current);
+  DerivedState? redo(DerivedState current) {
+    _close();
+    return _step(_redo, _undo, current);
+  }
 
   DerivedState? _step(
     List<_Snapshot> from,
@@ -227,7 +253,9 @@ final class EditHistory {
   ) {
     if (from.isEmpty) return null;
     final snap = from.removeLast();
-    to.add(_Snapshot.of(current, snap.label));
+    to.add(
+      _Snapshot(current.document.toBytes(), current.encodeMeta(), snap.label),
+    );
     return DerivedState.decode(
       sourceId: current.sourceId,
       follow: current.follow,
@@ -241,13 +269,14 @@ final class EditHistory {
   /// If [state] is identical to the last recorded step it discards it (the edit
   /// changed nothing) and returns `false`.
   bool keepIfChanged(DerivedState state) {
-    final last = _undo.lastOrNull;
-    if (last == null) return true;
-    if (last.meta == state.encodeMeta() &&
-        _sameBytes(last.bytes, state.document.toBytes())) {
-      _undo.removeLast();
+    final open = _open;
+    if (open == null) return true;
+    if (open.meta == state.encodeMeta() &&
+        _sameBytes(open.bytes, state.document.toBytes())) {
+      _open = null;
       return false;
     }
+    _close();
     return true;
   }
 
@@ -261,22 +290,32 @@ final class EditHistory {
 
   /// Discards the last recorded step (failed edit).
   void dropLast() {
-    if (_undo.isNotEmpty) _undo.removeLast();
+    if (_open != null) {
+      _open = null;
+    } else if (_undo.isNotEmpty) {
+      _undo.removeLast();
+    }
   }
 
   void clear() {
+    _open = null;
     _undo.clear();
     _redo.clear();
   }
 }
 
 final class _Snapshot {
-  _Snapshot(this.bytes, this.meta, this.label);
+  _Snapshot(List<int> bytes, String meta, this.label)
+    : _bytes = _codec.encode(bytes),
+      _meta = _codec.encode(utf8.encode(meta));
 
-  factory _Snapshot.of(DerivedState s, String label) =>
-      _Snapshot(s.document.toBytes(), s.encodeMeta(), label);
+  static final _codec = GZipCodec(level: 1);
 
-  final List<int> bytes;
-  final String meta;
+  final List<int> _bytes;
+  final List<int> _meta;
   final String label;
+
+  int get size => _bytes.length + _meta.length;
+  List<int> get bytes => _codec.decode(_bytes);
+  String get meta => utf8.decode(_codec.decode(_meta));
 }
