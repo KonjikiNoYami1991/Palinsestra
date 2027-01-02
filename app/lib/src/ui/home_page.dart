@@ -83,6 +83,7 @@ import 'tv_scope.dart';
 import 'user_menu.dart';
 import 'version_history_page.dart';
 import 'vpn_section.dart';
+import 'zap_delay.dart';
 import 'source_badge.dart';
 
 /// Main page (desktop): groups · channels · player.
@@ -384,6 +385,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _numberTimer?.cancel();
     _zapTimer?.cancel();
+    _steps.dispose();
     _alerts?.close();
     _searchFocus.dispose();
     _page.dispose();
@@ -813,7 +815,7 @@ class _HomePageState extends State<HomePage> {
     // From a film you do not end up on a channel by mistake; in a series you
     // move to the adjacent episode.
     if (MediaLibrary.isMedia(player.channel)) {
-      unawaited(widget.media?.playNeighbour(delta));
+      if (!_heldKey) unawaited(widget.media?.playNeighbour(delta));
       player.showInfo();
       return;
     }
@@ -823,13 +825,14 @@ class _HomePageState extends State<HomePage> {
       _zapTv(delta, list);
       return;
     }
-    final current = player.channel;
-    final i = current == null
-        ? -1
-        : list.indexWhere((c) => c.key == current.key);
-    final next = list[(i + delta) % list.length];
-    player.play(next);
+    _steps.step(delta, list);
   }
+
+  /// Keyboard and wheel; the remote control has [_zapTv].
+  late final _steps = ZapDelay(
+    current: () => player.channel,
+    open: player.play,
+  );
 
   // ---------------------------------------------------------- TV interface
 
@@ -935,7 +938,7 @@ class _HomePageState extends State<HomePage> {
   void _zapTv(int delta, List<ChannelNode> list) {
     final from = _zapTo ?? player.channel;
     final i = from == null ? -1 : list.indexWhere((c) => c.key == from.key);
-    final next = list[(i + delta) % list.length];
+    final next = list[nextIndex(i, delta, list.length)];
     final fast =
         _zapTo != null ||
         _sinceZap.isRunning &&
@@ -1492,7 +1495,12 @@ class _HomePageState extends State<HomePage> {
                     ),
                   ),
             body: ListenableBuilder(
-              listenable: Listenable.merge([lib, player, widget.settings]),
+              listenable: Listenable.merge([
+                lib,
+                player,
+                widget.settings,
+                _steps,
+              ]),
               builder: (context, _) {
                 final tv = _tv;
                 final aside = _settingsOpen
@@ -1607,10 +1615,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ),
                     if (tv && _browsing) _tvBrowser(),
-                    if (_zapTo case final c?)
+                    if (_zapTo ?? _steps.pending case final c?)
                       Positioned(
-                        top: TvScope.margin.top,
-                        right: TvScope.margin.right,
+                        top: tv ? TvScope.margin.top : 16,
+                        right: tv ? TvScope.margin.right : 72,
                         child: _NumberEntry(
                           typed: _guide.number(c) ?? '',
                           message: c.name,

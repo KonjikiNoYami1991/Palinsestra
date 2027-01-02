@@ -573,7 +573,7 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 |---|---|---|---|
 | **F** / **F11** | schermo intero | **G** | guida TV |
 | **Esc** | esce | **V** | multiview |
-| **PagSu / PagGiù** | cambia canale | **T** | audio e sottotitoli |
+| **PagSu / PagGiù** | cambia canale (se lo tieni premuto apre solo l'ultimo) | **T** | audio e sottotitoli |
 | **Backspace** | canale di prima | **R** | proporzioni |
 | **0…9** | numero di canale | **P** | mini lettore |
 | **+ / −** | volume | **S** | salva il fotogramma |

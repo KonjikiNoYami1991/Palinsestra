@@ -20,6 +20,7 @@ void main() {
   late PlaybackController playback;
   late FakeEngine engine;
   late FakeWindow window;
+  late AppSettings settings;
   late String source;
 
   Future<void> start(
@@ -42,13 +43,14 @@ void main() {
     engine = FakeEngine();
     playback = PlaybackController(engine);
     window = FakeWindow();
+    settings = AppSettings();
     await tester.pumpWidget(
       PalinsestraApp(
         library: lib,
         playback: playback,
         video: (_) => const ColoredBox(color: Color(0xFF000000)),
         window: window,
-        settings: AppSettings(),
+        settings: settings,
       ),
     );
     source = (await tester.runAsync(
@@ -158,6 +160,62 @@ void main() {
     final before = playback.volume;
     await hold(LogicalKeyboardKey.minus);
     expect(playback.volume, before - 20);
+  });
+
+  testWidgets('a key held down, or the wheel, opens only the first channel and '
+      'the last', (tester) async {
+    await start(tester, m3u: many(50));
+    await playback.play(lib.visibleChannels.first);
+    await tester.pump();
+    engine.opened.clear();
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.pageDown);
+    for (var i = 0; i < 30; i++) {
+      await tester.pump(const Duration(milliseconds: 33));
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.pageDown);
+    }
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.pageDown);
+    await tester.pump();
+    expect(engine.opened, ['http://x/1']);
+    expect(
+      find.descendant(
+        of: find.ancestor(
+          of: find.byKey(const Key('channel-number')),
+          matching: find.byType(Column),
+        ),
+        matching: find.text('C31'),
+      ),
+      findsOneWidget,
+      reason: 'the names go by',
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(engine.opened, ['http://x/1', 'http://x/31']);
+    expect(find.byKey(const Key('channel-number')), findsNothing);
+
+    // One press at a time opens at once.
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    expect(engine.opened.last, 'http://x/30');
+    await tester.pump(const Duration(seconds: 1));
+
+    settings.wheelZaps = true;
+    await tester.pump();
+    engine.opened.clear();
+    final video = tester.getCenter(find.byType(PlayerPane));
+    for (var i = 0; i < 10; i++) {
+      await tester.sendEventToBinding(
+        PointerScrollEvent(position: video, scrollDelta: const Offset(0, 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(seconds: 1));
+    expect(engine.opened, ['http://x/31', 'http://x/40']);
+  });
+
+  testWidgets('going back from a channel that is not in the list opens the '
+      'last one', (tester) async {
+    await start(tester, m3u: many(5));
+    await tester.sendKeyEvent(LogicalKeyboardKey.pageUp);
+    await tester.pump(const Duration(seconds: 1));
+    expect(engine.opened.last, 'http://x/4');
   });
 
   testWidgets('removing the last playlist stops what was being watched', (

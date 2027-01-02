@@ -479,7 +479,7 @@ Press **?** in the app for the complete list. They are changed in **Settings ›
 |---|---|---|---|
 | **F** / **F11** | full screen | **G** | TV guide |
 | **Esc** | leaves | **V** | multiview |
-| **PgUp / PgDn** | changes channel | **T** | audio and subtitles |
+| **PgUp / PgDn** | changes channel (held down, opens only the last one) | **T** | audio and subtitles |
 | **Backspace** | previous channel | **R** | proportions |
 | **0…9** | channel number | **P** | mini player |
 | **+ / −** | volume | **S** | saves the frame |
