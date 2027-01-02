@@ -739,6 +739,21 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _applyMini(bool on) async {
     if (await widget.window.setMiniPlayer(on) || !on || !mounted) return;
+    if (Platform.isAndroid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Picture-in-picture is not available or is turned off: Android '
+                  'settings › Apps › Palinsestra › Picture-in-picture',
+              'Il picture-in-picture non c\'è o è spento: Impostazioni di '
+                  'Android › App › Palinsestra › Picture-in-picture',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     showOnTopHelp(context);
   }
 
