@@ -14,6 +14,7 @@ import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/storage_core.dart' show NetworkOptions;
 import 'package:storage_core/language.dart';
 
+import 'folders.dart';
 import 'health_run.dart';
 import 'guide_data.dart';
 import 'server_recorder.dart';
@@ -772,12 +773,14 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String name,
     required XtreamLogin login,
     bool choose = false,
+    String? id,
   }) async {
     await login.check();
     return addSource(
       name: name.trim().isEmpty ? login.base.host : name,
       location: login.apiUrl,
       choose: choose,
+      id: id,
     );
   }
 
@@ -859,8 +862,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Deletes a guide added by hand, with its programmes.
   @override
   Future<void> removeGuide(String name) async {
+    final gone = (await backend.guides()).where((g) => g.name == name);
     await backend.removeGuide(name);
     _guideChanged();
+    if (gone.firstOrNull?.feed case final feed?) {
+      await AppFolders.forgetPicked(feed.location);
+    }
   }
 
   // ---------------------------------------- partial import and duplicates
@@ -1428,10 +1435,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
   }) async {
+    final gone = _sources.where((s) => s.id == id).firstOrNull;
     _apply(
       await backend.removeSource(id, removeFromChildren: removeFromChildren),
     );
     await backend.credentials.delete(AppServices.serverCredentialKey(id));
+    // "New version of": another playlist may read the same file.
+    if (gone != null && !_sources.any((s) => s.location == gone.location)) {
+      await AppFolders.forgetPicked(gone.location);
+    }
     await loadFamily();
   }
 

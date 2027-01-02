@@ -49,8 +49,7 @@ Future<String?> pickFile(String label, List<String> extensions) async {
   );
   if (file == null || !AppFolders.mobile) return file?.path;
   final folders = await AppFolders.find();
-  final dir = Directory('${folders.data.root}/file')
-    ..createSync(recursive: true);
+  final dir = folders.picked..createSync(recursive: true);
   final name = file.name.isEmpty ? 'playlist' : file.name;
   final dot = name.lastIndexOf('.');
   final target = createFreeFile(

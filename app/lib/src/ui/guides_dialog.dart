@@ -9,6 +9,7 @@ import 'package:library_core/library_core.dart' show redactUrl;
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
 import 'guide_sources_dialog.dart';
 import 'several_dialog.dart';
@@ -41,6 +42,9 @@ class _GuidesDialogState extends State<_GuidesDialog> {
   bool _busy = false;
   String? _error;
 
+  /// Files chosen here and not added (yet).
+  final _picked = <String>{};
+
   LibraryController get lib => widget.library;
 
   @override
@@ -54,6 +58,7 @@ class _GuidesDialogState extends State<_GuidesDialog> {
   @override
   void dispose() {
     _events.cancel();
+    _picked.forEach(AppFolders.forgetPicked);
     _name.dispose();
     _location.dispose();
     super.dispose();
@@ -85,13 +90,17 @@ class _GuidesDialogState extends State<_GuidesDialog> {
   }
 
   Future<void> _add() => _run(() async {
-    final error = await lib.addGuide(
-      name: _name.text,
-      location: _location.text,
-    );
+    final location = _location.text;
+    final picked = _picked.remove(location.trim());
+    final error = await lib.addGuide(name: _name.text, location: location);
     if (error == null && mounted) {
       _name.clear();
       _location.clear();
+    }
+    if (error != null && picked) {
+      mounted
+          ? _picked.add(location.trim())
+          : await AppFolders.forgetPicked(location.trim());
     }
     return error;
   });
@@ -233,7 +242,10 @@ class _GuidesDialogState extends State<_GuidesDialog> {
                 suffixIcon: BrowseButton(
                   label: tr('XMLTV guide', 'Guida XMLTV'),
                   extensions: const ['xml', 'gz', 'xz'],
-                  onPicked: (path) => _location.text = path,
+                  onPicked: (path) {
+                    _picked.add(path);
+                    _location.text = path;
+                  },
                 ),
               ),
               onSubmitted: (_) => _add(),

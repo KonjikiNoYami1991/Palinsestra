@@ -205,6 +205,8 @@ class _InstallPageState extends State<InstallPage> {
     final path = await pickFile('Palinsestra (.apk, .ipk)', ['apk', 'ipk']);
     if (path == null) return;
     final problem = await _installer.add(File(path));
+    // The installer keeps a copy of its own.
+    await AppFolders.forgetPicked(path);
     if (mounted) setState(() => _fileProblem = problem);
   }
 
