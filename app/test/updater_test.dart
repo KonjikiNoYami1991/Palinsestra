@@ -8,9 +8,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/license_data.dart' show appVersion;
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/update_section.dart';
 import 'package:palinsestra/src/updater.dart';
+import 'package:storage_core/language.dart';
 
 /// A repository and its clone, with a fake install script.
 class _Repo {
@@ -321,25 +323,27 @@ while [ ! -e fine ]; do sleep 0.05; done
       repo.commit('app/lib/c.dart', 'Novità');
       await u.check();
     });
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: Column(
-              children: [
-                UpdateButton(updater: u),
-                UpdateNotice(updater: u),
-                UpdateSection(updater: u),
-                const UpdateSection(updater: null),
-              ],
-            ),
+    Widget page() => MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: Column(
+            children: [
+              UpdateButton(updater: u),
+              UpdateNotice(updater: u),
+              UpdateSection(updater: u),
+              const UpdateSection(updater: null),
+            ],
           ),
         ),
       ),
     );
+    await tester.pumpWidget(page());
     expect(find.textContaining('(una modifica)'), findsOneWidget);
     expect(find.text('• Novità'), findsOneWidget);
-    expect(find.textContaining('Versione installata: '), findsOneWidget);
+    expect(find.textContaining('Versione installata: '), findsNWidgets(2));
+    // The ready-made package: which version it is, and that it stays so.
+    expect(find.text('Versione installata: $appVersion'), findsOneWidget);
+    expect(find.textContaining('non si aggiornano da soli'), findsOneWidget);
     expect(find.textContaining('Ultimo controllo: '), findsOneWidget);
     final badge = tester.widget<Badge>(
       find.descendant(
@@ -349,6 +353,15 @@ while [ ! -e fine ]; do sleep 0.05; done
     );
     expect(badge.isLabelVisible, isTrue);
     expect(find.byKey(const Key('update-install')), findsOneWidget);
+    systemLanguage = 'en';
+    addTearDown(() => systemLanguage = 'it');
+    await tester.pumpWidget(page());
+    expect(
+      find.textContaining('There is a new version, from '),
+      findsOneWidget,
+    );
+    systemLanguage = 'it';
+    await tester.pumpWidget(page());
     await tester.tap(find.byKey(const Key('settings-check-updates')));
     await tester.pump();
     expect(u.settings.checkUpdates, isFalse);

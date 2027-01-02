@@ -164,10 +164,11 @@ class MainFlutterWindow: NSWindow {
   private func setKeepAwake(_ on: Bool) {
     if on, awakeAssertion == 0 {
       var id: IOPMAssertionID = 0
+      let italian = Locale.preferredLanguages.first?.hasPrefix("it") == true
       let ok = IOPMAssertionCreateWithName(
         kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
         IOPMAssertionLevel(kIOPMAssertionLevelOn),
-        "Riproduzione video in corso" as CFString, &id)
+        (italian ? "Riproduzione video in corso" : "Playing video") as CFString, &id)
       if ok == kIOReturnSuccess { awakeAssertion = id }
     } else if !on, awakeAssertion != 0 {
       IOPMAssertionRelease(awakeAssertion)
