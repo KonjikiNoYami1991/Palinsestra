@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:backend_core/backend_core.dart';
@@ -106,6 +107,105 @@ void main() {
     });
   }
 
+  test('a silent playlist: the guide arrives and closing is quick', () async {
+    final mute = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+      ..listen((_) {});
+    final web = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(mute.close);
+    addTearDown(() => web.close(force: true));
+    web.listen((req) {
+      req.response.write(
+        '<tv><programme start="20261217200000" channel="c">'
+        '<title>T</title></programme></tv>',
+      );
+      req.response.close().ignore();
+    });
+    final first = AppServices.open(MemoryCredentialVault(), dir: data);
+    first.library.saveSource(
+      PlaylistSource(
+        id: 'mute',
+        name: 'Mute',
+        kind: SourceKind.url,
+        location: 'http://127.0.0.1:${mute.port}/a.m3u',
+      ),
+    );
+    first.epg.saveFeed(
+      EpgFeed(
+        name: 'mine',
+        kind: EpgFeedKind.url,
+        location: 'http://127.0.0.1:${web.port}/g.xml',
+      ),
+    );
+    await first.close();
+
+    final backend = await Backend.spawn(
+      _opener(tmp.path),
+      credentials: MemoryCredentialVault(),
+    );
+    final updated = backend.epgEvents.firstWhere(
+      (e) => e.updated.contains('mine'),
+    );
+    unawaited(backend.start().then((_) {}, onError: (_) {}));
+    await updated.timeout(const Duration(seconds: 5));
+    final time = Stopwatch()..start();
+    await backend.close();
+    expect(time.elapsed, lessThan(const Duration(seconds: 3)));
+  });
+
+  test('guides of a playlist: no old login elsewhere, no leftovers', () async {
+    var header = '';
+    final asked = <String, String?>{};
+    final web = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => web.close(force: true));
+    web.listen((req) {
+      if (req.uri.path == '/a.m3u') {
+        req.response.write(
+          '#EXTM3U url-tvg="$header"\n#EXTINF:-1,A\nhttp://x/1\n',
+        );
+      } else {
+        asked[req.uri.path] = req.headers.value('authorization');
+        req.response.write('<tv><channel id="c"/></tv>');
+      }
+      req.response.close().ignore();
+    });
+    final at = '127.0.0.1:${web.port}';
+    header = 'http://mario:segreta@$at/1.xml,http://$at/2.xml,http://$at/3.xml';
+    final first = AppServices.open(MemoryCredentialVault(), dir: data);
+    first.library.saveSource(
+      PlaylistSource(
+        id: 'p',
+        name: 'P',
+        kind: SourceKind.url,
+        location: 'http://$at/a.m3u',
+      ),
+    );
+    await first.close();
+    final vault = MemoryCredentialVault();
+    final backend = await Backend.spawn(_opener(tmp.path), credentials: vault);
+    addTearDown(backend.close);
+    Future<void> until(bool Function() done) async {
+      for (var i = 0; i < 100 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(done(), isTrue);
+    }
+
+    await backend.start();
+    await until(() => asked.length == 3);
+    expect(asked['/1.xml'], startsWith('Basic '));
+    expect(await vault.read('epg:playlist:p'), isNotNull);
+
+    header = 'http://$at/other.xml';
+    await backend.refreshNow();
+    await until(() => asked.containsKey('/other.xml'));
+    expect(asked['/other.xml'], isNull);
+    expect(await vault.read('epg:playlist:p'), isNull);
+    await backend.close();
+    final last = AppServices.open(MemoryCredentialVault(), dir: data);
+    expect([for (final f in last.epg.feeds()) f.name], ['playlist:p']);
+    await last.close();
+  });
+
   test('after an abrupt stop the library is checked, the guide is not', () async {
     await AppServices.open(MemoryCredentialVault(), dir: data).close();
     for (final name in ['library.db', 'epg.db']) {
@@ -195,3 +295,7 @@ void main() {
     expect(folder.listSync(), isEmpty);
   }, testOn: '!windows');
 }
+
+/// On its own: it goes to another isolate, and must not take anything along.
+ServicesFactory _opener(String root) =>
+    (vault) => AppServices.open(vault, dir: DataDir.resolve(root: root));

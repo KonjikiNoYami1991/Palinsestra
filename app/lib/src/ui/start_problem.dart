@@ -73,7 +73,10 @@ class StartProblem extends StatelessWidget {
                         style: text.bodySmall,
                       ),
                     SelectableText(
-                      '$error'.split('\n').take(4).join('\n'),
+                      switch (error) {
+                        final StateError e => e.message,
+                        final e => '$e',
+                      }.split('\n').take(4).join('\n'),
                       style: text.bodySmall,
                     ),
                     Wrap(

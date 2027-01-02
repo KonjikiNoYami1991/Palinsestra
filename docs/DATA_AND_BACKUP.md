@@ -16,10 +16,12 @@ of the program → environment variable → default of the operating system.
 | `PALINSESTRA_DB_JOURNAL` | `auto`, `wal` or `delete` | `auto` |
 
 Other files in the root of the data: `settings.json`, `parental.json`, `reminders.json`, `recordings.json` and `sync.json`
-(app; `parental.json` on the server too: the PIN only as a salted fingerprint, delete it to recover from a forgotten PIN), `istanza.json` (app open right now: local port and key, no need to copy it), `sync/` (server: shared favourites and
+(app; `parental.json` on the server too: the PIN only as a salted fingerprint, delete it to recover from a forgotten PIN), `istanza.json` and `istanza.lock` (app open right now: local port and key, no need to copy them), `sync/` (server: shared favourites and
 reminders). `vpn.json` (app) holds names and servers of the imported VPNs and what goes through them: the configurations, with keys and passwords, are in the
 keychain (`palinsestra.vpn.<id>`) and neither of the two goes into the backup. On the server `vpn.json` is the same
 and the configurations are in `vpn-keys.json` (permissions 600), next to the credentials file if there is one: these too stay out of the backup. So do the keys of the devices linked to the server, in `<data>/device-keys.json`; next to it, `lists.json` (groups, order and numbers), `devices.json` and `devices-sync.json`. Logos are in `<cache>/loghi`, 100 MB at most.
+
+A file ending in `.rotto` is a damaged one, set aside when the app or the server started again without it: delete it once nothing is missing.
 
 The cache can be left out of the backup: it recreates itself. The only consequence: after a restore without the cache, an
 unreachable source no longer has its "last valid copy" until it answers again.
@@ -78,7 +80,10 @@ copy into "normal" backups (or encrypt that backup) and, if you can, on an encry
 
 ## Backup
 - **App:** Settings › Save a backup (`app/lib/src/backup.dart`). The restore is prepared in `<data>/ripristino` and
-  applied at start, before opening the databases; the replaced files go to `<data>/before-restore`.
+  applied at start, before opening the databases; the replaced files go to `<data>/before-restore`. All or nothing: everything is
+  copied beside its place first, then swapped by renaming; an error puts back what was there, and the file `half-done` in `before-restore`
+  says that a swap was cut short and must be finished. The person is told how it went in a dialog. `lists.json` is the `lists` part of
+  `remote.json` (TV-number order), never its linked devices; `epg.db` is emptied, because the guides to follow are in `library.db`.
 - **Hot, consistent:** `store.backup(destination)` (`LibraryStore`, `EpgStore`) uses
   SQLite's `VACUUM INTO` and produces a single compact file, without `-wal`/`-shm`, while the
   program is running ([documentation](https://www.sqlite.org/lang_vacuum.html#vacuuminto)).

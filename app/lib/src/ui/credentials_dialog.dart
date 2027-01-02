@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
@@ -70,6 +72,9 @@ class _CredentialsDialogState extends State<_CredentialsDialog> {
       password: _password.text,
       token: _token.text,
     );
+    // Without waiting: the list already shows the download, which can take
+    // minutes.
+    unawaited(widget.library.refreshNow(sourceId: widget.source.id));
     if (mounted) Navigator.pop(context);
   }
 

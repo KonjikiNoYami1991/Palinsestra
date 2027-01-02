@@ -156,6 +156,25 @@ trial_docker_without_worldlivetv_if_it_does_not_start() {
   ok; docker_on 2026-02-02; says "WorldLiveTV component did not start"
 }
 
+# The container on Proxmox that is already there, number 101, with /srv/films linked and protected from being deleted.
+folders() { run bash "$ROOT/install/proxmox-lxc.sh" --id 101 "$@"; }
+as_before() {
+  [ -f "$FAKE/ct-on" ] || bad "the container is off"
+  cmp -s "$CONF" "$FAKE/before.conf" || bad "the container has changed: $(diff "$FAKE/before.conf" "$CONF")"
+}
+trial_proxmox_changes_the_folders_or_leaves_them_as_they_were() {
+  proxmox
+  # Stopped from outside, and Ctrl+C: the real pct notices it too and ends with an error, its job already begun.
+  for stop in "signal shutdown TERM" "signal start TERM" "fail shutdown after" "fail set after" "fail shutdown before" "fail start before"; do
+    read -r what verb how <<<"$stop"
+    echo "$how" >"$FAKE/$what-pct-$verb"; folders --unmount /mnt/films --mount /srv/music:/mnt/music
+    failed; as_before; [ ! -e /srv/music ] || bad "/srv/music was left there"
+  done
+  says "folders were not changed"
+  folders --unmount /mnt/films --mount /srv/music:/mnt/music
+  ok; [ -f "$FAKE/ct-on" ] && grep -qx 'mp1: /srv/music,mp=/mnt/music' "$CONF" && grep -qx 'protection: 1' "$CONF" || bad "$(cat "$CONF")"
+}
+
 # The app of the releases, for one's own user. On a Mac the program is inside Palinsestra.app.
 get() { run env -u DEBIAN_FRONTEND PALINSESTRA_ALLOW_ROOT=1 bash "$ROOT/install/get.sh" "$@"; }
 app_is() { version_is "$1/version" "$2"; }
@@ -209,6 +228,40 @@ trial_built_app_goes_away_with_its_tools() {
   run bash "$ROOT/install/app.sh" --uninstall --yes; ok
   [ "$(ls -A "$tools")" = "notes of mine" ] || bad "left behind: $(names "$tools")"
   [ -z "$(ls -A "$HOME/.local/opt")" ] || bad "left behind: $(names "$HOME/.local/opt")"
+}
+trial_built_app_waits_for_the_copy_opened_again() {
+  app="$HOME/.local/opt/palinsestra" src="$HOME/source" state="$HOME/state"
+  mkdir -p "$app" "$state" "$src/app/linux" "$src/sidecar/wltv_resolver/wltv_resolver"
+  cp -r "$ROOT/install" "$src/"; touch "$src/app/pubspec.yaml" "$src/app/linux/palinsestra.png"
+  cp /bin/true "$app/palinsestra"; echo old >"$app/version"
+  go="$HOME/.cache/palinsestra-build/go-$(sed -n 's/^GO_VERSION=\([^ ]*\).*/\1/p' "$src/install/app.sh")/bin/go"
+  mkdir -p "${go%/*}"; cp /bin/false "$go"
+  fake dart <<<'#!/usr/bin/env bash'
+  fake flutter <<SH
+#!/usr/bin/env bash
+case "\$1" in
+  --version) echo "Flutter $(sed -n 's/^FLUTTER_VERSION=//p' "$src/install/app.sh") • channel stable" ;;
+  build) for a in x64 arm64; do d=build/linux/\$a/release/bundle; mkdir -p \$d; cp /bin/true \$d/palinsestra; echo new >\$d/version; done ;;
+esac
+SH
+  fake id <<<'#!/usr/bin/env bash
+echo 1000' # the script refuses root
+  fake pgrep <<<'#!/usr/bin/env bash
+[ "${*: -2}" = "-x palinsestra" ] && [ -f "$FAKE/app-open" ]'
+  # Somebody stops everything right between the two moves.
+  fake mv <<'SH'
+#!/usr/bin/env bash
+self="$(dirname "$0")"; PATH="${PATH//$self:/}" mv "$@" || exit
+[ ! -f "$FAKE/app-closed" ] || kill -s TERM "$PPID"
+SH
+  sleep 100 & first=$!
+  touch "$FAKE/app-open"
+  PALINSESTRA_UPDATE_DIR="$state" PALINSESTRA_UPDATE_PID="$first" bash "$src/install/app.sh" >"$state/log.txt" 2>&1 </dev/null &
+  for _ in $(seq 100); do [ "$(cat "$state/state" 2>/dev/null)" != ready ] || break; sleep 0.1; done
+  cat "$state/log.txt"; version_is "$state/state" ready
+  kill "$first"; sleep 2.5; app_is "$app" old
+  touch "$FAKE/app-closed"; rm "$FAKE/app-open"; wait
+  version_is "$state/state" "done"; app_is "$app" new; [ ! -e "$app.old" ] || bad "the previous version is still there"
 }
 
 # On Windows, with PowerShell 7 if there is (`pwsh`, or its path in PWSH). "in-use" in the folder of the app stands for a
@@ -330,6 +383,43 @@ echo "(en-US)"'
 #!/usr/bin/env bash
 if [ "$1" = -x ]; then mkdir -p "$4"; exec tar -xzf "$3" -C "$4"; fi
 exec cp -R "$1" "$2"
+SH
+}
+
+# proxmox: a host with our container, whose configuration is a file as on the real one. What runs inside does nothing.
+# fail-pct-VERB and signal-pct-VERB happen only once.
+proxmox() {
+  CONF="/etc/pve/nodes/$(hostname -s)/lxc/101.conf"
+  mkdir -p "${CONF%/*}" /srv/films; ln -s "${CONF%/*}" /etc/pve/lxc
+  printf '%s\n' '#palinsestra-lxc' 'hostname: palinsestra' 'mp0: /srv/films,mp=/mnt/films' 'protection: 1' >"$CONF"
+  cp "$CONF" "$FAKE/before.conf"; touch "$FAKE/ct-on"
+  for tool in pveam pvesm pvesh; do fake "$tool" <<<'#!/usr/bin/env bash'; done
+  fake pveversion <<<'#!/usr/bin/env bash
+echo pve-manager/9.3.1/x'
+  fake sleep <<<'#!/usr/bin/env bash'
+  fake pct <<'SH'
+#!/usr/bin/env bash
+echo "$*" >>"$FAKE/pct.log"
+verb="$1" id="$2" conf="/etc/pve/lxc/$2.conf"; shift 2
+fail="$(cat "$FAKE/fail-pct-$verb" 2>/dev/null)"; rm -f "$FAKE/fail-pct-$verb"
+[ "$fail" != before ] || { echo "command failed" >&2; exit 255; }
+case "$verb" in
+  status) [ -f "$FAKE/ct-on" ] && echo "status: running" || echo "status: stopped" ;;
+  start) [ ! -f "$FAKE/ct-on" ] || { echo "CT $id already running" >&2; exit 1; }; touch "$FAKE/ct-on" ;;
+  stop | shutdown) [ -f "$FAKE/ct-on" ] || { echo "CT $id not running" >&2; exit 1; }; rm "$FAKE/ct-on" ;;
+  config) sed 1d "$conf" ;;
+  exec) [ -f "$FAKE/ct-on" ] ;;
+  set)
+    while [ $# -gt 0 ]; do
+      key="${1#--}"; [ "$key" != delete ] || { key="$2"; set -- "" ""; }
+      sed -i "/^$key: /d" "$conf"; [ -z "${2:-}" ] || echo "$key: $2" >>"$conf"; shift 2
+    done
+    { sed -n 1p "$conf"; sed 1d "$conf" | sort; } >"$FAKE/sorted"; cat "$FAKE/sorted" >"$conf" ;;
+esac
+code=$?
+[ -z "$fail" ] || { echo "interrupted" >&2; exit 255; }
+if [ -f "$FAKE/signal-pct-$verb" ]; then signal="$(cat "$FAKE/signal-pct-$verb")"; rm "$FAKE/signal-pct-$verb"; kill -s "$signal" "$PPID"; fi
+exit "$code"
 SH
 }
 

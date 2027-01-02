@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
@@ -40,6 +42,19 @@ class FakeSecretStore implements SecretStore {
   Future<Map<String, String>> readAll() async {
     _check();
     return Map.of(data);
+  }
+}
+
+/// A keychain that answers when the user does.
+class _Waiting extends FakeSecretStore {
+  var gate = Completer<void>();
+
+  @override
+  Future<String?> read(String key) async {
+    final value = data[key];
+    await gate.future;
+    _check();
+    return value;
   }
 }
 
@@ -103,6 +118,49 @@ void main() {
       expect((await KeychainVault(store).read('s1'))?.password, 'segreta');
     },
   );
+
+  test(
+    'typed while the keychain was waiting: the new password holds',
+    () async {
+      final store = _Waiting()
+        ..data[KeychainVault.keyOf('s1')] = '{"password":"old"}';
+      final v = KeychainVault(store);
+      for (final refused in [false, true]) {
+        final reading = v.read('s1');
+        await v.write('s1', const SourceCredentials(password: 'new'));
+        store.broken = refused;
+        store.gate.complete();
+        expect((await reading)?.password, 'new');
+        expect((await v.read('s1'))?.password, 'new');
+        expect(v.isUnread('s1'), isFalse);
+        await v.delete('s1');
+        store.gate = Completer();
+      }
+    },
+  );
+
+  test('refused on Linux: asked once, even if many ask together', () async {
+    final store = FakeSecretStore()
+      ..broken = true
+      ..code = 'KeyringLocked';
+    final v = KeychainVault(AskOnceStore(store));
+    await Future.wait([
+      for (final id in ['s1', 's2', 's3']) v.read(id),
+    ]);
+    await v.read('s1');
+    await v.write('s4', creds);
+    expect(store.reads, hasLength(1));
+    expect(v.problem.value, startsWith('Portachiavi bloccato'));
+    expect(v.isUnread('s3'), isTrue);
+
+    // Any other problem may pass.
+    final other = FakeSecretStore()..broken = true;
+    final w = KeychainVault(AskOnceStore(other));
+    expect(await w.read('s1'), isNull);
+    other.broken = false;
+    other.data[KeychainVault.keyOf('s1')] = '{"password":"x"}';
+    expect((await w.read('s1'))?.password, 'x');
+  });
 
   group('single entry (macOS)', () {
     test('older entries are copied once, and stay', () async {

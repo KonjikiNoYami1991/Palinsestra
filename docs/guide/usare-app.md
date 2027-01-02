@@ -62,7 +62,8 @@ da dove partire. I tuoi numeri vincono su quelli della playlist, che non viene m
 ## ⭐ Preferiti
 
 Clicca la **stella** o premi **Ctrl+D** sul canale che stai guardando. Con il **+** accanto a «Preferiti» crei altre
-liste ("Calcio", "Bambini"…); da **Ctrl+1** a **Ctrl+9** ci salti al volo, **Ctrl+0** torna a tutti i canali.
+liste ("Calcio", "Bambini"…); da **Ctrl+1** a **Ctrl+9** ci salti al volo, **Ctrl+0** torna a tutti i canali. Premuto di nuovo,
+**Ctrl+D** toglie il canale: dalla lista aperta oppure, se non ce n'è una aperta, da tutte.
 
 Per cambiare l'ordine apri una lista e premi **Modifica ordine**: trascini i canali o usi le frecce. Se il pulsante
 non c'è, togli ricerca e filtri e rimetti «Ordine della playlist».
@@ -362,11 +363,12 @@ Premi **V**.
 
 ![Quattro canali insieme: il bordo indica quello che si sente](immagini/multiview.webp)
 
-Si sente un solo riquadro alla volta: cliccalo, o premi il suo numero da **1** a **4**. **Invio** ne sceglie il canale,
-**PagSu/PagGiù** lo cambia, **F** lo ingrandisce, **Esc** chiude. Puoi scegliere tra quattro disposizioni.
+Si sente un solo riquadro alla volta: cliccalo, raggiungilo con le **frecce**, o premi il suo numero da **1** a **4**.
+**Invio** (**OK** sul telecomando) ne sceglie il canale, **PagSu/PagGiù** lo cambia, **F** lo ingrandisce, **Esc** chiude.
+Puoi scegliere tra quattro disposizioni.
 
 Molti fornitori permettono **una sola connessione alla volta**: in quel caso i riquadri in più non partono. È un limite
-dell'abbonamento, non un guasto.
+dell'abbonamento, non un guasto. Con una connessione lenta, il **Risparmio dati** vale anche qui.
 
 ## 🛡️ VPN
 
@@ -488,7 +490,8 @@ ordinamento, i suoi tasti e le sue ricerche recenti. Con più di un utente compa
 da lì si cambia con due clic.
 
 Su questo computer playlist, **preferiti, promemoria e controllo parentale sono per ora in comune**, e gli utenti non hanno password:
-servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella solo le sue preferenze.
+servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella le sue preferenze,
+**La mia lista** e i film iniziati; il resto rimane.
 
 ## 🔒 Controllo parentale
 
@@ -578,7 +581,7 @@ Premi **?** nell'app per l'elenco completo. Si cambiano in **Impostazioni › Ta
 |---|---|---|---|
 | **F** / **F11** | schermo intero | **G** | guida TV |
 | **Esc** | esce | **V** | multiview |
-| **PagSu / PagGiù** | cambia canale | **T** | audio e sottotitoli |
+| **PagSu / PagGiù** | cambia canale (se lo tieni premuto apre solo l'ultimo) | **T** | audio e sottotitoli |
 | **Backspace** | canale di prima | **R** | proporzioni |
 | **0…9** | numero di canale | **P** | mini lettore |
 | **+ / −** | volume | **S** | salva il fotogramma |
@@ -660,10 +663,13 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 
 **Per fare una copia di sicurezza**: **Impostazioni › Backup e controlli › Salva un backup…** e scegli una cartella. Per tornare indietro, o
 passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dati di prima finiscono nella sottocartella
-`before-restore`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
-altro computer vanno riscritti; i video registrati non fanno parte del backup.
+`before-restore`, così puoi ripensarci: ripristina quella cartella. Se qualcosa va storto non cambia niente, e l'app
+te lo dice quando si apre. Utenti e password delle playlist restano nel portachiavi del sistema e su un
+altro computer vanno riscritti; i video registrati non fanno parte del backup. La guida TV si riscarica.
 
-Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo.
+Le [VPN](#️-vpn) non sono nel backup, e nemmeno che cosa ci passa: su un altro computer importa di nuovo i loro file e
+rifai le scelte. Se si perdono solo le chiavi (un portachiavi nuovo sullo stesso computer), importa gli stessi file: ciò che
+avevi scelto per loro resta. Se tieni uguali le playlist su più dispositivi, quelle ripristinate arrivano anche agli altri.
 
 L'app non invia statistiche né dati d'uso. Si collega solo agli indirizzi delle tue playlist, guide e loghi.
 

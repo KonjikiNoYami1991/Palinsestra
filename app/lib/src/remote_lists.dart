@@ -12,6 +12,7 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'data_saver.dart';
 import 'library_controller.dart';
@@ -84,28 +85,39 @@ class RemoteLists extends ChangeNotifier {
     VpnController? vpn,
     String Function()? user,
     AppSettings? settings,
+    void Function(String message)? log,
   }) async {
+    final read = await readDataFile(
+      file,
+      (json) => switch (json) {
+        {'devices': final List<Object?> all} => (
+          devices: [for (final d in all) ?RemoteDevice.fromJson(d)],
+          lists: json['lists'],
+        ),
+        _ => throw const FormatException(),
+      },
+      name: tr('Linked devices', 'Dispositivi collegati'),
+      redo: tr(
+        'Link them again, and choose the TV order (LCN) again for the '
+            'playlists that had it',
+        'Collegali di nuovo, e scegli di nuovo l\'ordine della TV (LCN) per '
+            'le playlist che lo avevano',
+      ),
+      log: log ?? debugPrint,
+    );
     final remote = RemoteLists(
       library: library,
-      file: file,
+      file: read.file,
       vpn: vpn,
       user: user,
       settings: settings,
     );
-    try {
-      if (jsonDecode(await file.readAsString()) case {
-        'devices': final List<Object?> all,
-        'lists': final Object? lists,
-      }) {
-        remote._devices = [for (final d in all) ?RemoteDevice.fromJson(d)];
-        remote._view.read(lists);
-      }
-    } on FileSystemException {
-      // It does not exist the first time.
-    } on FormatException {
-      // Broken: devices are linked again with a new code.
+    if (read.data case final data?) {
+      remote._devices = data.devices;
+      remote._view.read(data.lists);
     }
-    await remote._update();
+    // Without waiting: the port may still be busy, and the page follows.
+    unawaited(remote._update());
     return remote;
   }
 
@@ -201,7 +213,12 @@ class RemoteLists extends ChangeNotifier {
     await _update();
   }
 
-  Future<void> _save() async {
+  /// One at a time: the history, the order of the playlists and the linked
+  /// devices all save here, and two together would mix in the same file.
+  Future<void> _save() => _saving = _saving.then((_) => _write());
+  Future<void> _saving = Future.value();
+
+  Future<void> _write() async {
     final f = file;
     if (f == null) return;
     try {
@@ -644,7 +661,9 @@ class RemoteLists extends ChangeNotifier {
     _disposed = true;
     _view.history?.close();
     library.removeListener(_follow);
+    // At once, and after the opening that may be at work.
     unawaited(_server?.close(force: true));
+    unawaited(_update());
     super.dispose();
   }
 }

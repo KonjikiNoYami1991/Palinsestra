@@ -96,9 +96,15 @@ abstract interface class ProtectedPlayback {
   Future<DrmSession?> ownStream(String url, {String title});
   Stream<DrmFailure> get failures;
 
+  /// Paused (`true`) or resumed from the player's own controls.
+  Stream<bool> get pauses;
+
   /// The video sits above everything else (system window on Windows): the
   /// controls must go around it.
   ValueListenable<bool> get videoOnTop;
+
+  /// The last channel opened went through it (or through the official player).
+  bool get inUse;
 }
 
 /// Engine that can show YouTube and Twitch channels with their official player.
@@ -191,12 +197,21 @@ class PlaybackController extends ChangeNotifier {
     _subs = [
       engine.errors.where((_) => _mine).listen(_onError),
       engine.ended.where((_) => _mine).listen((_) => _onEnded()),
-      if (engine case final ProtectedPlayback p)
+      if (engine case final ProtectedPlayback p) ...[
         p.failures
             .where((_) => _mine)
             .listen(
-              (f) => _onError(f.message, reason: f.message, retry: f.retry),
+              (f) => f.closed
+                  ? _onClosed(f.message)
+                  : _onError(f.message, reason: f.message, retry: f.retry),
             ),
+        p.pauses.where((_) => _mine).listen((on) {
+          if (on == _paused || on && _state != PlaybackState.playing) return;
+          _paused = on;
+          _onWaiting(_waiting);
+          notifyListeners();
+        }),
+      ],
       NetworkOptions.routesChanges.listen((_) {
         // Back (or turned off): whoever was waiting starts again at once.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
@@ -441,6 +456,10 @@ class PlaybackController extends ChangeNotifier {
   /// change is discarded.
   int _openSeq = 0;
 
+  /// Grows at every choice of the user: a [gate] slow to answer (a server, a
+  /// PIN being typed) does not bring back a channel already left.
+  int _request = 0;
+
   /// Wait between one round of attempts and the next.
   final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
@@ -562,9 +581,9 @@ class PlaybackController extends ChangeNotifier {
       now: now ?? DateTime.now(),
     );
     if (url == null) return false;
-    final check = gate;
+    final check = gate, request = ++_request;
     if (check != null && _channel?.key != channel.key) {
-      if (!await check(channel)) return false;
+      if (!await check(channel) || request != _request) return false;
     }
     _cancelRetry();
     if (_channel case final old? when old.key != channel.key) _previous = old;
@@ -622,6 +641,13 @@ class PlaybackController extends ChangeNotifier {
   OfficialVideo? get official => _official;
   OfficialVideo? _official;
 
+  /// The player of protected channels (or of YouTube and Twitch) is in charge,
+  /// even if the channel only turned out to be such when opened.
+  bool get inOtherPlayer => switch (engine) {
+    final ProtectedPlayback p => p.inUse,
+    _ => false,
+  };
+
   /// Opens the channel of [official] outside the app.
   Future<void> openOfficialPage() async {
     if (engine case final OfficialPlayback p when _official != null) {
@@ -632,9 +658,9 @@ class PlaybackController extends ChangeNotifier {
   /// Watches [channel], from the preferred variant (or from [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
     if (variant == null && (divert?.call(channel) ?? false)) return;
-    final check = gate;
+    final check = gate, request = ++_request;
     if (check != null && _channel?.key != channel.key) {
-      if (!await check(channel)) return;
+      if (!await check(channel) || request != _request) return;
     }
     _cancelRetry();
     if (_channel case final old? when old.key != channel.key) _previous = old;
@@ -813,6 +839,7 @@ class PlaybackController extends ChangeNotifier {
     _cancelRetry();
     _calm();
     _cut = null;
+    _request++;
     // A resolution still in progress reopens nothing.
     final seq = ++_openSeq;
     // So ⏯ and "last channel" resume exactly the one that was stopped.
@@ -862,6 +889,8 @@ class PlaybackController extends ChangeNotifier {
       playingSince,
       through,
       seen,
+      resolvedUrl,
+      link,
     ) = (
       _channel,
       _variant,
@@ -874,6 +903,8 @@ class PlaybackController extends ChangeNotifier {
       _playingSince,
       _through,
       _seen,
+      _resolvedUrl,
+      _link,
     );
     final byHand = _byHand;
     _byHand = other._byHand;
@@ -900,6 +931,10 @@ class PlaybackController extends ChangeNotifier {
     other._through = through;
     _seen = other._seen;
     other._seen = seen;
+    _resolvedUrl = other._resolvedUrl;
+    other._resolvedUrl = resolvedUrl;
+    _link = other._link;
+    other._link = link;
     final (ended, waiting, cut, goBack, span, clear, mine) = (
       _ended,
       _waiting,
@@ -925,6 +960,7 @@ class PlaybackController extends ChangeNotifier {
     for (final p in [this, other]) {
       // Whatever was halfway was talking to the previous engine.
       p._openSeq++;
+      p._request++;
       p._given = given[p]! ? p._openSeq : -1;
       p._stall?.cancel();
       p._stall = null;
@@ -946,6 +982,7 @@ class PlaybackController extends ChangeNotifier {
   /// Keeps [channel] stopped with [message], without opening it.
   void hold(ChannelNode channel, String message) {
     _openSeq++;
+    _request++;
     _cancelRetry();
     _channel = channel;
     _variant = channel.primary;
@@ -979,8 +1016,16 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// From the channel's VPN, if it has one.
-  Future<void> _open(ChannelVariant v) =>
-      NetworkOptions.via(v.route, () => _openRouted(v));
+  Future<void> _open(ChannelVariant v, {bool own = true, String? link}) =>
+      NetworkOptions.via(v.route, () async {
+        final seq = _openSeq + 1;
+        try {
+          await _openRouted(v, own: own, link: link);
+        } on Object catch (e) {
+          // Whatever it is, the channel must not stay on "opening" for ever.
+          if (seq == _openSeq && !_disposed) _onError('$e');
+        }
+      });
 
   Future<void> _openClear(String url, Map<String, String> headers) {
     if (NetworkOptions.tunnel case final t? when !t.block) {
@@ -1046,12 +1091,7 @@ class PlaybackController extends ChangeNotifier {
             return p.openProtected(
               session.withOtherwise(() {
                 if (seq != _openSeq) return;
-                unawaited(
-                  NetworkOptions.via(
-                    v.route,
-                    () => _openRouted(v, own: false, link: link),
-                  ),
-                );
+                unawaited(_open(v, own: false, link: link));
               }),
             );
           }
@@ -1203,6 +1243,14 @@ class PlaybackController extends ChangeNotifier {
     );
   }
 
+  /// The user closed the channel's window: neither another variant nor another
+  /// attempt opens it again. A reason already shown stays.
+  void _onClosed(String message) {
+    if (_state == PlaybackState.failed && _retry == null) return;
+    _cancelRetry();
+    _fail(message);
+  }
+
   /// [reason]: cause to show to the user (otherwise a generic message, because
   /// libmpv errors are technical). [retry] `false`: trying again is pointless
   /// (e.g. DRM), so no automatic attempts.
@@ -1320,7 +1368,7 @@ class PlaybackController extends ChangeNotifier {
       }
       if (why != null && why.protected) {
         if (why.link ?? ownLink?.call(v) case final link?) {
-          return _openRouted(v, link: link);
+          return _open(v, link: link);
         }
       }
       if (why != null && why.locked) {
@@ -1386,6 +1434,9 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Whatever was halfway opens nothing more.
+    _openSeq++;
+    _request++;
     _cancelRetry();
     _stall?.cancel();
     sleepTimer.dispose();

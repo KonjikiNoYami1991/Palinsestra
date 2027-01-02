@@ -48,6 +48,32 @@ void main() {
     expect(odd.channelSort, ChannelSort.name);
   });
 
+  test('damaged file: set aside and told, not overwritten', () async {
+    final file = File('${dir.path}/settings.json');
+    final s = await AppSettings.load(file);
+    s.addUser('Anna');
+    await s.flush();
+    final text = file.readAsStringSync();
+    file.writeAsStringSync(text.substring(0, text.length - 3));
+
+    final told = <String>[];
+    final again = await AppSettings.load(file, log: told.add);
+    expect(again.users, hasLength(1));
+    again.lastChannel = 'rai1'; // watching a channel is enough to save
+    await again.flush();
+    expect(
+      File('${file.path}.rotto').readAsStringSync(),
+      allOf(startsWith('{'), contains('Anna')),
+    );
+    expect(told.single, contains('settings.json.rotto'));
+  });
+
+  test('a strange value does not stop the start nor the others', () async {
+    final file = File('${dir.path}/settings.json')
+      ..writeAsStringSync('{"officialPlayers": true, "themeMode": "light"}');
+    expect((await AppSettings.load(file)).themeMode, ThemeMode.light);
+  });
+
   test('users: separate preferences, general ones in common', () async {
     final file = File('${dir.path}/settings.json')
       // File from before users existed.

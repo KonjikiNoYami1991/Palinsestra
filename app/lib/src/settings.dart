@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show mapEquals, setEquals;
+import 'package:flutter/foundation.dart' show debugPrint, mapEquals, setEquals;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -122,18 +122,26 @@ class AppSettings extends ChangeNotifier {
        };
 
   /// Reads [file]; if it is missing or unreadable it starts from the defaults
-  /// (a broken file must never prevent startup).
-  static Future<AppSettings> load(File file) async {
-    Map<String, Object?> data = const {};
-    try {
-      if (await file.exists()) {
-        final decoded = jsonDecode(await file.readAsString());
-        if (decoded is Map<String, Object?>) data = decoded;
-      }
-    } on Object {
-      // Defaults.
-    }
-    return AppSettings._parse(data, file).._loadUsers(data);
+  /// (a broken file must never prevent startup). See [readDataFile], also for
+  /// [log].
+  static Future<AppSettings> load(
+    File file, {
+    void Function(String message)? log,
+  }) async {
+    final read = await readDataFile(
+      file,
+      (json) {
+        final data = json! as Map<String, Object?>;
+        return AppSettings._parse(data, file).._loadUsers(data);
+      },
+      name: tr('Settings', 'Impostazioni'),
+      redo: tr(
+        'Choose them again, or restore a backup',
+        'Sceglile di nuovo, o ripristina un backup',
+      ),
+      log: log ?? debugPrint,
+    );
+    return read.data ?? AppSettings._parse(const {}, read.file);
   }
 
   static AppSettings _parse(Map<String, Object?> data, File? file) {
@@ -157,8 +165,9 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
-      officialPlayers: {
-        for (final s in data['officialPlayers'] as List? ?? const []) '$s',
+      officialPlayers: switch (data['officialPlayers']) {
+        final List<Object?> l => {for (final s in l) '$s'},
+        _ => const {},
       },
       showGroups: data['showGroups'] != false,
       showChannels: data['showChannels'] != false,
@@ -977,17 +986,25 @@ class AppSettings extends ChangeNotifier {
   /// [small]: for a tile. The lightest quality if the channel offers it, little memory
   /// (it is never paused), and no compressed audio, which cannot be turned
   /// down. This runs again at every swap, so everything is written.
-  Future<void> applyTo(PlaybackEngine engine, {bool small = false}) async {
+  ///
+  /// [grid]: for a tile of the multiview, which can be half the screen or all of
+  /// it: like [small], with the chosen quality.
+  Future<void> applyTo(
+    PlaybackEngine engine, {
+    bool small = false,
+    bool grid = false,
+  }) async {
+    final tile = small || grid;
     NetworkOptions.current = network;
     await engine.setHardwareDecoding(_hardwareDecoding);
-    await engine.setTimeshift(small ? smallTimeshiftMb : _timeshiftMb);
+    await engine.setTimeshift(tile ? smallTimeshiftMb : _timeshiftMb);
     await engine.setBuffer(Duration(seconds: _bufferSeconds));
     await engine.setQualityLimit(small ? 0 : saving);
     await engine.setDeinterlace(_deinterlace);
     await engine.setVolumeNormalization(_volumeNormalization);
     await engine.setAudioOutput(
       _audioOutput,
-      passthrough: _audioPassthrough && !small,
+      passthrough: _audioPassthrough && !tile,
     );
     await engine.setPreferredLanguages(
       audio: languageCodes(_audioLanguage),
@@ -1096,14 +1113,17 @@ class AppSettings extends ChangeNotifier {
     }
 
     // While preferences are being applied the others still have old values:
-    // they must not come back (a user change alters many at once).
+    // they must not come back (a user change alters many at once). The same the
+    // other way round.
     var applying = false;
     void fromLibrary() {
       if (applying) return;
+      applying = true;
       channelSort = library.channelSort;
       groupOrder = library.groupOrder;
       closedGroups = library.closedGroups;
       channelNumbers = library.numbers;
+      applying = false;
       resume();
     }
 
@@ -1112,6 +1132,7 @@ class AppSettings extends ChangeNotifier {
     }
 
     void toOthers() {
+      if (applying) return;
       applying = true;
       if (library.channelSort != _channelSort) {
         library.setChannelSort(_channelSort);

@@ -595,9 +595,35 @@ ct_mounts() {
     for (i = 2; i <= n; i++) { if (part[i] ~ /^mp=/) at = substr(part[i], 4); if (part[i] == "ro=1") ro = "ro" }
     sub(/\/$/, "", at); print $1 "|" part[1] "|" at "|" ro }'
 }
+# What change_mounts has changed so far. From when it switches the container off until the container is on again, whatever
+# stops the script (an error, Ctrl+C, the page of Proxmox closed) goes through mounts_back.
+CHANGING=0 PROTECTED=0 LINKED=() UNLINKED=()
+mounts_back() {
+  local key end=$((SECONDS + 75))
+  CHANGING=0
+  # It may still be switching off: nothing can be changed until it has finished.
+  while [ "$(pct status "$CTID" 2>/dev/null)" = "status: running" ] && ! pct stop "$CTID" >/dev/null 2>&1 && [ "$SECONDS" -lt "$end" ]; do sleep 2; done
+  for key in ${LINKED[@]+"${LINKED[@]}"}; do pct set "$CTID" --delete "$key" || true; done
+  [ "${#UNLINKED[@]}" = 0 ] || pct set "$CTID" "${UNLINKED[@]}" || true
+  [ "$PROTECTED" = 0 ] || pct set "$CTID" --protection 1 || true
+  pct start "$CTID" || true
+}
+# shellcheck disable=SC2317
+change_ended() {
+  local code=$?
+  trap '' INT TERM HUP
+  if [ "$CHANGING" = 1 ]; then
+    info "Mi sono fermato a metà: rimetto le cartelle di prima e riaccendo il container." \
+      "Stopped halfway: putting the previous folders back and turning the container on again." >&2 || true
+    mounts_back >&2
+    info "Le cartelle non sono cambiate. Puoi rilanciare lo stesso comando." "The folders were not changed. You can run the same command again." >&2 || true
+  fi
+  [ "$DRY" = 1 ] || undo_mounts
+  exit "$code"
+}
 # change_mounts: applies --unmount and --mount to container CTID, which already exists.
 change_mounts() {
-  local now line key vol at ro ready dir to mode dest env name i found protected=0 keep=() add=() del=() undo=()
+  local now line key vol at ro ready dir to mode dest env name i found keep=() add=() del=()
   now="$(ct_mounts "$CTID")"
   for dest in ${UNMOUNTS[@]+"${UNMOUNTS[@]}"}; do
     found=0
@@ -614,7 +640,9 @@ change_mounts() {
     if [ -n "$key" ]; then case " ${del[*]-} " in *" $key "*) ;; *) keep+=("$key|$vol|$at|$ro") ;; esac; fi
   done <<<"$now"
   # First check whether something is already there, then touch the drives.
-  trap 'code=$?; [ "$DRY" = 1 ] || undo_mounts; exit $code' EXIT
+  trap change_ended EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM HUP
   prepare_mounts
   for ready in ${READY[@]+"${READY[@]}"}; do
     IFS='|' read -r dir to mode <<<"$ready"
@@ -634,33 +662,32 @@ change_mounts() {
     env="$(in_ct systemctl show palinsestra -p Environment --value 2>/dev/null | tr ' ' '\n' | sed -n "s/^PALINSESTRA_$(server_var "$name")=//p" | tail -1 || true)"
     for dest in ${UNMOUNTS[@]+"${UNMOUNTS[@]}"}; do case "$env/" in "$dest"/*) SERVER_DIRS+=("--$name" default) ;; esac; done
   done
-  if [ "${#add[@]}${#del[@]}" = 00 ]; then trap - EXIT; return 0; fi
+  if [ "${#add[@]}${#del[@]}" = 00 ]; then trap - EXIT INT TERM HUP; return 0; fi
 
   say "Cambio le cartelle del container $CTID (lo spengo e lo riaccendo)" "Changing the folders of container $CTID (it is turned off and on again)"
-  if grep -q '^protection: 1' "/etc/pve/lxc/$CTID.conf" 2>/dev/null; then protected=1; run pct set "$CTID" --protection 0; fi
+  CHANGING=$((1 - DRY))
+  if grep -q '^protection: 1' "/etc/pve/lxc/$CTID.conf" 2>/dev/null; then PROTECTED=1; run pct set "$CTID" --protection 0; fi
   run pct shutdown "$CTID" --forceStop 1 --timeout 60
   for key in ${del[@]+"${del[@]}"}; do
-    undo+=("--$key" "$(pct config "$CTID" | sed -n "s/^$key: //p")")
+    UNLINKED+=("--$key" "$(pct config "$CTID" | sed -n "s/^$key: //p")")
     run pct set "$CTID" --delete "$key"
   done
   found=1 i=0
   for ready in ${add[@]+"${add[@]}"}; do
     IFS='|' read -r dir to mode <<<"$ready"
     while printf '%s\n' "$now" | grep -q "^mp$i|"; do i=$((i + 1)); done
-    if run pct set "$CTID" "--mp$i" "$dir,mp=$to${mode:+,ro=1}"; then keep+=("+mp$i"); else found=0; break; fi
+    LINKED+=("mp$i")
+    run pct set "$CTID" "--mp$i" "$dir,mp=$to${mode:+,ro=1}" || { found=0; break; }
     i=$((i + 1))
   done
   if [ "$found" = 0 ] || ! (start_ct); then
     info "✗ Così il container non si accende: rimetto le cartelle di prima." "✗ The container does not start this way: putting the previous folders back." >&2
-    pct stop "$CTID" >/dev/null 2>&1 || true
-    for line in ${keep[@]+"${keep[@]}"}; do case "$line" in +*) pct set "$CTID" --delete "${line#+}" || true ;; esac; done
-    [ "${#undo[@]}" = 0 ] || pct set "$CTID" "${undo[@]}" || true
-    [ "$protected" = 0 ] || pct set "$CTID" --protection 1 || true
-    pct start "$CTID" || true
+    mounts_back
     die "Le cartelle non sono cambiate: il motivo è scritto qui sopra." "The folders were not changed: the reason is shown above."
   fi
-  [ "$protected" = 0 ] || run pct set "$CTID" --protection 1
-  trap - EXIT
+  [ "$PROTECTED" = 0 ] || run pct set "$CTID" --protection 1
+  CHANGING=0
+  trap - EXIT INT TERM HUP
 }
 server_var() { case "$1" in recordings) echo RECORDINGS_DIR ;; backups) echo BACKUP_DIR ;; playlists) echo PLAYLIST_DIR ;; esac; }
 

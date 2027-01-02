@@ -74,7 +74,15 @@ final class ServerLists implements ListLibrary {
 
   void take(LibraryUpdate u) {
     _latest = u;
-    if (u.library case final library?) _library = library;
+    if (u.library case final library?) {
+      final before = _library?.only;
+      _library = library;
+      final order = rekeyGroups(_groupOrder, library, before: before);
+      if (order.keys.toSet().difference(_groupOrder.keys.toSet()).isNotEmpty) {
+        _groupOrder = order;
+        unawaited(save());
+      }
+    }
     manager.follow();
     history.changed();
   }
@@ -104,6 +112,7 @@ final class ServerLists implements ListLibrary {
 
   @override
   void setGroupOrder(Map<String, List<String>> order) {
+    if (_library case final library?) order = rekeyGroups(order, library);
     _groupOrder = {
       for (final MapEntry(:key, :value) in order.entries)
         if (value.isNotEmpty) key: List.unmodifiable(value),

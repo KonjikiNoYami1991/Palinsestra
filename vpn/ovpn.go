@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	openvpn "github.com/sagernet/sing-openvpn"
@@ -24,6 +25,8 @@ type ovpnConfig struct {
 	// "remote" blocks without port or protocol: the file's apply.
 	port     uint16
 	protocol string
+	// Which of the servers to begin with: the last one tried, or that answered.
+	first *atomic.Int32
 }
 
 // Directives whose content is in a <name>…</name> block.
@@ -119,7 +122,7 @@ func ovpnFields(line string) ([]string, error) {
 // parseOpenVPN reads an .ovpn file. The scripts (up, down, …) and the network card options are not
 // run and are not needed: there is no card here.
 func parseOpenVPN(text, username, password string) (*ovpnConfig, error) {
-	c := &ovpnConfig{port: 1194, protocol: "udp"}
+	c := &ovpnConfig{port: 1194, protocol: "udp", first: new(atomic.Int32)}
 	o := &c.options
 	o.Mode = openvpn.ModeTLS
 	o.KeyDirection = -1
@@ -153,7 +156,7 @@ func (c *ovpnConfig) read(lines []string, haveLogin bool) ([]openvpn.Remote, err
 	for i := 0; i < len(lines); i++ {
 		at := i + 1
 		line := strings.TrimSpace(lines[i])
-		fail := func(err error) error { return configError(fmt.Sprintf("riga %d: %v", at, err)) }
+		fail := func(err error) error { return configError(fmt.Sprintf(tr("line %d: %v", "riga %d: %v"), at, err)) }
 		if strings.HasPrefix(line, "<") {
 			name, known := blockStart(line)
 			if !known {

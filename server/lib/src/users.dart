@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 
 import 'access.dart';
+import 'films.dart';
 import 'json_file.dart';
 
 /// A person at home, with their own addresses and preferences.
@@ -15,6 +18,7 @@ final class ServerUser {
     required this.name,
     required this.token,
     this.hiddenGroups = const {},
+    this.hiddenKeys = const {},
     this.recordings = true,
     this.films = true,
     this.record = true,
@@ -30,6 +34,10 @@ final class ServerUser {
 
   /// Groups they do not want to see, subgroups included ([groupName]).
   final Set<String> hiddenGroups;
+
+  /// For each of [hiddenGroups], how to find it again if the playlists change:
+  /// without this, renaming one or adding a second one would show everything.
+  final Map<String, Set<String>> hiddenKeys;
 
   /// Sees the finished recordings.
   final bool recordings;
@@ -47,7 +55,28 @@ final class ServerUser {
   /// Whoever does not see recordings does not make any.
   bool get canRecord => record && recordings;
 
-  static String groupName(Iterable<String> path) => path.join(' | ');
+  static String groupName(Iterable<String> path) => GroupDirectory.nameOf(path);
+
+  /// The same user, with the hidden groups called as they are today.
+  ServerUser followed(GroupDirectory groups) {
+    // Films and series are not in the library: their groups keep their name,
+    // which a group of channels may have too.
+    final films = hiddenGroups.where(Films.isGroup).toSet();
+    final now = groups.follow({
+      for (final name in hiddenGroups)
+        if (!films.contains(name) ||
+            hiddenKeys.containsKey(name) ||
+            groups.pathOf(name) != null)
+          name: hiddenKeys[name] ?? const {},
+    });
+    return copyWith(
+      hiddenGroups: {...now.keys, ...films},
+      hiddenKeys: {
+        for (final MapEntry(:key, :value) in now.entries)
+          if (value.isNotEmpty) key: value,
+      },
+    );
+  }
 
   bool sees(ServedChannel c) =>
       hiddenGroups.isEmpty ||
@@ -60,6 +89,7 @@ final class ServerUser {
     String? name,
     String? token,
     Set<String>? hiddenGroups,
+    Map<String, Set<String>>? hiddenKeys,
     bool? recordings,
     bool? films,
     bool? record,
@@ -69,6 +99,7 @@ final class ServerUser {
     name: name ?? this.name,
     token: token ?? this.token,
     hiddenGroups: hiddenGroups ?? this.hiddenGroups,
+    hiddenKeys: hiddenKeys ?? this.hiddenKeys,
     recordings: recordings ?? this.recordings,
     films: films ?? this.films,
     record: record ?? this.record,
@@ -99,6 +130,12 @@ final class ServerUsers {
             name: name,
             token: token,
             hiddenGroups: hidden.whereType<String>().toSet(),
+            hiddenKeys: {
+              if (u['hiddenKeys'] case final Map<String, Object?> keys)
+                for (final MapEntry(:key, :value) in keys.entries)
+                  if (value is List<Object?>)
+                    key: value.whereType<String>().toSet(),
+            },
             recordings: recordings,
             // Saved by a version that did not have them: for whoever hides
             // groups nothing new opens up unless the administrator decides so.
@@ -140,24 +177,50 @@ final class ServerUsers {
     return user;
   }
 
-  void save(ServerUser user) => _store({..._all, user.id: user});
+  GroupDirectory? _groups;
+
+  /// The channels have changed: the hidden groups stay hidden under their new
+  /// names.
+  void follow(GroupDirectory groups) {
+    _groups = groups;
+    final next = {
+      for (final MapEntry(:key, :value) in _all.entries)
+        key: value.hiddenGroups.isEmpty ? value : value.followed(groups),
+    };
+    if (jsonEncode(_json(next)) != jsonEncode(_json(_all))) _store(next);
+  }
+
+  void save(ServerUser user) => _store({
+    ..._all,
+    user.id: switch (_groups) {
+      final groups? => user.followed(groups),
+      _ => user,
+    },
+  });
 
   void remove(String id) => _store({..._all}..remove(id));
 
+  static List<Object?> _json(Map<String, ServerUser> all) => [
+    for (final u in all.values)
+      {
+        'id': u.id,
+        'name': u.name,
+        'token': u.token,
+        'hiddenGroups': u.hiddenGroups.toList(),
+        if (u.hiddenKeys.isNotEmpty)
+          'hiddenKeys': {
+            for (final MapEntry(:key, :value) in u.hiddenKeys.entries)
+              key: value.toList(),
+          },
+        'recordings': u.recordings,
+        'films': u.films,
+        'record': u.record,
+        'providerLinks': u.providerLinks,
+      },
+  ];
+
   void _store(Map<String, ServerUser> next) {
-    writeJsonFile(_file, [
-      for (final u in next.values)
-        {
-          'id': u.id,
-          'name': u.name,
-          'token': u.token,
-          'hiddenGroups': u.hiddenGroups.toList(),
-          'recordings': u.recordings,
-          'films': u.films,
-          'record': u.record,
-          'providerLinks': u.providerLinks,
-        },
-    ], private: true);
+    writeJsonFile(_file, _json(next), private: true);
     _all
       ..clear()
       ..addAll(next);

@@ -81,7 +81,7 @@ negozio di Amazon e non chiede di accendere il debug, ma sulla TV devi scrivere 
 5. Sull'aiutante vedi la percentuale di copia, poi «La TV la sta installando». Può volerci qualche minuto.
 6. Alla fine **Palinsestra si apre da sola** sulla TV.
 
-✅ **Ha funzionato se** la TV mostra Palinsestra con **Nessuna playlist** e due pulsanti.
+✅ **Ha funzionato se** la TV mostra Palinsestra con **Nessuna playlist** e tre pulsanti.
 
 ### Spegni il debug
 
@@ -121,7 +121,7 @@ chiunque sia nella tua rete potrebbe provare a entrare nella TV.
 
 ## 📄 Il primo avvio: la lista senza scriverla
 
-Alla prima apertura Palinsestra mostra **Nessuna playlist** e due pulsanti. Qui serve un telefono collegato **allo stesso
+Alla prima apertura Palinsestra mostra **Nessuna playlist** e tre pulsanti. Qui serve un telefono collegato **allo stesso
 Wi-Fi della TV**: sul telefono controlla che il Wi-Fi sia acceso e che il nome della rete sia quello di casa.
 
 1. Con **↓** vai su **Usa un altro dispositivo** e premi **OK**.

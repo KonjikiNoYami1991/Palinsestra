@@ -15,13 +15,27 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../drm_engine.dart';
+import '../playback.dart';
 
 /// The video of protected channels: inside the app where the system allows it,
 /// otherwise the notice that it is being watched in the browser.
 class DrmSurface extends StatelessWidget {
-  const DrmSurface({super.key, required this.engine});
+  const DrmSurface({super.key, required this.engine, this.playback});
 
   final DrmEngine engine;
+
+  /// Who must know that a channel given up is opened again (`null` = nobody).
+  final PlaybackController? playback;
+
+  /// "Reopen the window".
+  Future<void> _reopen() {
+    final p = playback;
+    if (p == null || p.state != PlaybackState.failed) {
+      return engine.showBrowser();
+    }
+    engine.leavePage();
+    return p.retryNow();
+  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -31,6 +45,7 @@ class DrmSurface extends StatelessWidget {
         engine: engine,
         video: engine.official!,
         place: place,
+        reopen: _reopen,
       ),
       DrmPlace.embedded when Platform.isAndroid => _AndroidView(
         address: '${engine.address}',
@@ -51,8 +66,9 @@ class DrmSurface extends StatelessWidget {
                       'che ha il modulo DRM ufficiale',
                 ),
                 button: tr('Reopen the window', 'Riapri la finestra'),
+                open: _reopen,
               )
-            : _InBrowser(engine: engine),
+            : _InBrowser(engine: engine, open: _reopen),
       ),
       _ => const SizedBox.expand(),
     },
@@ -66,11 +82,13 @@ class _Official extends StatefulWidget {
     required this.engine,
     required this.video,
     required this.place,
+    required this.reopen,
   });
 
   final DrmEngine engine;
   final OfficialVideo video;
   final DrmPlace? place;
+  final Future<void> Function() reopen;
 
   @override
   State<_Official> createState() => _OfficialState();
@@ -152,6 +170,7 @@ class _OfficialState extends State<_Official> {
             button: window
                 ? tr('Reopen the window', 'Riapri la finestra')
                 : tr('Reopen the page', 'Riapri la pagina'),
+            open: widget.reopen,
           ),
         );
       case DrmPlace.outside:
@@ -171,14 +190,19 @@ class _OfficialState extends State<_Official> {
 }
 
 class _InBrowser extends StatelessWidget {
-  const _InBrowser({required this.engine, this.text, this.button, this.open});
+  const _InBrowser({
+    required this.engine,
+    required this.open,
+    this.text,
+    this.button,
+  });
 
   final DrmEngine engine;
   final String? text;
   final String? button;
 
-  /// What the button opens (without it: the page in the browser again).
-  final Future<void> Function()? open;
+  /// What the button opens.
+  final Future<void> Function() open;
 
   @override
   Widget build(BuildContext context) => Center(
@@ -218,7 +242,7 @@ class _InBrowser extends StatelessWidget {
             onPressed: () async {
               final messenger = ScaffoldMessenger.maybeOf(context);
               try {
-                await (open ?? engine.showBrowser)();
+                await open();
               } on Object {
                 messenger?.showSnackBar(
                   SnackBar(

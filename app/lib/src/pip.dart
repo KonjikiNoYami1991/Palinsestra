@@ -85,11 +85,13 @@ class PipSession extends ChangeNotifier {
           'Film e serie si vedono solo nel riquadro grande',
         )
       : c.primary.drm != null
-      ? tr(
-          'Protected channels can only be watched in the main view',
-          'I canali protetti si vedono solo nel riquadro grande',
-        )
+      ? _protected
       : _official(OfficialVideo.of(c.primary.entry.streamUrl));
+
+  static String get _protected => tr(
+    'Protected channels can only be watched in the main view',
+    'I canali protetti si vedono solo nel riquadro grande',
+  );
 
   static String? _official(OfficialVideo? v) => v == null
       ? null
@@ -98,8 +100,12 @@ class PipSession extends ChangeNotifier {
           'I canali di ${v.service.label} si vedono solo nel riquadro grande',
         );
 
-  /// WorldLiveTV channels too, which only turn out to be YouTube when opened.
-  String? _unfitMain(ChannelNode c) => unfit(c) ?? _official(main.official);
+  /// WorldLiveTV channels too, which only turn out to be YouTube or protected
+  /// when opened.
+  String? _unfitMain(ChannelNode c) =>
+      unfit(c) ??
+      _official(main.official) ??
+      (main.inOtherPlayer ? _protected : null);
 
   static String get _full => tr(
     'There are already four tiles: close one to open another',
@@ -320,7 +326,8 @@ class PipSession extends ChangeNotifier {
     if (!lost) return;
     final now = DateTime.now();
     // After a switch to another variant, the one that dropped is what counts.
-    final id = _provider(main.channel!.primary);
+    final dropped = main.channel!;
+    final id = _provider(dropped.primary);
     final guilty = _tiles
         .where(
           (t) =>
@@ -345,7 +352,10 @@ class PipSession extends ChangeNotifier {
     // A moment, for the source to notice that the slot is free.
     Timer(const Duration(seconds: 1), () {
       _rescuing = false;
-      if (!_disposed && main.channel != null) unawaited(main.retryNow());
+      // Not a channel chosen in the meantime: that one is already opening.
+      if (!_disposed && main.channel?.key == dropped.key) {
+        unawaited(main.retryNow());
+      }
     });
   }
 

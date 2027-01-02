@@ -8,7 +8,8 @@ import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:epg_core/epg_core.dart' show GuideIds;
-import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/storage_core.dart'
+    show AnswerInTime, NetworkOptions;
 
 /// A channel a logo is wanted for. [country] is a lower-case ISO code, or empty
 /// if nobody states it; [list] is the playlist it comes from.
@@ -94,7 +95,7 @@ class LogoCollection {
         HttpHeaders.userAgentHeader,
         NetworkOptions.current.userAgent,
       );
-      final response = await request.close();
+      final response = await request.answer(const Duration(seconds: 30));
       if (response.statusCode != HttpStatus.ok) {
         throw HttpException('HTTP ${response.statusCode}');
       }

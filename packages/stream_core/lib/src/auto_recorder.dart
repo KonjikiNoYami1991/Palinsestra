@@ -87,6 +87,7 @@ final class RecordRule {
     this.channelIds = const [],
     this.channelNames = const [],
     this.groups = const [],
+    this.groupKeys = const {},
     this.days = const {},
     this.fromMinute,
     this.toMinute,
@@ -106,6 +107,7 @@ final class RecordRule {
     this.priority = 1,
     this.enabled = true,
     this.owner,
+    this.withoutPin = false,
   });
 
   /// Reads a rule; throws [FormatException] with a message to show.
@@ -231,6 +233,11 @@ final class RecordRule {
       channelIds: ids,
       channelNames: names,
       groups: [for (final g in groups) (g! as List<Object?>).cast<String>()],
+      groupKeys: {
+        for (final MapEntry(:key, :value)
+            in (of<Map<String, Object?>>('groupKeys') ?? const {}).entries)
+          if (value is List<Object?>) key: value.whereType<String>().toSet(),
+      },
       days: days.cast<int>(),
       fromMinute: within('fromMinute', 0, 24 * 60 - 1),
       toMinute: within('toMinute', 0, 24 * 60 - 1),
@@ -250,6 +257,7 @@ final class RecordRule {
       priority: within('priority', 0, 2) ?? 1,
       enabled: of<bool>('enabled') ?? true,
       owner: of<String>('owner'),
+      withoutPin: of<bool>('withoutPin') ?? false,
     );
   }
 
@@ -273,6 +281,10 @@ final class RecordRule {
 
   /// Paths of groups of the library: their channels, sub-groups included.
   final List<List<String>> groups;
+
+  /// For each of [groups], by name, how to find it again if the playlists
+  /// change: see [GroupDirectory].
+  final Map<String, Set<String>> groupKeys;
 
   /// Start days, from 1 (Monday) to 7; empty = all.
   final Set<int> days;
@@ -320,6 +332,10 @@ final class RecordRule {
   /// User of the server who made it (`null` = who sees everything), see
   /// [Recording.owner]. Decided by the server, never by who writes the rule.
   final String? owner;
+
+  /// Made without the PIN of parental control: what is blocked stays out. Decided
+  /// by the server too.
+  final bool withoutPin;
 
   String get name => label ?? text;
 
@@ -386,6 +402,35 @@ final class RecordRule {
   RecordRule copyWith({bool? enabled}) =>
       RecordRule.fromJson({...toJson(), 'enabled': enabled ?? this.enabled});
 
+  /// The same rule with its [groups] called as they are today.
+  RecordRule followed(GroupDirectory directory) {
+    if (groups.isEmpty) return this;
+    final chosen = {
+      for (final g in groups)
+        GroupDirectory.nameOf(g):
+            groupKeys[GroupDirectory.nameOf(g)] ?? const <String>{},
+    };
+    final now = directory.follow(chosen);
+    if (jsonEncode(_plain(now)) == jsonEncode(_plain(groupKeys)) &&
+        now.keys.every(chosen.containsKey)) {
+      return this;
+    }
+    final paths = {for (final g in groups) GroupDirectory.nameOf(g): g};
+    return RecordRule.fromJson({
+      ...toJson(),
+      'groups': [
+        for (final name in now.keys)
+          directory.pathOf(name) ?? paths[name] ?? [name],
+      ],
+      'groupKeys': _plain(now),
+    });
+  }
+
+  static Map<String, List<String>> _plain(Map<String, Set<String>> keys) => {
+    for (final MapEntry(:key, :value) in keys.entries)
+      if (value.isNotEmpty) key: [...value],
+  };
+
   Map<String, Object?> toJson() => {
     'id': id,
     'text': text,
@@ -397,6 +442,7 @@ final class RecordRule {
       'channelIds': channelIds,
       'channelNames': channelNames,
       if (groups.isNotEmpty) 'groups': groups,
+      if (groupKeys.isNotEmpty) 'groupKeys': _plain(groupKeys),
     },
     // For the clients written before several channels: one id, one name.
     'channelId': ?channelId,
@@ -420,6 +466,7 @@ final class RecordRule {
     if (priority != 1) 'priority': priority,
     'enabled': enabled,
     'owner': ?owner,
+    if (withoutPin) 'withoutPin': true,
   };
 }
 
@@ -544,7 +591,7 @@ final class AutoRecorder {
   /// Why a channel cannot be recorded (`null` = it can): protected by DRM,
   /// on YouTube… Its programmes are left out, and the rule says so.
   /// For the user of the rule ([RecordRule.owner]).
-  final String? Function(ServedChannel channel, String? owner)? problemOf;
+  final String? Function(ServedChannel channel, RecordRule rule)? problemOf;
 
   /// Channel a recording is really taken from: the same one in another playlist
   /// has another provider (`null` = always itself).
@@ -644,6 +691,21 @@ final class AutoRecorder {
     await _running;
   }
 
+  /// To be called when the channels change: the groups chosen in the rules are
+  /// still those, even if a playlist was renamed or added.
+  void followGroups() {
+    final directory = index()?.groups;
+    if (directory == null) return;
+    var changed = false;
+    for (final (i, rule) in _rules.indexed) {
+      final now = rule.followed(directory);
+      if (identical(now, rule)) continue;
+      _rules[i] = now;
+      changed = true;
+    }
+    if (changed) _store();
+  }
+
   /// Adds or replaces a rule.
   Future<void> save(RecordRule rule) async {
     final i = _rules.indexWhere((r) => r.id == rule.id);
@@ -681,6 +743,7 @@ final class AutoRecorder {
   }) async {
     final channels = index();
     if (channels == null) return const [];
+    rule = rule.followed(channels.groups);
     final now = _now();
     final found = await findProgrammes(
       backend,
@@ -698,7 +761,7 @@ final class AutoRecorder {
         continue;
       }
       // Never scheduled to fail at its hour: left out now, with the reason.
-      if (problemOf?.call(f.channel, rule.owner) case final problem?) {
+      if (problemOf?.call(f.channel, rule) case final problem?) {
         blocked?[f.channel.node.name] = problem;
         continue;
       }
@@ -744,6 +807,7 @@ final class AutoRecorder {
 
   Future<void> _apply() async {
     var changed = false;
+    followGroups();
     for (final rule in _rules.toList()) {
       if (_closed) return;
       if (!rule.enabled) {
@@ -756,7 +820,7 @@ final class AutoRecorder {
       for (final r in recorder.all) {
         if (r.rule != rule.id || r.state != RecordingState.scheduled) continue;
         final c = channels?[r.channelId];
-        if (c == null || problemOf?.call(c, rule.owner) == null) continue;
+        if (c == null || problemOf?.call(c, rule) == null) continue;
         await recorder.remove(r);
         _seen.removeWhere((_, s) => s.recording == r.id);
         changed = true;

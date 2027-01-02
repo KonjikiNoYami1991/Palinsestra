@@ -76,9 +76,12 @@ async function loadLink(url, way) {
 /** Minutes between reads of a list, if not chosen: the videos of a YouTube channel arrive during the day. */
 const usual = (l) => (youtube.isLink(l.url || '') ? 60 : EVERY);
 
-/** Channels of a list: `{ type: 'm3u', url }` or `{ type: 'xtream', server, username, password }`. */
-async function loadList(list, via) {
-  const way = { via, headers: list.agent ? { 'User-Agent': list.agent } : {} };
+/**
+ * Channels of a list: `{ type: 'm3u', url }` or `{ type: 'xtream', server, username, password }`. `answers` is called
+ * when its site begins to answer.
+ */
+async function loadList(list, via, answers) {
+  const way = { via, headers: list.agent ? { 'User-Agent': list.agent } : {}, hold: (x) => { if (answers && x.statusCode) answers(); } };
   if (list.type === 'xtream') {
     const l = xtream.login(list.server, list.username, list.password);
     if (!l) throw new UserError(T('Invalid server address', 'Indirizzo del server non valido'));
@@ -205,7 +208,10 @@ class LocalServer {
     this.lists = [];         // current lists, the same ones saved by the TV's page
     this.data = new Map();   // list id → { key, at, entries, guides, skipped, error }
     this.wanted = null;      // lists of the load under way
+    this.patience = 4000;    // how long a list whose site says nothing holds up the others
+    this.partial = false;    // some lists are still awaited, and the others are shown meanwhile
     this.shown = null;       // what `answer` is the list of
+    this.made = 0;           // tells one `answer` from another, after a restart too
     this.guidesRead = null;      // guides already read, and for which channels
     this.guidesMissed = 0;       // times in a row some guide did not answer, and when to ask again
     this.guidesRetry = Infinity;
@@ -307,6 +313,7 @@ class LocalServer {
     // With a list never seen before the TV waits; whoever is watching carries on meanwhile.
     if (missing.some((l) => !this.data.has(l.id) || this.data.get(l.id).key !== linkOf(l))) this.answer = null;
     this.wanted = wanted;
+    this.partial = false;
     const mine = ++this.generation;
     if (!missing.length) this.compose();
     this.loading = this.load(missing, mine).catch(() => {}).then(() => { if (mine === this.generation) this.loading = null; });
@@ -314,22 +321,45 @@ class LocalServer {
 
   async load(lists, mine) {
     if (this.lists.some((l) => !l.off && sortOf(l) !== 'list')) await this.lcn.update();
-    // One at a time: two huge lists together are too much for a TV's memory.
+    // One at a time: two huge lists together are too much for a TV's memory. Only a site that says nothing is left
+    // behind: with the others the TV can be watched meanwhile.
+    const silent = [];
     for (const list of lists) {
       if (mine !== this.generation) return;
-      const key = linkOf(list), before = this.data.get(list.id);
-      try { this.keep(list, await loadList(list, await this.vpn.via(['s:' + list.id]))); } catch (e) {
-        // If an update fails, better the previous channels.
-        const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
-        // At switch-on the network may come a little later than the app: the first attempts are close together.
-        this.data.set(list.id, Object.assign({}, last, { at: Date.now(), tries: (last.error ? last.tries : 0) + 1, error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
-      }
+      let timer, answers;
+      const talking = new Promise((done) => { answers = done; }), job = this.fetchList(list, mine, answers);
+      const mute = await Promise.race([job, talking, new Promise((done) => { timer = setTimeout(done, this.patience, true); })]);
+      clearTimeout(timer);
+      if (mute === true) silent.push(job); else await job;
+    }
+    if (silent.length && mine === this.generation) {
+      this.partial = true;
+      this.compose();
+      await Promise.all(silent);
     }
     if (mine !== this.generation) return;
+    this.partial = false;
     this.compose();
     // First the logos: the guides take much longer.
     await this.loadLogos(mine);
     if (mine === this.generation) await this.loadGuides(mine);
+  }
+
+  /** Reads a list, or notes why it could not. */
+  async fetchList(list, mine, answers) {
+    const key = linkOf(list), before = this.data.get(list.id);
+    // Meanwhile the lists may have been changed, and this one with them.
+    const still = () => mine === this.generation || (this.data.get(list.id) === before && this.lists.some((l) => l.id === list.id && linkOf(l) === key));
+    try {
+      const data = await loadList(list, await this.vpn.via(['s:' + list.id]), () => answers());
+      if (still()) this.keep(list, data);
+    } catch (e) {
+      if (!still()) return;
+      // If an update fails, better the previous channels.
+      const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
+      // At switch-on the network may come a little later than the app: the first attempts are close together.
+      this.data.set(list.id, Object.assign({}, last, { at: Date.now(), tries: (last.error ? last.tries : 0) + 1, error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
+    }
   }
 
   /** Keeps the channels just read from a list. */
@@ -377,9 +407,10 @@ class LocalServer {
 
   /** Rebuilds the channel list from what is already in memory. */
   compose() {
-    const active = this.lists.filter((l) => !l.off);
-    for (const id of [...this.data.keys()]) if (!active.some((l) => l.id === id)) this.data.delete(id);
-    if (active.some((l) => { const d = this.data.get(l.id); return !d || d.key !== linkOf(l); })) return;
+    const wanted = this.lists.filter((l) => !l.off), active = wanted.filter((l) => { const d = this.data.get(l.id); return d && d.key === linkOf(l); });
+    for (const id of [...this.data.keys()]) if (!wanted.some((l) => l.id === id)) this.data.delete(id);
+    if (active.length < wanted.length && !(this.partial && active.length)) return;
+    const waiting = wanted.filter((l) => !active.includes(l)).map((l) => l.name);
     for (const l of active) {
       const d = this.data.get(l.id), rules = JSON.stringify(l.rules);
       if (d.raw && d.rules !== rules) { d.entries = ruled(d.raw, l.rules); d.rules = rules; }
@@ -442,7 +473,8 @@ class LocalServer {
     this.shown = shown;
     // Ready before the first channel is opened; whoever has no WorldLiveTV channels never starts it.
     if ([...byId.values()].some((e) => isWltv(e.url))) this.wltv.start().then(() => this.wltv.learn(), () => {});
-    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv'), features: { recordings: false, films: active.some((l) => loginOf(l)), vpn: this.vpn.data.profiles.length > 0 } });
+    this.made = Math.max(this.made + 1, Date.now());
+    this.answer = JSON.stringify({ made: this.made, channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, waiting, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv'), features: { recordings: false, films: active.some((l) => loginOf(l)), vpn: this.vpn.data.profiles.length > 0 } });
   }
 
   // ----------------------------------------------------- parental control
@@ -1261,6 +1293,8 @@ class LocalServer {
       case 'PATCH /v1/parental': reply(res, 200, await this.parentalRules('tv', await body(req, 4000000))); return;
       case 'GET /tv/channels':
         if (!this.answer) { reply(res, 503, { message: T('The lists are loading', 'Le liste si stanno caricando') }); return; }
+        // Asked every few seconds while a list is awaited: what the page already has is not sent, nor drawn, again.
+        if (u.searchParams.get('have') === String(this.made)) { reply(res, 200, { same: true }); return; }
         res.setHeader('Content-Type', 'application/json');
         res.end(this.answer);
         return;

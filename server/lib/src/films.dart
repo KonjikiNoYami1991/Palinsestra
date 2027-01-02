@@ -102,15 +102,28 @@ final class Films {
       };
 
   /// Hidden groups stay hidden even if the server changes language.
-  static bool _hides(Set<String> hidden, MediaKind kind, [String? name]) => [
-    for (final language in ['it', 'en'])
-      withLanguage(
-        language,
-        () => kind == MediaKind.movie
-            ? tr('Films', 'Film')
-            : tr('Series', 'Serie'),
-      ),
-  ].any((g) => hidden.contains(ServerUser.groupName([g, ?name])));
+  static bool _hides(Set<String> hidden, MediaKind kind, [String? name]) =>
+      _names[kind]!.any(
+        (g) => hidden.contains(ServerUser.groupName([g, ?name])),
+      );
+
+  static final Map<MediaKind, List<String>> _names = {
+    for (final kind in MediaKind.values)
+      kind: [
+        for (final language in ['it', 'en'])
+          withLanguage(
+            language,
+            () => kind == MediaKind.movie
+                ? tr('Films', 'Film')
+                : tr('Series', 'Serie'),
+          ),
+      ],
+  };
+
+  /// Is [name] that of a group of films or series, among those to hide?
+  static bool isGroup(String name) => _names.values
+      .expand((all) => all)
+      .any((g) => name == g || name.startsWith(ServerUser.groupName([g, ''])));
 
   late final Map<String, int> _slotOf = {
     if (readJsonFile(_file, _log) case final Map<String, Object?> m)

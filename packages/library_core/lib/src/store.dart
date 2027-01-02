@@ -735,6 +735,14 @@ final class LibraryStore {
     );
   }
 
+  /// The version of the state of [id], without reading it all (`null` if [id] is
+  /// not a derived playlist).
+  int? derivedVersion(String id) =>
+      _db.select('SELECT version FROM derived WHERE source_id = ?', [
+            id,
+          ]).firstOrNull?['version']
+          as int?;
+
   /// Saves the state (parents and the "follow/frozen" choice too); the version
   /// grows.
   ///
@@ -1942,6 +1950,7 @@ final class LibraryStore {
   /// Like [setCustomOrder], for several groups together.
   void setCustomOrders(Map<String, List<ChannelKey>> orders) => _transaction(
     () {
+      _settleOrders();
       for (final MapEntry(key: groupPathKey, value: order) in orders.entries) {
         _db.execute('DELETE FROM custom_order WHERE group_key = ?', [
           groupPathKey,
@@ -1959,6 +1968,43 @@ final class LibraryStore {
       }
     },
   );
+
+  /// The orders saved when the playlists were one and now are several, or the
+  /// other way round, go under the key in use now: [LibraryBuilder] finds them
+  /// under the old one too, so putting back the playlist's order would do
+  /// nothing.
+  void _settleOrders() {
+    final all = sources();
+    final on = [
+      for (final s in all)
+        if (s.enabled) s.id,
+    ];
+    final keys = {
+      for (final r in _db.select('SELECT DISTINCT group_key FROM custom_order'))
+        r['group_key'] as String,
+    };
+    void move(String from, Iterable<String> to) {
+      for (final key in to) {
+        if (keys.contains(key)) continue;
+        _db.execute(
+          'INSERT INTO custom_order SELECT ?, channel_key, position '
+          'FROM custom_order WHERE group_key = ?',
+          [key, from],
+        );
+      }
+      _db.execute('DELETE FROM custom_order WHERE group_key = ?', [from]);
+    }
+
+    for (final key in keys) {
+      final inUnit = key.startsWith(GroupNode.unitKeyPrefix);
+      if (on.length > 1 && !inUnit) {
+        move(key, [for (final s in all) GroupNode.inUnit(s.id, key)]);
+      } else if (on.length == 1 && inUnit) {
+        final own = GroupNode.ownPath(key);
+        if (key == GroupNode.inUnit(on.single, own)) move(key, [own]);
+      }
+    }
+  }
 
   /// Closes the database.
   /// Consistent "hot" backup of the library in [destination] (a single file,

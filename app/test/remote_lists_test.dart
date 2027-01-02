@@ -179,6 +179,9 @@ void main() {
     // When the app reopens the device is still linked.
     remote.dispose();
     remote = await RemoteLists.load(file, library: lib);
+    while (remote.urls.isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
     home = Uri.parse('${remote.urls.first}/');
     expect((await ask('api/state')).$1, 200);
     await remote.unpairAll();
@@ -435,6 +438,46 @@ void main() {
     }
     expect(placed(keys, const [], 'd', 0), ['d']);
     expect(placed(keys, const ['d'], 'd', 3), isEmpty);
+  });
+
+  test('the start does not wait for a busy port; saves do not mix', () async {
+    final t = await testBackend();
+    final lib = LibraryController(t.backend);
+    final id = await lib.addSource(name: 'Casa', location: t.playlistFile.path);
+    final busy = await HttpServer.bind(
+      InternetAddress.anyIPv4,
+      RemoteLists.defaultPort,
+    );
+    final file = File('${t.dir.path}/remote.json')
+      ..writeAsStringSync(
+        '{"devices": [{"name": "Telefono", "hash": "${'a' * 64}"}]}',
+      );
+    final clock = Stopwatch()..start();
+    final remote = await RemoteLists.load(file, library: lib);
+    addTearDown(() async {
+      remote.dispose();
+      await busy.close(force: true);
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    expect(clock.elapsed, lessThan(const Duration(seconds: 1)));
+    expect(remote.devices.single.name, 'Telefono');
+
+    for (var i = 0; i < 20; i++) {
+      await Future.wait([
+        for (final many in [400, 3, 200, 1])
+          () {
+            remote.view.lists[id] = (
+              sort: 'lcn:it',
+              manual: {for (var n = 0; n < many; n++) 'Gruppo $n'},
+            );
+            return remote.view.history!.save();
+          }(),
+      ]);
+      final saved = jsonDecode(file.readAsStringSync()) as Map;
+      expect(((saved['lists'] as Map)[id] as Map)['manual'], ['Gruppo 0']);
+    }
   });
 
   test('groups, order and LCN stay when the list changes', () async {

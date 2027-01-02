@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:library_core/library_core.dart';
@@ -220,6 +221,86 @@ void main() {
     );
     await sched.refresh();
     expect(hits, 4);
+  });
+
+  group('a server that accepts and never answers', () {
+    late ServerSocket mute;
+    late RefreshScheduler hasty;
+    setUp(() async {
+      mute = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+        ..listen((_) {});
+      addTearDown(mute.close);
+      hasty = RefreshScheduler(
+        store: store,
+        loader: loader,
+        patience: const Duration(milliseconds: 300),
+        clock: () => now,
+      );
+      addTearDown(hasty.dispose);
+    });
+    PlaylistSource silent() =>
+        url(id: 'mute')
+            .copyWith(location: 'http://127.0.0.1:${mute.port}/mute.m3u');
+
+    test('the other playlists do not wait for it', () async {
+      store
+        ..saveSource(silent())
+        ..saveSource(url());
+      final time = Stopwatch()..start();
+      expect(titles(await hasty.start()), ['Uno']);
+      // Adding, updating and removing meanwhile.
+      store.saveSource(url(id: 'new'));
+      expect((await hasty.refresh()).changed, {'new'});
+      body = two;
+      expect((await hasty.refreshNow(sourceId: 'u')).changed, {'u'});
+      store.removeSource('u');
+      expect((await hasty.refresh()).changed, {'u'});
+      expect(time.elapsed, lessThan(const Duration(seconds: 4)));
+      // Its error arrives by itself.
+      final end = await hasty.events.firstWhere((e) => e.errors.isNotEmpty);
+      expect(end.errors.keys, ['mute']);
+      expect(hasty.retryAt('mute'), isNotNull);
+    });
+
+    test('closing does not wait for it, nor calls it an error', () async {
+      store.saveSource(silent());
+      await hasty.start();
+      final time = Stopwatch()..start();
+      await hasty.dispose();
+      expect(time.elapsed, lessThan(const Duration(seconds: 2)));
+      expect(store.sourceStatus('mute')?.error, isNull);
+    });
+  });
+
+  test('address changed or playlist removed during its download', () async {
+    final gate = Completer<void>();
+    final asked = Completer<void>();
+    final slow = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => slow.close(force: true));
+    slow.listen((req) async {
+      if (!asked.isCompleted) asked.complete();
+      await gate.future;
+      req.response.write(two);
+      await req.response.close();
+    });
+    PlaylistSource old(String id) =>
+        url(id: id).copyWith(location: 'http://127.0.0.1:${slow.port}/$id');
+    store
+      ..saveSource(old('a'))
+      ..saveSource(old('b'));
+    final first = sched.refresh();
+    await asked.future;
+    store
+      ..saveSource(url(id: 'a'))
+      ..removeSource('b');
+    final second = sched.refresh();
+    gate.complete();
+    await first;
+    expect(titles(await second), ['Uno']);
+    expect(sched.playlists.map((p) => p.source.id), ['a']);
+    expect(Directory('${tmp.path}/cache').listSync().map((f) => f.path), [
+      endsWith('/a.m3u'),
+    ]);
   });
 
   test('file changed on disk', () async {

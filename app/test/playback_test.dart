@@ -413,6 +413,39 @@ void main() {
       });
     });
   });
+  test(
+    'the last choice wins, even if the PIN check of the one before is slow',
+    () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final a = _channel('#EXTM3U\n#EXTINF:-1 catchup="shift",A\nhttp://s/a\n');
+      final b = _channel('#EXTM3U\n#EXTINF:-1,B\nhttp://s/b\n');
+      late Completer<bool> slow;
+      p.gate = (c) => c.name == 'A' ? slow.future : Future.value(true);
+
+      slow = Completer();
+      final live = p.play(a);
+      await p.play(b);
+      slow.complete(true);
+      await live;
+      expect(p.channel?.name, 'B');
+
+      slow = Completer();
+      final start = DateTime.utc(2026, 7, 14, 20);
+      final replay = p.playReplay(
+        a,
+        title: 'T',
+        start: start,
+        end: start.add(const Duration(hours: 1)),
+        now: start.add(const Duration(hours: 2)),
+      );
+      await p.stop();
+      slow.complete(true);
+      expect(await replay, isFalse);
+      expect(p.channel, isNull);
+      expect(engine.opened, ['http://s/b']);
+    },
+  );
 
   test('headers: the source User-Agent, those of the channel win', () {
     final c = _channel(
@@ -516,6 +549,7 @@ class _FakeResolver implements PluginResolver {
     return switch (answers[url]) {
       final ResolvedStream s => s,
       final WltvException e => throw e,
+      final StateError e => throw e,
       _ => throw const WltvException('not_found', 'Non disponibile'),
     };
   }
@@ -594,6 +628,32 @@ void wltvTests() {
         expect(p.message, contains('Il sito non ha risposto. Nuovo tentativo'));
         async.elapse(const Duration(seconds: 5));
         expect(resolver.asked, hasLength(2));
+      });
+    });
+
+    test('an unforeseen error does not leave it on "opening"', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final resolver = _FakeResolver({_wltv: StateError('boh')})
+          ..gate = Completer<void>();
+        final p = PlaybackController(engine, pluginResolver: resolver);
+        final channel = _channel(
+          '#EXTM3U\n#EXTINF:-1 tvg-id="r",Rai 1\n$_wltv\n',
+        );
+        p.play(channel);
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.opening);
+        // Of a channel already left: it concerns nobody.
+        p.play(_channel(_two));
+        resolver.gate!.complete();
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.opening);
+        expect(engine.opened, ['http://s/hd']);
+
+        p.play(channel);
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.failed);
+        expect(p.retryAt, isNotNull);
       });
     });
 

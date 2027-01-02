@@ -33,7 +33,7 @@ enum DrmPlace {
 
 /// Parts that depend on the system (fakes in the tests).
 class DrmHost {
-  const DrmHost({this.windowProfile, this.notes});
+  const DrmHost({this.windowProfile, this.notes, this.browsers});
 
   /// File with the steps of Apple's protected channels, to understand why one
   /// does not start (`null` = none). Never addresses, keys or credentials.
@@ -58,8 +58,16 @@ class DrmHost {
   /// separate from the everyday one, so it opens and closes on its own.
   final String? windowProfile;
 
-  static Process? _window;
+  /// Programs that can show the window (`null` = [windowBrowsers]).
+  final List<String>? browsers;
+
+  /// The window, also while it is starting (`null` inside = it did not start).
+  static Future<Process?>? _window;
   static Future<void>? _closing;
+
+  /// Grows at every opening and closing: a window no longer wanted does not
+  /// start.
+  static int _requests = 0;
 
   /// Browsers with the Widevine module that can show a single page, with no
   /// tabs or address. On Windows the in-app frame does the job.
@@ -108,44 +116,57 @@ class DrmHost {
   ];
 
   /// Opens [address] in a window of its own. False if there is no suitable
-  /// browser.
+  /// browser; true also if meanwhile it was closed, or another one was asked
+  /// for.
   Future<bool> openWindow(Uri address) async {
     final profile = windowProfile;
     if (profile == null) return false;
-    for (final program in windowBrowsers()) {
-      if (!File(program).existsSync()) continue;
-      await closeWindow();
-      try {
-        final p = await Process.start(
-          program,
-          windowArguments(address, profile),
-        );
-        unawaited(p.stdout.drain<void>());
-        unawaited(p.stderr.drain<void>());
-        _window = p;
-        return true;
-      } on ProcessException {
-        continue;
+    final programs = (browsers ?? windowBrowsers())
+        .where((program) => File(program).existsSync())
+        .toList();
+    if (programs.isEmpty) return false;
+    final closing = closeWindow();
+    final request = _requests;
+    Future<Process?> start() async {
+      await closing;
+      for (final program in programs) {
+        if (request != _requests) return null;
+        try {
+          final p = await Process.start(
+            program,
+            windowArguments(address, profile),
+          );
+          unawaited(p.stdout.drain<void>());
+          unawaited(p.stderr.drain<void>());
+          return p;
+        } on ProcessException {
+          continue;
+        }
       }
+      return null;
     }
-    return false;
+
+    return await (_window = start()) != null || request != _requests;
   }
 
-  /// Closes the window opened by [openWindow], and only that one.
+  /// Closes the window opened by [openWindow], and only that one: also if it is
+  /// still starting.
   Future<void> closeWindow() {
-    final p = _window;
+    _requests++;
+    final window = _window;
     _window = null;
-    if (p == null) return _closing ?? Future.value();
-    p.kill();
-    return _closing = p.exitCode
-        .timeout(
-          const Duration(seconds: 3),
-          onTimeout: () {
-            p.kill(ProcessSignal.sigkill);
-            return 0;
-          },
-        )
-        .then((_) {});
+    if (window == null) return _closing ?? Future.value();
+    return _closing = window.then((p) async {
+      if (p == null) return;
+      p.kill();
+      await p.exitCode.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () {
+          p.kill(ProcessSignal.sigkill);
+          return 0;
+        },
+      );
+    });
   }
 
   /// Channel written in the Windows runner (`windows/runner/drm_view.cpp`).
@@ -209,12 +230,15 @@ class DrmHost {
 
 /// Channel that cannot be watched, with the reason for the user.
 final class DrmFailure {
-  const DrmFailure(this.message, {this.retry = false});
+  const DrmFailure(this.message, {this.retry = false, this.closed = false});
 
   final String message;
 
   /// Trying again later may help (network, busy server).
   final bool retry;
+
+  /// The user closed the window or the page: nothing else opens by itself.
+  final bool closed;
 }
 
 /// Engine for protected channels: a local page with the Shaka player, which
@@ -224,9 +248,16 @@ final class DrmFailure {
 /// The same route serves YouTube and Twitch: a local page with their official
 /// player, which only lets itself be paused and have its volume set.
 final class DrmEngine implements PlaybackEngine {
-  DrmEngine({this.host = const DrmHost()});
+  DrmEngine({
+    this.host = const DrmHost(),
+    this.stallLimit = const Duration(seconds: 30),
+  });
 
   final DrmHost host;
+
+  /// How long a live channel may stay still before it counts as broken: the
+  /// page would go on asking for it without end.
+  final Duration stallLimit;
 
   /// Where the current channel's video is (`null` = no protected channel).
   final place = ValueNotifier<DrmPlace?>(null);
@@ -258,6 +289,11 @@ final class DrmEngine implements PlaybackEngine {
   Map<String, Object?> _tracks = const {};
   bool _reported = false;
 
+  Timer? _stall;
+
+  /// Why the page is waiting, if the source gave it an error.
+  Map<String, Object?>? _hitch;
+
   double _volume = 100;
   Duration _buffer = Duration.zero;
   int? _limit;
@@ -269,12 +305,16 @@ final class DrmEngine implements PlaybackEngine {
   final _failures = StreamController<DrmFailure>.broadcast();
   final _buffering = StreamController<bool>.broadcast();
   final _ended = StreamController<void>.broadcast();
+  final _pauses = StreamController<bool>.broadcast();
 
   /// Address of the page, for whoever shows it inside the app.
   Uri? get address =>
       _official == null ? _gateway?.address : _gateway?.officialAddress;
 
   Stream<DrmFailure> get failures => _failures.stream;
+
+  /// Paused or resumed from the page's own controls too.
+  Stream<bool> get pauses => _pauses.stream;
 
   @override
   Stream<String> get errors => _errors.stream;
@@ -404,6 +444,7 @@ final class DrmEngine implements PlaybackEngine {
     _reported = false;
     _status = const {};
     _tracks = const {};
+    _waiting(false);
     waitingForClick.value = false;
     final DrmGateway gateway;
     try {
@@ -422,8 +463,26 @@ final class DrmEngine implements PlaybackEngine {
     }
     if (turn != _opened) return;
     // The two pages have different addresses: whoever shows them must notice.
-    if (_shownOfficial != (video != null)) place.value = null;
+    if (_shownOfficial != (video != null)) {
+      place.value = null;
+      leavePage();
+    }
     _shownOfficial = video != null;
+    final browser = where == DrmPlace.browser;
+    // A browser that is already open is reused: no new page for every channel.
+    // A tab is still there after a clear channel too, a window of its own is
+    // not.
+    final tab = _inBrowser && !inWindow.value;
+    final launch =
+        browser &&
+        !(gateway.connected && (tab || place.value == where)) &&
+        !(tab && _tabLoading);
+    // The page being left must not receive the channel meant for the next one.
+    if (launch || !browser && _inBrowser) leavePage();
+    if (!browser && _inBrowser) {
+      _inBrowser = false;
+      unawaited(host.closeWindow());
+    }
     if (video != null) {
       gateway.openOfficial(
         video,
@@ -443,11 +502,8 @@ final class DrmEngine implements PlaybackEngine {
         },
       );
     }
-    final browser = where == DrmPlace.browser;
     // A new web view: the page of the previous one may still be closing.
     if (_apple) _launching = place.value != where;
-    // A browser that is already open is reused: no new page for every channel.
-    final launch = browser && !(place.value == where && gateway.connected);
     place.value = where;
     // The official players must not be covered, not even by the controls.
     onTop.value =
@@ -542,20 +598,71 @@ final class DrmEngine implements PlaybackEngine {
   /// The page is opening: if the previous one closes meanwhile, that is fine.
   bool _launching = false;
 
+  /// The last page opened is in the browser, not inside the app.
+  bool _inBrowser = false;
+
+  /// When a tab was asked for that has not connected yet.
+  DateTime? _tabAsked;
+  bool get _tabLoading =>
+      _tabAsked != null &&
+      DateTime.now().difference(_tabAsked!) < const Duration(seconds: 10);
+
   /// (Re)opens the page: in a window of its own, or in the default browser.
   Future<void> showBrowser() async {
     final page = address!.replace(query: 'browser');
     _launching = true;
+    _inBrowser = true;
     try {
       inWindow.value = _windowWorks && await host.openWindow(page);
-      if (!inWindow.value) await host.openBrowser(page);
+      if (!inWindow.value) {
+        _tabAsked = DateTime.now();
+        await host.openBrowser(page);
+      }
     } on Object {
       _launching = false;
+      _tabAsked = null;
       rethrow;
     }
   }
 
+  /// The next opening takes a new page, even if this one is still there.
+  void leavePage() {
+    _tabAsked = null;
+    _gateway?.release();
+  }
+
+  /// A live channel that stays still for [stallLimit] is reported. Paused, or
+  /// with a film (the page reports those by itself), it goes on waiting.
+  void _waiting(bool on) {
+    if (on) {
+      _stall ??= Timer(stallLimit, _stalled);
+      return;
+    }
+    _stall?.cancel();
+    _stall = null;
+    _hitch = null;
+  }
+
+  void _stalled() {
+    final hitch = _hitch;
+    final live = _status['live'] == true || hitch?['live'] == true;
+    if (_paused || waitingForClick.value || !live) {
+      _stall = Timer(stallLimit, _stalled);
+      return;
+    }
+    // Left alone the page could start playing again under the error.
+    _gateway?.stop();
+    _fail(
+      describeDrmError(
+        (hitch?['code'] as num?)?.toInt() ?? 1002,
+        (hitch?['status'] as num?)?.toInt(),
+      ),
+      retry: true,
+    );
+  }
+
   void _onEvent(Map<String, Object?> e) {
+    if (e['ev'] == 'connected') _tabAsked = null;
     if (!_open) return;
     if (_apple) {
       switch (e['ev']) {
@@ -580,7 +687,10 @@ final class DrmEngine implements PlaybackEngine {
         if (place.value == DrmPlace.browser) {
           // On a Mac closing the window does not close the program.
           unawaited(host.closeWindow());
+          // Even after an error, or the next attempt would reopen it.
+          _reported = false;
           _fail(
+            closed: true,
             inWindow.value
                 ? tr(
                     'The channel window was closed',
@@ -615,9 +725,18 @@ final class DrmEngine implements PlaybackEngine {
         _played = true;
         _launching = false;
         _patience?.cancel();
+        _waiting(false);
         _buffering.add(false);
       case 'buffering':
-        if (e['on'] == true) _buffering.add(true);
+        final on = e['on'] == true;
+        _waiting(on);
+        // Before the first picture "no longer waiting" is not "playing" yet.
+        if (on || _played) _buffering.add(on);
+      case 'hitch':
+        if (_stall != null) _hitch = e;
+      case 'paused':
+        _paused = e['on'] == true;
+        _pauses.add(_paused);
       case 'blocked':
         waitingForClick.value = true;
       case 'ended':
@@ -729,11 +848,12 @@ final class DrmEngine implements PlaybackEngine {
     );
   }
 
-  void _fail(String message, {bool retry = false}) {
+  void _fail(String message, {bool retry = false, bool closed = false}) {
     if (_reported) return;
     _reported = true;
     _patience?.cancel();
-    _failures.add(DrmFailure(message, retry: retry));
+    _waiting(false);
+    _failures.add(DrmFailure(message, retry: retry, closed: closed));
   }
 
   @override
@@ -743,6 +863,7 @@ final class DrmEngine implements PlaybackEngine {
     _apple = false;
     _official = null;
     _patience?.cancel();
+    _waiting(false);
     place.value = null;
     onTop.value = false;
     waitingForClick.value = false;

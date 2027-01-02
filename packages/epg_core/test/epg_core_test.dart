@@ -81,6 +81,18 @@ void main() {
         ),
         utc(2026, 12, 17, 19),
       );
+      for (final v in [
+        '20261217200000 CET',
+        '20261217200000 +1',
+        '20261217200000 +01',
+        '20261217200000 GMT+1',
+        '2026-12-17T20:00:00+01:00',
+        '2026-12-17 19:00:00',
+        '2026-12-17T19:00:00.000Z',
+      ]) {
+        expect(parseXmltvTime(v), utc(2026, 12, 17, 19), reason: v);
+      }
+      expect(parseXmltvTime('20261231240000'), utc(2027));
       // The explicit time zone wins over the default one.
       expect(
         parseXmltvTime(
@@ -100,6 +112,8 @@ void main() {
         '20260431000000',
         '20261217250000',
         '2026121720000 +01',
+        '20261217240100',
+        '20261217200000 XYZ',
       ]) {
         expect(parseXmltvTime(v), isNull, reason: '$v');
       }
@@ -197,6 +211,38 @@ void main() {
         ...utf8.encode(xml.replaceFirst('ISO-8859-1', 'UTF-8')),
       ]);
       expect((bom.single as EpgChannel).displayNames.single.value, 'Città');
+    });
+
+    test('wrong, missing or other encodings: at worst a letter', () async {
+      String doc(String? encoding) =>
+          '<?xml version="1.0"${encoding == null ? '' : ' encoding="$encoding"'}?>'
+          '<tv><programme start="20261217200000" channel="c">'
+          '<title>Perch\u00e9 no</title></programme></tv>';
+      Future<String?> title(List<int> bytes, {int chunk = 1 << 16}) async =>
+          (await readAll(bytes, chunk: chunk) as List)
+              .cast<EpgProgramme>()
+              .single
+              .title;
+      for (final bytes in [
+        latin1.encode(doc(null)),
+        latin1.encode(doc('UTF-8')),
+        latin1.encode(doc('windows-1252')),
+        latin1.encode(doc('ISO-8859-15')),
+        utf8.encode(doc('made-up')),
+      ]) {
+        for (final chunk in [1, 7, 1 << 16]) {
+          expect(await title(bytes, chunk: chunk), 'Perch\u00e9 no');
+        }
+      }
+      final russian = doc('windows-1251').split('Perch\u00e9 no');
+      expect(
+        await title([
+          ...ascii.encode(russian[0]),
+          0xcf, 0xf0, 0xe8, 0xe2, 0xe5, 0xf2, //
+          ...ascii.encode(russian[1]),
+        ]),
+        '\u041f\u0440\u0438\u0432\u0435\u0442',
+      );
     });
 
     test('truncated XML: error after the elements already read', () async {

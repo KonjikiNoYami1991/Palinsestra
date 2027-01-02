@@ -97,7 +97,7 @@ class _StatsViewState extends State<StatsView> {
             Expanded(
               child: Text(
                 tr(
-                  '${s.total} entries, ${s.visible} in the library${s.hidden > 0 ? ', ${s.hidden} escluse dalle tue scelte' : ''}',
+                  '${s.total} entries, ${s.visible} in the library${s.hidden > 0 ? ', ${s.hidden} left out by your choices' : ''}',
                   '${s.total} voci, ${s.visible} in libreria'
                       '${s.hidden > 0 ? ', ${s.hidden} escluse dalle tue scelte' : ''}',
                 ),

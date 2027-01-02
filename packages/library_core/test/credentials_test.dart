@@ -11,6 +11,17 @@ const good = '#EXTM3U\n#EXTINF:-1,Uno\nhttp://x/1\n';
 
 void main() {
   group('extractCredentials', () {
+    test('links with a fragment or with bytes that are not UTF-8', () {
+      final a = extractCredentials('http://h/list.m3u?token=abc#frag');
+      expect(a.template, 'http://h/list.m3u?token={{token}}#frag');
+      expect(a.credentials!.token, 'abc');
+      final b = extractCredentials('http://h/l?a=%E0&token=1');
+      expect(b.template, 'http://h/l?a=%E0&token={{token}}');
+      expect(b.credentials!.token, '1');
+      expect(urlHasCredentials('http://h/l?%E0=1&a=2'), isFalse);
+      expect(redactUrl('http://h/l?%E0=1&pwd=2'), isNot(contains('pwd=2')));
+    });
+
     test('an already saved template does not become a password', () {
       final saved = extractCredentials(
         'http://h/get.php?username=io&password=pw',

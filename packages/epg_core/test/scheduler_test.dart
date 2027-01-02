@@ -107,6 +107,56 @@ void main() {
     expect((await scheduler.refresh()).errors['web'], 'HTTP 404');
   });
 
+  test('a server that accepts and never answers: the next guide', () async {
+    final mute = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0)
+      ..listen((_) {});
+    addTearDown(mute.close);
+    final quick = EpgUpdater(
+      store,
+      idleTimeout: const Duration(milliseconds: 300),
+    );
+    final hasty = EpgScheduler(
+      store: store,
+      updater: quick,
+      keepPast: null,
+      clock: () => now,
+    );
+    addTearDown(hasty.dispose);
+    for (final (name, port) in [('mute', mute.port), ('web', server.port)]) {
+      store.saveFeed(
+        EpgFeed(
+          name: name,
+          kind: EpgFeedKind.url,
+          location: 'http://127.0.0.1:$port/g',
+        ),
+      );
+    }
+    final end = await hasty.refresh().timeout(const Duration(seconds: 5));
+    expect(end.updated, {'web'});
+    expect(end.errors.keys, ['mute']);
+  });
+
+  test('an answer without programmes does not empty the guide', () async {
+    store.saveFeed(
+      EpgFeed(name: 'web', kind: EpgFeedKind.url, location: '${base()}/g'),
+    );
+    await scheduler.refresh();
+    etag = '"v2"';
+    for (final answer in [
+      '<tv></tv>',
+      '<html><body><p>Account expired</p></body></html>',
+      '<error>busy</error>',
+    ]) {
+      body = answer;
+      final end = await scheduler.refreshNow();
+      expect(end.errors.keys, ['web'], reason: answer);
+      expect(titleAt(evening), 'Primo', reason: answer);
+    }
+    body = guide('Secondo');
+    expect((await scheduler.refreshNow()).errors, isEmpty);
+    expect(titleAt(evening), 'Secondo');
+  });
+
   test('guides removed during a round do not come back', () async {
     final gate = Completer<void>(), arrived = Completer<void>();
     final slow = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);

@@ -125,6 +125,8 @@ class SyncMemory {
   /// While [plan], made on [hereSeen] and [thereSeen], was being carried out,
   /// someone else may have changed something else: of that it remembers how it
   /// was before, so the next comparison notices. True if this happened.
+  /// Likewise for what one of the two refused ([SyncPlan.undone]): it stays to
+  /// be done, without keeping back the rest.
   bool settle(
     List<ListRecord> here,
     List<ListRecord> there,
@@ -144,8 +146,10 @@ class SyncMemory {
       ListRecord now,
       ListRecord? seen,
       ListRecord? put,
+      Set<String>? undone,
     ) {
       Object? of(String f) {
+        if (undone?.contains(f) ?? false) return old[f];
         final v = _value(f, now[f], seal);
         if (v == null) return old[f];
         final before = _value(f, seen?[f], seal);
@@ -163,13 +167,21 @@ class SyncMemory {
 
     for (final p in pairs) {
       if ((h[p.here], t[p.there]) case (final a?, final b?)) {
+        final undone = plan?.undone[p.here];
         p
-          ..hereBase = base(p.hereBase, a, hSeen[p.here], plan?.putHere[p.here])
+          ..hereBase = base(
+            p.hereBase,
+            a,
+            hSeen[p.here],
+            plan?.putHere[p.here],
+            undone,
+          )
           ..thereBase = base(
             p.thereBase,
             b,
             tSeen[p.there],
             plan?.putThere[p.there],
+            undone,
           );
       }
     }
@@ -187,6 +199,7 @@ class SyncMemory {
       return before;
     }
 
+    if (plan?.orderUndone ?? false) return missed;
     hereOrder = order(here, hereSeen, {
       for (final p in pairs) p.here,
     }, plan?.orderHere);
@@ -223,6 +236,11 @@ class SyncPlan {
   /// New order of all the playlists, if it changes.
   List<String>? orderThere;
   List<String>? orderHere;
+
+  /// What could not be written while carrying it out: `id` here → fields, and
+  /// the order of the playlists.
+  final Map<String, Set<String>> undone = {};
+  bool orderUndone = false;
 
   bool get isEmpty =>
       putThere.isEmpty &&

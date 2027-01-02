@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart';
 
 import 'library_controller.dart';
 import 'playback.dart';
@@ -268,6 +269,7 @@ class MediaLibrary extends ChangeNotifier {
     this.shared,
   }) {
     _user = settings.user.id;
+    _users.addAll([for (final u in settings.users) u.id]);
     playback.addListener(_onPlayback);
     settings.addListener(_onSettings);
     library.addListener(_onLibrary);
@@ -281,32 +283,31 @@ class MediaLibrary extends ChangeNotifier {
     required PlaybackController playback,
     required AppSettings settings,
     bool Function()? shared,
+    void Function(String message)? log,
   }) async {
-    final m = MediaLibrary(
+    final read = await readDataFile(
+      file,
+      (json) => switch (json) {
+        {'users': final Map<String, Object?> users} => {
+          for (final MapEntry(:key, :value) in users.entries)
+            key: _Shelf()..read(value),
+        },
+        _ => throw const FormatException(),
+      },
+      name: tr('My list and films begun', 'La mia lista e i film iniziati'),
+      redo: tr(
+        'If you have a backup, restore it',
+        'Se hai un backup, ripristinalo',
+      ),
+      log: log ?? debugPrint,
+    );
+    return MediaLibrary(
       library: library,
       playback: playback,
       settings: settings,
-      file: file,
+      file: read.file,
       shared: shared,
-    );
-    try {
-      if (await file.exists()) {
-        final data = jsonDecode(await file.readAsString());
-        if (data case {'users': final Map<String, Object?> users}) {
-          for (final MapEntry(:key, :value) in users.entries) {
-            m._shelves[key] = _Shelf()..read(value);
-          }
-        }
-      }
-    } on Object catch (e) {
-      debugPrint(
-        tr(
-          'Watched films cannot be read: $e',
-          'Film già visti non leggibili: $e',
-        ),
-      );
-    }
-    return m;
+    ).._shelves.addAll(read.data ?? const {});
   }
 
   /// Film and episode keys start like this: they are not channels.
@@ -1059,8 +1060,6 @@ class MediaLibrary extends ChangeNotifier {
   Future<void> _save() async {
     final f = file;
     if (f == null) return;
-    final users = {for (final u in settings.users) u.id};
-    _shelves.removeWhere((id, _) => !users.contains(id));
     for (final shelf in _shelves.values) {
       if (shelf.entries.length <= _maxEntries) continue;
       final old = shelf.entries.values.toList()
@@ -1087,7 +1086,15 @@ class MediaLibrary extends ChangeNotifier {
     }
   }
 
+  /// Users seen in this session.
+  final _users = <String>{};
+
   void _onSettings() {
+    // What a user had goes away with them. Not that of users never seen: the
+    // settings may have been lost, and they with them.
+    final users = {for (final u in settings.users) u.id};
+    _shelves.removeWhere((id, _) => _users.contains(id) && !users.contains(id));
+    _users.addAll(users);
     if (settings.user.id == _user) return;
     _user = settings.user.id;
     notifyListeners();

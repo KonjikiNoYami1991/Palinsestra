@@ -123,15 +123,59 @@ final class ServerVault implements CredentialVault {
       restrictToOwner(tmp.path);
       await tmp.writeAsString(text, flush: true);
       await tmp.rename(p);
-    } on FileSystemException {
-      if (await tmp.exists()) await tmp.delete();
+    } on FileSystemException catch (e) {
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } on FileSystemException {
+        // It is rewritten next time.
+      }
+      if (!_notReplaceable(e)) rethrow;
       // A single file mounted in a container cannot be replaced, but it can
       // often be rewritten.
       try {
-        await file.writeAsString(text, flush: true);
-      } on FileSystemException {
+        await _overwrite(file, utf8.encode(text));
+      } on FileSystemException catch (e) {
+        if (!_notReplaceable(e)) rethrow;
         throw const VaultReadOnlyException();
       }
+    }
+  }
+
+  /// The folder or the file cannot be touched. Anything else, such as a full
+  /// disk, must not reach the good file: writing over it would lose the logins.
+  static bool _notReplaceable(FileSystemException e) =>
+      (Platform.isWindows
+              ? const {
+                  3,
+                  5,
+                  19,
+                  32,
+                  33,
+                } // Not found, denied, protected, in use.
+              : const {1, 2, 13, 16, 18, 21, 30}) // EPERM…EROFS.
+          .contains(e.osError?.errorCode);
+
+  /// Writes [bytes] in place of what [file] contains, without emptying it first:
+  /// the room is taken before, and if there is none the file stays as it was.
+  static Future<void> _overwrite(File file, List<int> bytes) async {
+    final f = await file.open(mode: FileMode.append);
+    try {
+      final old = await f.length();
+      if (bytes.length > old) {
+        try {
+          await f.writeFrom(List.filled(bytes.length - old, 0x20));
+          await f.flush();
+        } on FileSystemException {
+          await f.truncate(old);
+          rethrow;
+        }
+      }
+      await f.setPosition(0);
+      await f.writeFrom(bytes);
+      await f.truncate(bytes.length);
+      await f.flush();
+    } finally {
+      await f.close();
     }
   }
 }

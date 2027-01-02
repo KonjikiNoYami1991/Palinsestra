@@ -21,6 +21,7 @@ var (
 	errNotLocal   = errors.New(tr("local name with a public address", "nome locale con indirizzo pubblico"))
 	errDown       = errors.New(tr("the VPN is not connected", "la VPN non è collegata"))
 	errNoServer   = errors.New(tr("VPN server not found", "server della VPN non trovato"))
+	errSilent     = errors.New(tr("the server does not answer", "il server non risponde"))
 )
 
 const (
@@ -35,6 +36,14 @@ const (
 	retryEvery = 15 * time.Second
 	// Silence after which the server is asked whether it is still there.
 	quiet = 8 * time.Second
+)
+
+var (
+	// The server ended the session (maintenance, time limit): it usually takes a new one.
+	endedAfter = 30 * time.Second
+	// User name and password refused, perhaps only because the previous session still counts. Twice
+	// as long from the second time: insisting can lock the account.
+	refusedAfter = 5 * time.Minute
 )
 
 // engine is an open tunnel, WireGuard or OpenVPN.
@@ -103,7 +112,10 @@ type Link struct {
 	rxAt     time.Time
 	txAtRx   uint64
 	direct   bool // the last connection went through the normal network
+	refusals int  // attempts repeated after a refused password
 	conns    map[*tracked]struct{}
+	// Connections on the normal network only because the VPN was not working.
+	outside  map[*tracked]struct{}
 	changed  chan struct{}
 	finished bool
 }
@@ -113,6 +125,7 @@ func newLink(p *plan, block bool) *Link {
 		plan: p, block: block, idle: idleAfter,
 		status:  Status{State: "idle", Handshake: -1},
 		conns:   map[*tracked]struct{}{},
+		outside: map[*tracked]struct{}{},
 		changed: make(chan struct{}),
 	}
 }
@@ -126,7 +139,7 @@ func (l *Link) wake() {
 	if l.engine != nil || l.finished {
 		return
 	}
-	l.since, l.tried, l.rxAt, l.lastRx, l.txAtRx = now, now, now, 0, 0
+	l.since, l.tried, l.rxAt, l.lastRx, l.txAtRx, l.refusals = now, now, now, 0, 0, 0
 	e, err := l.plan.open()
 	if err != nil {
 		l.set(Status{State: "failed", Handshake: -1, Problem: err.Error()})
@@ -136,13 +149,31 @@ func (l *Link) wake() {
 	l.set(Status{State: "connecting", Handshake: -1})
 }
 
+// connect starts the VPN right away, afresh if it is not working. One that is up is left alone:
+// somebody may be watching or recording through it.
+func (l *Link) connect() {
+	if s, _ := l.current(); s.State != "up" {
+		l.off()
+	}
+	l.wake()
+}
+
 // sleep closes the tunnel (ready again at the next use).
 func (l *Link) sleep() {
+	l.off()
+	l.mu.Lock()
+	// With nobody left to retry they would stay outside for good: whoever uses them asks again.
+	l.drop(l.outside)
+	l.mu.Unlock()
+}
+
+// off closes the tunnel and leaves alone what goes through the normal network meanwhile.
+func (l *Link) off() {
 	l.mu.Lock()
 	e := l.engine
 	l.engine = nil
 	l.direct = false
-	l.drop()
+	l.drop(l.conns)
 	l.set(Status{State: "idle", Handshake: -1})
 	l.mu.Unlock()
 	if e != nil {
@@ -167,10 +198,11 @@ func (l *Link) set(s Status) {
 	}
 }
 
-// drop closes the connections inside the tunnel: whoever uses them starts again right away, instead
-// of waiting for data that will not arrive. With mu held.
-func (l *Link) drop() {
-	for c := range l.conns {
+// drop closes the connections in set: whoever uses them starts again right away, by the way that is
+// right now, instead of waiting for data that will not arrive. With mu held.
+func (l *Link) drop(set map[*tracked]struct{}) {
+	for c := range set {
+		delete(set, c)
 		go c.Conn.Close()
 	}
 }
@@ -192,23 +224,34 @@ func (l *Link) tick(now time.Time) {
 	if s.State != l.status.State {
 		if l.status.State == "up" {
 			l.since = now
-			l.drop()
+			l.drop(l.conns)
 		}
-		if s.State == "up" {
-			l.since, l.direct = time.Time{}, false
+		switch s.State {
+		case "up":
+			l.since, l.direct, l.refusals = time.Time{}, false, 0
+			l.drop(l.outside)
+		case "failed":
+			l.tried = now
 		}
+	}
+	if s.State == "connecting" && s.Problem == "" && !l.since.IsZero() && now.Sub(l.since) >= patience {
+		s.Problem = errSilent.Error()
 	}
 	if s.Received != l.lastRx {
 		l.lastRx, l.rxAt, l.txAtRx = s.Received, now, s.Sent
 	}
 	l.set(s)
 	probe := s.State == "up" && now.Sub(l.rxAt) > quiet && s.Sent > l.txAtRx
-	again := (s.State == "down" || s.State == "connecting") && now.Sub(l.tried) > retryEvery
+	wait := l.retryAfter(s)
+	again := wait > 0 && now.Sub(l.tried) > wait
 	if again {
 		l.tried = now
+		if s.refused {
+			l.refusals++
+		}
 	}
 	limit := l.idle
-	if len(l.conns) > 0 {
+	if len(l.conns)+len(l.outside) > 0 {
 		limit = max(limit, silentAfter)
 	}
 	unused := now.Sub(l.lastUse) > limit
@@ -218,7 +261,7 @@ func (l *Link) tick(now time.Time) {
 		// After a refusal too: it retries at the next use.
 		l.sleep()
 	case again:
-		if e.recover() {
+		if s.State == "failed" || e.recover() {
 			l.reopen(e)
 		}
 	case probe:
@@ -226,10 +269,26 @@ func (l *Link) tick(now time.Time) {
 	}
 }
 
+// retryAfter says how long after the last attempt to try again (0 = not needed, or useless: the
+// configuration is at fault). With mu held.
+func (l *Link) retryAfter(s Status) time.Duration {
+	switch {
+	case s.State == "down", s.State == "connecting":
+		return retryEvery
+	case s.ended:
+		return endedAfter
+	case s.refused && l.refusals > 0:
+		return 2 * refusedAfter
+	case s.refused:
+		return refusedAfter
+	}
+	return 0
+}
+
 func (l *Link) current() (s Status, direct bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return l.status, l.direct
+	return l.status, l.direct || len(l.outside) > 0
 }
 
 func (l *Link) reopen(old engine) {
@@ -312,12 +371,19 @@ func (l *Link) Dial(ctx context.Context, address string) (net.Conn, error) {
 	if dialErr != nil {
 		return nil, dialErr
 	}
-	if errors.Is(err, errDown) {
-		l.mu.Lock()
-		l.direct = l.status.State != "up"
-		l.mu.Unlock()
+	if !errors.Is(err, errDown) {
+		return c, nil // the VPN does not lead there: it would be no different later
 	}
-	return c, nil
+	l.mu.Lock()
+	if l.status.State != "up" {
+		defer l.mu.Unlock()
+		l.direct = true
+		return l.hold(c, l.outside), nil
+	}
+	l.mu.Unlock()
+	// It came back in the meantime.
+	c.Close()
+	return l.Dial(ctx, address)
 }
 
 // whileUp ends early if the tunnel drops.
@@ -405,20 +471,26 @@ func speaks(own []netip.Addr, addr netip.Addr) bool {
 	return false
 }
 
-// tracked is a connection inside the tunnel: as long as something passes through it the VPN is
-// needed.
+// tracked is a connection inside the tunnel, or outside for want of it: as long as something passes
+// through it the VPN is needed.
 type tracked struct {
 	net.Conn
 	link *Link
+	set  map[*tracked]struct{} // Link.conns or Link.outside
 	once sync.Once
 }
 
 func (l *Link) track(c net.Conn) net.Conn {
-	t := &tracked{Conn: c, link: l}
 	l.mu.Lock()
-	l.conns[t] = struct{}{}
+	defer l.mu.Unlock()
+	return l.hold(c, l.conns)
+}
+
+// hold must be called with mu held.
+func (l *Link) hold(c net.Conn, set map[*tracked]struct{}) net.Conn {
+	t := &tracked{Conn: c, link: l, set: set}
+	set[t] = struct{}{}
 	l.lastUse = time.Now()
-	l.mu.Unlock()
 	return t
 }
 
@@ -445,7 +517,7 @@ func (t *tracked) Write(b []byte) (int, error) {
 func (t *tracked) Close() error {
 	t.once.Do(func() {
 		t.link.mu.Lock()
-		delete(t.link.conns, t)
+		delete(t.set, t)
 		t.link.mu.Unlock()
 	})
 	return t.Conn.Close()
