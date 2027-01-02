@@ -72,20 +72,24 @@ class LibraryBuilder {
       final filter = rules.sourceFilters[pl.source.id] ?? SourceFilter.none;
       final auto = rules.sourceRules[pl.source.id] ?? const <SourceRule>[];
       final defaults = pl.document.headerAttributes;
+      // The same few groups come back at every entry: each is worked out once.
+      final out = <String?, bool>{};
+      final nodes = <String?, GroupNode>{};
       for (final entry in pl.document.entries) {
         final title = entry.title;
         final ordinal = seen[title] ?? 0;
         seen[title] = ordinal + 1;
         final key = VariantKey(pl.source.id, title, ordinal);
+        var group = entry.group;
         if (!filter.isEmpty &&
-            filter.excludes(key, groupPathKeyOf(entry.group))) {
+            (filter.excludedVariants.contains(key) ||
+                (out[group] ??= filter.excludesGroup(groupPathKeyOf(group))))) {
           continue;
         }
-        var group = entry.group;
         if (auto.isNotEmpty) {
-          final out = applyRules(auto, entry);
-          if (out.hidden) continue;
-          group = out.group;
+          final result = applyRules(auto, entry);
+          if (result.hidden) continue;
+          group = result.group;
         }
         final variant = ChannelVariant(
           source: pl.source,
@@ -97,6 +101,10 @@ class LibraryBuilder {
           epgIdOverride: rules.epgLinks[key],
           playlistDefaults: defaults,
         );
+        if (nodes[group] case final known?) {
+          buckets[known]!.add(variant);
+          continue;
+        }
         var g = top;
         for (final seg in splitGroupPathFor(group)) {
           final k = norm.groupKey(seg);
@@ -112,6 +120,7 @@ class LibraryBuilder {
           }
           g = child;
         }
+        nodes[group] = g;
         buckets[g]!.add(variant);
       }
     }
@@ -283,27 +292,29 @@ List<ChannelNode> applyCustomOrder(
   for (final n in nodes) {
     byKey.putIfAbsent(n.key, () => []).add(n);
   }
-  final result = <ChannelNode>[];
-  final placed = <ChannelNode>{};
+  // Every channel with a place, and the new ones that follow it in the playlist.
+  final placed = Map<ChannelNode, List<ChannelNode>>.identity();
   for (final k in saved) {
     final queue = byKey[k];
     if (queue == null || queue.isEmpty) continue;
-    final n = queue.removeAt(0);
-    result.add(n);
-    placed.add(n);
+    placed[queue.removeAt(0)] = [];
   }
-  var head = 0; // a new channel at the top of the playlist goes to the top
-  for (var i = 0; i < nodes.length; i++) {
-    final n = nodes[i];
-    if (placed.contains(n)) continue;
-    if (i == 0) {
-      result.insert(head++, n);
+  final head = <ChannelNode>[]; // new channels at the top go to the top
+  var near = head;
+  for (final n in nodes) {
+    if (placed[n] case final own?) {
+      near = own;
     } else {
-      result.insert(result.indexOf(nodes[i - 1]) + 1, n);
+      near.add(n);
     }
-    placed.add(n);
   }
-  return result;
+  return [
+    ...head,
+    for (final MapEntry(key: n, value: followers) in placed.entries) ...[
+      n,
+      ...followers,
+    ],
+  ];
 }
 
 /// Union-find that keeps track of the `tvg-id`s of each set, to refuse

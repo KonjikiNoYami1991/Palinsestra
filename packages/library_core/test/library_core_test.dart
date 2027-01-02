@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
@@ -215,6 +216,65 @@ void main() {
         pl('z', [('Z', 'G', null)]),
       ], LibraryRules(customOrders: {'g': order}));
       expect(names(lib.group(['a', 'G'])!), ['B', 'A']);
+    });
+  });
+
+  group('many groups and many channels', () {
+    test('hidden groups cost the same however many they are', () {
+      final filter = SourceFilter(
+        excludedGroups: {
+          for (var i = 0; i < 3000; i++) 'hidden group $i',
+          'italy${GroupNode.pathKeySeparator}sport',
+        },
+      );
+      const sub = GroupNode.pathKeySeparator;
+      expect(filter.excludesGroup('italy'), isFalse);
+      expect(filter.excludesGroup('italy${sub}sport'), isTrue);
+      expect(filter.excludesGroup('italy${sub}sport${sub}ski'), isTrue);
+      expect(filter.excludesGroup('italy${sub}sports'), isFalse);
+      expect(filter.excludesGroup('hidden group 7${sub}x'), isTrue);
+      expect(filter.excludesGroup(''), isFalse);
+      final w = Stopwatch()..start();
+      for (var i = 0; i < 100000; i++) {
+        filter.excludesGroup('visible$sub${i % 50}');
+      }
+      expect(w.elapsed, lessThan(const Duration(seconds: 1)));
+    });
+
+    test('a saved order gives the same result, without long waits', () {
+      ChannelNode node(int i) => build([
+        pl('a', [('C$i', 'G', null)]),
+      ]).allChannels.single;
+      final all = [for (var i = 0; i < 40; i++) node(i)];
+      // The rule as it is described: channel after channel.
+      List<ChannelNode> plain(List<ChannelNode> nodes, List<ChannelKey> saved) {
+        final out = [for (final k in saved) ...nodes.where((n) => n.key == k)];
+        final placed = {...out};
+        var head = 0;
+        for (var i = 0; i < nodes.length; i++) {
+          if (placed.contains(nodes[i])) continue;
+          i == 0
+              ? out.insert(head++, nodes[i])
+              : out.insert(out.indexOf(nodes[i - 1]) + 1, nodes[i]);
+        }
+        return out;
+      }
+
+      final random = Random(7);
+      for (var round = 0; round < 300; round++) {
+        final nodes = [
+          for (final n in all)
+            if (random.nextBool()) n,
+        ];
+        final saved = [
+          for (final n in [...all]..shuffle(random))
+            if (random.nextInt(3) > 0) n.key,
+        ];
+        expect(
+          applyCustomOrder(nodes, saved).map((n) => n.name),
+          plain(nodes, saved).map((n) => n.name),
+        );
+      }
     });
   });
 

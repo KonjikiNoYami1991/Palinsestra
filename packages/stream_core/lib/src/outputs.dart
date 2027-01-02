@@ -311,11 +311,31 @@ String buildPlaylist(
   Map<String, List<String>> logos = const {},
   ParentalView? lock,
   bool providerLinks = true,
-}) {
-  final sb = StringBuffer()
-    ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
+}) => playlistPieces(
+  index,
+  base: base,
+  token: token,
+  resolver: resolver,
+  logos: logos,
+  lock: lock,
+  providerLinks: providerLinks,
+).join();
+
+/// [buildPlaylist] one entry at a time, for whoever has others to serve
+/// meanwhile.
+Iterable<String> playlistPieces(
+  ChannelIndex index, {
+  required String base,
+  required String token,
+  PluginResolver? resolver,
+  Map<String, List<String>> logos = const {},
+  ParentalView? lock,
+  bool providerLinks = true,
+}) sync* {
+  yield '#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n';
   final several = severalOrigins(index.channels);
   for (final c in index.channels) {
+    final sb = StringBuffer();
     final v = c.node.primary;
     final e = v.entry;
     sb.write('#EXTINF:${e.duration ?? '-1'}');
@@ -359,8 +379,8 @@ String buildPlaylist(
     } else {
       sb.write('${_line(e.url)}\n');
     }
+    yield sb.toString();
   }
-  return sb.toString();
 }
 
 String _line(String s) => s.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
@@ -392,7 +412,7 @@ Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
 Stream<String> buildXmltv(
   ChannelIndex index,
   Future<Map<String, List<EpgProgramme>>> Function(List<String> ids) load, {
-  int batch = 50,
+  int batch = 10,
   Map<String, List<String>> logos = const {},
 }) async* {
   final channels = guideChannelsOf(index);

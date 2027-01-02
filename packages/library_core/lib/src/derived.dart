@@ -7,6 +7,7 @@ import 'package:m3u_core/m3u_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'duplicates.dart' show streamUrlKey;
+import 'redact.dart' show redactUrl;
 
 /// Derived playlists ("children"): logical copies created from one or more
 /// playlists ("parents"). The originals are never modified: the child is
@@ -166,9 +167,11 @@ final class DerivedState {
     required List<EntryOrigin?> origins,
     Map<String, Set<String>>? known,
     List<PendingEntry>? pending,
+    Map<String, Set<String>>? guides,
     this.version = 0,
   }) : origins = List.of(origins),
        known = known ?? {},
+       guides = guides ?? {},
        pending = pending ?? [] {
     if (this.origins.length != document.entries.length) {
       throw ArgumentError('origins and entries out of step');
@@ -205,6 +208,10 @@ final class DerivedState {
 
   final List<PendingEntry> pending;
 
+  /// Guide addresses each parent declared at the last synchronisation: one that
+  /// it changes or drops (a new password, a new provider) leaves the child too.
+  final Map<String, Set<String>> guides;
+
   /// Grows at every save.
   int version;
 
@@ -216,47 +223,93 @@ final class DerivedState {
       if (origins[i]?.parentId == parentId) i,
   ];
 
+  /// The same, with their titles.
+  List<({int index, String title})> titlesFrom(String parentId) {
+    final entries = document.entries;
+    return [
+      for (final i in entriesFrom(parentId))
+        (index: i, title: entries[i].title),
+    ];
+  }
+
   /// Removes the link with [parentId]: the entries whose index is in [remove]
   /// leave, the others stay as independent copies (same data, no more updates
   /// from there).
   void detachParent(String parentId, {Set<int> remove = const {}}) {
-    final entries = document.entries;
-    for (var i = entries.length - 1; i >= 0; i--) {
-      if (origins[i]?.parentId != parentId) continue;
-      if (remove.contains(i)) {
-        document.removeEntry(entries[i]);
-        origins.removeAt(i);
-      } else {
-        origins[i] = null;
-      }
+    removeEntriesAt({
+      for (final i in remove)
+        if (i >= 0 && i < origins.length && origins[i]?.parentId == parentId) i,
+    });
+    for (var i = 0; i < origins.length; i++) {
+      if (origins[i]?.parentId == parentId) origins[i] = null;
     }
     parents = [
       for (final p in parents)
         if (p.parentId != parentId) p,
     ];
     known.remove(parentId);
+    guides.remove(parentId);
     pending.removeWhere((p) => p.parentId == parentId);
+  }
+
+  /// Removes together the entries whose index is in [indexes].
+  void removeEntriesAt(Set<int> indexes) {
+    final entries = document.entries;
+    final gone = {
+      for (final i in indexes)
+        if (i >= 0 && i < entries.length) i,
+    };
+    if (gone.isEmpty) return;
+    document.removeEntries([for (final i in gone) entries[i]]);
+    var to = 0;
+    for (var i = 0; i < entries.length; i++) {
+      if (!gone.contains(i)) origins[to++] = origins[i];
+    }
+    origins.length = to;
   }
 
   /// Approves (adds right after the other entries of the same parent) or
   /// discards a pending entry.
   void resolvePending(PendingEntry p, {required bool approve}) {
-    if (!pending.remove(p)) return;
-    if (!approve) return;
-    final last = entriesFrom(p.parentId).lastOrNull;
-    _append(p.parentId, p.key, p.text, at: last == null ? null : last + 1);
+    if (pending.contains(p)) _resolve([p], approve: approve);
   }
 
   /// Approves or discards together the pending entries whose index is in
   /// [indexes] (for example a whole group), in list order.
   void resolvePendingAt(Set<int> indexes, {required bool approve}) {
-    final chosen = [
+    _resolve([
       for (final (i, p) in pending.indexed)
         if (indexes.contains(i)) p,
-    ];
+    ], approve: approve);
+  }
+
+  void _resolve(List<PendingEntry> chosen, {required bool approve}) {
+    final gone = Set<PendingEntry>.identity()..addAll(chosen);
+    pending.removeWhere(gone.contains);
+    if (!approve) return;
+    final byParent = <String, List<PendingEntry>>{};
     for (final p in chosen) {
-      resolvePending(p, approve: approve);
+      byParent.putIfAbsent(p.parentId, () => []).add(p);
     }
+    for (final MapEntry(key: id, value: own) in byParent.entries) {
+      _addFrom(id, own);
+    }
+  }
+
+  /// Adds entries of [parentId] right after the others that came from it (at the
+  /// end if there are none), all together: one by one, a list of 100,000
+  /// channels would keep the databases busy for minutes.
+  void _addFrom(String parentId, List<PendingEntry> added) {
+    if (added.isEmpty) return;
+    final last = origins.lastIndexWhere((o) => o?.parentId == parentId);
+    final at = last < 0 ? origins.length : last + 1;
+    document.addEntries([
+      for (final p in added) entryFromText(p.text, eol: document.eol),
+    ], index: at);
+    origins.insertAll(at, [
+      for (final p in added)
+        EntryOrigin(parentId: parentId, key: p.key, base: p.text),
+    ]);
   }
 
   /// Conflicts of entry [index] resolved in the parent's favour: the disputed
@@ -272,49 +325,42 @@ final class DerivedState {
     origins[index] = o.copyWith(conflicts: const {});
   }
 
-  void _append(String parentId, EntryKey key, String text, {int? at}) {
-    final entry = entryFromText(text, eol: document.eol);
-    final index = at ?? origins.length;
-    document.addEntry(entry, index: index);
-    origins.insert(
-      index,
-      EntryOrigin(parentId: parentId, key: key, base: text),
+  /// Summary for the interface.
+  DerivedSummary summary() {
+    final entries = document.entries;
+    return DerivedSummary(
+      sourceId: sourceId,
+      follow: follow,
+      parents: List.unmodifiable(parents),
+      entries: origins.length,
+      fromParent: {
+        for (final p in parents)
+          p.parentId: origins.where((o) => o?.parentId == p.parentId).length,
+      },
+      autonomous: origins.where((o) => o == null).length,
+      pending: [
+        for (final p in pending)
+          (
+            parentId: p.parentId,
+            title: p.title,
+            group: entryFromText(p.text).group,
+          ),
+      ],
+      missing: [
+        for (var i = 0; i < origins.length; i++)
+          if (origins[i]?.missing ?? false) entries[i].title,
+      ],
+      conflicts: [
+        for (var i = 0; i < origins.length; i++)
+          if (origins[i] case final o? when o.conflicts.isNotEmpty)
+            (
+              index: i,
+              title: entries[i].title,
+              fields: [for (final f in o.conflicts) fieldLabel(f)],
+            ),
+      ],
     );
   }
-
-  /// Summary for the interface.
-  DerivedSummary summary() => DerivedSummary(
-    sourceId: sourceId,
-    follow: follow,
-    parents: List.unmodifiable(parents),
-    entries: origins.length,
-    fromParent: {
-      for (final p in parents)
-        p.parentId: origins.where((o) => o?.parentId == p.parentId).length,
-    },
-    autonomous: origins.where((o) => o == null).length,
-    pending: [
-      for (final p in pending)
-        (
-          parentId: p.parentId,
-          title: p.title,
-          group: entryFromText(p.text).group,
-        ),
-    ],
-    missing: [
-      for (var i = 0; i < origins.length; i++)
-        if (origins[i]?.missing ?? false) document.entries[i].title,
-    ],
-    conflicts: [
-      for (var i = 0; i < origins.length; i++)
-        if (origins[i] case final o? when o.conflicts.isNotEmpty)
-          (
-            index: i,
-            title: document.entries[i].title,
-            fields: [for (final f in o.conflicts) fieldLabel(f)],
-          ),
-    ],
-  );
 
   // ------------------------------------------------------------- storage
 
@@ -325,6 +371,11 @@ final class DerivedState {
         key: value.toList()..sort(),
     },
     'pending': [for (final p in pending) p.toJson()],
+    if (guides.isNotEmpty)
+      'guides': {
+        for (final MapEntry(:key, :value) in guides.entries)
+          key: value.toList(),
+      },
   });
 
   static DerivedState decode({
@@ -354,6 +405,11 @@ final class DerivedState {
         for (final p in j['pending']! as List<Object?>)
           PendingEntry.fromJson(p! as Map<String, Object?>),
       ],
+      guides: {
+        for (final MapEntry(:key, :value)
+            in (j['guides'] as Map<String, Object?>? ?? const {}).entries)
+          key: {...(value! as List<Object?>).cast<String>()},
+      },
       version: version,
     );
   }
@@ -430,7 +486,7 @@ SyncReport syncDerived(
     if (doc == null) continue;
     _syncParent(state, link, doc, report);
   }
-  _mergeHeader(state, parents.values);
+  _mergeHeader(state, parents);
   return report;
 }
 
@@ -501,7 +557,7 @@ void _syncParent(
     for (final p in state.pending)
       if (p.parentId == pid) _k(p.key),
   };
-  var insertAt = state.entriesFrom(pid).lastOrNull;
+  final added = <PendingEntry>[];
   for (var j = 0; j < pEntries.length; j++) {
     final k = _k(pKeys[j]);
     if (used.contains(j) || known.contains(k) || pendingKeys.contains(k)) {
@@ -509,9 +565,7 @@ void _syncParent(
     }
     switch (link.newChannels) {
       case NewChannels.include:
-        final at = insertAt == null ? null : insertAt + 1;
-        state._append(pid, pKeys[j], entryText(pEntries[j]), at: at);
-        if (at != null) insertAt = at;
+        added.add(PendingEntry(pid, pKeys[j], entryText(pEntries[j])));
         report.added++;
       case NewChannels.review:
         state.pending.add(PendingEntry(pid, pKeys[j], entryText(pEntries[j])));
@@ -520,22 +574,53 @@ void _syncParent(
         break;
     }
   }
+  state._addFrom(pid, added);
   state.known[pid] = {for (final k in pKeys) _k(k)};
 }
 
-/// The child's guides: those of all the parents, without repetitions.
-void _mergeHeader(DerivedState state, Iterable<M3uDocument> parents) {
-  final urls = <String>{...state.document.epgUrls};
-  final before = urls.length;
-  for (final p in parents) {
-    urls.addAll(p.epgUrls);
+/// The child's guides: those of all the parents, without repetitions. What a
+/// parent no longer declares leaves, and so does the same address with an old
+/// login; the addresses of a parent not loaded yet stay.
+void _mergeHeader(DerivedState state, Map<String, M3uDocument> parents) {
+  final before = {
+    for (final MapEntry(:key, :value) in state.guides.entries)
+      if (parents.containsKey(key)) ...value,
+  };
+  for (final id in state.parentIds) {
+    if (parents[id] case final doc?) state.guides[id] = {...doc.epgUrls};
   }
-  if (urls.length == before) return;
-  final key = state.document.headerAttributes.keys.firstWhere(
-    (k) => k.toLowerCase() == 'url-tvg' || k.toLowerCase() == 'x-tvg-url',
-    orElse: () => 'url-tvg',
-  );
-  state.document.setHeaderAttribute(key, urls.join(','));
+  final declared = {for (final urls in state.guides.values) ...urls};
+  final covered = {for (final u in declared) redactUrl(u)};
+  bool stays(String u) =>
+      declared.contains(u) ||
+      !before.contains(u) && !covered.contains(redactUrl(u));
+
+  final doc = state.document;
+  final keys = [
+    for (final k in doc.headerAttributes.keys)
+      if (k.toLowerCase() == 'url-tvg' || k.toLowerCase() == 'x-tvg-url') k,
+  ];
+  final present = doc.epgUrls;
+  if (!present.every(stays)) {
+    for (final k in keys) {
+      final left = [
+        for (final u in doc.headerAttributes[k]!.split(','))
+          if (u.trim().isNotEmpty && stays(u.trim())) u.trim(),
+      ];
+      if (left.isEmpty && k != keys.first) {
+        doc.removeHeaderAttribute(k);
+      } else {
+        doc.setHeaderAttribute(k, left.join(','));
+      }
+    }
+  }
+  final now = {...doc.epgUrls};
+  final added = declared.difference(now);
+  if (added.isNotEmpty) {
+    final key = keys.firstOrNull ?? 'url-tvg';
+    final own = doc.headerAttributes[key]?.trim() ?? '';
+    doc.setHeaderAttribute(key, [if (own.isNotEmpty) own, ...added].join(','));
+  }
 }
 
 // -------------------------------------------------------------- fields
@@ -618,7 +703,7 @@ bool _merge(
 /// Readable name of a field (for conflicts).
 String fieldLabel(String f) => switch (f) {
   'title' => tr('name', 'nome'),
-  'url' => 'indirizzo',
+  'url' => tr('address', 'indirizzo'),
   'group' => tr('group', 'gruppo'),
   _ when f.startsWith(_attrPrefix) => f.substring(5),
   _ when f.startsWith(_kodiPrefix) => 'KODIPROP ${f.substring(5)}',

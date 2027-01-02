@@ -835,11 +835,7 @@ final class LibraryStore {
     String parentId,
   ) => {
     for (final child in childrenOf(parentId))
-      if (derivedState(child) case final st?)
-        child: [
-          for (final i in st.entriesFrom(parentId))
-            (index: i, title: st.document.entries[i].title),
-        ],
+      if (derivedState(child) case final st?) child: st.titlesFrom(parentId),
   };
 
   /// Parents that can be added to [childId] without creating cycles.
