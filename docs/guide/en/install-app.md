@@ -27,12 +27,13 @@ your home folder. You do not need a GitHub account. If you already have a copy
 | File | For |
 |---|---|
 | [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) | Windows 10 and 11, 64-bit |
+| [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
 | [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux, 64-bit |
 
 If a link does not answer, that file has not been published: use the command for your system, further down.
 
 > [!NOTE]
-> The Windows and Linux packages have only been started automatically, never used on an everyday computer. No package is **signed**, so Windows shows a
+> The Windows and Linux packages have only been started automatically, never used on an everyday computer. No package is **signed**, so Windows and macOS show a
 > warning: go on only if you downloaded them from here. They **do not update from inside the app**: for a new version you download the file again.
 > Playlists and settings stay, because they are kept elsewhere.
 
@@ -42,6 +43,12 @@ If a link does not answer, that file has not been published: use the command for
 2. Open the extracted `Palinsestra` folder and double-click **palinsestra**.
 3. If “Windows protected your PC” appears: **More info**, then **Run anyway**.
 4. If it says a file such as `VCRUNTIME140.dll` is missing, install [Microsoft's Visual C++ components](https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+**macOS**
+
+1. Double-click the file, then drag **Palinsestra** into **Applications**.
+2. Open it: the first time macOS blocks it. Close the warning.
+3. Go to **System Settings › Privacy & Security**, scroll down and press **Open Anyway**.
 
 **Linux** (a recent distribution; the first line is for Debian and Ubuntu), in the [terminal](words.md):
 
