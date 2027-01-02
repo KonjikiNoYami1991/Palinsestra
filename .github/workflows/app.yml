@@ -91,8 +91,8 @@ jobs:
         working-directory: app
         shell: bash
         run: dart tool/notices.dart ${{ matrix.target }} "$GITHUB_WORKSPACE/${{ matrix.bundle }}"
-      # What install/app.sh and app.ps1 add after the build: without these the package would have
-      # neither the VPN nor WorldLiveTV. Go comes with the runner (almost always) and fetches the version in go.mod.
+      # What is added after the build: without these the package would have neither the VPN nor WorldLiveTV
+      # (with its own Python, tools/python.sh). Go comes with the runner (almost always) and fetches the version in go.mod.
       - name: VPN and WorldLiveTV components (Linux, Windows)
         if: matrix.target != 'macos'
         shell: bash
@@ -102,8 +102,7 @@ jobs:
           GOFLAGS: -mod=readonly
         run: |
           out="$PWD/${{ matrix.bundle }}"
-          mkdir -p "$out/sidecar/wltv_resolver"
-          cp -R sidecar/wltv_resolver/wltv_resolver "$out/sidecar/wltv_resolver/"
+          tools/python.sh "${{ matrix.target }}" "$out/sidecar"
           cp LICENSE "$out/LICENSE.txt"
           cd vpn
           if [ "${{ matrix.target }}" = windows ]; then
@@ -133,8 +132,7 @@ jobs:
             export PATH="$GOROOT/bin:$PATH"
           fi
           app="$PWD/${{ matrix.bundle }}/Palinsestra.app"
-          mkdir -p "$app/Contents/Resources/sidecar/wltv_resolver"
-          cp -R sidecar/wltv_resolver/wltv_resolver "$app/Contents/Resources/sidecar/wltv_resolver/"
+          tools/python.sh macos "$app/Contents/Resources/sidecar"
           for arch in arm64 amd64; do
             (cd vpn && GOARCH=$arch go build -trimpath -ldflags '-s -w' -o "$RUNNER_TEMP/vpn-$arch" .)
           done
@@ -161,6 +159,29 @@ jobs:
               cp LICENSE stage/Palinsestra/LICENSE.txt
               ditto -c -k --keepParent stage/Palinsestra dist/palinsestra-macos.zip ;;
           esac
+      # The archive, unpacked elsewhere, opens a WorldLiveTV channel with its own Python, and writes nothing inside itself.
+      - name: WorldLiveTV works without the system's Python
+        shell: bash
+        run: |
+          try="$RUNNER_TEMP/wltv"; mkdir -p "$try"
+          case "${{ matrix.target }}" in
+            linux) tar -C "$try" -xzf dist/palinsestra-linux-x64.tar.gz; side="$try/Palinsestra/sidecar"; py="$side/python/bin/python3" ;;
+            windows) 7z x -bso0 -o"$try" dist/palinsestra-windows-x64.zip; side="$try/Palinsestra/sidecar"; py="$side/python/python.exe" ;;
+            macos) ditto -x -k dist/palinsestra-macos.zip "$try"; app="$try/Palinsestra/Palinsestra.app"
+              side="$app/Contents/Resources/sidecar"; py="$side/python/bin/python3"; lipo "$py" -verify_arch arm64 x86_64 ;;
+          esac
+          before=$(find "$try" -type f | wc -l)
+          export PALINSESTRA_DATA_DIR="$RUNNER_TEMP/wltv-data"
+          cd "$side/wltv_resolver"
+          ok=""
+          for attempt in 1 2 3; do
+            if "$py" -m wltv_resolver resolve 'plugin://plugin.video.wltvhelper/?play/tv2000/Tv2000' | tee "$RUNNER_TEMP/reply.json" &&
+              grep -q '"url": "http' "$RUNNER_TEMP/reply.json"; then ok=1; break; fi
+            sleep 5
+          done
+          [ -n "$ok" ] || { echo "no address for the channel"; exit 1; }
+          [ "$(find "$try" -type f | wc -l)" = "$before" ] || { echo "Python wrote inside the package"; exit 1; }
+          if [ "${{ matrix.target }}" = macos ]; then codesign --verify --deep --strict "$app"; fi
       # The archive, unpacked elsewhere, must start and still be open after 20 seconds.
       - name: The archive starts
         shell: bash

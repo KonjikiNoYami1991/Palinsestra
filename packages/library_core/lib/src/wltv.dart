@@ -596,11 +596,15 @@ class WltvSidecarConfig {
   final Map<String, String> environment;
   final Duration startTimeout;
 
-  /// Python environment prepared by the install scripts next to the sidecar
-  /// (`python/`), with what the add-on needs.
+  /// Python next to the sidecar (`python/`), with what the add-on needs: that
+  /// of the ready-made packages or the environment of the install scripts.
   static List<String> _bundledPython(String dir) {
     final root = '${File(dir).parent.path}/python';
-    for (final rel in const ['Scripts/python.exe', 'bin/python3']) {
+    for (final rel in const [
+      'python.exe',
+      'Scripts/python.exe',
+      'bin/python3',
+    ]) {
       final f = File('$root/$rel');
       if (f.existsSync()) return [f.path];
     }

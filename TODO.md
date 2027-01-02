@@ -25,6 +25,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 - [x] Page: "TVs and phones" (Fire TV, Android TV, LG TV, phones, browsers of other TVs) and `site/tv/` to open with Downloader (user
       request). It asks GitHub whether the release files are there: while they are missing it says so, then the links appear by themselves
 - [x] After 0.10.1: README, guides and command page start from the ready-made packages (the app is the page's first target)
+- [ ] When the version after 0.10.1 comes out (not before): the guides stop asking ready-made packages for Python. Both languages: "WorldLiveTV"
+      (table of point 1, "On a Mac", the "requests" row at the bottom) and "Installing the app" (the lines on Python before "Building the app")
 - [ ] Test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
 - [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
       wrong file ("Choose the version yourself" remains)
@@ -1074,9 +1076,8 @@ they share everything. Designed to run 24/7 on Proxmox (LXC/VM) or on a NAS with
 - [~] Settings: path of Python and of the sidecar from the interface (now variables
       `PALINSESTRA_WLTV_PYTHON` / `PALINSESTRA_WLTV_SIDECAR_DIR` or search next to the executable)
       The check from Settings is done; the path is found by itself or with the variables
-- [~] Distribution: sidecar copied into the desktop packages, Python included for Windows/macOS
-      (embeddable), sidecar in the server image
-      Done in the install scripts (Python with `requests` on Windows); not in the server image
+- [x] Distribution: sidecar and its own Python with `requests` in the ready-made packages for Windows, macOS and Linux (`tools/python.sh`; user
+      request, 02/01/2027, after 0.10.1); the install scripts prepare Python on the computer. [ ] Sidecar in the server image
 - [x] Android: inside the app (Chaquopy, Python 3.11), compiled; [ ] never started on a real device
 - [x] LG TV: inside the app, with a relocatable Python (python-build-standalone, armv7 gnueabi); [ ] the complete app never started on the TV
 - [x] Real test of 29/12/2026 from a home network in Italy: real list and 13 channels out of 17 that answer; [ ] video on screen

@@ -42,10 +42,9 @@ const _all = 'Windows, macOS, iOS, Android';
 const _noAndroid = 'Windows, macOS, iOS';
 const _noWin = 'macOS, iOS, Android';
 const _win = 'Windows';
-const _winAndroid = 'Windows, Android';
 const _winMac = 'Windows, macOS';
 const _desktop = 'Windows, macOS, Linux';
-const _vpn = '$_desktop, Android';
+const _noIos = '$_desktop, Android';
 
 /// Native components distributed with the app. On Linux libmpv is the system's
 /// (not included). Flutter adds the Dart/Flutter libraries by itself.
@@ -108,7 +107,7 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('Microsoft WebView2 (SDK)', 'BSD-3-Clause', _win, [
     'webview2.LICENSE',
   ]),
-  const NativeComponent('zlib', 'Zlib', _win, ['zlib.LICENSE']),
+  const NativeComponent('zlib', 'Zlib', _desktop, ['zlib.LICENSE']),
   const NativeComponent('Little CMS', 'MIT', _win, ['lcms2.LICENSE']),
   const NativeComponent('MuJS', 'ISC', _win, ['mujs.COPYING']),
   const NativeComponent('libjpeg-turbo', 'IJG, BSD-3-Clause, Zlib', _win, [
@@ -126,11 +125,11 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('libarchive', 'BSD-2-Clause', _win, [
     'libarchive.COPYING',
   ]),
-  const NativeComponent('XZ Utils (liblzma)', '0BSD', _winAndroid, [
+  const NativeComponent('XZ Utils (liblzma)', '0BSD', _noIos, [
     'xz.COPYING',
     'xz.COPYING.0BSD',
   ]),
-  const NativeComponent('bzip2', 'bzip2-1.0.6', _winAndroid, ['bzip2.COPYING']),
+  const NativeComponent('bzip2', 'bzip2-1.0.6', _noIos, ['bzip2.COPYING']),
   const NativeComponent('Nettle', 'LGPL-3.0-or-later', _win, [
     'nettle.README',
     'LGPL-3.0',
@@ -194,25 +193,24 @@ final nativeComponents = <NativeComponent>[
     'LGPL-2.1',
     'openal-soft.pffft',
   ]),
-  const NativeComponent('OpenSSL', 'Apache-2.0', _winAndroid, ['Apache-2.0']),
-  // Python inside the Android app, for the WorldLiveTV component (the addon is
-  // not included: it is downloaded from its authors). OpenSSL, bzip2 and xz
-  // come with it.
+  const NativeComponent('OpenSSL', 'Apache-2.0', _noIos, ['Apache-2.0']),
+  // Python inside the packages for computers and the Android app, for the
+  // WorldLiveTV component (the addon is not included: it is downloaded from its
+  // authors). OpenSSL, bzip2, xz and zlib come with it.
   const NativeComponent('Chaquopy', 'MIT', 'Android', ['chaquopy.LICENSE']),
-  const NativeComponent('Python 3.11', 'PSF-2.0', 'Android', [
-    'python.LICENSE',
-  ]),
-  const NativeComponent('libffi', 'MIT', 'Android', ['libffi.LICENSE']),
-  const NativeComponent('Requests', 'Apache-2.0', 'Android', [
+  const NativeComponent('Python', 'PSF-2.0', _noIos, ['python.LICENSE']),
+  const NativeComponent('libffi', 'MIT', _noIos, ['libffi.LICENSE']),
+  const NativeComponent('Expat', 'MIT', _desktop, ['expat.COPYING']),
+  const NativeComponent('Requests', 'Apache-2.0', _noIos, [
     'Apache-2.0',
     'requests.NOTICE',
   ]),
-  const NativeComponent('urllib3', 'MIT', 'Android', ['urllib3.LICENSE']),
-  const NativeComponent('idna', 'BSD-3-Clause', 'Android', ['idna.LICENSE']),
-  const NativeComponent('charset-normalizer', 'MIT', 'Android', [
+  const NativeComponent('urllib3', 'MIT', _noIos, ['urllib3.LICENSE']),
+  const NativeComponent('idna', 'BSD-3-Clause', _noIos, ['idna.LICENSE']),
+  const NativeComponent('charset-normalizer', 'MIT', _noIos, [
     'charset-normalizer.LICENSE',
   ]),
-  const NativeComponent('certifi', 'MPL-2.0', 'Android', ['certifi.LICENSE']),
+  const NativeComponent('certifi', 'MPL-2.0', _noIos, ['certifi.LICENSE']),
   const NativeComponent('Haivision SRT', 'MPL-2.0', _win, ['srt.LICENSE']),
   const NativeComponent('Opus', 'BSD-3-Clause', _win, ['opus.COPYING']),
   const NativeComponent('libaom', 'BSD-2-Clause', _win, [
@@ -275,25 +273,29 @@ final nativeComponents = <NativeComponent>[
   ),
   const NativeComponent('mimalloc', 'MIT', 'Linux', ['mimalloc.LICENSE']),
   // Inside palinsestra-vpn, the VPN program.
-  const NativeComponent('wireguard-go', 'MIT', _vpn, ['wireguard-go.LICENSE']),
-  const NativeComponent('gVisor', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  const NativeComponent('BTree (Google)', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  const NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _vpn, [
+  const NativeComponent('wireguard-go', 'MIT', _noIos, [
+    'wireguard-go.LICENSE',
+  ]),
+  const NativeComponent('gVisor', 'Apache-2.0', _noIos, ['Apache-2.0']),
+  const NativeComponent('BTree (Google)', 'Apache-2.0', _noIos, ['Apache-2.0']),
+  const NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _noIos, [
     'sing.LICENSE',
     'GPL-3.0',
   ]),
-  const NativeComponent('go-krypto', 'MIT', _vpn, ['go-krypto.LICENSE']),
-  const NativeComponent('go-lzo', 'MIT', _vpn, ['go-lzo.LICENSE']),
-  const NativeComponent('go-camellia', 'MIT', _vpn, ['go-camellia.LICENSE']),
-  const NativeComponent('lz4 per Go', 'BSD-3-Clause', _vpn, ['lz4-go.LICENSE']),
-  const NativeComponent('GMSM', 'Apache-2.0', _vpn, ['Apache-2.0']),
-  const NativeComponent('certificate-transparency-go', 'Apache-2.0', _vpn, [
+  const NativeComponent('go-krypto', 'MIT', _noIos, ['go-krypto.LICENSE']),
+  const NativeComponent('go-lzo', 'MIT', _noIos, ['go-lzo.LICENSE']),
+  const NativeComponent('go-camellia', 'MIT', _noIos, ['go-camellia.LICENSE']),
+  const NativeComponent('lz4 per Go', 'BSD-3-Clause', _noIos, [
+    'lz4-go.LICENSE',
+  ]),
+  const NativeComponent('GMSM', 'Apache-2.0', _noIos, ['Apache-2.0']),
+  const NativeComponent('certificate-transparency-go', 'Apache-2.0', _noIos, [
     'Apache-2.0',
   ]),
-  const NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _vpn, [
+  const NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _noIos, [
     'edwards25519.LICENSE',
   ]),
-  const NativeComponent('Go', 'BSD-3-Clause', _vpn, ['go.LICENSE']),
+  const NativeComponent('Go', 'BSD-3-Clause', _noIos, ['go.LICENSE']),
 ];
 
 /// Path of a license text asset.

@@ -37,7 +37,7 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   by running the broadcasters of the official addon (downloaded from upstream, MD5, hotfixes) with a minimal
   imitation of Kodi, isolated worker with timeout, local HTTP API with token, 28 tests (`tools/check.sh sidecar`).
   The app starts it at the first `plugin://` channel (`WltvSidecar` in `library_core`, needs Python 3 with
-  `requests`). The install scripts prepare Python and `requests`. See
+  `requests`). The ready-made packages contain them (`tools/python.sh`, after 0.10.1); the install scripts prepare them. See
   `sidecar/wltv_resolver/README.md`.
 - ✅ Xtream Codes (`library_core/xtream.dart`): live channels, guide and catch-up from server, user and password; in the app the
   "Add playlist" window first asks for the kind of list. Films and series:
