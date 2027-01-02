@@ -70,7 +70,8 @@ else
 fi
 
 mkdir -p "$lib/site-packages" "$out/wltv_resolver"
-for wheel in $(files python); do unzip -q -o "$TP/$wheel" -d "$lib/site-packages"; done
+# With Python itself: Git Bash has no unzip.
+for wheel in $(files python); do "$exe" -I -B -m zipfile -e "$TP/$wheel" "$lib/site-packages"; done
 cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$out/wltv_resolver/"
 find "$out/wltv_resolver" -name __pycache__ -prune -exec rm -rf {} +
 rm -f "$out/wltv_resolver/wltv_resolver/android.py"
