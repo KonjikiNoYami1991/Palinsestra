@@ -22,6 +22,9 @@ final class SystemSecretStore implements SecretStore {
   SystemSecretStore()
     : _storage = const FlutterSecureStorage(
         mOptions: MacOsOptions(usesDataProtectionKeychain: false),
+        // By default one error of the Keystore deletes the entry, or all of
+        // them, and answers that there is nothing.
+        aOptions: AndroidOptions(resetOnError: false),
         // Entries stay on this device only (no synchronisation).
         iOptions: IOSOptions(
           accessibility: KeychainAccessibility.first_unlock_this_device,
@@ -34,8 +37,33 @@ final class SystemSecretStore implements SecretStore {
   Future<String?> read(String key) => _storage.read(key: key);
 
   @override
-  Future<void> write(String key, String value) =>
-      _storage.write(key: key, value: value);
+  Future<void> write(String key, String value) async {
+    try {
+      return await _storage.write(key: key, value: value);
+    } on PlatformException catch (e) {
+      if (!_keyLost(e)) rethrow;
+    }
+    // A hitch goes away by itself.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    try {
+      await _storage.write(key: key, value: value);
+    } on PlatformException catch (e) {
+      if (!_keyLost(e)) rethrow;
+      // Nothing saved here can be read any more, and the plugin refuses
+      // everything, deletions too: it starts over, with what was just typed.
+      await _storage.write(
+        key: key,
+        value: value,
+        aOptions: const AndroidOptions(),
+      );
+    }
+  }
+
+  /// Android: the key that opens all the entries is no longer the one they were
+  /// saved with (`FlutterSecureStorage.handleKeyMismatch`).
+  static bool _keyLost(PlatformException e) =>
+      defaultTargetPlatform == TargetPlatform.android &&
+      (e.message ?? '').startsWith('Migration failed');
 
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
@@ -173,7 +201,7 @@ final class KeychainVault implements CredentialVault {
               (jsonDecode(raw) as Map).cast<String, Object?>(),
             );
       _cache[sourceId] = creds;
-      _unread.remove(sourceId);
+      _readable(sourceId);
       return creds;
     } on FormatException {
       // Broken entry: treated as missing (the user types it again).
@@ -189,10 +217,15 @@ final class KeychainVault implements CredentialVault {
   @override
   Future<void> write(String sourceId, SourceCredentials credentials) async {
     _cache[sourceId] = credentials;
-    // Never over something that could not be read: session only.
-    if (isUnread(sourceId)) return;
+    // Never over something that could not be read: session only. Except on
+    // Android, where nobody can give the permission later: what was just typed
+    // takes the place of what no longer opens.
+    if (isUnread(sourceId) && defaultTargetPlatform != TargetPlatform.android) {
+      return;
+    }
     try {
       await store.write(keyOf(sourceId), jsonEncode(credentials.toJson()));
+      _readable(sourceId);
     } catch (e) {
       _report(e);
     }
@@ -206,6 +239,10 @@ final class KeychainVault implements CredentialVault {
     } catch (e) {
       _report(e);
     }
+  }
+
+  void _readable(String sourceId) {
+    if (_unread.remove(sourceId) && _unread.isEmpty) problem.value = null;
   }
 
   void _report(Object e) {
@@ -225,6 +262,17 @@ final class KeychainVault implements CredentialVault {
                 'last only for this session.',
             'Portachiavi bloccato: sbloccalo e riavvia l\'app. Fino ad allora '
                 'le credenziali valgono solo per questa sessione.',
+          )
+        : defaultTargetPlatform == TargetPlatform.android
+        ? tr(
+            'Android did not give Palinsestra the saved passwords. Nothing has '
+                'been deleted: close the app and open it again and, if it '
+                'still happens, type them again. Until then credentials last '
+                'only for this session.',
+            'Android non ha dato a Palinsestra le password salvate. Non è '
+                'stato cancellato niente: chiudi e riapri l\'app e, se succede '
+                'ancora, scrivile di nuovo. Fino ad allora le credenziali '
+                'valgono solo per questa sessione.',
           )
         : Platform.isLinux
         ? tr(
