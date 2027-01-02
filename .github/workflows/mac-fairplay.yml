@@ -20,12 +20,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: |
-          sw_vers
-          swiftc -o "$RUNNER_TEMP/probe" tools/mac_fairplay/probe.swift
-          python3 tools/mac_fairplay/serve.py 8799 & sleep 5
-          "$RUNNER_TEMP/probe" http://127.0.0.1:8799/ & sleep 40
+          PALINSESTRA_REF=${{ github.sha }} bash tools/mac_fairplay/run.sh & sleep 50
           screencapture -x "$RUNNER_TEMP/screen.png" || true
-          wait %2 || true; kill %1
+          wait
       - uses: actions/upload-artifact@v7
         if: always()
         with:
