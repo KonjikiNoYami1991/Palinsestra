@@ -185,6 +185,9 @@ final class EpgScheduler {
       _retryAt.remove(gone);
     }
 
+    // Before the imports: a guide added again must not meet its old programmes.
+    await store.purge();
+
     for (final feed in feeds) {
       if (_disposed) break;
       if (only != null && feed.name != only) continue;
@@ -243,7 +246,7 @@ final class EpgScheduler {
       if (updated.isNotEmpty ||
           last == null ||
           !now.isBefore(last.add(_pruneEvery))) {
-        pruned = store.pruneBefore(now.subtract(keep));
+        pruned = await store.pruneBefore(now.subtract(keep));
         _lastPrune = now;
       }
     }

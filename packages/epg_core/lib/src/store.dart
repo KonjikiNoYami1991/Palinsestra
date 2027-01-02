@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 
 import 'package:sqlite3/sqlite3.dart';
@@ -154,7 +155,7 @@ typedef NowNext = ({EpgProgramme? now, EpgProgramme? next});
 /// programmes of the source with the best priority win, and those of the others
 /// only fill the gaps (time slots without programmes).
 final class EpgStore {
-  EpgStore._(this._db) {
+  EpgStore._(this._db, [this._path]) {
     _migrate();
   }
 
@@ -165,7 +166,7 @@ final class EpgStore {
   factory EpgStore.open(
     String path, {
     DatabaseOptions options = const DatabaseOptions(),
-  }) => EpgStore._(openDatabase(path, options: options));
+  }) => EpgStore._(openDatabase(path, options: options), path);
 
   /// Opens the database in the databases folder of [dir] (`PALINSESTRA_DB_DIR`,
   /// default `<data>/db`), as [fileName].
@@ -181,7 +182,7 @@ final class EpgStore {
   /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 7;
+  static const schemaVersion = 8;
 
   /// Priority of orphan rows (source without a row in `source`).
   static const _lastPriority = 1 << 30;
@@ -191,6 +192,9 @@ final class EpgStore {
   static const fallbackDuration = Duration(hours: 1);
 
   final Database _db;
+
+  /// `null` in memory.
+  final String? _path;
 
   /// True if the content of the file is whole (slow on a large guide).
   bool get sound => isSound(_db);
@@ -224,6 +228,7 @@ final class EpgStore {
       if (version < 5) _migrateToV5();
       if (version < 6) _migrateToV6();
       if (version < 7) _migrateToV7();
+      if (version < 8) _migrateToV8();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -315,6 +320,14 @@ final class EpgStore {
   /// nobody can use the program yet.
   void _migrateToV7() => _migrateToV5();
 
+  /// v8: sources already removed for the user, with programmes still to be
+  /// deleted (see [purge]).
+  void _migrateToV8() {
+    _db.execute('CREATE TABLE removed(name TEXT PRIMARY KEY)');
+  }
+
+  static const _notRemoved = 'source NOT IN (SELECT name FROM removed)';
+
   /// Lookup key of the programmes: channel id in lower case.
   static String _key(String channelId) => channelId.toLowerCase();
 
@@ -331,7 +344,7 @@ final class EpgStore {
     final ids = <String, GuideIds>{};
     // In the order of the file: see [GuideIds.add].
     for (final r in _db.select(
-      'SELECT source, channel_id FROM programme '
+      'SELECT source, channel_id FROM programme WHERE $_notRemoved '
       'GROUP BY source, channel_id ORDER BY MIN(id)',
     )) {
       (ids[r['source'] as String] ??= GuideIds()).add(
@@ -414,6 +427,8 @@ final class EpgStore {
     final declared = <String>{};
     final chosen = <String, String>{};
     if (_stopImports) throw const EpgImportStopped();
+    // See [_settle].
+    _db.execute('PRAGMA wal_autocheckpoint = 0');
     _db.execute('BEGIN IMMEDIATE');
     final changes = _duringImport = [];
     final insertChannel = _db.prepare(
@@ -513,27 +528,68 @@ final class EpgStore {
       for (final change in changes) {
         change();
       }
+      await _settle();
     }
   }
 
+  /// Moves a large import from the journal (WAL) to the database file. SQLite would
+  /// do it inside the COMMIT: hundreds of MB, many seconds on a slow disk with
+  /// every other request waiting. Another connection does it without stopping
+  /// this one.
+  /// Source: https://www.sqlite.org/wal.html#ckpt
+  Future<void> _settle() async {
+    try {
+      if (_path case final path? when !_stopImports) await _checkpoint(path);
+    } on Object {
+      // The next writing does it.
+    } finally {
+      _db.execute('PRAGMA wal_autocheckpoint = 1000');
+    }
+  }
+
+  /// Outside the object, which cannot go to another isolate.
+  static Future<void> _checkpoint(String path) => Isolate.run(() {
+    final db = openDatabase(path);
+    try {
+      db.execute('PRAGMA wal_checkpoint(PASSIVE)');
+    } finally {
+      db.close();
+    }
+  });
+
+  /// The programmes of [source], for an import that replaces them.
+  Future<void> _deleteProgrammes(String source) async {
+    await _deleteRows(_rowsOf(source));
+    _db.execute('DELETE FROM removed WHERE name = ?', [source]);
+  }
+
+  /// From the index, which also has the source: reading the table instead means
+  /// the whole guide, often more than 1 GB.
+  List<int> _rowsOf(String source) => [
+    for (final r in _db.select(
+      'SELECT id FROM programme INDEXED BY programme_channel_start '
+      'WHERE source = ?',
+      [source],
+    ))
+      r.columnAt(0) as int,
+  ];
+
   /// A piece at a time: on a slow disk a large guide takes minutes, and meanwhile
   /// the other requests, and the closing, must not wait.
-  Future<void> _deleteProgrammes(String source) async {
-    const rows = 5000;
-    int? from = 0;
-    while (from != null) {
+  Future<void> _deleteRows(List<int> ids) async {
+    ids.sort();
+    for (var at = 0; at < ids.length; at += 1000) {
       if (_stopImports) throw const EpgImportStopped();
-      final next = _db.select(
-        'SELECT id FROM programme WHERE id > ? ORDER BY id LIMIT 1 OFFSET ?',
-        [from, rows - 1],
-      ).firstOrNull;
-      final to = next?.columnAt(0) as int?;
-      _db.execute(
-        'DELETE FROM programme WHERE id > ? AND source = ?'
-        '${to == null ? '' : ' AND id <= ?'}',
-        [from, source, ?to],
-      );
-      from = to;
+      _transaction(() {
+        final delete = _db.prepare('DELETE FROM programme WHERE id = ?');
+        try {
+          for (final id in ids.skip(at).take(1000)) {
+            delete.execute([id]);
+          }
+        } finally {
+          delete.close();
+        }
+      });
       await Future<void>.delayed(Duration.zero);
     }
   }
@@ -633,12 +689,13 @@ final class EpgStore {
     ]);
   }
 
-  /// Deletes a source.
+  /// Deletes a source. It disappears at once; its programmes, which can take long,
+  /// are deleted by [purge].
   void removeSource(String source) => _change(() => _removeSource(source));
 
   void _removeSource(String source) => _transaction(() {
     _forgetIds();
-    _db.execute('DELETE FROM programme WHERE source = ?', [source]);
+    _db.execute('INSERT OR IGNORE INTO removed(name) VALUES (?)', [source]);
     _db.execute('DELETE FROM channel WHERE source = ?', [source]);
     _db.execute('DELETE FROM source WHERE name = ?', [source]);
   });
@@ -894,10 +951,18 @@ final class EpgStore {
     return out;
   }
 
+  /// The last programme of each channel is found in the index: reading the end of
+  /// them all means reading the whole guide.
   Map<String, DateTime> _guideEnds() => {
     for (final r in _db.select(
-      'SELECT channel_id, MAX(IFNULL(stop, start + ?)) AS e '
-      'FROM programme GROUP BY channel_id',
+      '''
+      SELECT p.channel_id, MAX(IFNULL(p.stop, p.start + ?)) AS e FROM (
+        SELECT channel_id, source, MAX(start) AS start
+        FROM programme INDEXED BY programme_channel_start
+        WHERE $_notRemoved GROUP BY channel_id, source) last
+      CROSS JOIN programme p ON p.channel_id = last.channel_id
+        AND p.start = last.start AND p.source = last.source
+      GROUP BY p.channel_id''',
       [fallbackDuration.inSeconds],
     ))
       r['channel_id'] as String: DateTime.fromMillisecondsSinceEpoch(
@@ -908,14 +973,42 @@ final class EpgStore {
 
   /// Deletes the programmes that ended before [time] (days to keep). Returns
   /// how many it deleted.
-  int pruneBefore(DateTime time) {
-    _db.execute('DELETE FROM programme WHERE IFNULL(stop, start + ?) <= ?', [
-      fallbackDuration.inSeconds,
-      _secs(time),
-    ]);
-    final pruned = _db.updatedRows;
-    if (pruned > 0) _forgetIds();
-    return pruned;
+  ///
+  /// Not to be called during an [import].
+  Future<int> pruneBefore(DateTime time) async {
+    final ids = [
+      for (final r in _db.select(
+        'SELECT id FROM programme INDEXED BY programme_channel_start '
+        // Who ended also began: only those are read from the table.
+        'WHERE start <= ?2 AND IFNULL(stop, start + ?1) <= ?2',
+        [fallbackDuration.inSeconds, _secs(time)],
+      ))
+        r.columnAt(0) as int,
+    ];
+    try {
+      await _deleteRows(ids);
+    } on EpgImportStopped {
+      return 0;
+    } finally {
+      if (ids.isNotEmpty) _forgetIds();
+    }
+    return ids.length;
+  }
+
+  /// Deletes the programmes of the sources already removed ([removeSource]). If
+  /// the program closes meanwhile, it goes on the next time.
+  ///
+  /// Not to be called during an [import].
+  Future<void> purge() async {
+    try {
+      while (true) {
+        final next = _db.select('SELECT name FROM removed LIMIT 1').firstOrNull;
+        if (next == null) return;
+        await _deleteProgrammes(next['name'] as String);
+      }
+    } on EpgImportStopped {
+      // Next time.
+    }
   }
 
   /// Consistent "hot" backup of the guide to [destination] (a single file,
