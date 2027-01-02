@@ -169,6 +169,7 @@ void FlutterWindow::SetMiniPlayer(bool on) {
   HWND hwnd = GetHandle();
   if (hwnd == nullptr || on == mini_) return;
   if (on) {
+    was_zoomed_ = IsZoomed(hwnd) != FALSE;
     ShowWindow(hwnd, SW_RESTORE);
     GetWindowRect(hwnd, &saved_frame_);
     HMONITOR monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
@@ -186,6 +187,7 @@ void FlutterWindow::SetMiniPlayer(bool on) {
                  saved_frame_.left, saved_frame_.top,
                  saved_frame_.right - saved_frame_.left,
                  saved_frame_.bottom - saved_frame_.top, SWP_SHOWWINDOW);
+    if (was_zoomed_) ShowWindow(hwnd, SW_MAXIMIZE);
   }
   mini_ = on;
 }
