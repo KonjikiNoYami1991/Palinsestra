@@ -1531,7 +1531,7 @@ final class LibraryStore {
     )) {
       String every(Object? s) => s is int
           ? tr('every ${s ~/ 60} minutes', 'ogni ${s ~/ 60} minuti')
-          : 'mai';
+          : tr('never', 'mai');
       if (a['name'] != b['name']) {
         yield VersionChange(
           changed,

@@ -140,8 +140,8 @@ final class DrmInfo {
 
   /// "Widevine", "Widevine or PlayReady".
   String get label => configs.isEmpty
-      ? unknown ?? 'sconosciuto'
-      : {for (final c in configs) c.system.label}.join(' o ');
+      ? unknown ?? tr('unknown', 'sconosciuto')
+      : {for (final c in configs) c.system.label}.join(tr(' or ', ' o '));
 
   Map<String, Object?> toJson() => {
     'system': label,
