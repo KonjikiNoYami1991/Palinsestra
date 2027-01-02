@@ -245,6 +245,7 @@ Future<void> _start(List<String> args) async {
     library: library,
     reminders: reminders,
     file: File('${root}sync.json'),
+    repaired: (await backend.notices()).isNotEmpty,
   );
   // Playlists can also be managed from another device, or from the server. The
   // port only opens if a code is requested or someone is linked.
