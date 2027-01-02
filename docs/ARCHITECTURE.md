@@ -202,6 +202,9 @@ libmpv does not handle DRM, so there is a second engine, used only for the chann
   HLS by itself, so `get?t=hls` rewrites its addresses to pass through the gateway (headers, VPN, `limitHls`). If it does not start
   `DrmSession.otherwise` takes the usual route, Widevine in the browser window. Virtual Macs get the licence but do not decode: to check
   the view there, workflow `mac-fairplay` (`app/tool/mac_drm.dart`). RSI would need a Swiss network to be tried.
+  Steps of each opening: `protected.log` in the cache folder (no addresses or keys).
+- **Protected channels from a Palinsestra server:** the server does not relay them; the app opens the same channel's `plugin://` link, found in
+  its own playlists (`wltvLinks`, by name) or in the server's refusal (`link`), with the module of the device it runs on.
 - `HybridEngine` chooses the engine; failover stays the usual one.
 - `DrmRelay` (`stream_core/drm_relay.dart`) fetches pieces and licences for one channel; the gateway and the server share it.
 - **LG TV:** `tv/ui/tv.js` uses Shaka Player (copied into the ipk by `build.js`) for DASH, FLV and every protected channel. The Node

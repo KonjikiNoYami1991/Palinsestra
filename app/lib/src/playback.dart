@@ -235,6 +235,22 @@ class PlaybackController extends ChangeNotifier {
   /// Why the server this channel comes from does not pass it on.
   Future<ServerRefusal?> Function(String url) askServer = ServerRefusal.of;
 
+  /// WorldLiveTV link of the same channel in the other playlists of this app. A
+  /// Palinsestra server cannot relay protected channels: with the link they
+  /// open here, with the system's official module.
+  String? Function(ChannelVariant v)? ownLink;
+
+  /// The link to use instead of the server's address, which would be refused.
+  String? linkFor(ChannelVariant v) =>
+      ServerAdmin.parseStream(v.entry.streamUrl) != null &&
+          v.protection == Protection.protected &&
+          !ServerLocks.shared.closes(v.entry)
+      ? ownLink?.call(v)
+      : null;
+
+  /// The link the current opening uses in place of the server's address.
+  String? _link;
+
   /// The server wants its parental control PIN for [url]: asks for it; `true` =
   /// unlocked. Without it (tiles, detached windows) the channel stays closed.
   Future<bool> Function(ChannelNode channel, String url)? askServerPin;
@@ -737,11 +753,17 @@ class PlaybackController extends ChangeNotifier {
   }
 
   /// [own]: try first the stream made for this system, if there is one.
-  Future<void> _openRouted(ChannelVariant v, {bool own = true}) async {
+  /// [link]: WorldLiveTV link to open in place of the server's address.
+  Future<void> _openRouted(
+    ChannelVariant v, {
+    bool own = true,
+    String? link,
+  }) async {
     _through = _seen = NetworkOptions.tunnel;
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
+    _link = link ??= linkFor(v);
     // Opening a stream always unpauses.
     _paused = false;
     _official = null;
@@ -756,8 +778,8 @@ class PlaybackController extends ChangeNotifier {
       return;
     }
     _resolvedUrl = null;
-    var url = ServerLocks.shared.urlFor(v.entry.streamUrl);
-    var headers = headersOf(v);
+    var url = link ?? ServerLocks.shared.urlFor(v.entry.streamUrl);
+    var headers = link == null ? headersOf(v) : <String, String>{};
     var drm = v.drm;
     if (OfficialVideo.of(url) case final video?) {
       return _openOfficial(video, seq);
@@ -776,7 +798,10 @@ class PlaybackController extends ChangeNotifier {
               session.withOtherwise(() {
                 if (seq != _openSeq) return;
                 unawaited(
-                  NetworkOptions.via(v.route, () => _openRouted(v, own: false)),
+                  NetworkOptions.via(
+                    v.route,
+                    () => _openRouted(v, own: false, link: link),
+                  ),
                 );
               }),
             );
@@ -970,6 +995,7 @@ class PlaybackController extends ChangeNotifier {
       if (_asked == _openSeq && _asking) return;
       if (_asked != _openSeq &&
           _state == PlaybackState.opening &&
+          _link == null &&
           ServerAdmin.parseStream(current.entry.streamUrl) != null) {
         unawaited(_askServer(current, error));
         return;
@@ -1038,6 +1064,11 @@ class PlaybackController extends ChangeNotifier {
       if (why?.official case final video?) {
         _resolvedUrl = '${video.page}';
         return _openOfficial(video, seq);
+      }
+      if (why != null && why.protected) {
+        if (why.link ?? ownLink?.call(v) case final link?) {
+          return _openRouted(v, link: link);
+        }
       }
       if (why != null && why.locked) {
         final channel = _channel!, ask = askServerPin;

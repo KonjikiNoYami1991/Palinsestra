@@ -12,6 +12,7 @@ import 'package:storage_core/language.dart';
 import 'official.dart';
 import 'parental.dart';
 import 'sync.dart';
+import 'wltv.dart' show isWltvUrl;
 
 /// Failed link to a Palinsestra server, with a message already suitable for the
 /// user (never tokens or addresses).
@@ -368,6 +369,7 @@ final class ServerRefusal {
     this.message,
     this.protected = false,
     this.locked = false,
+    this.link,
   });
 
   /// The channel plays only on YouTube or Twitch, with their player.
@@ -376,6 +378,10 @@ final class ServerRefusal {
 
   /// Protected by DRM: trying again is pointless.
   final bool protected;
+
+  /// WorldLiveTV link of a protected channel, to open it here with the official
+  /// module (servers after 0.10.1).
+  final String? link;
 
   /// Blocked by the server's parental control: it takes the PIN.
   final bool locked;
@@ -403,6 +409,10 @@ final class ServerRefusal {
           message: data['message'] is String ? '${data['message']}' : null,
           protected: data['protected'] == true,
           locked: data['error'] == 'locked',
+          link: switch (data['link']) {
+            final String link when isWltvUrl(link) => link,
+            _ => null,
+          },
         );
       });
     } on ServerLinkException {

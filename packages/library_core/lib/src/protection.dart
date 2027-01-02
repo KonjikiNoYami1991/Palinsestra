@@ -63,6 +63,19 @@ enum Protection {
   };
 }
 
+/// The WorldLiveTV links of [library], by channel name: what a Palinsestra server
+/// cannot relay (protected channels) may be in a playlist of this app too.
+Map<String, String> wltvLinks(ChannelLibrary library) {
+  final links = <String, String>{};
+  for (final c in library.allChannels) {
+    for (final v in c.variants) {
+      final url = v.entry.streamUrl;
+      if (isWltvUrl(url)) links.putIfAbsent(v.nameKey, () => url);
+    }
+  }
+  return links;
+}
+
 /// Remembers which `plugin://` links turned out to be protected.
 ///
 /// The playlist does not say it and resolving every channel would mean knocking
