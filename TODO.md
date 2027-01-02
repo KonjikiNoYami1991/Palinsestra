@@ -37,6 +37,19 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
       wrong file ("Choose the version yourself" remains)
 - [ ] Gestures, brightness and small window on a phone; detached windows on two real screens; real proxy
 
+## Hunt for defects in the app (user request, 02/01/2027)
+- [x] The whole app and the VPN component read and tried with big playlists, slow or silent networks and disks, closures half way: the commits
+      of 02/01/2027 say one by one what was wrong. Tried for real on Linux in the cloud; Android only compiled
+- [ ] `parental.json` damaged: the app says so, but what was blocked is open until the PIN is set again. Locking everything would be safer, and
+      nobody could open the app without a server: the user decides
+- [ ] Updates window of the ready-made packages: compare the installed version with the latest published one, and say when there is a new one
+- [ ] Mac: open an `.m3u` from the Finder (on Windows and Linux it works)
+- [ ] Multiview on Android: ask for the sound like the single player (its tiles cannot be paused)
+- [ ] YouTube and Twitch: a pause pressed inside their player is not seen by the app
+- [ ] The notice of a reminder cannot be reached with Tab on a computer (the mouse, the remote control and the screen reader reach it)
+- [ ] Catch-up that the provider cuts without having said its length: shown as finished instead of interrupted
+- [ ] Server, page for installing on a TV: **Cancel**, as in the app (`TvInstaller.cancel()` is ready)
+
 ## Installing without USB sticks (user request: "a simple system to install palinsestra without using USB sticks")
 - [x] "Install on a TV" in the app and the server: Android TV, Fire TV, LG TV; QR code for phones and Downloader
 - [ ] Test on real devices: Google TV with code, Fire TV Stick 4K Max, LG TV, QR from a phone; turning debugging off on Fire OS
