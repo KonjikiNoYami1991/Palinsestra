@@ -6,6 +6,10 @@ name: mac-fairplay
 
 on:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: Runner (macos-15-intel when the Apple ones are all busy)
+        default: macos-15
 
 permissions:
   contents: read
@@ -15,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15]
+        os: ['${{ inputs.macos }}']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
