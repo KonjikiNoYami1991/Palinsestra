@@ -342,6 +342,10 @@ port of 127.0.0.1.
   saves them (`keep` in the answers, `host.js`). `films.js` splits the catalogue while it arrives and writes it to a file: in memory there are 24 bytes
   a title plus the names, for five minutes after the last look. `catchup.js` follows `library_core/catchup.dart`, same cases in
   `library_core/test/catchup.json`. Everything asks `locks` and `locksFilm`. Recording is left out: no USB for apps, and the service ends with the app.
+- **Slow or missing network on the LG TV:** lists are read one at a time, but one whose site says nothing for 4 s (`patience`) is left behind: the
+  others are shown with its name in `waiting`, and the page asks again every 3 s. What fails keeps its last channels and is asked again after a few
+  seconds, then more and more rarely. A channel that was playing and drops is tried again every 30 s for half an hour (`PATIENCE` in `tv/ui/tv.js`).
+  `tools/test_tv.js` (in `tools/check.sh tv`) tries the interface in Chromium with a stand-in for the video: keys, time, network that comes and goes.
 - **From the phone:** `vpn` action of the management protocol, equal on LG TV (`changeVpn`) and Android (`remote_vpn.dart`). Keys and
   passwords only go in: `/api/state` never contains them, and playlist synchronisation does not carry VPNs.
 - **Tests:** `tools/check.sh vpn` uses the fake WireGuard and OpenVPN servers in `vpn/fake`.
@@ -385,7 +389,7 @@ read its archives. `tools/try_server.sh` tries all this for real, only on throwa
 
 **When something goes wrong.** Every script prepares the new version beside the one in use (`.new`), and touches the latter only when the former is
 whole: a full disk changes nothing. From the moment the server is switched off until the new one answers, whatever stops the script (an error,
-Ctrl+C) puts the previous program and its archives back and switches it on; a connection that drops does not stop it. An update cut by a power cut is
+Ctrl+C) puts the previous program and its archives back and switches it on; a connection that drops does not stop it. The same on Proxmox when the folders of a container change (`change_mounts`): halfway it would stay off. An update cut by a power cut is
 found at the next run (`.previous`, `.old`). `tools/test_install.sh` (`tools/check.sh install`) tries these cases with a fake system in a separate
 namespace: nothing of the computer changes.
 
