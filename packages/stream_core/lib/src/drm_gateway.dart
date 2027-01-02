@@ -217,10 +217,19 @@ final class DrmGateway {
         );
       } else if (name == 'get' &&
           (req.method == 'GET' || req.method == 'HEAD')) {
+        final kind = req.uri.queryParameters['t'];
+        final id = '$_id';
         await relay.fetch(
           req,
           target,
-          manifest: req.uri.queryParameters['t'] == 'manifest',
+          manifest: kind == 'manifest' || kind == 'hls',
+          limit: int.tryParse(req.uri.queryParameters['h'] ?? ''),
+          link: kind != 'hls'
+              ? null
+              : (to, {required playlist}) =>
+                    '${address.resolve('get')}'
+                    '?id=$id&t=${playlist ? 'hls' : 'media'}'
+                    '&u=${Uri.encodeQueryComponent('$to')}',
         );
       } else {
         res.statusCode = HttpStatus.notFound;

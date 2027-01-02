@@ -50,6 +50,10 @@ final class HybridEngine
   }
 
   @override
+  Future<DrmSession?> ownStream(String url, {String title = ''}) =>
+      protected.ownStream(url, title: title);
+
+  @override
   Future<void> openOfficial(OfficialVideo video, {String title = ''}) async {
     if (!_useProtected) {
       _useProtected = true;

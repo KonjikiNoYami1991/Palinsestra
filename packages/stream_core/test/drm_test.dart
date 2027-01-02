@@ -154,6 +154,50 @@ void main() {
       await source.close(force: true);
     });
 
+    test('Apple: the playlist leads back here, and the key stays', () async {
+      final at = 'http://127.0.0.1:${source.port}';
+      gateway.open(
+        DrmSession(
+          url: '$at/nuovo/x.mpd',
+          headers: const {'X-Stream': 'a'},
+          drm: const DrmInfo([
+            DrmConfig(DrmSystem.fairplay, licenseUrl: 'https://lic.example/'),
+          ], manifest: 'hls'),
+        ),
+      );
+      final http = HttpClient();
+      addTearDown(() => http.close(force: true));
+      Future<String> get(Uri u) async =>
+          utf8.decodeStream(await (await http.getUrl(u)).close());
+      Uri ask(String more) => gateway.address.resolve(
+        'get?id=1&t=hls$more&u=${Uri.encodeQueryComponent('$at/nuovo/x.mpd')}',
+      );
+      manifest =
+          '#EXTM3U\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=900000,RESOLUTION=640x360\nlow.m3u8\n'
+          '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080\nhd.m3u8\n';
+      List<Uri> addresses(String text) => [
+        for (final l in text.split('\n'))
+          if (l.startsWith('http')) Uri.parse(l),
+      ];
+      final both = addresses(await get(ask('')));
+      expect(both, hasLength(2));
+      expect('${both.first}', startsWith('${gateway.address}get?id=1&t=hls&'));
+      expect(both.first.queryParameters['u'], '$at/nuovo/low.m3u8');
+      expect(addresses(await get(ask('&h=480'))), hasLength(1));
+      manifest =
+          '#EXTM3U\n'
+          '#EXT-X-KEY:METHOD=SAMPLE-AES,URI="skd://a",KEYFORMAT="com.apple.'
+          'streamingkeydelivery"\n'
+          '#EXT-X-MAP:URI="init.mp4"\n#EXTINF:4,\n1.mp4?x=1&y=2\n';
+      final text = await get(ask(''));
+      expect(text, contains('URI="skd://a"'));
+      expect(text, contains('URI="${gateway.address}get?id=1&t=media&u='));
+      final piece = addresses(text).single;
+      expect(await get(piece), 'segmento');
+      expect(seen.last.$1, 'GET /nuovo/1.mp4?x=1&y=2');
+    });
+
     test('official player: only YouTube and Twitch, and no secrets', () async {
       final http = HttpClient();
       addTearDown(() => http.close(force: true));

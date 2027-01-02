@@ -157,6 +157,15 @@ class DrmHost {
     return DrmPlace.browser;
   }
 
+  /// The app can show Apple's protection (FairPlay) inside itself: the
+  /// system's web view has that module, and no Widevine.
+  bool get apple => Platform.isMacOS;
+
+  static final _appleStreams = AppleStreams();
+
+  Future<DrmSession?> appleStream(String url, String title) =>
+      _appleStreams.find(url, title: title);
+
   /// Opens [address] in the default browser (on Android in the app that handles
   /// it, for example YouTube's).
   Future<void> openBrowser(Uri address) async {
@@ -262,12 +271,24 @@ final class DrmEngine implements PlaybackEngine {
         tr('Protected channels only', 'Solo canali protetti'),
       );
 
+  /// Apple's protection, with the system's web view inside the app.
+  bool _apple = false;
+  bool _played = false;
+
+  Future<DrmSession?> ownStream(String url, {String title = ''}) async =>
+      host.apple && _embeddedWorks && AppleStreams.knows(url)
+      ? await host.appleStream(url, title)
+      : null;
+
   Future<void> openProtected(DrmSession session) async {
     final turn = ++_opened;
     _official = null;
     _session = session;
     _reported = false;
-    var where = await host.place();
+    _played = false;
+    _paused = false;
+    _apple = session.forApple && host.apple && _embeddedWorks;
+    var where = _apple ? DrmPlace.embedded : await host.place();
     if (where == DrmPlace.embedded && !_embeddedWorks) where = DrmPlace.browser;
     if (turn != _opened) return;
     if (where == DrmPlace.nowhere) {
@@ -287,6 +308,7 @@ final class DrmEngine implements PlaybackEngine {
   Future<void> openOfficial(OfficialVideo video, {String title = ''}) async {
     final turn = ++_opened;
     _session = null;
+    _apple = false;
     _official = video;
     _title = title;
     _reported = false;
@@ -400,6 +422,8 @@ final class DrmEngine implements PlaybackEngine {
       );
     }
     final browser = where == DrmPlace.browser;
+    // A new web view: the page of the previous one may still be closing.
+    if (_apple) _launching = place.value != where;
     // A browser that is already open is reused: no new page for every channel.
     final launch = browser && !(place.value == where && gateway.connected);
     place.value = where;
@@ -424,6 +448,9 @@ final class DrmEngine implements PlaybackEngine {
       if (turn != _opened) return;
     }
     _patience = Timer(Duration(seconds: browser ? 60 : 25), () {
+      if (turn == _opened && _apple && !_played && !_paused) {
+        if (_otherwise()) return;
+      }
       if (turn == _opened && !gateway.connected) {
         _fail(
           browser
@@ -453,6 +480,22 @@ final class DrmEngine implements PlaybackEngine {
     g.events.listen(_onEvent);
     host.listen(_onNoView);
     return _gateway = g;
+  }
+
+  /// Apple's stream does not start: the other way of opening the channel, if
+  /// there is one. Once it has been seen it is a hitch like any other.
+  bool _otherwise() {
+    final other = _session?.otherwise;
+    if (!_apple || _played || other == null) return false;
+    _opened++;
+    _apple = false;
+    _session = null;
+    _patience?.cancel();
+    _launching = false;
+    place.value = null;
+    _gateway?.stop();
+    other();
+    return true;
   }
 
   /// WebView2 is there but does not start: the browser remains.
@@ -491,7 +534,8 @@ final class DrmEngine implements PlaybackEngine {
       case 'connected':
         _launching = false;
         _noRoom = false;
-        _patience?.cancel();
+        // Apple's stream has another way to fall back on: wait for pictures.
+        if (!_apple || _session?.otherwise == null) _patience?.cancel();
       case 'disconnected':
         // Frame removed on purpose: it comes back when there is room again.
         if (_official != null && _noRoom) return;
@@ -514,6 +558,7 @@ final class DrmEngine implements PlaybackEngine {
           // The frame is removed: the next attempt creates a new one.
           place.value = null;
           onTop.value = false;
+          if (_otherwise()) return;
           _fail(
             tr(
               'The ${_kind()} player closed',
@@ -530,6 +575,8 @@ final class DrmEngine implements PlaybackEngine {
         _fail(_officialProblem('${e['why']}'), retry: e['why'] == 'network');
       case 'playing':
         waitingForClick.value = false;
+        _played = true;
+        _patience?.cancel();
         _buffering.add(false);
       case 'buffering':
         if (e['on'] == true) _buffering.add(true);
@@ -594,6 +641,21 @@ final class DrmEngine implements PlaybackEngine {
     if (_reported) return;
     final session = _session;
     if (session == null) return;
+    if (_apple) {
+      // This Mac cannot do it (a virtual one, for instance): do not insist.
+      if (!_played && const {6000, 6001, 6006, 6020}.contains(code)) {
+        _embeddedWorks = false;
+      }
+      if (_otherwise()) return;
+      // The licence lasts a day, and its access token one hour: opening again
+      // gets new ones.
+      if (_played) {
+        return _fail(
+          describeDrmError(code, status is num ? status.toInt() : null),
+          retry: true,
+        );
+      }
+    }
     // 6000/6001/6020: the frame lacks the module the source asks for. On
     // Windows the browser may have it (Widevine is in Edge, Chrome and
     // Firefox).
@@ -640,6 +702,7 @@ final class DrmEngine implements PlaybackEngine {
   Future<void> stop() async {
     _opened++;
     _session = null;
+    _apple = false;
     _official = null;
     _patience?.cancel();
     place.value = null;

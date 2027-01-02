@@ -21,6 +21,8 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    flutterViewController.registrar(forPlugin: "PalinsestraDrm")
+      .register(DrmViewFactory(), withId: "palinsestra/drm")
 
     let channel = FlutterMethodChannel(
       name: "palinsestra/window",

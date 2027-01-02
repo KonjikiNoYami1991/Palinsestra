@@ -81,6 +81,15 @@ function route(open, type, request) {
   }
 }
 
+/** Apple's player fetches the playlist by itself: the app writes its own addresses in it. */
+const native = (open) => open.type === 'hls' && open.systems[0] === 'com.apple.fps';
+
+function nativeAddress(open) {
+  const q = new URLSearchParams({ id: open.id, u: open.url, t: 'hls' });
+  if (open.limit != null) q.set('h', open.limit);
+  return `${base}get?${q}`;
+}
+
 /** The manifest's relative addresses start from the real one, not from the local one. */
 function restore(type, response) {
   const real = response.headers['x-final-url'];
@@ -106,7 +115,7 @@ function config(open) {
       preferredKeySystems: open.systems,
       advanced: certificates,
     },
-    streaming: { bufferingGoal: Math.max(10, open.buffer || 0) },
+    streaming: { bufferingGoal: Math.max(10, open.buffer || 0), preferNativeHls: native(open) },
     // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
     abr: { restrictions: open.limit == null ? {} : { maxHeight: open.limit || 1 } },
   };
@@ -158,7 +167,7 @@ async function load(open) {
     p.addEventListener('variantchanged', sendTracks);
     p.addEventListener('textchanged', sendTracks);
     const types = { dash: 'application/dash+xml', hls: 'application/x-mpegurl' };
-    await p.load(open.url, null, types[open.type]);
+    await p.load(native(open) ? nativeAddress(open) : open.url, null, types[open.type]);
     if (player !== p) return;
     say('');
     sendTracks();
@@ -253,7 +262,10 @@ const commands = {
     else video.currentTime = Math.min(range.end, Math.max(range.start, value));
   },
   track: ({ value }) => select(value),
-  limit: ({ value }) => player && player.configure('abr.restrictions.maxHeight', value == null ? Infinity : value || 1),
+  limit: ({ value }) => {
+    if (current && current.systems && native(current)) return commands.open({ ...current, limit: value });
+    return player && player.configure('abr.restrictions.maxHeight', value == null ? Infinity : value || 1);
+  },
   languages: ({ value }) => player && player.configure({
     preferredAudio: value.audio.map((language) => ({ language })),
     preferredText: value.subtitle.map((language) => ({ language })),

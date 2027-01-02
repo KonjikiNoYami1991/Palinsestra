@@ -89,6 +89,10 @@ abstract interface class PlaybackEngine {
 /// module.
 abstract interface class ProtectedPlayback {
   Future<void> openProtected(DrmSession session);
+
+  /// Where the system can show a channel inside the app only with its own
+  /// protection: the stream of [url] made for it. `null` = the usual route.
+  Future<DrmSession?> ownStream(String url, {String title});
   Stream<DrmFailure> get failures;
 
   /// The video sits above everything else (system window on Windows): the
@@ -732,7 +736,8 @@ class PlaybackController extends ChangeNotifier {
     return engine.open(url, headers: headers);
   }
 
-  Future<void> _openRouted(ChannelVariant v) async {
+  /// [own]: try first the stream made for this system, if there is one.
+  Future<void> _openRouted(ChannelVariant v, {bool own = true}) async {
     _through = _seen = NetworkOptions.tunnel;
     _variant = v;
     _tried.add(v.key);
@@ -758,6 +763,26 @@ class PlaybackController extends ChangeNotifier {
       return _openOfficial(video, seq);
     }
     if (url.toLowerCase().startsWith('plugin://')) {
+      if (own) {
+        if (engine case final ProtectedPlayback p) {
+          _state = PlaybackState.opening;
+          notifyListeners();
+          final session = await p.ownStream(url, title: _channel?.name ?? '');
+          if (seq != _openSeq) return; // the channel changed meanwhile
+          if (session != null) {
+            _resolvedUrl = session.url;
+            ProtectionMemory.current.learn(url, protected: true);
+            return p.openProtected(
+              session.withOtherwise(() {
+                if (seq != _openSeq) return;
+                unawaited(
+                  NetworkOptions.via(v.route, () => _openRouted(v, own: false)),
+                );
+              }),
+            );
+          }
+        }
+      }
       // WorldLiveTV/Kodi playlists have no direct addresses.
       final resolver = pluginResolver;
       if (resolver == null || !resolver.handles(url)) {

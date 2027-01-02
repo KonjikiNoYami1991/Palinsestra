@@ -10,6 +10,7 @@ import 'package:storage_core/language.dart';
 import 'package:storage_core/storage_core.dart';
 
 import 'drm_license.dart';
+import 'hls.dart';
 
 /// A protected channel to open in the player page.
 final class DrmSession {
@@ -18,12 +19,29 @@ final class DrmSession {
     required this.drm,
     this.headers = const {},
     this.title = '',
+    this.otherwise,
   });
 
   final String url;
   final DrmInfo drm;
   final Map<String, String> headers;
   final String title;
+
+  /// Another way to open the same channel, if this one does not start.
+  final void Function()? otherwise;
+
+  DrmSession withOtherwise(void Function() otherwise) => DrmSession(
+    url: url,
+    drm: drm,
+    headers: headers,
+    title: title,
+    otherwise: otherwise,
+  );
+
+  /// Apple's system web view can show it: it plays the playlist by itself.
+  bool get forApple =>
+      drm.manifest == 'hls' &&
+      drm.configs.any((c) => c.system == DrmSystem.fairplay);
 }
 
 /// Go-between of a protected channel towards its source: manifest, segments
@@ -151,10 +169,16 @@ final class DrmRelay {
   }
 
   /// Manifest and segments, just as they arrive (still encrypted).
+  ///
+  /// [link]: for a player that fetches everything by itself (Apple's), the HLS
+  /// playlist is given with its addresses passed through it; [limit] leaves out
+  /// the qualities above that height.
   Future<void> fetch(
     HttpRequest req,
     Uri? target, {
     required bool manifest,
+    String Function(Uri target, {required bool playlist})? link,
+    int? limit,
   }) async {
     final res = req.response;
     final s = session;
@@ -192,6 +216,22 @@ final class DrmRelay {
       if (publishedKeysNotAllowed(s.drm, latin1.decode(bytes))) {
         res.statusCode = HttpStatus.forbidden;
         onRefused?.call();
+        return;
+      }
+      if (link != null && looksLikePlaylist(bytes)) {
+        final text = utf8.decode(bytes, allowMalformed: true);
+        // Only the main playlist leads to other playlists.
+        final main = text.contains('#EXT-X-STREAM-INF');
+        final out = utf8.encode(
+          rewriteHls(
+            limit == null ? text : limitHls(text, limit),
+            from,
+            (to) => link(to, playlist: main),
+          ),
+        );
+        res
+          ..contentLength = out.length
+          ..add(out);
         return;
       }
       res.add(bytes);

@@ -7,6 +7,7 @@ library;
 
 export 'src/aes_cbc.dart';
 export 'src/alerts.dart';
+export 'src/apple_streams.dart';
 export 'src/auto_recorder.dart';
 export 'src/dash.dart';
 export 'src/dash_reader.dart';
