@@ -105,7 +105,7 @@ Future<void> applyProfileWithUndo(
     SnackBar(
       content: Text(
         tr(
-          'Profile ${profile.name}: $n ${n == 1 ? 'playlist attiva' : 'playlist attive'}',
+          'Profile ${profile.name}: $n active ${n == 1 ? 'playlist' : 'playlists'}',
           'Profilo ${profile.name}: $n ${n == 1 ? 'playlist attiva' : 'playlist attive'}',
         ),
       ),

@@ -190,7 +190,27 @@ class VpnService {
 
   /// Reads the saved state and prepares the VPNs in use: it must be awaited
   /// before any download.
-  Future<void> start() => _load();
+  Future<void> start() async {
+    await open();
+    await ready;
+  }
+
+  /// Reads the saved state, without the keychain: from here on what goes
+  /// through a VPN stays closed until [ready].
+  Future<void> open() => _load();
+
+  /// The VPNs in use can be used, or have been waited for long enough. Whoever
+  /// asks first starts them: the keychain may stop everything until the user
+  /// answers.
+  late final Future<void> ready = _prepare();
+  bool _waiting = false;
+
+  Future<void> _prepare() async {
+    if (!_waiting) return;
+    await _sync().timeout(const Duration(seconds: 8), onTimeout: () {});
+    _waiting = false;
+    if (!_closed) await _sendRoutes();
+  }
 
   static const _secretPrefix = 'palinsestra.vpn.';
 
@@ -337,8 +357,9 @@ class VpnService {
       return;
     }
     // Whoever does not block would use the normal network until the program is
-    // ready: at the first download it must already be.
-    await _sync().timeout(const Duration(seconds: 8), onTimeout: () {});
+    // ready: for the first moments everyone blocks.
+    _waiting = true;
+    await _sendRoutes();
   }
 
   /// Checks and adds a configuration (the text of a `.conf` or `.ovpn` file).
@@ -695,7 +716,7 @@ class VpnService {
                   p.id: NetworkTunnel(
                     proxy: _runners[p.id]?.proxy,
                     private: _runners[p.id]?.private ?? const [],
-                    block: p.block,
+                    block: p.block || _waiting,
                   ),
             },
             rules: {

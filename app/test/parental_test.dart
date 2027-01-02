@@ -121,6 +121,26 @@ void main() {
     again.dispose();
   });
 
+  test('damaged file: off, but it is said and the file is kept', () async {
+    final dir = await Directory.systemTemp.createTemp('parental');
+    addTearDown(() => dir.delete(recursive: true));
+    final file = File('${dir.path}/parental.json');
+    final p = await ParentalControl.load(file);
+    await p.setPin('1234');
+    p.setSourceLocked('adulti', true);
+    await p.flush();
+    p.dispose();
+    final text = file.readAsStringSync();
+    file.writeAsStringSync(text.substring(0, text.length - 3));
+
+    final told = <String>[];
+    final again = await ParentalControl.load(file, log: told.add);
+    addTearDown(again.dispose);
+    expect(again.enabled, isFalse);
+    expect(told.single, startsWith('Il controllo parentale è SPENTO'));
+    expect(File('${file.path}.rotto').readAsStringSync(), contains('adulti'));
+  });
+
   testWidgets('blocked channel: no video without the PIN', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;

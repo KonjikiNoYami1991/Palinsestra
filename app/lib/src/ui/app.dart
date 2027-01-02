@@ -33,6 +33,7 @@ class PalinsestraApp extends StatelessWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.notices = const [],
     this.pip,
     this.multiview,
     this.recorder,
@@ -59,6 +60,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// System window (full screen).
   final WindowControl window;
+
+  /// Files found damaged at the start, to tell the user.
+  final List<String> notices;
 
   /// Extra players for multiview (without them: no multiview).
   final PipSession? pip;
@@ -125,6 +129,7 @@ class PalinsestraApp extends StatelessWidget {
       playback: playback,
       video: video,
       window: window,
+      notices: notices,
       multiview: multiview,
       pip: pip,
       recorder: recorder,

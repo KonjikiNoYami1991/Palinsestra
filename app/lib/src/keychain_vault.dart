@@ -121,6 +121,48 @@ final class SingleEntryStore implements SecretStore {
   Future<Map<String, String>> readAll() async => {...await _all};
 }
 
+/// On Linux every request to a locked keyring opens the window that asks for its
+/// password, and the whole app stands still behind it. So they are made one at a
+/// time, and a refusal holds until the app restarts, as on macOS.
+final class AskOnceStore implements SecretStore {
+  AskOnceStore(this.inner);
+
+  final SecretStore inner;
+  PlatformException? _refused;
+  Future<void> _last = Future.value();
+
+  Future<T> _ask<T>(Future<T> Function() request) {
+    final done = _last.then((_) async {
+      if (_refused case final e?) throw e;
+      try {
+        return await request();
+      } on PlatformException catch (e) {
+        if (isLocked(e)) _refused = e;
+        rethrow;
+      }
+    });
+    _last = done.then((_) {}, onError: (Object _) {});
+    return done;
+  }
+
+  /// The user did not unlock the keyring.
+  static bool isLocked(Object e) =>
+      e is PlatformException && e.code == 'KeyringLocked';
+
+  @override
+  Future<String?> read(String key) => _ask(() => inner.read(key));
+
+  @override
+  Future<void> write(String key, String value) =>
+      _ask(() => inner.write(key, value));
+
+  @override
+  Future<void> delete(String key) => _ask(() => inner.delete(key));
+
+  @override
+  Future<Map<String, String>> readAll() => _ask(inner.readAll);
+}
+
 /// [CredentialVault] on the system keychain.
 ///
 /// If the keychain does not answer (on Linux, for example, without a running
@@ -172,14 +214,16 @@ final class KeychainVault implements CredentialVault {
           : SourceCredentials.fromJson(
               (jsonDecode(raw) as Map).cast<String, Object?>(),
             );
+      // Typed again while the keychain was waiting: the new ones hold.
+      if (_cache.containsKey(sourceId)) return _cache[sourceId];
       _cache[sourceId] = creds;
       _unread.remove(sourceId);
       return creds;
     } on FormatException {
       // Broken entry: treated as missing (the user types it again).
-      _cache[sourceId] = null;
-      return null;
+      return _cache.putIfAbsent(sourceId, () => null);
     } catch (e) {
+      if (_cache.containsKey(sourceId)) return _cache[sourceId];
       _unread.add(sourceId);
       _report(e);
       return null;
@@ -218,8 +262,7 @@ final class KeychainVault implements CredentialVault {
     );
     // On Linux the desktop may ask for the keychain password, and the person
     // using the app may cancel.
-    final locked = e is PlatformException && e.code == 'KeyringLocked';
-    problem.value = locked
+    problem.value = AskOnceStore.isLocked(e)
         ? tr(
             'Keychain locked: unlock it and restart the app. Until then credentials '
                 'last only for this session.',

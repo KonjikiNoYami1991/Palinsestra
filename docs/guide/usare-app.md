@@ -482,7 +482,8 @@ ordinamento, i suoi tasti e le sue ricerche recenti. Con più di un utente compa
 da lì si cambia con due clic.
 
 Su questo computer playlist, **preferiti, promemoria e controllo parentale sono per ora in comune**, e gli utenti non hanno password:
-servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella solo le sue preferenze.
+servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella le sue preferenze,
+**La mia lista** e i film iniziati; il resto rimane.
 
 ## 🔒 Controllo parentale
 

@@ -21,10 +21,15 @@ import 'helpers.dart';
 class _Secrets implements SecretStore {
   final all = <String, String>{};
   bool broken = false;
+  int reads = 0;
 
   T _try<T>(T Function() f) => broken ? throw StateError('chiuso') : f();
   @override
-  Future<String?> read(String key) async => _try(() => all[key]);
+  Future<String?> read(String key) async {
+    reads++;
+    return _try(() => all[key]);
+  }
+
   @override
   Future<void> write(String key, String value) async =>
       _try(() => all[key] = value);
@@ -85,6 +90,7 @@ void main() {
       environment: env,
     );
     addTearDown(vpn.close);
+    await vpn.ready;
     return vpn;
   }
 
@@ -102,6 +108,32 @@ void main() {
   const rsi = VpnRule(target: 'c:rsi', label: 'RSI LA 1');
   VpnRule via(VpnProfile p, VpnRule r) =>
       VpnRule(target: r.target, label: r.label, vpn: p.id);
+
+  test('the start does not wait for the keychain, the channels do', () async {
+    file.writeAsStringSync(
+      jsonEncode({
+        'everything': 'a1',
+        'profiles': [
+          {'id': 'a1', 'name': 'Casa', 'endpoint': 'x', 'kind': 'wireguard'},
+        ],
+      }),
+    );
+    secrets.all['palinsestra.vpn.a1'] = 'BUONA';
+    final vpn = await VpnController.load(
+      file,
+      secrets: secrets,
+      apply: (t) async => NetworkOptions.routes = t,
+      helper: helper,
+      environment: const {},
+    );
+    addTearDown(vpn.close);
+    // Even without the block: for now nothing goes around the VPN.
+    expect(vpn.profiles.single.block, isFalse);
+    final closed = NetworkOptions.tunnelFor(const [])!;
+    expect((closed.proxy, closed.block, secrets.reads), (null, true, 0));
+    await vpn.ready;
+    expect(NetworkOptions.tunnelFor(const []), ready);
+  });
 
   test('imports, chooses, switches off; keys only in the keychain', () async {
     final vpn = await load();

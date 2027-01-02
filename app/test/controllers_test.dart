@@ -142,6 +142,46 @@ void main() {
       expect(c.errors['u'], isNotNull);
     });
 
+    test('saved playlists visible while the VPN is not ready', () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      var hits = 0;
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((r) {
+        hits++;
+        r.response
+          ..write('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1\n')
+          ..close();
+      });
+      await t.backend.saveSource(
+        PlaylistSource(
+          id: 'u',
+          name: 'Mia',
+          kind: SourceKind.url,
+          location: 'http://127.0.0.1:${server.port}/a.m3u',
+        ),
+      );
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      final seen = Completer<void>();
+      c.addListener(() {
+        if (c.sources.isNotEmpty && !seen.isCompleted) seen.complete();
+      });
+      final vpn = Completer<void>();
+      final started = c.start(network: vpn.future);
+      await seen.future.timeout(const Duration(seconds: 10));
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      expect((c.loading, hits), (true, 0));
+      vpn.complete();
+      await started;
+      expect(hits, 1);
+      expect(c.library!.allChannels.single.name, 'Uno');
+    });
+
     test('link with credentials: only placeholders in the database', () async {
       final t = await testBackend();
       addTearDown(() async {

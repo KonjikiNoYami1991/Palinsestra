@@ -18,14 +18,22 @@ import 'server_recorder.dart';
 /// others stay where they are. Without a server work goes on; when it comes
 /// back, the changes of both sides are merged.
 class DeviceSync extends ChangeNotifier {
+  /// [repaired]: the library comes from a copy, or starts again empty. What it
+  /// lacks (and the reminders, if [Reminders.lost]) was not removed by the user,
+  /// and must not go away from the other devices: it is merged as the first time.
   DeviceSync({
     required this.library,
     required this.reminders,
     this.file,
+    bool repaired = false,
     this.every = const Duration(minutes: 5),
     this.settle = const Duration(seconds: 3),
   }) {
     _load();
+    if (repaired || reminders.lost) {
+      _base = const SyncState();
+      _save();
+    }
     library.addListener(_onChange);
     reminders.addListener(_onChange);
     _timer = Timer.periodic(every, (_) => _soon());
@@ -46,6 +54,9 @@ class DeviceSync extends ChangeNotifier {
 
   bool _enabled = true;
   SyncState _base = const SyncState();
+
+  /// Revision of [_base] on the server.
+  int? _rev;
 
   /// Whom [_base] belongs to: server and token (only the token's fingerprint).
   String? _owner;
@@ -173,14 +184,23 @@ class DeviceSync extends ChangeNotifier {
     if (owner != _owner) {
       _owner = owner;
       _base = const SyncState();
+      _rev = null;
     }
     final base = _base;
     final local = _local(nodes, base);
+    var rev = 0;
     try {
       final result = await ServerSync(target.base, target.token).update((
         remote,
       ) {
-        final merged = SyncState.merge(base, local, remote);
+        // A server that has lost its state (0 = it never had one) did not
+        // delete anything: what is here goes back there.
+        final reborn = rev < (_rev ?? 1);
+        final merged = SyncState.merge(
+          reborn ? const SyncState() : base,
+          local,
+          remote,
+        );
         return SyncState(
           favorites: merged.favorites,
           reminders: {
@@ -189,7 +209,7 @@ class DeviceSync extends ChangeNotifier {
           },
           series: merged.series,
         );
-      });
+      }, revision: (r) => rev = r);
       // If something changed here in the meantime, the next round starts from
       // there.
       if (_closed || !_enabled) return;
@@ -197,6 +217,7 @@ class DeviceSync extends ChangeNotifier {
       if (!changed) {
         await _apply(nodes, local, result);
         _base = result;
+        _rev = rev;
         _save();
       } else {
         _soon();
@@ -353,6 +374,7 @@ class DeviceSync extends ChangeNotifier {
         _enabled = data['enabled'] != false;
         _owner = data['owner'] as String?;
         _base = SyncState.fromJson(data['base']);
+        _rev = data['rev'] as int?;
       }
     } on Object {
       // Start over by merging everything: nothing gets lost.
@@ -369,7 +391,12 @@ class DeviceSync extends ChangeNotifier {
           jsonEncode({
             'enabled': _enabled,
             'owner': ?_owner,
-            'base': _base.toJson(),
+            // Reminders in memory only will be the old ones next time: compared
+            // with this base, the new ones would look removed.
+            if (!reminders.lost || reminders.file != null) ...{
+              'base': _base.toJson(),
+              'rev': ?_rev,
+            },
           }),
           flush: true,
         )

@@ -11,7 +11,8 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
-import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/storage_core.dart'
+    show NetworkOptions, readDataFile;
 import 'package:storage_core/language.dart';
 
 import 'health_run.dart';
@@ -53,16 +54,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// are kept, so they can be reopened and changed. It contains no addresses.
   File? worldLiveFile;
 
+  static Map<String, Map<String, Set<String>>> _picksFrom(Object? json) => {
+    for (final MapEntry(:key, :value) in (json! as Map).entries)
+      '$key': {
+        for (final e in (value as Map).entries)
+          '${e.key}': {for (final g in e.value as List) '$g'},
+      },
+  };
+
   Map<String, Map<String, Set<String>>> _worldLivePicks() {
     try {
-      final data = jsonDecode(worldLiveFile!.readAsStringSync()) as Map;
-      return {
-        for (final MapEntry(:key, :value) in data.entries)
-          '$key': {
-            for (final e in (value as Map).entries)
-              '${e.key}': {for (final g in e.value as List) '$g'},
-          },
-      };
+      return _picksFrom(jsonDecode(worldLiveFile!.readAsStringSync()));
     } on Object {
       return {}; // no file, or unreadable: start from scratch
     }
@@ -91,8 +93,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       id = await addSource(name: 'WorldLiveTV', location: url);
     }
-    if (worldLiveFile case final file?) {
-      final all = _worldLivePicks()
+    final read = worldLiveFile == null
+        ? null
+        : await readDataFile(
+            worldLiveFile!,
+            _picksFrom,
+            name: tr('WorldLiveTV lists', 'Liste WorldLiveTV'),
+            redo: tr('Choose them again', 'Sceglile di nuovo'),
+            log: debugPrint,
+          );
+    if (read?.file case final file?) {
+      final all = {...?read?.data}
         ..removeWhere((k, _) => !_sources.any((s) => s.id == k))
         ..[id] = picks;
       // Never half a file.
@@ -204,9 +215,16 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   bool isFavorite(ChannelKey key) => listsContaining(key).isNotEmpty;
 
   /// Starts the periodic updates (playlists and EPG).
-  Future<void> start() async {
+  ///
+  /// The saved playlists show at once; downloads wait for [network] (the VPNs).
+  Future<void> start({Future<void>? network}) async {
     _setLoading(true);
-    final round = backend.start();
+    final round = network == null
+        ? backend.start()
+        : backend.showCopies().then((_) async {
+            await network;
+            return backend.start();
+          });
     try {
       // They do not depend on the sources: no need to wait for the slowest.
       await Future.wait([_readChoices(), round]);
@@ -403,11 +421,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
     if (!hasFilters) return all;
     final source = _filterSource;
+    final favorites = {
+      if (_filterFavorites)
+        for (final keys in _favorites.channels.values) ...keys,
+    };
     return all.where(
       (c) =>
           (source == null || c.variants.any((v) => v.source.id == source)) &&
           (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
-          (!_filterFavorites || listsContaining(c.key).isNotEmpty) &&
+          (!_filterFavorites || favorites.contains(c.key)) &&
           // A channel never checked stays: nobody knows.
           (!_filterWorking ||
               !c.variants.every((v) => _broken.contains(v.key))),
@@ -1430,7 +1452,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<String?> usernameOf(String sourceId) async =>
       (await backend.credentials.read(sourceId))?.username;
 
-  /// Updates a source's credentials in the keychain and downloads it again.
+  /// Updates a source's credentials in the keychain; then [refreshNow].
   /// `null` (or empty) for [password] and [token] = leave them as they are; an
   /// empty [username] removes it.
   Future<void> updateCredentials(
@@ -1454,7 +1476,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
         values: old.values,
       ),
     );
-    await refreshNow(sourceId: sourceId);
   }
 
   @override
