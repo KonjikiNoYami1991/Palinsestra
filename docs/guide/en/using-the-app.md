@@ -402,7 +402,7 @@ The VPN is for protecting the connection. It gives no right to channels you coul
 
 In **Settings › Users and parental control** press **New…** and type a name. Everyone has their own theme, languages, sorting, keys and recent searches. With more than one user the icon of a **person** appears in the bar: from there you switch with two clicks.
 
-On this computer playlists, **favourites, reminders and parental control are shared for now**, and users have no password: they are for convenience, not to protect something. Deleting a user removes only their preferences.
+On this computer playlists, **favourites, reminders and parental control are shared for now**, and users have no password: they are for convenience, not to protect something. Deleting a user removes their preferences, **My list** and the films they have begun; the rest stays.
 
 ## 🔒 Parental control
 

@@ -189,8 +189,14 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
   automatic mode filling the speakers is needed only with WASAPI, because on Linux PulseAudio and PipeWire do it. On Windows and macOS the
   libmpv used is the full one (`third_party/README.md`); phones and TVs have the reduced one, without `pan`, `dynaudnorm`
   and passthrough: there the controls are not shown (`fullAudio`).
-- **Single copy:** `single_instance.dart`; the second copy hands the playlist to the first and closes.
-- **Synchronisation:** `SyncState.merge(base, local, remote)` in library_core, `/sync` on the server, `DeviceSync` in the app.
+- **Single copy:** `single_instance.dart`; the first holds a lock of the system for as long as its process lives, the second waits if it is
+  still starting or closing, hands it the playlist and closes.
+- **Start and closing:** the window and the saved playlists first, then the keychain and the VPNs, and only then the downloads
+  (`LibraryController.start(network:)`). Closing is a list of steps, each with its limit (`closing.dart`): none can hold the window.
+- **Small JSON files** (settings, reminders…) are read with `readDataFile` (storage_core): damaged = set aside as `.rotto` and told to the
+  user; impossible to read now = never written in that session.
+- **Synchronisation:** `SyncState.merge(base, local, remote)` in library_core, `/sync` on the server, `DeviceSync` in the app. Data that were
+  lost are not data that were deleted: after a repair here, or if the server's revision goes back, it merges without a base.
 
 ## Protected channels (DRM)
 
@@ -302,7 +308,8 @@ port of 127.0.0.1.
   the response (451 or explicit text = declared, 403 = possible, anything else = no, except the channels marked Ⓖ in the playlist), `countriesOf` works out the channel's country and
   `VpnController.through` repeats the test from the VPNs of that country (3 at most, reserved rule `v:<id>`). If it works, it saves a
   rule for the channel with `auto`; any choice of the user about its route wins or deletes it.
-- **Process stopped:** null `proxy`. Without blocking the normal network applies, with blocking `VpnDownException`.
+- **Process stopped:** null `proxy`. Without blocking the normal network applies, with blocking `VpnDownException`. At the start, until
+  `VpnService.ready`, everyone blocks.
 - **DNS:** names are resolved inside the tunnel. Only the name of the VPN server stays outside (and whatever falls back to the normal network).
 - **mpv:** it needs `httpproxy` in media_kit's list of protocols, otherwise HLS segments in https fail;
   `ytdl` stays off, or a channel that does not open would be retried by yt-dlp outside the VPN. Non-HTTP schemes go
