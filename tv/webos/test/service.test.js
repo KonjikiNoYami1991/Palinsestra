@@ -2157,6 +2157,24 @@ test('a list without channels yet is tried again soon, one that has them without
   } finally { s.close(); up.close(); }
 });
 
+test('two reads of a list in the same moment are still two', async () => {
+  let down = true;
+  const up = http.createServer((req, res) => { if (down) req.socket.destroy(); else res.end('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1.ts\n'); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), now = Date.now, still = now();
+  Date.now = () => still;
+  try {
+    s.lists = [cleanList({ type: 'm3u', name: 'Mia', url: 'http://127.0.0.1:' + up.address().port + '/' })];
+    await s.refresh();
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 0);
+    down = false;
+    await s.refresh({});
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 1);
+  } finally { Date.now = now; s.close(); up.close(); }
+});
+
 test('guides: one that did not answer is asked again, and a refresh never empties the ones on screen', async () => {
   const guide = (id) => '<tv><programme channel="' + id + '" start="' + stamp(-1) + '" stop="' + stamp(1) + '"><title>' + id + '</title></programme></tv>';
   let down = true, slow = null;
