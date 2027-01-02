@@ -34,8 +34,18 @@ ChannelNode _channel(String name, {String source = 's', String? url}) {
   return ChannelNode(ChannelKey(name), [v]);
 }
 
+class _Resolver implements PluginResolver {
+  @override
+  bool handles(String url) => true;
+
+  @override
+  Future<ResolvedStream> resolve(String url) async =>
+      ResolvedStream(url: 'http://cdn/${url.split('/').last}');
+}
+
 final class _Setup {
-  _Setup({int? limit}) {
+  _Setup({int? limit, PluginResolver? resolver}) {
+    main = PlaybackController(slot, pluginResolver: resolver);
     pip = PipSession(
       main: main,
       mainSlot: slot,
@@ -54,11 +64,11 @@ final class _Setup {
   final first = FakeEngine();
   final engines = <FakeEngine>[];
   late final slot = EngineSlot(first);
-  late final main = PlaybackController(slot);
+  late final PlaybackController main;
   late final PipSession pip;
 
-  Future<void> watch(String name) async {
-    await main.play(_channel(name));
+  Future<void> watch(String name, [String? url]) async {
+    await main.play(_channel(name, url: url));
     (slot.engine.value as FakeEngine).ready();
   }
 
@@ -169,6 +179,31 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 1100));
     expect(s.first.opened, hasLength(2));
     expect(s.engines.single.opened, hasLength(1));
+    s.dispose();
+  });
+
+  test('after that, a channel chosen meanwhile is left alone', () async {
+    final s = _Setup();
+    await s.watch('Uno');
+    await s.pip.add(_channel('Due'));
+    s.engines.single.ready();
+    s.first.fail();
+    await s.watch('Tre');
+    await Future<void>.delayed(const Duration(milliseconds: 1100));
+    expect(s.first.opened, ['http://x/Uno', 'http://x/Tre']);
+    s.dispose();
+  });
+
+  test('after a swap the resolved address follows its channel', () async {
+    final s = _Setup(resolver: _Resolver());
+    await s.watch('Uno', 'plugin://wltv/uno');
+    expect(s.main.resolvedUrl, 'http://cdn/uno');
+    await s.pip.shrink();
+    await s.watch('Due', 'plugin://wltv/due');
+    await s.pip.swap(0);
+    expect(s.main.channel?.name, 'Uno');
+    expect(s.main.resolvedUrl, 'http://cdn/uno');
+    expect(s.pip.tiles.single.playback.resolvedUrl, 'http://cdn/due');
     s.dispose();
   });
 

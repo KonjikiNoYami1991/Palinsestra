@@ -111,6 +111,40 @@ void main() {
     });
   });
 
+  test(
+    'the last choice wins, even if the PIN check of the one before is slow',
+    () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final a = _channel('#EXTM3U\n#EXTINF:-1 catchup="shift",A\nhttp://s/a\n');
+      final b = _channel('#EXTM3U\n#EXTINF:-1,B\nhttp://s/b\n');
+      late Completer<bool> slow;
+      p.gate = (c) => c.name == 'A' ? slow.future : Future.value(true);
+
+      slow = Completer();
+      final live = p.play(a);
+      await p.play(b);
+      slow.complete(true);
+      await live;
+      expect(p.channel?.name, 'B');
+
+      slow = Completer();
+      final start = DateTime.utc(2026, 7, 14, 20);
+      final replay = p.playReplay(
+        a,
+        title: 'T',
+        start: start,
+        end: start.add(const Duration(hours: 1)),
+        now: start.add(const Duration(hours: 2)),
+      );
+      await p.stop();
+      slow.complete(true);
+      expect(await replay, isFalse);
+      expect(p.channel, isNull);
+      expect(engine.opened, ['http://s/b']);
+    },
+  );
+
   test('headers: the source User-Agent, those of the channel win', () {
     final c = _channel(
       '#EXTINF:-1,A\n'
