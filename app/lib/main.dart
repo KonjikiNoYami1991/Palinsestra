@@ -254,6 +254,7 @@ Future<void> _start(List<String> args) async {
     vpn: vpn,
     user: () => settings.user.id,
     settings: settings,
+    log: notices.add,
   );
   // Who makes the changes, for the version history.
   void author() => backend.author = settings.users.length > 1
