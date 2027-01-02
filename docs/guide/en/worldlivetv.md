@@ -239,7 +239,7 @@ and the others receive an ordinary channel.
 | The channel's website did not answer in time | try again later |
 | The WorldLiveTV channel is not available right now | try another version, or later |
 | The channel's website gave an answer the WorldLiveTV component does not understand | try again shortly; if it goes on, the site has perhaps changed: try again in a few days |
-| Channel protected by DRM | it can be watched in the app (on Mac and Linux in a separate window) and in the app for LG TVs, not in the browser from the server's page: Canale 5 and La7, for example |
+| Channel protected by DRM | it can be watched in the app (on Linux, and on a Mac if it does not start inside, in a separate window) and in the app for LG TVs, not in the browser from the server's page: Canale 5 and La7, for example |
 | WorldLiveTV link not recognised | update the playlist |
 | In Kodi this channel opens with another add-on | Palinsestra can open the YouTube and Twitch ones, not the others |
 

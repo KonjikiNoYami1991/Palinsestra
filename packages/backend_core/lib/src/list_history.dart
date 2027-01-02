@@ -44,11 +44,11 @@ class ListHistory {
     if (_closed || _restoring || view.library.library == null) return;
     _timer?.cancel();
     // The first time at once: it is how things were before any edit.
-    _timer = Timer(
-      _started ? const Duration(seconds: 2) : Duration.zero,
-      () => unawaited(flush()),
-    );
-    _started = true;
+    // Another change right behind must not put it off.
+    _timer = Timer(_started ? const Duration(seconds: 2) : Duration.zero, () {
+      _started = true;
+      unawaited(flush());
+    });
   }
 
   Map<String, Object?> _look() => {

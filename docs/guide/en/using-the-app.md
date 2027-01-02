@@ -222,7 +222,8 @@ If the playlist says a channel is protected, Palinsestra changes player by itsel
 | System | Where you see it |
 |---|---|
 | Windows | inside the app; if the right module is missing there, it opens in the browser |
-| Linux, Mac | in a separate window, without tabs or address bar, that opens and closes by itself. Chrome, Edge or Vivaldi must be installed; if there is none, in the default browser |
+| Mac | La7 and the Mediaset channels inside the app, with macOS's own FairPlay module (from the version after 0.10.1); the others, or if it does not start there, as on Linux |
+| Linux | in a separate window, without tabs or address bar, that opens and closes by itself. Chrome, Edge or Vivaldi must be installed; if there is none, in the default browser |
 | Android | inside the app |
 | LG TV | inside the app, on its own or [with the server](lg-tv.md#-protected-channels-drm-and-dash) |
 | iPhone, iPad | cannot be seen |

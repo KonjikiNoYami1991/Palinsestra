@@ -805,7 +805,10 @@ modules, **no circumvention of the protections**, no recordings.
 - [~] Test with a real service: Widevine ok on Linux and LG TV; PlayReady never
 - [ ] Real Windows: WebView2 tile (position, clicks reaching the app, menus) and whether it contains Widevine
 - [ ] Android: test `DrmView.kt` (it compiles); if the WebView limits the quality too much, evaluate Media3
-- [ ] FairPlay (iPhone, iPad, Safari): it needs the service's certificate, which playlists do not carry
+- [~] Mac: La7 and Mediaset inside the window with FairPlay (user request, 02/01/2027), `stream_core/apple_streams.dart`. La7's licence and
+      pictures seen on the user's Mac with a test page; the real app, and Mediaset (it answers only in Italy), still to be tried there
+- [ ] Mac: RSI with FairPlay, through a Swiss VPN. Discovery, TV2000, Rai and Sky's free channels are clear today: nothing to do
+- [ ] FairPlay on iPhone and iPad: the same route, with a view of its own
 
 ## YouTube and Twitch
 How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only official players, never covered, never the stream.
