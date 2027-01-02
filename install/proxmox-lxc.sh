@@ -16,7 +16,8 @@ set -euo pipefail
 REPO="${PALINSESTRA_REPO:-https://github.com/KonjikiNoYami1991/Palinsestra.git}"
 RAW="${PALINSESTRA_RAW:-https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main}"
 MARK=palinsestra-lxc
-SRC=/root/Palinsestra             # in the container: the same folder as in the guides
+SRC=/opt/palinsestra-server       # in the container: the ready-made server (install/server.sh)
+CLONE=/root/Palinsestra            # the same, in the containers created until 0.10.1
 REC=/mnt/recordings               # in the container: where the --recordings folder appears
 SERVER_UID=8750                   # "palinsestra" user created by server-linux.sh
 HOST_UID=$((100000 + SERVER_UID)) # the same user as seen from the host
@@ -473,9 +474,12 @@ pick() {
 
 # If the host reaches the Internet through a proxy, the container must too.
 PROXY=()
-for v in http_proxy https_proxy no_proxy; do [ -z "${!v:-}" ] || PROXY+=("$v=${!v}"); done
+for v in http_proxy https_proxy no_proxy PALINSESTRA_RELEASE_URL; do [ -z "${!v:-}" ] || PROXY+=("$v=${!v}"); done
 # in_ct COMMAND...: runs it as root in the container.
 in_ct() { pct exec "$CTID" -- env LANG=C.UTF-8 HOME=/root ${PROXY[@]+"${PROXY[@]}"} "$@" </dev/null; }
+# server_dir: where the install script is in the container. Older containers move to the ready-made server by themselves
+# at the first update.
+server_dir() { if in_ct test -x "$SRC/install/server-linux.sh"; then printf '%s' "$SRC"; else printf '%s' "$CLONE"; fi; }
 # Like in_ct, but it shows it and respects --dry-run.
 run_ct() { printf '  $ pct exec %s -- %s\n' "$CTID" "$*"; [ "$DRY" = 1 ] || in_ct "$@"; }
 start_ct() {
@@ -724,15 +728,14 @@ if [ "$ACTION" != new ] && [ -n "$CTID" ]; then
   info "Playlist, registrazioni e impostazioni restano come sono." "Playlists, recordings and settings stay as they are."
   start_ct
   if [ "${#MOUNTS[@]}${#UNMOUNTS[@]}" = 00 ]; then
-    run_ct "$SRC/install/server-linux.sh" --update --lang "$UI_LANG"
+    run_ct "$(server_dir)/install/server-linux.sh" --update --lang "$UI_LANG"
   else
     change_mounts
     # The new version first: the previous one might not know these options.
-    # shellcheck disable=SC2016
-    run_ct bash -c 'ROOT="$1"; . "$ROOT/install/comune.sh"; . "$ROOT/install/aggiorna.sh"; pull_source "$ROOT"' bash "$SRC" ||
-      die "Le cartelle sono collegate, ma non riesco a scaricare la versione nuova del server. Rilancia lo stesso comando." \
-        "The folders are linked, but the new server version cannot be downloaded. Run the same command again."
-    run_ct "$SRC/install/server-linux.sh" --lang "$UI_LANG" ${SERVER_DIRS[@]+"${SERVER_DIRS[@]}"}
+    run_ct "$(server_dir)/install/server-linux.sh" --update --lang "$UI_LANG" ||
+      die "Le cartelle sono collegate, ma il server non si è aggiornato. Rilancia lo stesso comando." \
+        "The folders are linked, but the server was not updated. Run the same command again."
+    run_ct "$(server_dir)/install/server-linux.sh" --lang "$UI_LANG" ${SERVER_DIRS[@]+"${SERVER_DIRS[@]}"}
     info "! Il backup di Proxmox NON contiene le cartelle e i dischi collegati." "! The Proxmox backup does NOT contain the linked folders and disks."
   fi
   finished_dry
@@ -948,12 +951,25 @@ if [ "$DRY" = 0 ]; then
   info "✓ Raggiunge Internet" "✓ It can reach the Internet"
 fi
 
-say "4/4 · Installo Palinsestra Server (scorrerà molto testo, per qualche minuto: è normale)" \
-  "4/4 · Installing Palinsestra Server (a lot of text will scroll by for a few minutes: that is normal)"
+say "4/4 · Installo Palinsestra Server" "4/4 · Installing Palinsestra Server"
 { run_ct env DEBIAN_FRONTEND=noninteractive apt-get -y -q upgrade &&
-  run_ct env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git ca-certificates; } ||
+  run_ct env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends curl ca-certificates; } ||
   die "Non riesco a preparare Debian nel container." "Cannot prepare Debian in the container."
-run_ct git clone --quiet "$REPO" "$SRC" || die "Non riesco a scaricare Palinsestra." "Cannot download Palinsestra."
+code=0
+# The same command as in the guides, inside the container.
+# shellcheck disable=SC2016
+run_ct bash -c 'curl -fsSL --retry 3 "$1" -o /tmp/server.sh && PALINSESTRA_LANG="$2" bash /tmp/server.sh --fetch linux "$3"' \
+  bash "$RAW/install/server.sh" "$UI_LANG" "$SRC" || code=$?
+if [ "$code" = 3 ]; then
+  # A release without the server, or an uncommon processor: it is built from the code.
+  info "L'ultima release non ha un server pronto per questo computer: lo compilo (qualche minuto)." \
+    "The latest release has no ready-made server for this computer: building it (a few minutes)."
+  SRC="$CLONE"
+  { run_ct env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends git &&
+    run_ct git clone --quiet "$REPO" "$SRC"; } || die "Non riesco a scaricare Palinsestra." "Cannot download Palinsestra."
+elif [ "$code" != 0 ]; then
+  die "Non riesco a scaricare Palinsestra." "Cannot download Palinsestra."
+fi
 set -- --lang "$UI_LANG"
 [ "$PORT" = 8750 ] || set -- "$@" --port "$PORT"
 set -- "$@" ${SERVER_DIRS[@]+"${SERVER_DIRS[@]}"}

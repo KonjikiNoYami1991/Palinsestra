@@ -84,7 +84,11 @@ fetch() {
   # Only the parts of the package are replaced: with Docker the data are in server/.
   mkdir -p "$dir"
   rm -rf "$dir/bundle" "$dir/install" "$dir/sidecar"
-  cp -R "$TMP/palinsestra-server/." "$dir/"
+  # With sudo the files with Docker stay of whoever ran it.
+  if [ "$kind" = docker ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID:-}" ]; then
+    chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$TMP/palinsestra-server"
+  fi
+  cp -Rp "$TMP/palinsestra-server/." "$dir/"
   say "✓ Version $(json version <"$dir/release.json"), downloaded and verified" \
     "✓ Versione $(json version <"$dir/release.json"), scaricata e verificata"
 }

@@ -14,6 +14,7 @@
 **/test
 # Never in the image: data, recordings and credentials of an installation already running.
 server/data
+server/package
 server/data-wltv
 server/secrets
 server/.env

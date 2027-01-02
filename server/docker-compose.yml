@@ -8,7 +8,9 @@
 services:
   palinsestra:
     build:
-      context: ..
+      # Where the program comes from: this folder, or the ready-made server of a release unpacked by
+      # install/server-docker.sh.
+      context: ${PALINSESTRA_BUILD:-..}
       dockerfile: server/Dockerfile
       args:
         # Written by install/server-docker.sh: version and command to update, shown in the page.
@@ -38,7 +40,7 @@ services:
 
   wltv:
     profiles: [wltv]
-    build: ../sidecar/wltv_resolver
+    build: ${PALINSESTRA_BUILD:-..}/sidecar/wltv_resolver
     image: palinsestra-wltv
     init: true
     user: "${PUID:-1000}:${PGID:-1000}"

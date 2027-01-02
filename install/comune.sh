@@ -159,12 +159,18 @@ restore_archives() {
 drop_archives() { rm -rf "$1/db.before-update"; }
 
 # server_origin ROOT KIND COMMAND: which version the server comes from and how to update it by hand, in
-# JSON. The administration page reads it (server/lib/src/updates.dart). Nothing, if ROOT is not a clone.
+# JSON. The administration page reads it (server/lib/src/updates.dart). Nothing, if ROOT is neither a clone nor a
+# ready-made package. With BUILD=1 whoever installs asked to build: the server follows the code, not the releases.
 server_origin() {
-  local commit date
+  local commit date command
+  command="$(printf '%s' "$3" | sed 's/[\\"]/\\&/g')"
+  if [ -f "$1/release.json" ]; then
+    sed -n "1s|}[[:space:]]*\$|, \"kind\": \"$2\", \"command\": \"$command\"}|p" "$1/release.json"
+    return 0
+  fi
   commit="$(git -C "$1" rev-parse HEAD 2>/dev/null || true)"
   [ -n "$commit" ] || return 0
   date="$(git -C "$1" log -1 --format=%cI)"
-  printf '{"commit": "%s", "date": "%s", "kind": "%s", "command": "%s"}\n' \
-    "$commit" "$date" "$2" "$(printf '%s' "$3" | sed 's/[\\"]/\\&/g')"
+  printf '{"commit": "%s", "date": "%s", "kind": "%s", "command": "%s"%s}\n' \
+    "$commit" "$date" "$2" "$command" "$([ "${BUILD:-0}" = 0 ] || printf ', "source": "build"')"
 }

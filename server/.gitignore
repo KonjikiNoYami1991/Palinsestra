@@ -1,4 +1,5 @@
 data/
+package/
 data-wltv/
 secrets/
 .env

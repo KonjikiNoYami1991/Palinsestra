@@ -21,9 +21,11 @@ usage() {
 Prepara e avvia Palinsestra Server con Docker (NAS, VM, mini PC).
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
-  install/server-docker.sh                 installa
+  install/server-docker.sh                 installa il server pronto dell'ultima release
   install/server-docker.sh --wizard        installazione guidata: fa scegliere un passo alla volta
   install/server-docker.sh --update        scarica la versione nuova e la avvia
+  install/server-docker.sh --build         compila il codice di questa cartella (serve una copia fatta con git);
+                                           da lì in poi anche gli aggiornamenti si compilano
   install/server-docker.sh --worldlivetv   aggiunge i canali WorldLiveTV
   install/server-docker.sh --port 9000     usa un'altra porta (predefinita: 8750)
   install/server-docker.sh --recordings /mnt/recordings
@@ -47,9 +49,11 @@ EOF
 Prepares and starts Palinsestra Server with Docker (NAS, VM, mini PC).
 Step-by-step guide, also without the script: docs/guide/en/install-server.md
 
-  install/server-docker.sh                 installs
+  install/server-docker.sh                 installs the ready-made server of the latest release
   install/server-docker.sh --wizard        guided installation: choose one step at a time
   install/server-docker.sh --update        downloads the new version and starts it
+  install/server-docker.sh --build         builds the code of this folder (a copy made with git is needed);
+                                           from then on the updates are built too
   install/server-docker.sh --worldlivetv   adds the WorldLiveTV channels
   install/server-docker.sh --port 9000     uses another port (default: 8750)
   install/server-docker.sh --recordings /mnt/recordings
@@ -72,7 +76,7 @@ EOF
   fi
 }
 
-WLTV=0 UPDATE=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" ZONE="" WIZARD=0
+WLTV=0 UPDATE=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" ZONE="" WIZARD=0 BUILD=0
 OVERRIDE=docker-compose.override.yml
 OVERRIDE_MARK="# Written by install/server-docker.sh" # same beginning also in files written until 31/12/2026
 # set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
@@ -109,6 +113,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --wizard) WIZARD=1 ;;
     --worldlivetv) WLTV=1 ;;
+    --build) BUILD=1 ;;
     --update | --aggiorna) UPDATE=1 ;;
     --port | --porta) set_option --port "${2:-}"; shift || true ;;
     --recordings | --backups | --playlists | --timezone) set_option "$1" "${2:-}"; shift || true ;;
@@ -138,8 +143,44 @@ if [ "$OWNER_UID" = 0 ]; then OWNER_UID=1000 OWNER_GID=1000; fi
 start_log "$DIR/install.log"
 if [ -n "$LOG" ] && [ "$(id -u)" = 0 ]; then chown "$OWNER_UID:$OWNER_GID" "$LOG"; fi
 
+# ------------------------------------------------------------- ready-made server
+# The package of the releases (install/server.sh) contains this script and the program already compiled, in $ROOT.
+# In a clone it goes in server/package, and the data stay where they are. Only --build compiles.
+PACKAGE=0
+[ ! -x "$ROOT/bundle/bin/palinsestra_server" ] || PACKAGE=1
+if [ "$PACKAGE" = 1 ] && [ "$BUILD" = 1 ]; then
+  die "Qui c'è il server già compilato. Per compilarlo tu serve una copia fatta con git: vedi docs/guide/installare-server.md" \
+    "This is the server already compiled. To build it yourself a copy made with git is needed: see docs/guide/en/install-server.md"
+fi
+# Chosen in the past with --build: it stays.
+if [ "$PACKAGE" = 0 ] && grep -qsx 'PALINSESTRA_BUILD=\.\.' "$DIR/.env"; then BUILD=1; fi
+# ready_made FOLDER: downloads it. Returns 3 if the release has none for this computer, 4 if this server is newer.
+ready_made() {
+  say "Cerco il server pronto nell'ultima release" "Looking for the ready-made server in the latest release"
+  PALINSESTRA_LANG="$UI_LANG" bash "$ROOT/install/server.sh" --fetch docker "$1"
+}
+newer_here() {
+  info "✓ Il server installato è già più recente dell'ultima release: non c'è nulla da aggiornare." \
+    "✓ The installed server is already newer than the latest release: nothing to update."
+}
+
 # -------------------------------------------------------------------- update
-if [ "$UPDATE" = 1 ]; then
+if [ "$UPDATE" = 1 ] && [ "$PACKAGE" = 1 ]; then
+  code=0 target="$ROOT"
+  if [ "$DRY" = 1 ]; then target="$(mktemp -d)"; fi
+  ready_made "$target" || code=$?
+  if [ "$DRY" = 1 ]; then rm -rf "$target"; fi
+  case "$code" in
+    0) UPDATE=0 ;;
+    3) die "L'ultima release non ha un server pronto per questo computer: resta la versione che c'è." \
+      "The latest release has no ready-made server for this computer: the version in place stays." ;;
+    4) newer_here; exit 0 ;;
+    *) exit 1 ;; # the reason is already on screen
+  esac
+  again=1
+fi
+if [ "$UPDATE" = 1 ] || [ "${again:-0}" = 1 ]; then
+  if [ "${again:-0}" = 0 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   [ -e "$ROOT/.git" ] ||
     die "Questa cartella viene da uno ZIP, che non si può aggiornare: vedi docs/guide/installare-server.md, «Aggiornare»." \
@@ -147,6 +188,7 @@ if [ "$UPDATE" = 1 ]; then
   # shellcheck source=install/aggiorna.sh
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
+  fi
   # The script just downloaded starts over, with the same options.
   set --
   [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
@@ -156,6 +198,7 @@ if [ "$UPDATE" = 1 ]; then
   [ -z "$PLAYLISTS" ] || set -- "$@" --playlists "$PLAYLISTS"
   [ -z "$ZONE" ] || set -- "$@" --timezone "$ZONE"
   [ "$WIZARD" = 0 ] || set -- "$@" --wizard
+  [ "$BUILD" = 0 ] || set -- "$@" --build
   [ "$DRY" = 0 ] || set -- "$@" --dry-run
   exec bash "$ROOT/install/server-docker.sh" "$@"
 fi
@@ -241,6 +284,22 @@ if [ "$WIZARD" = 1 ]; then
   wizard_run recordings port zone worldlive
 fi
 
+FROM="$ROOT" # where the program comes from
+if [ "$PACKAGE" = 0 ] && [ "$BUILD" = 0 ]; then
+  code=0 target="$DIR/package"
+  if [ "$DRY" = 1 ]; then target="$(mktemp -d)"; fi
+  ready_made "$target" || code=$?
+  if [ "$DRY" = 1 ]; then rm -rf "$target"; fi
+  case "$code" in
+    0) FROM="$DIR/package" ;;
+    3) info "L'ultima release non ce l'ha per questo computer: lo compilo." "The latest release has none for this computer: building it." ;;
+    4) newer_here
+      # The program stays; the options are applied all the same.
+      FROM="" ;;
+    *) exit 1 ;;
+  esac
+fi
+
 say "1/3 · Configurazione in $DIR" "1/3 · Configuration in $DIR"
 if [ -f .env ]; then
   info ".env c'è già: lo tengo" ".env is already there: keeping it"
@@ -256,6 +315,10 @@ else
   put PUID "$OWNER_UID"
   put PGID "$OWNER_GID"
 fi
+# For those who then use `docker compose` by hand: the same program.
+build="$(value PALINSESTRA_BUILD)"
+if [ "$FROM" = "$DIR/package" ]; then build=./package; elif [ "$BUILD" = 1 ]; then build=..; elif [ -n "$FROM" ]; then build=""; fi
+if [ "$build" != "$(value PALINSESTRA_BUILD)" ]; then put PALINSESTRA_BUILD "$build"; fi
 if [ -n "$PORT" ]; then put PALINSESTRA_PORT "$PORT"; fi
 if [ -n "$ZONE" ]; then put TZ "$ZONE"; fi
 # Language of the messages in the log and of the names the server gives; the pages follow the browser.
@@ -394,12 +457,16 @@ LIST
 moved="" old=""
 
 # ---------------------------------------------------------------------- start
-say "2/3 · Costruisco e avvio (la prima volta possono volerci diversi minuti)" \
-  "2/3 · Building and starting (the first time this can take several minutes)"
+if [ "$PACKAGE" = 1 ] || [ "$FROM" != "$ROOT" ]; then
+  say "2/3 · Preparo e avvio" "2/3 · Preparing and starting"
+else
+  say "2/3 · Compilo e avvio (la prima volta possono volerci diversi minuti)" \
+    "2/3 · Building and starting (the first time this can take several minutes)"
+fi
 if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
 # --pull: the base images (Dart, Debian) are the up-to-date ones too.
 # Which version it is and how to update it: the administration page shows it (see server/Dockerfile).
-PALINSESTRA_INSTALL="$(server_origin "$ROOT" docker "$ROOT/install/server-docker.sh --update")"
+PALINSESTRA_INSTALL="$(server_origin "${FROM:-$ROOT}" docker "$ROOT/install/server-docker.sh --update")"
 export PALINSESTRA_INSTALL
 # The version that works stays at hand until the new one answers.
 IMAGE=palinsestra-server
@@ -407,8 +474,10 @@ previous=0
 if [ "$DRY" = 0 ] && docker image inspect "$IMAGE" >/dev/null 2>&1 && [ -n "$(docker compose ps -aq palinsestra 2>/dev/null)" ]; then
   docker tag "$IMAGE" "$IMAGE:previous" && previous=1
 fi
-work "Costruisco il server" "Building the server" docker compose "$@" build --pull ||
-  fail "La costruzione non è riuscita." "The build failed."
+if [ -n "$FROM" ]; then
+  work "Preparo l'immagine" "Preparing the image" docker compose "$@" build --pull ||
+    fail "L'immagine non si è preparata." "The image could not be prepared."
+fi
 import_volumes
 if [ "$previous" = 1 ]; then
   work "Metto da parte gli archivi" "Setting the archives aside" docker compose stop palinsestra || true

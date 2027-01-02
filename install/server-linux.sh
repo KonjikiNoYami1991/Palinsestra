@@ -15,6 +15,9 @@ umask 022 # system folders and files: never writable by others
 DART_VERSION=3.14.5
 GO_VERSION=1.27.5 # used by go.sh
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+# The ready-made package of the releases (install/server.sh) lives here, and contains this script and the program
+# already compiled. From a clone this script moves there by itself, unless --build asks to compile.
+PACKAGE_DIR=/opt/palinsestra-server
 DEST=/opt/palinsestra
 DATA=/var/lib/palinsestra
 UNIT=/etc/systemd/system/palinsestra.service
@@ -41,9 +44,11 @@ Installa Palinsestra Server senza Docker su Debian o Ubuntu con systemd:
 container LXC di Proxmox, macchina virtuale, mini PC. Da lanciare come root.
 Guida passo per passo, anche senza script: docs/guide/installare-server.md
 
-  install/server-linux.sh                 installa, senza chiedere conferme
+  install/server-linux.sh                 installa il server pronto dell'ultima release, senza chiedere conferme
   install/server-linux.sh --wizard        installazione guidata: fa scegliere un passo alla volta
   install/server-linux.sh --update        scarica la versione nuova e la installa
+  install/server-linux.sh --build         compila il codice di questa cartella (serve una copia fatta con git);
+                                          da lì in poi anche gli aggiornamenti si compilano
   install/server-linux.sh --dry-run       mostra che cosa farebbe, senza fare nulla
   install/server-linux.sh --worldlivetv   aggiunge i canali WorldLiveTV
   install/server-linux.sh --port 9000     usa un'altra porta (predefinita: 8750)
@@ -65,9 +70,11 @@ Installs Palinsestra Server without Docker on Debian or Ubuntu with systemd:
 Proxmox LXC container, virtual machine, mini PC. Run it as root.
 Step-by-step guide, also without the script: docs/guide/en/install-server.md
 
-  install/server-linux.sh               installs, without asking for confirmation
+  install/server-linux.sh               installs the ready-made server of the latest release, without asking
   install/server-linux.sh --wizard      guided installation: choose one step at a time
   install/server-linux.sh --update      downloads the new version and installs it
+  install/server-linux.sh --build       builds the code of this folder (a copy made with git is needed);
+                                        from then on the updates are built too
   install/server-linux.sh --dry-run     shows what it would do, without doing anything
   install/server-linux.sh --worldlivetv adds the WorldLiveTV channels
   install/server-linux.sh --port 9000   uses another port (default: 8750)
@@ -93,7 +100,7 @@ STATUS="${PALINSESTRA_UPDATE_STATUS:-}"
 step() { [ -z "$STATUS" ] || printf '%s' "$1" >"$STATUS/state"; }
 [ -z "$STATUS" ] || trap 'if [ $? = 0 ]; then step "done"; else step failed; fi' EXIT
 
-REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0
+REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0 BUILD=0
 # set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
 # line and to the answers of the guided procedure.
 set_option() {
@@ -125,6 +132,7 @@ while [ $# -gt 0 ]; do
     --yes | -y | --si) YES=1 ;;
     --uninstall | --disinstalla) REMOVE=1 ;;
     --worldlivetv) WLTV=1 ;;
+    --build) BUILD=1 ;;
     --port | --recordings | --backups | --playlists) set_option "$1" "${2:-}"; shift || true ;;
     --lang | --lingua) shift ;; # already read by comune.sh
     -h | --help | --aiuto) usage; exit 0 ;;
@@ -142,6 +150,15 @@ if [ -e "$DEST" ] && [ ! -f "$DEST/bin/palinsestra_server" ]; then
   die "$DEST esiste ma non sembra Palinsestra Server: non la tocco." \
     "$DEST exists but does not look like Palinsestra Server: leaving it alone."
 fi
+
+PACKAGE=0
+[ ! -x "$ROOT/bundle/bin/palinsestra_server" ] || PACKAGE=1
+if [ "$PACKAGE" = 1 ] && [ "$BUILD" = 1 ]; then
+  die "Qui c'è il server già compilato. Per compilarlo tu serve una copia fatta con git: vedi docs/guide/installare-server.md" \
+    "This is the server already compiled. To build it yourself a copy made with git is needed: see docs/guide/en/install-server.md"
+fi
+# Chosen in the past: it stays, until the command of the ready-made server is run.
+if [ "$PACKAGE" = 0 ] && grep -qs '"source": "build"' "$DEST/install.json"; then BUILD=1; fi
 
 # ---------------------------------------------------------- guided procedure
 # For each step: label_X (name), value_X (what holds now), step_X (the question; 1 = back).
@@ -226,7 +243,7 @@ if [ "$REMOVE" = 1 ]; then
   # Only if empty: whoever used `systemctl edit` finds their choices again.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
-  run rm -rf "$DEST" "$TOOLS" /var/log/palinsestra-install.log
+  run rm -rf "$DEST" "$TOOLS" "$PACKAGE_DIR" /var/log/palinsestra-install.log
   say "✓ Fatto. I tuoi dati sono ancora in $DATA" "✓ Done. Your data is still in $DATA"
   exit 0
 fi
@@ -234,6 +251,51 @@ fi
 start_log /var/log/palinsestra-install.log
 
 # ------------------------------------------------------------------ update
+# restart_options: in OPTIONS, the choices of this run for the script that goes on from here.
+restart_options() {
+  OPTIONS=()
+  [ "$WLTV" = 0 ] || OPTIONS+=(--worldlivetv)
+  [ -z "$PORT" ] || OPTIONS+=(--port "$PORT")
+  [ -z "$RECORDINGS" ] || OPTIONS+=(--recordings "$RECORDINGS")
+  [ -z "$BACKUPS" ] || OPTIONS+=(--backups "$BACKUPS")
+  [ -z "$PLAYLISTS" ] || OPTIONS+=(--playlists "$PLAYLISTS")
+  # Without --update the guided procedure has already been through.
+  [ "$WIZARD" = 0 ] || [ "$UPDATE" = 0 ] || OPTIONS+=(--wizard)
+  [ "$DRY" = 0 ] || OPTIONS+=(--dry-run)
+}
+# The ready-made server: from a clone always, from its own folder to update.
+if { [ "$PACKAGE" = 1 ] && [ "$UPDATE" = 1 ]; } || { [ "$PACKAGE" = 0 ] && [ "$BUILD" = 0 ]; }; then
+  say "Cerco il server pronto nell'ultima release" "Looking for the ready-made server in the latest release"
+  step download
+  code=0
+  # A trial changes nothing: the package goes in a folder that is then thrown away.
+  target="$PACKAGE_DIR"
+  if [ "$DRY" = 1 ]; then target="$(mktemp -d)"; fi
+  PALINSESTRA_LANG="$UI_LANG" bash "$ROOT/install/server.sh" --fetch linux "$target" || code=$?
+  case "$code" in
+    0)
+      restart_options
+      if [ "$DRY" = 1 ]; then
+        bash "$target/install/server-linux.sh" ${OPTIONS[@]+"${OPTIONS[@]}"} || code=$?
+        rm -rf "$target"
+        exit "$code"
+      fi
+      exec bash "$target/install/server-linux.sh" ${OPTIONS[@]+"${OPTIONS[@]}"} ;;
+    3)
+      [ "$PACKAGE" = 0 ] || die "L'ultima release non ha un server pronto per questo computer: resta la versione che c'è." \
+        "The latest release has no ready-made server for this computer: the version in place stays."
+      info "L'ultima release non ce l'ha per questo computer: lo compilo." "The latest release has none for this computer: building it." ;;
+    4)
+      info "✓ Il server installato è già più recente dell'ultima release" "✓ The installed server is already newer than the latest release"
+      if [ "$UPDATE" = 1 ]; then
+        info "Non c'è nulla da aggiornare. Per avere subito il codice più recente, compilandolo: --update --build" \
+          "Nothing to update. To have the latest code right away, building it: --update --build"
+        exit 0
+      fi ;;
+    *) exit 1 ;; # the reason is already on screen
+  esac
+  if [ "$DRY" = 1 ]; then rm -rf "$target"; fi
+fi
 if [ "$UPDATE" = 1 ]; then
   say "Scarico la versione nuova" "Downloading the new version"
   step download
@@ -244,15 +306,9 @@ if [ "$UPDATE" = 1 ]; then
   . "$ROOT/install/aggiorna.sh"
   pull_source "$ROOT" || fail "Aggiornamento non riuscito." "Update failed."
   # The script just downloaded starts over, with the same options.
-  set --
-  [ "$WLTV" = 0 ] || set -- "$@" --worldlivetv
-  [ -z "$PORT" ] || set -- "$@" --port "$PORT"
-  [ -z "$RECORDINGS" ] || set -- "$@" --recordings "$RECORDINGS"
-  [ -z "$BACKUPS" ] || set -- "$@" --backups "$BACKUPS"
-  [ -z "$PLAYLISTS" ] || set -- "$@" --playlists "$PLAYLISTS"
-  [ "$WIZARD" = 0 ] || set -- "$@" --wizard
-  [ "$DRY" = 0 ] || set -- "$@" --dry-run
-  exec bash "$ROOT/install/server-linux.sh" "$@"
+  restart_options
+  [ "$BUILD" = 0 ] || OPTIONS+=(--build)
+  exec bash "$ROOT/install/server-linux.sh" ${OPTIONS[@]+"${OPTIONS[@]}"}
 fi
 
 command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu. Su altri sistemi usa Docker." \
@@ -261,17 +317,24 @@ command -v apt-get >/dev/null 2>&1 || die "Questo script è per Debian e Ubuntu.
 [ ! -f "$DROPIN/10-worldlivetv.conf" ] || WLTV=1 # chosen in the past: an update does not turn it off
 
 say "Che cosa sto per fare" "What is about to happen"
-if [ "$UI_LANG" = it ]; then cat <<EOF
+if [ "$PACKAGE" = 1 ]; then
+  info "• installare con apt ciò che serve al server (curl e ffmpeg)" "• install what the server needs with apt (curl and ffmpeg)"
+elif [ "$UI_LANG" = it ]; then cat <<EOF
   • installare con apt gli strumenti per compilare (curl, unzip, clang, lld, llvm)
   • scaricare Dart $DART_VERSION e Go $GO_VERSION in $TOOLS
+EOF
+else cat <<EOF
+  • install the build tools with apt (curl, unzip, clang, lld, llvm)
+  • download Dart $DART_VERSION and Go $GO_VERSION to $TOOLS
+EOF
+fi
+if [ "$UI_LANG" = it ]; then cat <<EOF
   • mettere il programma in $DEST
   • creare l'utente di sistema «palinsestra», senza password né accesso
   • creare il servizio $UNIT, che parte da solo all'accensione
   I dati staranno in $DATA. Se ci sono già, restano come sono.
 EOF
 else cat <<EOF
-  • install the build tools with apt (curl, unzip, clang, lld, llvm)
-  • download Dart $DART_VERSION and Go $GO_VERSION to $TOOLS
   • put the program in $DEST
   • create the «palinsestra» system user, with no password or login
   • create the $UNIT service, which starts by itself at boot
@@ -302,12 +365,15 @@ if { [ -n "${new_port:-}" ] || ! systemctl is-active --quiet palinsestra; } && (
     "Port $port is already used by another program: close it, or choose another one with --port"
 fi
 
-say "1/4 · Pacchetti" "1/4 · Packages"
+steps=4
+[ "$PACKAGE" = 0 ] || steps=2
+say "1/$steps · Pacchetti" "1/$steps · Packages"
 step packages
 work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" apt-get update -q ||
   fail "L'elenco dei pacchetti non si aggiorna: controlla la connessione." \
     "The package list could not be refreshed: check the connection."
-set -- ca-certificates curl unzip clang lld llvm libc6-dev
+set -- ca-certificates curl
+[ "$PACKAGE" = 1 ] || set -- "$@" unzip clang lld llvm libc6-dev
 [ "$WLTV" = 0 ] || set -- "$@" python3 python3-requests
 # No questions: they would stay hidden in the log. Your configuration files remain yours.
 work "Installo i programmi che servono" "Installing the required programs" env DEBIAN_FRONTEND=noninteractive \
@@ -364,6 +430,9 @@ check_folder "$RECORDINGS" "Cartella delle registrazioni" "Recordings folder"
 check_folder "$BACKUPS" "Cartella delle copie di sicurezza" "Backup folder"
 check_folder "$PLAYLISTS" "Cartella delle playlist" "Playlist folder" read
 
+if [ "$PACKAGE" = 1 ]; then
+  out="$ROOT"
+else
 say "2/4 · Dart $DART_VERSION"
 step tools
 case "$(uname -m)" in
@@ -415,8 +484,9 @@ work "Scarico i componenti del server" "Downloading the server's components" "$S
 work "Compilo Palinsestra Server" "Building Palinsestra Server" "$SDK/bin/dart" build cli -o "$out" ||
   fail "La compilazione non è riuscita." "The build failed."
 build_vpn "$out/bundle/bin/palinsestra-vpn"
+fi
 
-say "4/4 · Installo e avvio" "4/4 · Installing and starting"
+say "$steps/$steps · Installo e avvio" "$steps/$steps · Installing and starting"
 step install
 PREVIOUS="$DEST.previous"
 if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
@@ -426,14 +496,15 @@ if [ -d "$DEST" ]; then
   run mv "$DEST" "$PREVIOUS"
   [ "$DRY" = 1 ] || save_archives "$DATA"
 fi
-run mv "$out/bundle" "$DEST"
+# The package keeps its own copy, to change the options without downloading again.
+if [ "$PACKAGE" = 1 ]; then run cp -R "$out/bundle" "$DEST"; else run mv "$out/bundle" "$DEST"; fi
 run cp "$ROOT/LICENSE" "$DEST/"
 # Which version it is and how to update it: the administration page shows it.
 if [ "$DRY" = 0 ]; then server_origin "$ROOT" linux "sudo $ROOT/install/server-linux.sh --update" >"$DEST/install.json"; fi
-# "Update now" from the page: only from a clone, and only if the path can be written as it is in systemd.
+# "Update now" from the page: only from a clone or the ready-made package, and only if the path can be written as it is in systemd.
 case "$ROOT" in
   *[!A-Za-z0-9._/-]*) page_update=0 ;;
-  *) if [ -e "$ROOT/.git" ]; then page_update=1; else page_update=0; fi ;;
+  *) if [ -e "$ROOT/.git" ] || [ "$PACKAGE" = 1 ]; then page_update=1; else page_update=0; fi ;;
 esac
 if [ "$page_update" = 1 ]; then
   run install -d -m 750 -g palinsestra "$UPDATE_DIR"
@@ -577,6 +648,8 @@ if ! answers; then
 fi
 rm -rf "$PREVIOUS"
 drop_archives "$DATA"
+# The ready-made server needs no build tools: those of a past build took more than a GB.
+if [ "$PACKAGE" = 1 ]; then rm -rf "$TOOLS"; fi
 ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
 say "✓ Palinsestra Server è acceso" "✓ Palinsestra Server is running"
 info "Apri dal browser:  http://${ip:-indirizzo-di-questa-macchina}:$port" \
