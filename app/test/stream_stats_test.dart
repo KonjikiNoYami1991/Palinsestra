@@ -84,7 +84,6 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pump();
     expect(engine.opened, isNotEmpty);
-    engine.ready();
     await tester.pump(const Duration(milliseconds: 500));
 
     await tester.tap(find.byKey(const Key('player-stats')));
@@ -118,6 +117,8 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('stream-info')), findsNothing);
     expect(playback.channel, isNotNull);
+    engine.ready();
+    await tester.pump();
   });
 
   testWidgets('the video says when it waits for data, and when it is over', (

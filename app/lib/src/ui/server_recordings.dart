@@ -165,14 +165,14 @@ class _ServerPanelState extends State<_ServerPanel> {
 
   Future<void> _watch(ServerRecording r) async {
     // Blocked live, blocked when recorded too.
-    for (final c in widget.library.library?.allChannels ?? <ChannelNode>[]) {
-      if (ServerRecorder.channelOf(c)?.channelId != r.channelId) continue;
-      if (!(await widget.allowed?.call(c) ?? true)) return;
-      break;
-    }
-    if (!mounted) return;
-    unawaited(widget.playback.play(ServerRecorder.asChannel(r)));
+    final from = widget.library.library?.allChannels
+        .where((c) => ServerRecorder.channelOf(c)?.channelId == r.channelId)
+        .firstOrNull;
+    final film = ServerRecorder.asChannel(r, from: from);
+    if (!(await widget.allowed?.call(from ?? film) ?? true) || !mounted) return;
+    // First the page, then the player: it may have something to ask.
     await Navigator.of(context).maybePop();
+    unawaited(widget.playback.play(film));
   }
 
   Future<void> _delete(ServerRecording r) async {

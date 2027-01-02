@@ -36,6 +36,9 @@ class _Server {
   var rules = <Map<String, Object?>>[];
   final asked = <String>[];
 
+  /// `false`: a recording in progress cannot be stopped.
+  var stops = true;
+
   String get base => 'http://127.0.0.1:${http.port}';
 
   List<Map<String, Object?>> alerts = [];
@@ -84,13 +87,16 @@ class _Server {
         out = {'control': 'registra'};
       } else if (path.startsWith('/v1/recordings') &&
           (auth == 'Bearer registra' || auth == 'Bearer admin')) {
-        if (r.method == 'DELETE') {
+        if (path.endsWith('/stop') && !stops) {
+          r.response.statusCode = 500;
+          out = {'message': 'no'};
+        } else if (r.method == 'DELETE') {
           recordings = [
             for (final x in recordings)
               if (!path.endsWith('/${x['id']}')) x,
           ];
         }
-        out = recordings;
+        out ??= recordings;
       } else if (path.startsWith('/v1/alerts') && auth == 'Bearer registra') {
         if (r.method == 'POST') {
           final ids = (jsonDecode(body) as Map)['ids'] as List;
@@ -257,6 +263,61 @@ void main() {
       expect(b.media.inMyList(same), isFalse);
     },
   );
+
+  test('removed, and the app closed before telling the server: it stays '
+      'removed', () async {
+    final server = _Server();
+    await server.start();
+    addTearDown(() => server.http.close(force: true));
+    Map<String, Object?> film(int id) => {
+      'kind': 'movie',
+      'id': id,
+      'title': 'Film $id',
+      'position': 1500,
+      'duration': 6000,
+      'at': '2026-12-01T20:00:00.000Z',
+    };
+    server.viewing['entries']!['movie/1'] = film(1);
+    server.viewing['list']!['movie/2'] = film(2);
+    final d = await device(server);
+    final dir = Directory.systemTemp.createTempSync('viewing');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    Future<MediaLibrary> open() => MediaLibrary.load(
+      File('${dir.path}/viewing.json'),
+      library: d.lib,
+      playback: d.playback,
+      settings: d.settings,
+    );
+
+    final first = await open();
+    await until(
+      () =>
+          first.continueWatching.isNotEmpty &&
+          first.myList(MediaKind.movie).isNotEmpty,
+    );
+    first
+      ..forget(first.continueWatching.single)
+      ..toggleMyList(first.myList(MediaKind.movie).single);
+    // As on exit: the server would have been told three seconds later.
+    await first.flush();
+    first.dispose();
+    bool told(String part) =>
+        server.viewing[part]!.values.every((v) => v['removed'] == true);
+    expect(told('entries') || told('list'), isFalse);
+
+    final second = await open();
+    addTearDown(second.dispose);
+    await until(() => told('entries') && told('list'));
+    await pause();
+    expect(second.continueWatching, isEmpty);
+    expect(second.myList(MediaKind.movie), isEmpty);
+    // Told: there is nothing left to remember.
+    await second.flush();
+    expect(
+      File('${dir.path}/viewing.json').readAsStringSync(),
+      isNot(contains('Film')),
+    );
+  });
 
   test('server without films: no empty page', () async {
     final server = _Server(films: false);
@@ -462,6 +523,16 @@ void main() {
     await tester.tap(find.text('Lascia registrare'));
     await tester.pumpAndSettle();
     expect(server.asked.last, startsWith('GET /v1/recordings'));
+    await tester.pumpWidget(const SizedBox());
+
+    // It cannot stop it: that is said, without asking anything else.
+    server.stops = false;
+    await press();
+    await settle(() => shown('Il server sta già registrando'));
+    await tester.tap(find.byKey(const Key('record-stop-server')));
+    await settle(() => find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(server.asked.last, contains('/stop'));
+    expect(shown('Un\'ora'), isFalse);
     await tester.pumpWidget(const SizedBox());
     server.recordings = [];
     await press();

@@ -185,7 +185,7 @@ class _PlayerPaneState extends State<PlayerPane> {
   bool _pointer = true;
   Timer? _pointerHide;
   Offset? _from;
-  DateTime _lastMove = DateTime.fromMillisecondsSinceEpoch(0);
+  Duration _lastMove = Duration.zero;
 
   /// Minimum movement: a bump on the desk does not count.
   static const _slop = 6.0;
@@ -360,11 +360,10 @@ class _PlayerPaneState extends State<PlayerPane> {
   /// The mouse moves over the video. As in desktop players, the bar does not
   /// appear at every movement: only near the edges, where the controls are.
   void _onHover(PointerHoverEvent e) {
-    final now = DateTime.now();
-    if (now.difference(_lastMove) > const Duration(milliseconds: 400)) {
+    if (e.timeStamp - _lastMove > const Duration(milliseconds: 400)) {
       _from = e.localPosition;
     }
-    _lastMove = now;
+    _lastMove = e.timeStamp;
     final moved = (e.localPosition - (_from ??= e.localPosition)).distance;
     if (moved < _slop) return;
     _pointerHide?.cancel();
@@ -1312,9 +1311,7 @@ class _InfoBar extends StatelessWidget {
   ) {
     final i = playback.variantIndex;
     // For a film or a recording the origin says nothing.
-    final plain =
-        !MediaLibrary.isMedia(channel) &&
-        variant.source.id != LocalRecorder.recordingSource;
+    final plain = !MediaLibrary.isMedia(channel) && !isRecording(channel);
     final group = variant.entry.group;
     final where = [
       if (plain) ...[

@@ -211,7 +211,9 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Registrate'), findsOneWidget);
-    await tester.tap(find.byTooltip('Guarda ${r.title}'));
+    final watch = find.byTooltip('Guarda ${r.title}');
+    await _until(tester, () => watch.evaluate().isNotEmpty);
+    await tester.tap(watch);
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(engine.opened.last, recorder.fileOf(r)!.path);

@@ -262,7 +262,11 @@ class Reminders extends ChangeNotifier {
     };
     _items.removeWhere((id, _) => ids.contains(id));
     _due.removeWhere((d) => ids.contains(d.id));
-    _skipped.removeWhere((id) => id.startsWith('${s.channelKey}@'));
+    // The skipped ones carry no title: with another series on the channel they
+    // stay, and go by themselves when they are past.
+    if (!_series.values.any((x) => x.channelKey == s.channelKey)) {
+      _skipped.removeWhere((id) => id.startsWith('${s.channelKey}@'));
+    }
     _changed();
   }
 
@@ -328,6 +332,11 @@ class Reminders extends ChangeNotifier {
     _due.removeWhere((r) => !_items.containsKey(r.id));
   }
 
+  /// Longest wait before looking at the clock again: timers stop while the
+  /// device sleeps, and know nothing of a clock that is moved. Shorter than the
+  /// minute in which a programme counts as just started.
+  static const _longest = Duration(seconds: 30);
+
   /// A single timer, set for the next notice.
   void _schedule() {
     _timer?.cancel();
@@ -351,9 +360,11 @@ class Reminders extends ChangeNotifier {
     ]..sort()).where((t) => t.isAfter(now)).firstOrNull;
     // Even with no notices coming, an occasional check clears old reminders.
     final wait = next == null
-        ? const Duration(minutes: 10)
+        ? _longest
         : next.difference(now) + const Duration(milliseconds: 1);
-    if (_items.isNotEmpty) _timer = Timer(wait, _tick);
+    if (_items.isNotEmpty) {
+      _timer = Timer(wait > _longest ? _longest : wait, _tick);
+    }
     if (changed) notifyListeners();
     // Only programmes that have just started (not those already past at
     // startup).

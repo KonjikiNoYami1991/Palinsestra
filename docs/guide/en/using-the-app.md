@@ -183,7 +183,7 @@ Press **G**. With a click on a programme its card opens:
 ![The card of a programme in the guide](images/programme.webp)
 
 - **Watch now** goes to the channel.
-- **Reminder** warns you shortly before the start, and from the notice you can watch or **record**; **All episodes** does it every time the title comes back in the guide.
+- **Reminder** warns you shortly before the start, and from the notice you can watch or **record**; **All episodes** does it every time the title comes back in the guide. The notice also appears over the guide, films, multiview and recordings; on a TV **↑**, **↓** or **Back** sets it aside until you return to the video.
 - **Watch again** and **From the start** appear only if your provider offers catch-up.
 - **Record** and **Always record…**: see [Recording](#️-recording).
 
@@ -416,6 +416,7 @@ On this computer playlists, **favourites, reminders and parental control are sha
 - You block whole **playlists**, **groups** or single **channels**.
 - The **groups for adults** are recognised by their name and blocked by themselves. You can add other words, or hide them altogether.
 - To watch a blocked channel you type the PIN, which applies for the time chosen: 30 minutes, an hour, three hours or until the app is closed.
+- Its recordings ask for the PIN too, and so do those of a channel that is no longer in your playlists: the app cannot tell whether it was blocked.
 
 ✅ **It worked if** opening a blocked channel you are asked for the PIN.
 

@@ -1,15 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/reminders.dart';
+import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/guide_page.dart';
 
 import 'helpers.dart';
 
@@ -62,6 +66,70 @@ void main() {
       r.removeSeries(s);
       expect(r.series, isEmpty);
       expect(r.upcoming, isEmpty);
+      r.dispose();
+    });
+  });
+
+  test('removing a series keeps what was skipped of the others', () {
+    fakeAsync((async) {
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));
+      final r = Reminders(now: clock.now);
+      ReminderSeries of(String title) => ReminderSeries(
+        channelKey: 'id:uno.it',
+        channelName: 'Uno',
+        title: title,
+      );
+      final quiz = of('Il quiz'), news = of('Notizie');
+      final guide = [
+        for (final day in [20, 21])
+          for (final (title, hour) in [('Il quiz', 21), ('Notizie', 20)])
+            (
+              title: title,
+              start: DateTime.utc(2026, 12, day, hour),
+              stop: null,
+            ),
+      ];
+      r
+        ..addSeries(quiz)
+        ..addSeries(news)
+        ..fillSeries(quiz, guide)
+        ..fillSeries(news, guide);
+      expect(r.upcoming, hasLength(4));
+      r.remove(r.upcoming.firstWhere((x) => x.title == 'Il quiz'));
+
+      // No more news: the quiz does not change.
+      r
+        ..removeSeries(news)
+        ..fillSeries(quiz, guide);
+      expect(r.upcoming.single.title, 'Il quiz');
+      expect(r.upcoming.single.start.day, 21);
+
+      // No series left on the channel: started again, it has every episode.
+      r
+        ..removeSeries(quiz)
+        ..addSeries(quiz)
+        ..fillSeries(quiz, guide);
+      expect(r.upcoming, hasLength(2));
+      r.dispose();
+    });
+  });
+
+  // While the device sleeps the clock goes on, the timers do not.
+  test('notice and start on time after the computer slept', () {
+    fakeAsync((async) {
+      var slept = Duration.zero;
+      final clock = async.getClock(DateTime.utc(2026, 12, 19, 18));
+      final r = Reminders(now: () => clock.now().add(slept));
+      final started = <String>[];
+      r.onStart = (x) => started.add(x.title);
+      r.add(at(DateTime.utc(2026, 12, 19, 21)));
+      async.elapse(const Duration(minutes: 30)); // 18:30
+      slept = const Duration(hours: 2); // lid closed until 20:30
+      async.elapse(const Duration(minutes: 29)); // 20:59
+      expect(r.due.map((x) => x.title), ['Film']);
+      expect(started, isEmpty);
+      async.elapse(const Duration(minutes: 2)); // 21:01
+      expect(started, ['Film']);
       r.dispose();
     });
   });
@@ -204,7 +272,12 @@ void main() {
     old.dispose();
   });
 
-  testWidgets('notice on screen: Watch leads to the channel', (tester) async {
+  /// The app with the channels "Uno" and "Due", and a reminder that is due.
+  Future<(FakeEngine, Reminders)> open(
+    WidgetTester tester, {
+    String channel = 'id:due.it',
+    AppSettings? settings,
+  }) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -219,7 +292,6 @@ void main() {
     await tester.runAsync(
       () => lib.addSource(name: 'P', location: t.playlistFile.path),
     );
-    final due = lib.visibleChannels.firstWhere((c) => c.name == 'Due');
     final reminders = Reminders();
     addTearDown(reminders.dispose);
     final engine = FakeEngine();
@@ -229,23 +301,152 @@ void main() {
         playback: PlaybackController(engine),
         video: (_) => const SizedBox(),
         reminders: reminders,
+        settings: settings,
       ),
     );
     expect(find.byKey(const Key('reminder-banner')), findsNothing);
+    await tester.pump();
     reminders.add(
       Reminder(
-        channelKey: due.key.value,
-        channelName: 'Due',
+        channelKey: channel,
+        channelName: channel == 'id:due.it' ? 'Due' : 'Sparito',
         title: 'Notiziario',
         start: DateTime.now().toUtc().add(const Duration(minutes: 1)),
       ),
     );
     await tester.pump();
     expect(find.textContaining('Notiziario'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('reminder-watch')));
+    return (engine, reminders);
+  }
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+  }
+
+  final watch = find.byKey(const Key('reminder-watch'));
+
+  testWidgets('notice on screen: Watch leads to the channel', (tester) async {
+    final (engine, reminders) = await open(tester);
+    await tester.tap(watch);
     await tester.pump();
     expect(engine.opened.last, 'http://flussi.example/due');
     expect(find.byKey(const Key('reminder-banner')), findsNothing);
     expect(reminders.upcoming, isEmpty);
+  });
+
+  testWidgets('Watch on a channel that is not there now: said, and kept', (
+    tester,
+  ) async {
+    final (engine, reminders) = await open(tester, channel: 'id:sparito.it');
+    await tester.tap(watch);
+    await settle(tester);
+    expect(engine.opened, isEmpty);
+    expect(find.textContaining('adesso non è nelle tue'), findsOneWidget);
+    expect(reminders.upcoming, hasLength(1));
+    expect(find.byKey(const Key('reminder-banner')), findsOneWidget);
+  });
+
+  testWidgets('with the guide open the notice is above it, and Watch returns '
+      'to the main page', (tester) async {
+    final (engine, _) = await open(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyG);
+    await settle(tester);
+    expect(find.byType(GuidePage), findsOneWidget);
+    expect(find.textContaining('Notiziario'), findsOneWidget);
+    // And above a window opened later too.
+    await tester.tap(find.byKey(const Key('open-guide-search')));
+    await settle(tester);
+    await tester.tap(watch);
+    await settle(tester);
+    expect(find.byType(GuidePage), findsNothing);
+    expect(engine.opened, ['http://flussi.example/due']);
+    expect(find.byKey(const Key('reminder-banner')), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a page that asks before closing is not closed by Watch', (
+    tester,
+  ) async {
+    final (engine, reminders) = await open(tester);
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+    unawaited(
+      navigator.push(
+        MaterialPageRoute<void>(
+          builder: (context) => PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) => showDialog<void>(
+              context: context,
+              builder: (_) => const AlertDialog(title: Text('Save?')),
+            ),
+            child: const Scaffold(body: Text('Page with changes')),
+          ),
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(watch);
+    await settle(tester);
+    expect(find.text('Save?'), findsOneWidget);
+    expect(find.text('Page with changes'), findsOneWidget);
+    expect(engine.opened, isEmpty);
+    expect(reminders.upcoming, hasLength(1));
+  });
+
+  testWidgets('remote control: the notice over the list and the guide takes '
+      'the highlight when the keys are still', (tester) async {
+    final (engine, reminders) = await open(
+      tester,
+      settings: AppSettings(tvUi: TvUi.always),
+    );
+    bool highlighted() =>
+        Focus.of(tester.element(find.text('Guarda'))).hasFocus;
+    Future<void> press(LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await settle(tester);
+    }
+
+    // The list is open over the video. A key in the meantime: it waits.
+    await tester.pump(const Duration(milliseconds: 1500));
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pump(const Duration(milliseconds: 1500));
+    expect(highlighted(), isFalse);
+    await settle(tester);
+    expect(highlighted(), isTrue);
+    await press(LogicalKeyboardKey.arrowLeft);
+    expect(highlighted(), isFalse, reason: 'on Ignore');
+    await press(LogicalKeyboardKey.arrowRight);
+    expect(highlighted(), isTrue);
+
+    // Up: set aside, and the list answers again.
+    await press(LogicalKeyboardKey.arrowUp);
+    expect(watch, findsNothing);
+    expect(reminders.upcoming, hasLength(1));
+    await press(LogicalKeyboardKey.select);
+    expect(engine.opened, ['http://flussi.example/due']);
+    // On the video it is there again.
+    expect(watch, findsOneWidget);
+
+    // Another one, with the guide open.
+    await press(LogicalKeyboardKey.keyG);
+    expect(find.byType(GuidePage), findsOneWidget);
+    reminders.add(
+      Reminder(
+        channelKey: 'id:uno.it',
+        channelName: 'Uno',
+        title: 'Film',
+        start: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+      ),
+    );
+    await settle(tester);
+    await settle(tester);
+    expect(highlighted(), isTrue);
+    await press(LogicalKeyboardKey.select);
+    expect(find.byType(GuidePage), findsNothing);
+    expect(engine.opened.last, 'http://flussi.example/uno-hd');
+    engine.ready();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
   });
 }

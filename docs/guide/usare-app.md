@@ -210,7 +210,7 @@ Premi **G**. Con un clic su un programma si apre la sua scheda:
 ![La scheda di un programma nella guida](immagini/programma.webp)
 
 - **Guarda ora** passa al canale.
-- **Promemoria** ti avvisa poco prima dell'inizio, e dall'avviso puoi guardare o **registrare**; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida.
+- **Promemoria** ti avvisa poco prima dell'inizio, e dall'avviso puoi guardare o **registrare**; **Tutte le puntate** lo fa ogni volta che il titolo torna in guida. L'avviso compare anche sopra la guida, i film, il multiview e le registrazioni; su una TV **↑**, **↓** o **Indietro** lo mettono da parte finché non torni al video.
 - **Rivedi** e **Dall'inizio** compaiono solo se il tuo fornitore offre il replay.
 - **Registra** e **Registra sempre…**: vedi [Registrare](#️-registrare).
 
@@ -502,6 +502,8 @@ servono alla comodità, non a proteggere qualcosa. Eliminare un utente cancella 
   del tutto.
 - Per guardare un canale bloccato si scrive il PIN, che vale per il tempo scelto: 30 minuti, un'ora, tre ore o fino
   alla chiusura.
+- Anche le sue registrazioni chiedono il PIN, e così quelle di un canale che non è più nelle tue playlist: l'app non può sapere
+  se era bloccato.
 
 I canali presi da un server Palinsestra hanno [il suo controllo parentale](usare-server.md#-controllo-parentale), col suo PIN, che vale
 su tutti i dispositivi collegati.
