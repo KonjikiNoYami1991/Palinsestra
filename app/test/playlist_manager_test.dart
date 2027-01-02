@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/ui/family_view.dart';
 import 'package:palinsestra/src/ui/playlist_manager.dart';
+import 'package:palinsestra/src/ui/source_history.dart';
+import 'package:storage_core/language.dart';
 
 import 'helpers.dart';
 
@@ -158,6 +160,17 @@ void main() {
     expect(find.text('Mix: B + A'), findsWidgets);
     expect(find.textContaining('anche da: '), findsWidgets);
     expect(find.textContaining('derivata'), findsWidgets);
+  });
+
+  test('the rules are described in the language of the app', () {
+    String en(MatchMode mode) => withLanguage(
+      'en',
+      () => describeRule(
+        SourceRule(action: RuleAction.hideGroup, pattern: 'x', mode: mode),
+      ),
+    );
+    expect(en(MatchMode.contains), 'Hide the groups whose name contains "x"');
+    expect(en(MatchMode.equals), 'Hide the groups whose name is "x"');
   });
 
   testWidgets('turns off and deletes several playlists', (tester) async {

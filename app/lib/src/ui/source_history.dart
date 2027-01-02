@@ -18,8 +18,8 @@ import 'version_history_page.dart';
 /// Short description of a rule, for lists.
 String describeRule(SourceRule r) {
   final how = switch (r.mode) {
-    MatchMode.contains => 'contiene',
-    MatchMode.equals => 'è',
+    MatchMode.contains => tr('contains', 'contiene'),
+    MatchMode.equals => tr('is', 'è'),
     MatchMode.regex => tr('matches', 'corrisponde a'),
   };
   final p = '"${r.pattern}"';
@@ -454,13 +454,13 @@ class _RuleDialogState extends State<RuleDialog> {
                         ),
                 ),
                 items: [
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: MatchMode.contains,
-                    child: Text('contiene'),
+                    child: Text(tr('contains', 'contiene')),
                   ),
-                  const DropdownMenuItem(
+                  DropdownMenuItem(
                     value: MatchMode.equals,
-                    child: Text('è'),
+                    child: Text(tr('is', 'è')),
                   ),
                   DropdownMenuItem(
                     value: MatchMode.regex,

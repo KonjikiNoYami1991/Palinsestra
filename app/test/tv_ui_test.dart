@@ -16,6 +16,7 @@ import 'package:palinsestra/src/ui/app.dart';
 import 'package:palinsestra/src/ui/home_page.dart';
 import 'package:palinsestra/src/ui/tv_browser.dart';
 import 'package:palinsestra/src/ui/tv_scope.dart';
+import 'package:storage_core/language.dart';
 
 import 'helpers.dart';
 
@@ -166,6 +167,18 @@ void main() {
     expect(selected(lib.visibleChannels.first.name), findsOneWidget);
     await back(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('in English the hints of the list are all in English', (
+    tester,
+  ) async {
+    systemLanguage = 'en';
+    addTearDown(() => systemLanguage = 'it');
+    await start(tester);
+    await press(tester, _ok);
+    await press(tester, _ok);
+    await press(tester, _left);
+    expect(find.text('OK or →  channels  ·  Back  video'), findsOneWidget);
   });
 
   testWidgets('several playlists: "All" under each one, and you go back there', (

@@ -535,7 +535,7 @@ class TvBrowserState extends State<TvBrowser> {
                         child: Text(
                           _onGroups
                               ? tr(
-                                  'OK or →  channels${widget.onClose == null ? '' : '  ·  Indietro  video'}',
+                                  'OK or →  channels${widget.onClose == null ? '' : '  ·  Back  video'}',
                                   'OK o →  canali'
                                       '${widget.onClose == null ? '' : '  ·  Indietro  video'}',
                                 )
