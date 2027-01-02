@@ -104,7 +104,7 @@ All under `/v1`, with the administration token. Recordings and rules also accept
 | Request | |
 |---|---|
 | `GET status` | status, addresses for the players, streams in progress |
-| `GET channels` | channels with group, logo, now and next |
+| `GET channels[?guide=0]` | channels with group, logo, now and next (`guide=0`: without these two, much quicker) |
 | `GET channels/<id>/guide?from=&to=` | programmes (ISO 8601 dates; default: the next 24 hours) |
 | `GET sources` · `POST sources` | list · add (`location`, or `server`, `username`, `password` for Xtream Codes; optionally `name`, `id`, `refreshHours`, `userAgent`; with `choose: true` it stays waiting, `pending`, until what to import is chosen) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | edit (also `enabled`, `priority`) · delete |

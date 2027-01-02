@@ -3619,7 +3619,7 @@ function showRecordings(all) {
 
 // Equal names told apart by the group.
 async function loadChannels() {
-  channels = (await api('GET', 'channels')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, recordFrom: c.recordFrom, label: c.name + ' — ' + c.group.join(' › ') }));
+  channels = (await api('GET', 'channels?guide=0')).map((c) => ({ id: c.id, name: c.name, path: c.group, group: c.group.join(' › '), variants: c.variants, drm: c.drm, recordFrom: c.recordFrom, label: c.name + ' — ' + c.group.join(' › ') }));
   $('rec-channels').replaceChildren(...channels.map((c) => { const o = document.createElement('option'); o.value = c.label; return o; }));
   // For the rules: the groups too, with their subgroups.
   groupPlaces = new Map();

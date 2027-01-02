@@ -2047,6 +2047,111 @@ test('a favourite is found again if the list is added once more, and waits for o
   } finally { s.close(); up.close(); }
 });
 
+test('a player that leaves before the source answers leaves no connection behind', async () => {
+  // Some logins allow one connection only: one left open would refuse the next channel.
+  let open = 0, asked = 0;
+  const up = http.createServer((req, res) => {
+    asked++;
+    setTimeout(() => { res.writeHead(200, { 'Content-Type': 'video/mp2t' }); const more = () => { if (!res.destroyed) { res.write(Buffer.alloc(188, 0x47)); setTimeout(more, 20); } }; more(); }, 400);
+  });
+  up.on('connection', (c) => { open++; c.on('close', () => open--); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), site = 'http://127.0.0.1:' + up.address().port + '/';
+  await s.listen();
+  try {
+    const e = s.item({ name: 'Lento', url: site + 'lento.ts', headers: { 'User-Agent': 'x' }, kind: 'ts', list: 'x' });
+    s.byId.set('lento', Object.assign({ tvgId: '', group: '', own: '', name: 'Lento', url: site + 'lento.ts', headers: { 'User-Agent': 'x' }, kind: 'ts', list: 'x', id: 'lento', shift: 0 }));
+    assert.ok(e);
+    for (const where of ['relay?id=lento&token=' + s.token, 'fetch?t=media&id=lento&token=' + s.token + '&u=' + encodeURIComponent(site + 'pezzo.ts')]) {
+      const before = asked;
+      await new Promise((done) => {
+        const req = http.get('http://127.0.0.1:' + s.http.address().port + '/' + where);
+        req.on('error', () => {});
+        setTimeout(() => { req.destroy(); done(); }, 150);
+      });
+      await wait(900);
+      assert.deepStrictEqual([asked - before, open], [1, 0], where);
+    }
+  } finally { s.close(); up.close(); }
+});
+
+test('a site that has just closed a kept connection is asked again on a new one', async () => {
+  const { readAll } = require('../service/http');
+  const up = http.createServer((req, res) => {
+    // What happens when a site closes a silent connection in the same moment the next piece is asked for.
+    if (req.socket.used) { req.socket.destroy(); return; }
+    req.socket.used = true;
+    res.end(req.url);
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port + '/';
+  try {
+    for (const piece of ['uno', 'due', 'tre']) { assert.strictEqual((await readAll(site + piece)).toString(), '/' + piece); await wait(20); }
+  } finally { up.close(); }
+});
+
+test('a list without channels yet is tried again soon, one that has them without hurry', async () => {
+  let down = true;
+  const up = http.createServer((req, res) => { if (down) req.socket.destroy(); else res.end('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1.ts\n'); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), list = cleanList({ type: 'm3u', name: 'Mia', url: 'http://127.0.0.1:' + up.address().port + '/' });
+  const after = (seconds) => { s.data.get(list.id).at = Date.now() - seconds * 1000; return s.isOld(list); };
+  try {
+    s.lists = [list];
+    await s.refresh();
+    await s.loading;
+    assert.deepStrictEqual([after(4), after(6)], [false, true]);
+    await s.refresh();
+    await s.loading;
+    assert.deepStrictEqual([after(6), after(11)], [false, true]);
+    down = false;
+    await s.refresh();
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 1);
+    down = true;
+    await s.refresh({});
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 1);
+    assert.deepStrictEqual([after(30), after(61)], [false, true]);
+  } finally { s.close(); up.close(); }
+});
+
+test('guides: one that did not answer is asked again, and a refresh never empties the ones on screen', async () => {
+  const guide = (id) => '<tv><programme channel="' + id + '" start="' + stamp(-1) + '" stop="' + stamp(1) + '"><title>' + id + '</title></programme></tv>';
+  let down = true, slow = null;
+  const up = http.createServer((req, res) => {
+    if (req.url === '/due.xml' && down) { res.statusCode = 503; res.end(); return; }
+    if (req.url === '/due.xml' && slow) { slow(() => res.end(guide('due.it'))); return; }
+    res.end(req.url === '/uno.xml' ? guide('uno.it') : req.url === '/due.xml' ? guide('due.it')
+      : '#EXTM3U url-tvg="' + site + 'uno.xml,' + site + 'due.xml"\n#EXTINF:-1 tvg-id="uno.it",Uno\nhttp://s/1.ts\n#EXTINF:-1 tvg-id="due.it",Due\nhttp://s/2.ts\n');
+  });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + up.address().port + '/', s = new LocalServer(), now = (id) => ((nowNext(s.programmes.get(id), 0, Date.now()).now) || {}).title;
+  s.guideCache.dir = null; // nothing kept from before: as the first time
+  s.changed = async () => { s.rev++; };
+  await s.listen();
+  try {
+    await s.add({ type: 'm3u', url: site + 'lista' });
+    await s.loading;
+    assert.deepStrictEqual([now('uno.it'), now('due.it')], ['uno.it', undefined]);
+    down = false;
+    s.guidesRetry = Date.now() - 1; // the wait is over
+    await s.refresh();
+    await s.loading;
+    assert.deepStrictEqual([now('uno.it'), now('due.it')], ['uno.it', 'due.it']);
+    // Asked by hand: while the second arrives, its programmes stay.
+    let answer;
+    const waiting = new Promise((done) => { slow = (a) => { answer = a; done(); }; });
+    await s.refresh({});
+    const loading = s.loading;
+    await waiting;
+    assert.deepStrictEqual([now('uno.it'), now('due.it')], ['uno.it', 'due.it']);
+    answer();
+    await loading;
+    assert.deepStrictEqual([now('uno.it'), now('due.it')], ['uno.it', 'due.it']);
+  } finally { s.close(); up.close(); }
+});
+
 (async () => {
   for (const [name, body] of tests) {
     try { await body(); } catch (e) { console.log('✗ ' + name + '\n' + e.stack); process.exit(1); }

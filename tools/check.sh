@@ -66,6 +66,11 @@ for name in "${pkgs[@]}"; do
     done
     [ $bad = 0 ] || { fail=1; continue; }
     if ! out="$(node webos/test/service.test.js 2>&1)"; then echo "✗ tv: test"; echo "$out" | head -40; fail=1; continue; fi
+    if node -e "require('playwright')" 2>/dev/null; then
+      if ! page="$(node "$ROOT/tools/test_tv.js" 2>&1)"; then echo "✗ tv: interface"; echo "$page" | head -40; fail=1; continue; fi
+    else
+      echo "• tv: Playwright is missing, skipping the tests of the interface (npm install -g playwright)"
+    fi
     echo "✓ tv: $(echo "$out" | tail -1)"
     continue
   fi

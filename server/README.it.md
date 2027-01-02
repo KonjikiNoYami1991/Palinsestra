@@ -150,7 +150,7 @@ guida di un canale anche quello dei player. Errori: `{"error": codice, "message"
 | Richiesta | |
 |---|---|
 | `GET status` | stato, indirizzi per i player, stream in corso |
-| `GET channels` | canali con gruppo, logo, in onda e successivo |
+| `GET channels[?guide=0]` | canali con gruppo, logo, in onda e successivo (`guide=0`: senza questi due, molto più svelto) |
 | `GET channels/<id>/guide?from=&to=` | programmi (date ISO 8601; predefinito: le prossime 24 ore) |
 | `GET sources` · `POST sources` | elenco · aggiungi (`location`, oppure `server`, `username`, `password` per Xtream Codes; volendo `name`, `id`, `refreshHours`, `userAgent`; con `choose: true` resta in attesa, `pending`, finché non si sceglie che cosa importare) |
 | `PATCH sources/<id>` · `DELETE sources/<id>` | modifica (anche `enabled`, `priority`) · elimina |

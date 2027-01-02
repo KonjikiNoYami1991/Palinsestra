@@ -223,6 +223,8 @@
     /// Opens the grid on the chosen channel (or on the one being watched).
     open() {
       if (view === 'watch' && playing && playing.item) return;
+      // From "Search…" and the other entries without channels: the guide of all of them.
+      if (view === 'browse' && groups[group].open && channels.length) { openGuideOfAll(); return; }
       if (view !== 'guide') from = view;
       const here = view === 'watch' ? shown.findIndex((c) => c.id === playing.id) : column === 'channels' ? selected : 0;
       row = Math.max(0, here);

@@ -305,7 +305,7 @@
     });
   }
 
-  const shift = (l, from, to) => change('move', { id: l.id, to }, T('“', '«') + l.name + T('” è ', '» è ') + (to < from ? T('further up.', 'più su.') : T('further down.', 'più giù.')));
+  const shift = (l, from, to) => change('move', { id: l.id, to }, T('“', '«') + l.name + T('” is ', '» è ') + (to < from ? T('further up.', 'più su.') : T('further down.', 'più giù.')));
 
   /** An attempt that may fail silently, because there is another one after it. */
   async function quietly(loud, send) {
