@@ -174,7 +174,7 @@ turn on **Keep the playlists the same**. It applies while both are on: [how it w
 
 | Piece | How it updates |
 |---|---|
-| App on the computer | [by itself](install-app.md#-updating): it tells you and installs with a click; the **Updates** button is always in the bar |
+| App on the computer | ready-made package: [run the command again](install-app.md#-updating). App you built, by itself: it tells you and installs with a click; the **Updates** button is always in the bar |
 | Server | [from its page](install-server.md#-updating), in **Administration › Updates**: one click, or (with Docker) the command to copy |
 | LG TV with the server | the interface comes from the server: once the server is updated, so is the TV |
 | LG TV on its own, Android TV, Fire TV, phones | **Install on a TV** again, with the new file. They do not update themselves and do not tell you: the installed version is shown in **Settings › Updates** (on the LG TV in **Manage › Version and updates**) |

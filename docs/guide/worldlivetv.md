@@ -34,9 +34,10 @@ quasi sempre lo sistema l'installazione di Palinsestra.
 
 | Dove guardi | Funziona? | Che cosa devi fare |
 |---|---|---|
-| Computer **Windows**, installato con il comando | ✅ | niente: l'installazione ha già preparato Python |
-| Computer **Linux**, installato con il comando | ✅ | niente |
-| **Mac**, installato con il comando | ✅ | niente: l'installazione prepara Python dentro l'app. Se non ci riesce: [qui sotto](#sul-mac) |
+| Computer **Windows**, app compilata sul tuo computer | ✅ | niente: l'installazione ha già preparato Python |
+| Computer **Linux**, app compilata sul tuo computer | ✅ | niente |
+| **Windows**, **Mac**, **Linux** col [pacchetto pronto](installare-app.md#-pacchetti-pronti) | ✅ con Python | installa Python 3.10 o successivo e il suo modulo `requests`: il pacchetto non li contiene |
+| **Mac**, app compilata sul tuo computer | ✅ | niente: l'installazione prepara Python dentro l'app. Se non ci riesce: [qui sotto](#sul-mac) |
 | **Android TV**, **Fire TV**, telefoni e tablet **Android** | ✅ dalla versione 0.1.0 (6) dell'app | niente: Python è dentro l'app. **In prova**, vedi sotto |
 | **TV LG** | ✅ dalla versione 0.8.6 dell'app | niente: Python è dentro l'app. **In prova**, vedi sotto |
 | **Kodi**, **VLC** e altri lettori | solo passando dal **server** | come sopra |
@@ -61,10 +62,10 @@ Sul computer, apri Palinsestra e vai in **Impostazioni › Backup e controlli**.
 
 ### Sul Mac
 
-Il comando d'installazione prepara da solo un Python con il modulo `requests`, **dentro l'app**: non tocca il resto del
+Se hai compilato l'app sul Mac, l'installazione prepara da sola un Python con il modulo `requests`, **dentro l'app**: non tocca il resto del
 Mac. Hai installato prima del 29 dicembre 2026? Rilancia il comando d'installazione, o aggiorna dall'app: lo aggiunge.
 
-Solo se il controllo dice ancora che manca qualcosa: serve Python 3.10 o più recente con `requests`. Apri il
+Col pacchetto pronto, o se il controllo dice ancora che manca qualcosa: serve Python 3.10 o più recente con `requests`. Apri il
 [Terminale](parole.md#aprire-il-terminale) e incolla una riga alla volta, premendo **Invio** dopo ognuna:
 
 ```sh
@@ -236,7 +237,7 @@ Android TV, Fire TV, telefoni, Kodi. Python sta sul server, e agli altri arriva 
 
 | Messaggio | Che cosa fare |
 |---|---|
-| Per i canali WorldLiveTV manca un pezzo di Python ("requests") | rilancia il comando d'installazione di Palinsestra. Sul Mac, se non basta: [Sul Mac](#sul-mac) |
+| Per i canali WorldLiveTV manca un pezzo di Python ("requests") | col pacchetto pronto installa Python e `requests` ([comandi](#2-controlla-che-sia-tutto-pronto)); se hai compilato l'app, rilancia il suo comando d'installazione. Sul Mac: [Sul Mac](#sul-mac) |
 | Il Python di questo computer è troppo vecchio | come sopra |
 | Python 3 non trovato | come sopra, poi riapri l'app |
 | Il componente WorldLiveTV non è completo, o qui manca | il programma è stato spostato senza la sua cartella `sidecar`: rilancia il comando d'installazione |

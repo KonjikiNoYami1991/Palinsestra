@@ -62,22 +62,25 @@ Parole nuove? **Aiutante**, **ipk**, **indirizzo IP** e i tasti del telecomando 
 Palinsestra ora sta tra le app della TV, in fondo alla fila della schermata Home.
 
 <details>
-<summary><b>A mano, dal computer, creando anche il file</b></summary>
+<summary><b>A mano, dal terminale del computer</b></summary>
 
-Serve [Node.js](https://nodejs.org/). Fai sulla TV i passi da 1 a 6, poi nella cartella di Palinsestra:
+Serve [Node.js](https://nodejs.org/). Fai sulla TV i passi da 1 a 6, poi:
 
 ```sh
 npm install -g @webos-tools/cli
 ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
 ares-novacom --device tv --getkey          # chiede la passphrase
-node tv/webos/build.js                     # crea l'ipk in tv/webos/build/
-ares-install --device tv tv/webos/build/org.palinsestra.tv_0.10.1_all.ipk
+curl -fLO https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-tv-lg.ipk
+ares-install --device tv palinsestra-tv-lg.ipk
 ares-launch --device tv org.palinsestra.tv
 ```
 
-Il numero nel nome del file è quello della versione che hai creato. Per avere anche la [VPN](#️-vpn-sulla-tv) serve
+Su Windows usa il **Prompt dei comandi** (PowerShell può bloccare i comandi installati con npm).
+
+**Creare tu il file**, per provare codice più nuovo della release: nella cartella di Palinsestra lancia `node tv/webos/build.js`, poi installa l'`.ipk` che lascia in
+`tv/webos/build/`. Per avere anche la [VPN](#️-vpn-sulla-tv) serve
 **Go** (`go.dev/dl`) e va creato da Linux o macOS: Windows non conserva il permesso di avviare il componente, e l'ipk viene
-senza. Su Windows usa il **Prompt dei comandi**: PowerShell può bloccare i comandi installati con npm.
+senza.
 
 </details>
 

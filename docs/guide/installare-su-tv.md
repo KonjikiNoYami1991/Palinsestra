@@ -42,9 +42,9 @@ Li scegli una volta sola e Palinsestra li conserva. Dalli tutti: quello giusto l
 serve nemmeno questo: passa alla TV la copia che ha già (se la TV ha Android 10 o più recente).
 
 <details>
-<summary><b>Il link non risponde, o preferisci creare tu i file</b></summary>
+<summary><b>Preferisci creare tu i file</b></summary>
 
-Se GitHub dice che la pagina non esiste, non è ancora stata pubblicata nessuna versione: i file si possono creare su un computer.
+Serve solo per provare codice più nuovo della release: i file si creano su un computer.
 
 | File | Come si crea | Che cosa serve sul computer |
 |---|---|---|

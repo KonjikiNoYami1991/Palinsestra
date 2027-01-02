@@ -60,7 +60,7 @@ scontato. Sotto trovi anche [come si fanno](#-come-si-fa) le cose che le guide c
 | **Terminale** | Una finestra in cui si scrivono comandi invece di fare clic. Su Windows si chiama **PowerShell** o **Prompt dei comandi**, su Mac e Linux **Terminale**. [Come aprirlo](#aprire-il-terminale) |
 | **Comando** | Una riga di testo da dare al terminale. Nelle guide non devi capirla né riscriverla: la **copi e la incolli** intera, poi premi **Invio** |
 | **Script** | Un file con tanti comandi in fila, che fa da solo un lavoro lungo. Quelli di Palinsestra dicono prima che cosa faranno |
-| **Compilare** | Trasformare il codice scritto dai programmatori nel programma che si apre. Lo fa lo script: tu aspetti. La prima volta ci vuole parecchio |
+| **Compilare** | Trasformare il codice scritto dai programmatori nel programma che si apre. Serve solo se non usi i pacchetti pronti. Lo fa lo script: tu aspetti. La prima volta ci vuole parecchio |
 | **Git**, **GitHub** | Git è il programma che scarica Palinsestra e la tiene aggiornata; GitHub è il sito dove sta. Non serve un account |
 | **Amministratore**, **`sudo`** | Il permesso di cambiare il sistema. Quando un comando lo chiede, compare la richiesta della password del computer: mentre la scrivi è normale non vedere nulla |
 | **Proxmox** | Un sistema che trasforma un computer in tanti computer separati, comandati da una pagina web. Se non sai se ce l'hai, non ce l'hai |

@@ -150,7 +150,7 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     await page.evaluate(() => document.querySelector('#paste').close());
     return e;
   };
-  const full = [...good.map(([t, v]) => [t, v, {}]), ['docker', composeValues, { how: 'compose' }], ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings', unmounts: '/mnt/a' }, { do: 'folders', ids: '125' }], ['linux', {}, { do: 'uninstall' }], ['proxmox', {}, { how: 'wizard' }]];
+  const full = [...good.map(([t, v]) => [t, v, {}]), ['docker', composeValues, { how: 'compose' }], ['proxmox', { mounts: 'UUID=1234-ABCD|/mnt/usb||recordings', unmounts: '/mnt/a' }, { do: 'folders', ids: '125' }], ['linux', {}, { do: 'uninstall' }], ['app', { system: 'macos' }, { how: 'build' }], ['proxmox', {}, { how: 'wizard' }]];
   const noSecret = (x) => x.replace(/TOKEN: \w+/g, 'TOKEN'); // WorldLiveTV's is created every time the page opens
   for (const [target, values, extra] of full) {
     await open(target, values, extra);
@@ -187,6 +187,20 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     fs.writeFileSync(file, yaml);
     const r = spawnSync('docker', ['compose', '-f', file, 'config', '-q'], { encoding: 'utf8' });
     if (r.error) console.log('  (no Docker: compose not validated)'); else check('docker compose config', r.status === 0, r.stderr);
+  }
+  // The app on a computer: the same commands as the README, in every combination, and they can be loaded back.
+  const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8'), guideText = fs.readFileSync(path.join(root, 'docs/guide/en/install-app.md'), 'utf8');
+  for (const width of [340, 1280]) for (const system of ['windows', 'macos', 'linux']) for (const how of ['ready', 'build']) for (const action of ['install', 'update', 'uninstall']) {
+    await page.setViewportSize({ width, height: 800 });
+    const lang = width === 340 ? 'it' : 'en', name = `app ${system} ${how} ${action} ${lang}`;
+    await open('app', { system }, { how, do: action, lang });
+    const cmd = await text(), all = await page.innerText('#ask') + await page.innerText('#steps');
+    check(name, !(await blocked()) && !/\b(undefined|null|NaN)\b/.test(all), all);
+    if (action !== 'uninstall') check(name + ' as in the README', readme.includes(cmd), cmd);
+    else if (how === 'ready') check(name + ' as in the guide', guideText.includes(cmd), cmd);
+    if (how === 'ready') check(name + ' file', await page.locator(`#about a[href$="/releases/latest/download/palinsestra-${{ windows: 'windows-x64.zip', macos: 'macos.zip', linux: 'linux-x64.tar.gz' }[system]}"]`).count() === 1);
+    check(name + ' width', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    check(name + ' reloaded', await page.evaluate((c) => window.palinsestraSite.load(c), cmd) === null && (await text()) === cmd, await text());
   }
   // Nothing scrolls sideways, not even on a small phone.
   for (const width of [340, 700, 1280]) for (const target of ['proxmox', 'linux', 'docker']) for (const how of ['auto', 'compose', 'wizard']) for (const lang of ['it', 'en']) {

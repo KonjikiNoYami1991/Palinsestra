@@ -3,23 +3,15 @@
 
 [← Tutte le guide](README.it.md) · [🇬🇧 English](en/install-app.md)
 
-Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux) ·
-[Android e iPhone](#-android-android-tv-e-iphone-sperimentale)
+**La strada rapida è un comando**, che installa il [pacchetto pronto](#-pacchetti-pronti) per [Windows, macOS o Linux](#con-un-comando) in un minuto circa. Non serve un
+account GitHub. Per telefoni e TV: [Android e iPhone](#-android-android-tv-e-iphone-sperimentale).
 
 > [!TIP]
 > **Mai aperto un terminale?** Nessun problema: [Le parole, spiegate](parole.md) dice che cos'è, come si apre e come si
 > incolla un comando. Non devi capire i comandi né riscriverli: si copiano e si incollano interi.
 
-Ci sono due strade, tutte e due con **un comando**. Quella rapida installa un [pacchetto pronto](#-pacchetti-pronti) in un minuto circa. L'altra,
-nella sezione di ogni sistema, compila l'app **sul tuo computer**, e poi l'app si aggiorna da sola.
-
-Per compilarla non serve saper programmare, ma
-servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
-lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
-
-Per ogni sistema c'è **un solo comando** che scarica, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella
-tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
-[scaricata in altro modo](README.it.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì.
+Preferisci un'app che abbia sempre il codice più recente e **si aggiorni da sola**? Puoi [compilarla sul tuo computer](#-compilare-lapp-sul-tuo-computer), sempre con un
+comando: servono più tempo e più spazio.
 
 ---
 
@@ -69,10 +61,10 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/
 | [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
 | [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux a 64 bit |
 
-Se un link non risponde, quel file non è stato pubblicato: usa il comando del tuo sistema, più in basso.
+Sono sempre i file dell'[ultima release](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), dove ci sono anche le note e `SHA256SUMS.txt`.
 
 > [!NOTE]
-> I pacchetti per Windows e Linux sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. Nessun pacchetto è **firmato**, quindi Windows e macOS
+> Il pacchetto per macOS funziona su un Mac vero con chip Apple; quelli per Windows e Linux sono stati installati e avviati solo su macchine di prova. Nessun pacchetto è **firmato**, quindi Windows e macOS
 > mostrano un avviso se li scarichi col browser: prosegui solo se vengono da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si rilancia il comando, o si riscarica il file.
 > Playlist e impostazioni restano, perché stanno altrove.
 
@@ -101,8 +93,21 @@ La seconda riga si dà dalla cartella in cui hai scaricato il file, di solito `c
 
 ✅ **Ha funzionato se** si apre la finestra di Palinsestra. Passa ai [primi passi](primi-passi.md).
 
-I [canali WorldLiveTV](worldlivetv.md) vogliono anche Python 3.10 o successivo con il modulo `requests`: il comando li installa da solo, i
-pacchetti no.
+I [canali WorldLiveTV](worldlivetv.md) vogliono anche Python 3.10 o successivo con il modulo `requests`: chi compila l'app li ha senza fare nulla, coi
+pacchetti vanno installati ([come](worldlivetv.md#2-controlla-che-sia-tutto-pronto)).
+
+---
+
+## 🔧 Compilare l'app sul tuo computer
+
+Solo se vuoi il codice più recente, o l'app che si aggiorna da sola. Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux).
+
+Non serve saper programmare, ma servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più lunga. Dopo puoi
+[recuperare lo spazio](#recuperare-spazio).
+
+Per ogni sistema c'è **un solo comando** che scarica, compila, installa e in seguito **aggiorna**. Crea la cartella `Palinsestra` nella tua cartella Inizio. Se hai già una
+copia [scaricata in altro modo](README.it.md#️-scaricare-palinsestra), puoi lanciare lo script direttamente da lì. Prende il posto del pacchetto pronto, se c'era già;
+playlist e impostazioni restano.
 
 ---
 
@@ -391,7 +396,10 @@ reinstallata. Su iPhone non c'è la VPN dell'app (usa quella del sistema), non s
 
 ## 🔄 Aggiornare
 
-**Fa tutto l'app, senza terminale.** Nella barra sopra l'elenco dei canali c'è sempre il pulsante **Aggiornamenti** (una
+**Col pacchetto pronto**, chiudi Palinsestra e rilancia [lo stesso comando](#con-un-comando) dell'installazione: scarica l'ultima release. Questa app non ha un aggiornamento
+suo.
+
+**Se hai compilato l'app, fa tutto da sola, senza terminale.** Nella barra sopra l'elenco dei canali c'è sempre il pulsante **Aggiornamenti** (una
 freccia verso il basso dentro un riquadro). All'apertura e ogni 6 ore l'app controlla da sola: quando c'è una versione nuova
 sul pulsante compare un pallino e sopra i canali un avviso.
 
@@ -413,7 +421,7 @@ Git, come fanno i comandi di questa pagina.
 > Se hai installato Palinsestra prima di questa novità, aggiorna ancora una volta col comando: dalla volta dopo ci pensa l'app.
 > Provato finora solo su Linux.
 
-**Col comando.** Chiudi Palinsestra e incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla sua cartella:
+**L'app compilata, col comando.** Chiudi Palinsestra e incolla di nuovo lo stesso comando dell'installazione. Oppure, dalla sua cartella:
 
 | Sistema | Comando |
 |---|---|
@@ -428,6 +436,8 @@ cartella Inizio. Da lì in poi usa quella: la cartella dello ZIP si può cancell
 
 ## 🗑️ Disinstallare
 
+Il pacchetto pronto: [i comandi sono qui](#con-un-comando). L'app compilata, dalla cartella `Palinsestra`:
+
 | Sistema | Comando |
 |---|---|
 | Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Uninstall` |
@@ -438,7 +448,7 @@ cartella Inizio. Da lì in poi usa quella: la cartella dello ZIP si può cancell
 
 ### Recuperare spazio
 
-Dopo l'installazione puoi cancellare gli strumenti; al prossimo aggiornamento si riscaricheranno.
+Solo se hai compilato l'app. Dopo l'installazione puoi cancellare gli strumenti; al prossimo aggiornamento si riscaricheranno.
 
 | Sistema | Flutter e Go scaricati dallo script | File della compilazione |
 |---|---|---|

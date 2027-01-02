@@ -58,7 +58,7 @@ tastiera a schermo.
    quelle di [WorldLiveTV](worldlivetv.md).
 3. Quando vuoi di più: [Usare l'app](usare-app.md) e [Playlist ed editor](playlist.md).
 
-Da qui in poi l'app [si aggiorna da sola](installare-app.md#-aggiornare).
+Per una versione nuova rilancia lo stesso comando; se l'app l'hai compilata tu, [si aggiorna da sola](installare-app.md#-aggiornare).
 
 ### Percorso B: una TV, col suo telecomando
 

@@ -34,7 +34,7 @@ registrazioni e un server facoltativo per l'homelab.
 
 ## 🚀 Per iniziare
 
-**Un solo comando** da copiare e incollare nel terminale.
+**Un solo comando** da copiare e incollare nel terminale: prendilo da qui, oppure dalla [**pagina dei comandi**](https://konjikinoyami1991.github.io/Palinsestra/?lang=it), che lo scrive con le tue scelte, per l'app e per il server.
 
 ### 💻 App sul computer
 
@@ -58,8 +58,15 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/
 curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
 ```
 
-Per togliere l'app, e per i limiti di questi pacchetti, vedi la [guida](docs/guide/installare-app.md#-pacchetti-pronti). I file si possono anche scaricare
-a mano dall'[ultima versione](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest).
+Oppure scarica tu il file, dall'[ultima release](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest) (lì ci sono anche le impronte):
+
+| Computer | File |
+|---|---|
+| Windows 10/11 | [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) |
+| macOS | [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) |
+| Linux (64 bit) | [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) |
+
+I pacchetti non sono firmati: scaricati col browser, Windows e macOS mostrano un avviso. Come aprirli, aggiornarli e toglierli: [guida](docs/guide/installare-app.md#-pacchetti-pronti).
 
 ### 🔧 App compilata sul tuo computer
 
@@ -142,7 +149,7 @@ $(command -v sudo) ~/Palinsestra/install/server-linux.sh --update
 
 </details>
 
-🪄 Per il server c'è una [**pagina che scrive il comando**](https://konjikinoyami1991.github.io/Palinsestra/) (o il `docker-compose.yml`) con le tue scelte: Proxmox, Linux o Docker. Al container puoi collegare anche NAS e dischi USB, scegliendo dove compaiono.
+🪄 La [**pagina dei comandi**](https://konjikinoyami1991.github.io/Palinsestra/?lang=it#where=proxmox) scrive il comando del server (o il `docker-compose.yml`) con le tue scelte: Proxmox, Linux o Docker. Al container puoi collegare anche NAS e dischi USB, scegliendo dove compaiono.
 
 I comandi del server vanno avanti da soli. Per un'installazione **guidata**, con una domanda alla volta, aggiungi ` --wizard` in fondo.
 
@@ -224,7 +231,7 @@ Android e Fire TV sono **sperimentali**: l'app si compila ma non è mai stata av
 
 ### 🛋️ Comodità
 - **Utenti** con le proprie preferenze, tema chiaro, scuro o di sistema, **backup e ripristino**
-- **Si aggiorna da sola**: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
+- **Si aggiorna da sola**, se compilata da te: avvisa quando c'è una versione nuova e la installa con un clic (provato su Linux)
 - **Controllo parentale** con PIN nell'app, sul server e sulla TV LG: canali, gruppi e playlist bloccati, sblocco a tempo. È il server stesso a rifiutare ciò che è bloccato
 - **Menù completi**: nella barra di sistema su macOS, nella finestra su Windows e Linux; barra del titolo con canale e
   programma, dei colori del tema (provati su Linux)
@@ -256,14 +263,14 @@ sistemano da soli (le app per Android e TV LG hanno il loro). [Guida passo per p
 | Parte | Provato | Ancora da provare |
 |---|---|---|
 | Playlist, guida, libreria, archivi | Test automatici | Playlist e guide vere |
-| App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; Fedora, Arch e openSUSE; COSMIC e Hyprland |
-| App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante | Aggiornamento, registrazioni, VPN, canali DRM |
-| App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K | Aggiornamento, registrazioni, VPN, canali DRM |
+| App su Linux | Compilata, installata e usata con flussi di prova | Canali veri; su Fedora, Arch e openSUSE è provata solo l'installazione del pacchetto; COSMIC e Hyprland |
+| App su Windows | Su un PC vero: compilata e installata con lo script, avviata e funzionante; il pacchetto pronto su una macchina di prova | Aggiornamento, registrazioni, VPN, canali DRM |
+| App su macOS | Su macOS 27.3: compilata con lo script, avviata, canali veri di una lista gratuita e un flusso diretto in 4K; il pacchetto pronto su un Mac con chip Apple | Mac Intel, aggiornamento, registrazioni, VPN, canali DRM |
 | Server | Test automatici; installazione su Ubuntu 24.04 e Debian 13; immagine Docker completa; container LXC su un Proxmox VE 9.3 di prova e su uno di casa | Un NAS vero; ARM (l'immagine Docker ARM64 non è mai stata costruita) |
 | VPN | Su Linux con server di prova | Un servizio VPN vero, Windows e macOS |
 | Canali DRM | Widevine con licenza vera su una TV LG (La7, Canale 5, TwentySeven) e su Linux (La7) | PlayReady con una licenza vera, Windows, Android, TV LG col server |
 | WorldLiveTV | Test automatici; da una rete di casa in Italia (29/12/2026) elenco vero delle liste, uguale a quello di Kodi 21, e 13 canali su 17 che rispondono | Il video a schermo; Mac, Android, un server di casa |
-| YouTube e Twitch | Su Linux; la pagina della TV LG in un browser che imita la TV | Windows, macOS, Android, una TV LG vera |
+| YouTube e Twitch | Su Linux; su una TV LG vera Twitch funziona, YouTube ha chiesto l'accesso | Windows, macOS, Android |
 | Gesti, proxy, preferiti in comune | Test automatici | Uso reale |
 
 ## 💻 Piattaforme

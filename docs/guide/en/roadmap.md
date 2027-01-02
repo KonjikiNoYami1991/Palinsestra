@@ -58,7 +58,7 @@ keyboard.
    [WorldLiveTV](worldlivetv.md).
 3. When you want more: [Using the app](using-the-app.md) and [Playlists and editor](playlists.md).
 
-From then on the app [updates itself](install-app.md#-updating).
+For a new version run the same command again; if you built the app, it [updates itself](install-app.md#-updating).
 
 ### Path B: a TV, with its remote control
 

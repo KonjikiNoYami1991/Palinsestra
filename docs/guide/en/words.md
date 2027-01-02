@@ -60,7 +60,7 @@ Further down you also find [how to do](#-how-to-do-it) the things the guides ask
 | **Terminal** | A window where you type commands instead of clicking. On Windows it is called **PowerShell** or **Command Prompt**, on Mac and Linux **Terminal**. [How to open it](#opening-the-terminal) |
 | **Command** | A line of text to give to the terminal. In the guides you do not have to understand it or retype it: you **copy and paste it** whole, then press **Enter** |
 | **Script** | A file with many commands in a row, which does a long job by itself. Palinsestra's scripts say first what they are going to do |
-| **Building** (compiling) | Turning the code written by the programmers into the program you open. The script does it: you wait. The first time it takes quite a while |
+| **Building** (compiling) | Turning the code written by the programmers into the program you open. Only needed if you do not use the ready-made packages. The script does it: you wait. The first time it takes quite a while |
 | **Git**, **GitHub** | Git is the program that downloads Palinsestra and keeps it up to date; GitHub is the site where it lives. You do not need an account |
 | **Administrator**, **`sudo`** | The permission to change the system. When a command asks for it, you are asked for the computer's password: it is normal to see nothing while you type it |
 | **Proxmox** | A system that turns one computer into many separate computers, controlled from a web page. If you do not know whether you have it, you do not |

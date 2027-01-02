@@ -28,7 +28,7 @@ Palinsestra is an IPTV player for **your** legal playlists: it shows the channel
 | record every episode of a programme by itself | [Automatic recordings](en/automatic-recordings.md) |
 | tidy up messy playlists, join them, edit them | [Playlists and editor](en/playlists.md) |
 | have the same channels on TV, phone and Kodi | [Installing the server](en/install-server.md), then [Using the server](en/using-the-server.md) |
-| have the server's command written for me, choosing from a page | [The command page](https://konjikinoyami1991.github.io/Palinsestra/?lang=en) |
+| have the command for the app or the server written for me, choosing from a page | [The command page](https://konjikinoyami1991.github.io/Palinsestra/?lang=en) |
 | put the server on Proxmox with one command | [The server on Proxmox](en/proxmox.md) |
 | create the container or the virtual machine for the server myself | [Container or VM of your own](en/server-from-scratch.md) |
 | use a NAS, a USB disk or an extra disk | [Mount points](en/mount-points.md) |
@@ -89,7 +89,7 @@ Palinsestra is **in development**: it works, but expect a few rough edges.
 | Finger gestures, shared favourites, proxy | ⚠️ automatic tests only |
 | App on Android, Android TV, Fire TV | ⚠️ built, never started; the same goes for WorldLiveTV inside the app |
 | App on iPhone | ⚠️ never built |
-| App on LG TV | ✅ installed and used on a real TV up to version 0.9.5; ⚠️ what came later is being tried out |
+| App on LG TV | ✅ installed and used on a real TV, 0.10.1 included; ⚠️ catch-up, films and series without the server, and the VPN, are being tried out |
 | **Install on a TV** (TVs, Fire TV, phones) | ⚠️ tried with simulated TVs, never with a real one |
 | Managing the playlists from another device, TV numbers | ✅ used in a browser with 60,000 test channels; ⚠️ to be tried on real TVs and phones |
 | Server, started directly or in Docker | ✅ tried on 64-bit PCs |
@@ -97,7 +97,7 @@ Palinsestra is **in development**: it works, but expect a few rough edges.
 | Server in a Proxmox LXC container | ✅ tried on a virtual Proxmox VE 9.3: creation, update, NAS, backup, restore, removal; creation succeeded on a home Proxmox too |
 | Server on NAS or ARM boards | ⚠️ never tried: the ARM64 Docker image has never been built |
 | WorldLiveTV channels | ✅ from a home network in Italy, on 29 December 2026: real list (11 lists, the same as those of Kodi 21) and 13 channels out of 17 that answer; ⚠️ what was checked is the answer, not the video on screen |
-| YouTube and Twitch channels | ✅ tried on Linux; ⚠️ to be tried on Windows, Mac, Android and a real LG TV |
+| YouTube and Twitch channels | ✅ tried on Linux; on a real LG TV Twitch works, ⚠️ YouTube asked to sign in; to be tried on Windows, Mac and Android |
 | Command page and guided installation of the server | ✅ page online; guided one tried on a virtual Proxmox |
 
 ## ⬇️ Downloading Palinsestra
@@ -120,7 +120,7 @@ cd Palinsestra
 
 ## 🧰 The installation scripts
 
-They are **optional**: every guide also explains the steps by hand. They are run from the `Palinsestra` folder. For the server, the [command page](https://konjikinoyami1991.github.io/Palinsestra/?lang=en) writes the right command with your choices.
+They are **optional**: every guide also explains the steps by hand. They are run from the `Palinsestra` folder, except `get`, which needs no folder. The [command page](https://konjikinoyami1991.github.io/Palinsestra/?lang=en) writes the right command with your choices, for the app and for the server.
 
 **Do you want to keep your choices?** In the page press **Export the choices**: it saves a file, for example `palinsestra-proxmox.json`, with everything you chose for that destination, folders and disks included. To pick them up again, on another computer too, press **Import** and choose that file. It contains your paths and home addresses, but no password: it stays
 on your computer, the page does not send it to anybody.
@@ -134,7 +134,7 @@ on your computer, the page does not send it to anybody.
 | [`install/server-linux.sh`](../../install/server-linux.sh) | server without Docker (LXC, virtual machine) | `install/server-linux.sh --dry-run` |
 | [`install/proxmox-lxc.sh`](../../install/proxmox-lxc.sh) | LXC container on Proxmox, with the server already inside | [the same command](en/proxmox.md) with `--dry-run` |
 
-They speak **English or Italian**: they follow the language of the system, and use English for every other language. To choose it add `--lang en` or `--lang it` (`-Lang en` on Windows). The parameters are the same for all of them:
+They speak **English or Italian**: they follow the language of the system, and use English for every other language. To choose it add `--lang en` or `--lang it` (`-Lang en` on Windows). The parameters are the same for all of them (`get` has only the ones to uninstall and to choose the language):
 
 | Parameter | On Windows | What it does |
 |---|---|---|
@@ -158,7 +158,7 @@ Their promises:
 - **They never delete your data**: playlists, favourites and settings stay even if you uninstall.
 - **The dry run** lists the commands without running them.
 - **They fix by themselves what is missing** and go on, where it can be done safely.
-- **They update**: the app for computers [also updates by itself](en/install-app.md#-updating); with `--update` (`-Update` on Windows) they download the new version and install it.
+- **They update**: the app you build [also updates by itself](en/install-app.md#-updating), for the ready-made one you run the command again; with `--update` (`-Update` on Windows) they download the new version and install it.
 
 ---
 

@@ -15,7 +15,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Install Palinsestra</title>
-<meta name="description" content="The server on Proxmox, Linux or Docker with a ready-made command, and the app on Fire TV, Android TV, LG TV and phones.">
+<meta name="description" content="The app on Windows, macOS and Linux with one command, the server on Proxmox, Linux or Docker, and the app on Fire TV, Android TV, LG TV and phones.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%231c5a4c'/%3E%3Cpath d='M4 4h8M4 8h5M4 12h7' stroke='%23ffd166' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
 :root { color-scheme: light dark;
@@ -46,7 +46,7 @@ header nav a, header nav button { color: #fff; background: none; border: 1px sol
 header nav :hover { background: #ffffff1f }
 
 /* Where to install: four roads, resting on the edge of the band. */
-#targets { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: -50px; padding: 0; border: 0 }
+#targets { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-top: -50px; padding: 0; border: 0 }
 #targets legend, .out-of-sight { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 #targets label { background: var(--bg); border: 2px solid var(--line); border-radius: 14px; padding: 16px 18px; cursor: pointer; display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 0 14px; align-content: start }
 #targets label:has(:checked) { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent) }
@@ -131,7 +131,7 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
 @media (max-width: 940px) {
   main { grid-template-columns: minmax(0, 1fr) }
   #result { position: static; max-height: none }
-  #targets { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #targets { grid-template-columns: repeat(2, minmax(0, 1fr)) } #targets legend + label { grid-column: 1 / -1 }
   #jump:not([hidden]) { display: block }
 }
 @media (max-width: 640px) {
@@ -140,10 +140,6 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   #targets { grid-template-columns: minmax(0, 1fr) }
   #targets label { padding: 12px 14px }
 }
-
-/* The app on the computer. */
-#computer { margin: 48px 0 32px; display: grid; gap: 14px } #computer-commands { display: grid; gap: 20px } #computer-commands > div { display: grid; gap: 10px; min-width: 0 }
-#computer pre { margin: 0; background: #0b1a15; color: #e6f3ed; border-radius: 10px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .95rem/1.5 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace }
 
 /* TVs and phones. */
 .tv #jump { display: none !important }
@@ -194,7 +190,6 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   </main>
   <main id="tv" hidden><div id="tv-ask"></div><div id="tv-result"></div></main>
   <button type="button" class="main" id="jump"></button>
-  <section id="computer" aria-labelledby="h-computer"><h2 id="h-computer" data-t="computer"></h2><p data-t="computerText"></p><div id="computer-commands"></div></section>
 </div>
 
 <footer><div class="wrap"><p data-t="private"></p><a data-t="guides" id="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
@@ -217,7 +212,7 @@ const REPO = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 const RAW = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/proxmox-lxc.sh';
 const GUIDE = REPO + '/blob/main/docs/guide/';
 // Each guide, by its Italian name: the English one is in `en/`.
-const ENGLISH = { 'installare-su-tv': 'install-on-tv', 'installare-server': 'install-server', 'server-da-zero': 'server-from-scratch', 'proxmox': 'proxmox', 'mount-point': 'mount-points', 'backup': 'backup', 'android-tv': 'android-tv', 'fire-tv': 'fire-tv', 'tv-lg': 'lg-tv', 'collegare-tutto': 'connect-everything' };
+const ENGLISH = { 'installare-app': 'install-app', 'primi-passi': 'first-steps', 'installare-su-tv': 'install-on-tv', 'installare-server': 'install-server', 'server-da-zero': 'server-from-scratch', 'proxmox': 'proxmox', 'mount-point': 'mount-points', 'backup': 'backup', 'android-tv': 'android-tv', 'fire-tv': 'fire-tv', 'tv-lg': 'lg-tv', 'collegare-tutto': 'connect-everything' };
 const guideUrl = (page) => GUIDE + (lang ? `en/${ENGLISH[page]}` : page) + '.md';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
@@ -225,16 +220,14 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) +
 /* ------------------------------------------------------------------ texts: [Italian, English] */
 let lang = 0;
 const L = (pair) => Array.isArray(pair) ? pair[lang] : pair;
-// The same commands as in the README: install/get.ps1 and get.sh.
+// The same commands as in the README. Ready-made package: install/get.ps1 and get.sh; compiled: app.ps1 and app.sh.
 const GET = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.';
-const COMPUTER = [
-  [['Windows 10/11, in PowerShell o nel Prompt dei comandi', 'Windows 10/11, in PowerShell or the Command Prompt'], `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm ${GET}ps1 | iex"`],
-  [['macOS e Linux (64 bit), nel terminale', 'macOS and Linux (64-bit), in the terminal'], `curl -fsSL ${GET}sh | bash`],
-];
+const PS = 'powershell -NoProfile -ExecutionPolicy Bypass -Command ';
+const PACKAGE = { windows: 'palinsestra-windows-x64.zip', macos: 'palinsestra-macos.zip', linux: 'palinsestra-linux-x64.tar.gz' };
 const TEXT = {
   title: ['Installa Palinsestra', 'Install Palinsestra'],
-  intro: ['Il server di casa, o l\'app su TV e telefoni. Scegli dove: qui trovi il comando già scritto o i passi da fare, uno per uno.',
-    'The home server, or the app on TVs and phones. Choose where: here you get the command already written, or the steps to follow.'],
+  intro: ['L\'app su computer, TV e telefoni, o il server di casa. Scegli dove: qui trovi il comando già scritto o i passi da fare, uno per uno.',
+    'The app on computers, TVs and phones, or the home server. Choose where: here you get the command already written, or the steps to follow.'],
   where: ['Dove vuoi installarlo?', 'Where do you want to install it?'],
   action: ['Che cosa vuoi fare?', 'What do you want to do?'],
   mode: ['Come vuoi andare avanti?', 'How do you want to proceed?'],
@@ -243,8 +236,6 @@ const TEXT = {
   import: ['Importa', 'Import'],
   export: ['Esporta le scelte', 'Export the choices'],
   reset: ['Ricomincia', 'Start again'],
-  computer: ['Vuoi l\'app sul computer?', 'Do you want the app on a computer?'],
-  computerText: ['Il comando scarica il pacchetto pronto dell\'ultima versione, ne controlla l\'impronta e lo installa solo per il tuo utente. Rilanciato, aggiorna.', 'The command downloads the ready-made package of the latest release, checks its checksum and installs it for your user only. Run again, it updates.'],
   private: ['Le tue scelte restano in questo browser: la pagina non le invia a nessuno.', 'Your choices stay in this browser: the page sends them to nobody.'],
   guides: ['Tutte le guide', 'All the guides'],
   source: ['Leggi gli script prima di lanciarli', 'Read the scripts before running them'],
@@ -328,7 +319,10 @@ const zoneHere = (() => { try { const z = Intl.DateTimeFormat().resolvedOptions(
 const PORT_HINT = ['L\'ultima parte dell\'indirizzo da aprire nel browser. Cambiala solo se la 8750 è già occupata.', 'The last part of the address to open in the browser. Change it only if 8750 is already taken.'];
 const WLTV = { k: 'worldlivetv', o: '--worldlivetv', t: 'check', l: ['Canali WorldLiveTV', 'WorldLiveTV channels'],
   h: ['Il componente che apre le playlist WorldLiveTV. Se non sai che cosa sono, lascia spento: si aggiunge anche dopo.', 'The component that opens WorldLiveTV playlists. If you do not know them leave it off: it can be added later.'] };
+const SYSTEM = /Windows/.test(navigator.userAgent) ? 'windows' : /Macintosh/.test(navigator.userAgent) ? 'macos' : /Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent) ? 'linux' : 'windows';
 const FIELDS = {
+  app: [{ k: 'system', t: 'select', d: SYSTEM, acts: ['install', 'update', 'uninstall'], l: ['Il tuo computer', 'Your computer'], list: [['windows', 'Windows 10/11'], ['macos', 'macOS'], ['linux', 'Linux']],
+    h: ['Il pacchetto pronto per Linux è per processori Intel e AMD a 64 bit.', 'The ready-made package for Linux is for 64-bit Intel and AMD processors.'] }],
   proxmox: [
     { k: 'cores', o: '--cores', t: 'slide', d: '2', stops: [1, 2, 3, 4, 6, 8, 12, 16], unit: '', check: int(1, 512), l: ['Processori', 'Processors'],
       h: ['2 bastano per la casa. Con 4 l\'installazione finisce prima.', '2 are enough for a home. With 4 the installation is faster.'] },
@@ -457,27 +451,31 @@ const GROUPS = {
   server: ['Server', ['spazio libero, copie di sicurezza, reverse proxy, riavvio', 'free space, backups, reverse proxy, restart']],
 };
 const TARGETS = {
-  proxmox: ['Proxmox', ['Crea da solo un container con il server già acceso.', 'Creates a container by itself, with the server already running.'],
+  app: [['App sul computer', 'App on a computer'], ['Windows, macOS e Linux: per guardare qui, con un comando.', 'Windows, macOS and Linux: to watch here, with one command.'],
+    '<rect x="6" y="7" width="28" height="19" rx="3"/><path d="M2 32h36"/><path d="M17 12.5l7 4-7 4z" fill="currentColor"/>'],
+  proxmox: [['Server su Proxmox', 'Server on Proxmox'], ['Crea da solo un container con il server già acceso.', 'Creates a container by itself, with the server already running.'],
     '<rect x="5" y="6" width="30" height="8" rx="2"/><rect x="5" y="17" width="30" height="8" rx="2"/><rect x="5" y="28" width="30" height="8" rx="2" fill="currentColor"/><path d="M10 10h.1M10 21h.1M29 10h1M29 21h1"/>'],
-  linux: [['Linux già pronto', 'Existing Linux'], ['Debian o Ubuntu: un PC, una macchina virtuale o un container fatti da te.', 'Debian or Ubuntu: a PC, virtual machine or container of your own.'],
+  linux: [['Server su Linux', 'Server on Linux'], ['Debian o Ubuntu: un PC, una macchina virtuale o un container fatti da te.', 'Debian or Ubuntu: a PC, virtual machine or container of your own.'],
     '<rect x="4" y="7" width="32" height="22" rx="3"/><path d="M10 14l5 4-5 4M18 23h8M14 35h12"/>'],
-  docker: ['Docker', ['Un NAS o un computer dove Docker c\'è già.', 'A NAS or a computer that already has Docker.'],
+  docker: [['Server con Docker', 'Server with Docker'], ['Un NAS o un computer dove Docker c\'è già.', 'A NAS or a computer that already has Docker.'],
     '<path d="M20 4l15 8v16l-15 8-15-8V12z"/><path d="M5 12l15 8 15-8M20 20v16"/><path d="M20 20l15-8v16l-15 8z" fill="currentColor"/>'],
   tv: [['TV e telefoni', 'TVs and phones'], ['Fire TV, Android TV, TV LG, telefoni: l\'app, non il server.', 'Fire TV, Android TV, LG TV, phones: the app, not the server.'],
     '<rect x="3" y="7" width="27" height="19" rx="3"/><path d="M11 32h9"/><rect x="25" y="16" width="12" height="20" rx="3" fill="currentColor"/>'],
 };
 const ACTIONS = { install: ['Installare', 'Install'], update: ['Aggiornare', 'Update'], folders: ['Cartelle e dischi', 'Folders and disks'], uninstall: ['Eliminare', 'Remove'] };
 const MODES = {
+  ready: [['Pacchetto pronto', 'Ready-made package'], ['Scarica i file dell\'ultima versione e li installa: circa un minuto.', 'Downloads the files of the latest release and installs them: about a minute.']],
+  build: [['Compilata da te', 'Built by you'], ['Il codice più recente, e poi l\'app si aggiorna da sola. Servono diversi GB e anche mezz\'ora.', 'The latest code, and then the app updates itself. It takes several GB and up to half an hour or more.']],
   auto: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando poi non fa domande.', 'Choose below. The command then asks no questions.']],
   command: [['Automatica', 'Automatic'], ['Scegli qui sotto. Il comando scarica, configura e avvia.', 'Choose below. The command downloads, configures and starts.']],
   compose: ['docker-compose.yml', ['Un file completo, per Portainer, Dockge, i NAS o la riga di comando.', 'A complete file, for Portainer, Dockge, NAS apps or the command line.']],
   wizard: [['Guidata', 'Guided'], ['Lo script ti fa le domande, una alla volta, dove lo lanci.', 'The script asks you, one question at a time, where you run it.']],
 };
-const modesOf = (t) => t === 'docker' ? ['command', 'compose', 'wizard'] : ['auto', 'wizard'];
+const modesOf = (t) => t === 'app' ? ['ready', 'build'] : t === 'docker' ? ['command', 'compose', 'wizard'] : ['auto', 'wizard'];
 
 /* --------------------------------------------------------------------------------------- state */
 const KEY = 'palinsestra-installa';
-const fresh = () => ({ target: 'proxmox', action: 'install', modes: {}, values: { proxmox: {}, linux: {}, docker: {}, tv: {} }, ids: '' });
+const fresh = () => ({ target: 'app', action: 'install', modes: {}, values: { app: {}, proxmox: {}, linux: {}, docker: {}, tv: {} }, ids: '' });
 let S = fresh();
 const mode = () => modesOf(S.target).includes(S.modes[S.target]) ? S.modes[S.target] : modesOf(S.target)[0];
 const start = (f, s) => typeof f.d === 'function' ? f.d(s) : f.d ?? (f.t === 'check' ? false : '');
@@ -491,7 +489,7 @@ function state() {
 const visible = (f, s) => (f.acts || ['install']).includes(S.action) && (!f.only || f.only === mode()) && (!f.show || f.show(s));
 const configuring = () => S.target !== 'tv' && S.action === 'install' && mode() !== 'wizard';
 const foldersOnly = () => S.target === 'proxmox' && S.action === 'folders';
-const editing = () => configuring() || foldersOnly();
+const editing = () => configuring() || foldersOnly() || S.target === 'app';
 function problems(s) {
   const list = [];
   if (S.action !== 'install') {
@@ -552,7 +550,19 @@ function options(s) {
 const FETCH = `{ command -v git >/dev/null || { $(command -v sudo) apt-get update && $(command -v sudo) apt-get install -y git; }; } &&
 { [ -d ~/Palinsestra ] || git clone ${REPO}.git ~/Palinsestra; } &&
 `;
+function appCommand(s) {
+  const remove = S.action === 'uninstall';
+  if (mode() === 'ready') return s.system === 'windows' ? PS + (remove ? `"& ([scriptblock]::Create((irm ${GET}ps1))) -Uninstall"` : `"irm ${GET}ps1 | iex"`) : `curl -fsSL ${GET}sh | bash${remove ? ' -s -- --uninstall' : ''}`;
+  if (s.system === 'windows') return PS + (remove ? '"cd ~; .\\Palinsestra\\install\\app.ps1 -Uninstall"'
+    : `"cd ~; if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --accept-package-agreements --accept-source-agreements; [Environment]::SetEnvironmentVariable('Path', [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User'), 'Process') }; if (-not (Test-Path Palinsestra)) { git clone ${REPO}.git Palinsestra }; powershell -NoProfile -ExecutionPolicy Bypass -File Palinsestra\\install\\app.ps1 -Update"`);
+  if (remove) return '~/Palinsestra/install/app.sh --uninstall';
+  return (s.system === 'linux' ? FETCH : `export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH" &&
+{ command -v brew >/dev/null || { sudo -v && NONINTERACTIVE=1 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"; }; } &&
+{ [ -d ~/Palinsestra ] || git clone ${REPO}.git ~/Palinsestra; } &&
+`) + '~/Palinsestra/install/app.sh --update';
+}
 function command(s) {
+  if (S.target === 'app') return appCommand(s);
   const lang = '--lang ' + L(['it', 'en']);
   const id = S.ids ? ['--id ' + S.ids] : [];
   if (S.target === 'proxmox') {
@@ -616,7 +626,26 @@ const isYaml = () => S.target === 'docker' && S.action === 'install' && mode() =
 /* ------------------------------------------------------------------- what to do with the result */
 const code = (s) => `<code>${esc(s)}</code>`;
 const guide = (page, it, en) => `<a href="${guideUrl(page)}">${L([it, en])}</a>`;
+function appSteps(s) {
+  const out = [], build = mode() === 'build', remove = S.action === 'uninstall';
+  if (build && s.system === 'macos' && S.action === 'install') out.push(L(['Installa <b>Xcode</b> dall\'App Store e aprilo una volta.', 'Install <b>Xcode</b> from the App Store and open it once.']));
+  if (S.action === 'update') out.push(build ? L(['Di solito non serve: l\'app si aggiorna dal suo pulsante <b>Aggiornamenti</b>. Se non va, chiudila e usa il comando.', 'Usually you do not need this: the app updates from its own <b>Updates</b> button. If that fails, close it and use the command.'])
+    : L(['Chiudi Palinsestra. È lo stesso comando dell\'installazione.', 'Close Palinsestra. It is the same command as for installing.']));
+  if (remove) out.push(L(['Chiudi Palinsestra.', 'Close Palinsestra.']));
+  out.push({
+    windows: L([`Premi il tasto Windows, scrivi ${code('powershell')} e premi Invio. Va bene anche il Prompt dei comandi; non serve aprirli come amministratore.`, `Press the Windows key, type ${code('powershell')} and press Enter. The Command Prompt is fine too; there is no need to run them as administrator.`]),
+    macos: L([`Premi ⌘ + spazio, scrivi ${code('terminale')} e premi Invio.`, `Press ⌘ + space, type ${code('terminal')} and press Enter.`]),
+    linux: L(['Apri il terminale col tuo utente, di solito con Ctrl + Alt + T.', 'Open the terminal as your own user, usually with Ctrl + Alt + T.']),
+  }[s.system]);
+  out.push({ windows: L(['Incolla con Ctrl + V e premi Invio.', 'Paste with Ctrl + V and press Enter.']), macos: L(['Incolla con ⌘ + V e premi Invio.', 'Paste with ⌘ + V and press Enter.']), linux: L(['Incolla con Ctrl + Maiusc + V e premi Invio. Se mancano librerie di sistema può chiedere la password: mentre la scrivi non si vede nulla.', 'Paste with Ctrl + Shift + V and press Enter. If system libraries are missing it may ask for the password: nothing shows while you type.']) }[s.system]);
+  if (build && s.system === 'linux' && !remove) out.push(L([`Su Fedora, Arch e openSUSE la prima riga cambia: ${guide('installare-app', 'vedi la guida', '')}.`, `On Fedora, Arch and openSUSE the first line changes: ${guide('installare-app', '', 'see the guide')}.`]));
+  out.push(remove ? L(['Playlist e impostazioni restano: alla fine c\'è scritto dove.', 'Playlists and settings stay: at the end it says where.'])
+    : { windows: L(['Alla fine trovi <b>Palinsestra</b> nel menu Start.', 'At the end you find <b>Palinsestra</b> in the Start menu.']), macos: L(['Alla fine trovi <b>Palinsestra</b> nella cartella Applicazioni della tua cartella Inizio.', 'At the end you find <b>Palinsestra</b> in the Applications folder inside your home folder.']), linux: L(['Alla fine trovi <b>Palinsestra</b> nel menù delle applicazioni.', 'At the end you find <b>Palinsestra</b> in the applications menu.']) }[s.system]
+      + ' ' + L([`Poi: ${guide('primi-passi', 'i primi passi', '')}.`, `Next: ${guide('primi-passi', '', 'first steps')}.`]));
+  return out;
+}
 function steps(s) {
+  if (S.target === 'app') return appSteps(s);
   const port = configuring() ? s.port || '8750' : '8750', out = [];
   if (isYaml()) {
     const base = s.base.replace(/\/+$/, ''), own = [`${base}/data`, `${base}/secrets`, ...(s.worldlivetv ? [`${base}/data-wltv`] : [])].join(' ');
@@ -695,7 +724,7 @@ const near = (f, v) => f.stops.reduce((b, x, i) => Math.abs(x - v) < Math.abs(f.
 // Redraws the fields: only when what is visible changes, so the cursor is not lost.
 let shape = '';
 function drawForm(s) {
-  const now = JSON.stringify([S.target, S.action, mode(), lang, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k),
+  const now = JSON.stringify([S.target, S.action, mode(), lang, s.system, FIELDS[S.target].filter((f) => visible(f, s)).map((f) => f.k),
     foldersOnly() || configuring() ? rows(s.mounts).map((m) => [isDisk(m), m.use]) : 0]);
   if (now === shape) return;
   const keep = document.activeElement?.id, open = new Set([...document.querySelectorAll('#more details[open]')].map((d) => d.dataset.g));
@@ -705,11 +734,10 @@ function drawForm(s) {
   document.title = L(TEXT.title);
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = L(TEXT[e.dataset.t]);
   $('lang').textContent = L(['English', 'Italiano']);
-  $('computer-commands').innerHTML = COMPUTER.map(([name, c], i) => `<div><h3>${L(name)}</h3><pre id="computer-${i}">${esc(c)}</pre><div class="actions"><button type="button" class="plain" data-computer="${i}">${L(['Copia il comando', 'Copy the command'])}</button></div></div>`).join('');
   $('targets').innerHTML = `<legend>${L(TEXT.where)}</legend>` + Object.entries(TARGETS).map(([k, [name, text, art]]) =>
     `<label><input type="radio" name="target" id="t-${k}" value="${k}" ${k === S.target ? 'checked' : ''}><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg><b>${L(name)}</b><span>${L(text)}</span></label>`).join('');
   $('actions').innerHTML = Object.entries(ACTIONS).filter(([k]) => k !== 'folders' || S.target === 'proxmox').map(([k, l]) => `<button type="button" id="a-${k}" data-action="${k}" aria-pressed="${k === S.action}">${L(l)}</button>`).join('');
-  $('modes-box').hidden = S.action !== 'install';
+  $('modes-box').hidden = S.action !== 'install' && S.target !== 'app';
   $('modes').innerHTML = modesOf(S.target).map((k) => `<button type="button" id="m-${k}" data-mode="${k}" aria-pressed="${k === mode()}"><b>${L(MODES[k][0])}</b><span>${L(MODES[k][1])}</span></button>`).join('');
   $('options').hidden = !editing();
   if (editing()) {
@@ -722,9 +750,15 @@ function drawForm(s) {
   $('guided').innerHTML = S.action === 'install'
     ? `<h3>${L(['Qui non c\'è altro da scegliere', 'Nothing else to choose here'])}</h3><p>${L(['Lo script propone una risposta a ogni domanda, controlla ciò che scrivi e alla fine mostra il riepilogo: finché non confermi non cambia nulla.', 'The script suggests an answer to every question, checks what you type and shows a summary at the end: nothing changes until you confirm.'])}</p>`
     : (foldersOnly() ? `<p>${L(['Aggiungi o togli cartelle e dischi a un Palinsestra già installato. Quelli che ha già restano; per cambiarne uno, scrivilo anche in «Da togliere».', 'Add or remove folders and disks of an installed Palinsestra. The ones it already has stay; to change one, also write it under “To remove”.'])}</p>` : S.action === 'update' ? `<p>${L(['Playlist, impostazioni e registrazioni restano come sono.', 'Playlists, settings and recordings stay as they are.'])}${S.target === 'docker' ? ' ' + L([`Se avevi usato il file compose: dalla sua cartella, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`, `If you used the compose file: from its folder, ${code('sudo docker compose build --pull && sudo docker compose up -d')}`]) : ''}</p>`
+      : S.target === 'app' ? `<p>${L(['Toglie l\'app dal computer. Scegli qui sopra come l\'avevi installata.', 'Removes the app from the computer. Choose above how you installed it.'])}</p>`
       : `<p>${L(['Toglie il server. I tuoi dati vengono tenuti: qui accanto c\'è scritto dove.', 'Removes the server. Your data is kept: the steps say where.'])}</p>`)
       + (S.target === 'proxmox' ? `<div class="field"><label for="f-ids">${L(['Numero del container', 'Container number'])}</label><input id="f-ids" type="text" inputmode="numeric" value="${esc(S.ids)}" placeholder="${L(['vuoto = lo trova da solo', 'empty = found automatically'])}" autocomplete="off"><div class="error" id="f-ids-e"></div><small>${L(['Serve solo se hai più di un Palinsestra su questo Proxmox.', 'Only needed if you have more than one Palinsestra on this Proxmox.'])}</small></div>` : '');
-  $('about').innerHTML = `<h3>${L(['Da sapere', 'Good to know'])}</h3>` + `<p>${{
+  const file = (n) => `<a href="${REPO}/releases/latest/download/${n}">${n}</a>`;
+  $('about').innerHTML = `<h3>${S.target === 'app' && mode() === 'ready' ? L(['Preferisci scaricare il file?', 'Prefer to download the file?']) : L(['Da sapere', 'Good to know'])}</h3>` + `<p>${{
+    app: mode() === 'ready' ? L([`${file(PACKAGE[s.system])} · ${file('SHA256SUMS.txt')} · <a href="${REPO}/releases/latest">tutta la release</a>. I pacchetti non sono firmati: scaricati col browser, Windows e macOS mostrano un avviso. ${guide('installare-app', 'Come installarli a mano', '')}`,
+      `${file(PACKAGE[s.system])} · ${file('SHA256SUMS.txt')} · <a href="${REPO}/releases/latest">the whole release</a>. The packages are not signed: if you download them with the browser, Windows and macOS show a warning. ${guide('installare-app', '', 'How to install them by hand')}`])
+      : L([`Il comando installa gli strumenti per compilare e prende il codice più recente, che può essere più nuovo dell'ultima release. ${guide('installare-app', 'Guida passo passo', '')}`,
+        `The command installs the build tools and takes the latest code, which may be newer than the latest release. ${guide('installare-app', '', 'Step-by-step guide')}`]),
     proxmox: L([`Lo script tocca solo i container che ha creato lui. Il container è sempre senza privilegi: al server non servono scheda grafica, FUSE o TUN, quindi qui non li trovi. ${guide('proxmox', 'Guida passo passo', '')}`,
       `The script only touches containers it created. The container is always unprivileged: the server needs no graphics card, FUSE or TUN, so you will not find them here. ${guide('proxmox', '', 'Step-by-step guide')}`]),
     linux: L([`Per Debian e Ubuntu con systemd. Se il container o la macchina virtuale devi ancora crearli, segui ${guide('server-da-zero', 'Container o VM fatti da te', '')}.`,
@@ -1039,7 +1073,7 @@ function toHash() {
   const p = new URLSearchParams({ where: S.target, do: S.action, how: mode(), lang: L(['it', 'en']) });
   if (S.ids) p.set('ids', S.ids);
   const s = state();
-  for (const f of FIELDS[S.target]) if (s[f.k] !== start(f, s)) p.set(f.k, s[f.k]);
+  for (const f of FIELDS[S.target]) if (s[f.k] !== start(f, s) || f.k === 'system') p.set(f.k, s[f.k]);
   return '#' + p;
 }
 const known = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -1069,6 +1103,14 @@ function put(t, f, v) {
 function fromCommand(text) {
   const at = text.indexOf('#where=');
   if (at >= 0) return fromHash(text.slice(at).trim()) ? null : ['Il link non è completo.', 'The link is not complete.'];
+  const app = /install[\\/](get|app)\.(sh|ps1)/.exec(text);
+  if (app) {
+    Object.assign(S, { target: 'app', action: /uninstall/i.test(text) ? 'uninstall' : 'install', ids: '' });
+    S.modes.app = app[1] === 'get' ? 'ready' : 'build';
+    // The command for macOS and Linux is often the same: what was chosen stays.
+    S.values.app = { system: app[2] === 'ps1' ? 'windows' : /homebrew/.test(text) ? 'macos' : /apt-get/.test(text) || state().system !== 'macos' ? 'linux' : 'macos' };
+    return null;
+  }
   const name = /(proxmox-lxc|server-linux|server-docker)\.sh/.exec(text);
   if (!name) return ['Non trovo un comando di Palinsestra in quello che hai incollato.', 'There is no Palinsestra command in what you pasted.'];
   const t = { 'proxmox-lxc': 'proxmox', 'server-linux': 'linux', 'server-docker': 'docker' }[name[1]];
@@ -1117,8 +1159,8 @@ function toFile() {
   const s = state(), options = {};
   for (const f of FIELDS[S.target]) {
     if (f.t === 'mounts') { if (s[f.k]) options[f.k] = rows(s[f.k]).map((m) => ({ from: m.from, to: m.to, readOnly: m.ro, use: m.use })); }
-    // The starting time zone depends on the browser: it is always written.
-    else if (s[f.k] !== start(f, s) || (f.k === 'timezone' && s[f.k])) options[f.k] = s[f.k];
+    // The starting time zone and system depend on the browser: they are always written.
+    else if (s[f.k] !== start(f, s) || f.k === 'system' || (f.k === 'timezone' && s[f.k])) options[f.k] = s[f.k];
   }
   return JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, target: S.target, action: S.action, mode: mode(), container: S.ids, options }, null, 2) + '\n';
 }
@@ -1194,7 +1236,6 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tv) { const [k, v] = b.dataset.tv.split('='), mine = S.values.tv; if (k === 'device' && v !== mine.device) S.values.tv = { address: mine.address, via: mine.via }; S.values.tv[k] = v; draw(); }
-  else if (b.dataset.computer) copyText(COMPUTER[b.dataset.computer][1], ['Comando copiato: ora incollalo nel terminale.', 'Command copied: now paste it in the terminal.'], $('computer-' + b.dataset.computer));
   else if (b.dataset.from) copyText(b.dataset.copy, ['Comando copiato: ora incollalo nella Shell di Proxmox.', 'Command copied: now paste it in the Proxmox Shell.'], $(b.dataset.from));
   else if (b.dataset.copy) copyText(b.dataset.copy, ['Indirizzo copiato.', 'Address copied.'], document.querySelector('#tv-result .address'));
   else if (b.dataset.add) {
@@ -1219,7 +1260,8 @@ function saveFile(name, text) {
 }
 $('download').onclick = () => {
   const yaml = isYaml();
-  const text = yaml ? compose(state()) : `#!/usr/bin/env bash\n# Palinsestra Server: ${REPO}\n${command(state())}\n`;
+  if (S.target === 'app' && state().system === 'windows') return saveFile('palinsestra-app.cmd', `@echo off\r\nrem Palinsestra: ${REPO}\r\n${command(state())}\r\npause\r\n`);
+  const text = yaml ? compose(state()) : `#!/usr/bin/env bash\n# Palinsestra: ${REPO}\n${command(state())}\n`;
   saveFile(yaml ? 'docker-compose.yml' : `palinsestra-${S.target}.sh`, text);
 };
 $('export').onclick = () => {

@@ -33,9 +33,10 @@ installation takes care of it.
 
 | Where you watch | Does it work? | What you have to do |
 |---|---|---|
-| **Windows** computer, installed with the command | ✅ | nothing: the installation has already prepared Python |
-| **Linux** computer, installed with the command | ✅ | nothing |
-| **Mac**, installed with the command | ✅ | nothing: the installation prepares Python inside the app. If it cannot: [below](#on-a-mac) |
+| **Windows** computer, app built on your computer | ✅ | nothing: the installation has already prepared Python |
+| **Linux** computer, app built on your computer | ✅ | nothing |
+| **Windows**, **Mac**, **Linux** with the [ready-made package](install-app.md#-ready-made-packages) | ✅ with Python | install Python 3.10 or later and its `requests` module: the package does not contain them |
+| **Mac**, app built on your computer | ✅ | nothing: the installation prepares Python inside the app. If it cannot: [below](#on-a-mac) |
 | **Android TV**, **Fire TV**, **Android** phones and tablets | ✅ | nothing: Python is inside the app. **Being tried out**, see below |
 | **LG TV** | ✅ from version 0.8.6 of the app | nothing: Python is inside the app. **Being tried out**, see below |
 | **Kodi**, **VLC** and other players | only through the **server** | [With the server](#with-the-server) |
@@ -59,10 +60,10 @@ On the computer, open Palinsestra and go to **Settings › Backup and checks**. 
 
 ### On a Mac
 
-The installation command prepares by itself a Python with the `requests` module, **inside the app**: it does not touch the rest of the Mac. Did you install
+If you built the app on the Mac, the installation prepares by itself a Python with the `requests` module, **inside the app**: it does not touch the rest of the Mac. Did you install
 before 29 December 2026? Run the installation command again, or update from the app: it adds it.
 
-Only if the check still says that something is missing: you need Python 3.10 or newer with `requests`. Open the
+With the ready-made package, or if the check still says that something is missing: you need Python 3.10 or newer with `requests`. Open the
 [Terminal](words.md#opening-the-terminal) and paste one line at a time, pressing **Enter** after each:
 
 ```sh
@@ -226,7 +227,7 @@ and the others receive an ordinary channel.
 
 | Message | What to do |
 |---|---|
-| For the WorldLiveTV channels a piece of Python (“requests”) is missing | run Palinsestra's installation command again. On a Mac, if that is not enough: [On a Mac](#on-a-mac) |
+| For the WorldLiveTV channels a piece of Python (“requests”) is missing | with the ready-made package install Python and `requests` ([commands](#2-check-that-everything-is-ready)); if you built the app, run its installation command again. On a Mac: [On a Mac](#on-a-mac) |
 | The Python on this computer is too old | as above |
 | Python 3 not found | as above, then reopen the app |
 | The WorldLiveTV component is incomplete, or is missing here | the program was moved without its `sidecar` folder: run the installation command again |

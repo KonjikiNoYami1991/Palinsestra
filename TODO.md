@@ -24,7 +24,8 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
 - [x] GitHub Pages active: https://konjikinoyami1991.github.io/Palinsestra/ (after every change to `site/` the `site` workflow is started by hand)
 - [x] Page: "TVs and phones" (Fire TV, Android TV, LG TV, phones, browsers of other TVs) and `site/tv/` to open with Downloader (user
       request). It asks GitHub whether the release files are there: while they are missing it says so, then the links appear by themselves
-- [ ] After the release: test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
+- [x] After 0.10.1: README, guides and command page start from the ready-made packages (the app is the page's first target)
+- [ ] Test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
 - [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
       wrong file ("Choose the version yourself" remains)
 - [ ] Gestures, brightness and small window on a phone; detached windows on two real screens; real proxy

@@ -30,7 +30,7 @@ ordine nelle liste. Non contiene canali e non ne fornisce: la playlist la porti 
 | registrare da solo ogni puntata di un programma | [Registrazioni automatiche](registrazioni-automatiche.md) |
 | sistemare playlist disordinate, unirle, modificarle | [Playlist ed editor](playlist.md) |
 | avere gli stessi canali su TV, telefono e Kodi | [Installare il server](installare-server.md), poi [Usare il server](usare-server.md) |
-| farmi scrivere il comando del server, scegliendo da una pagina | [La pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) |
+| farmi scrivere il comando dell'app o del server, scegliendo da una pagina | [La pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) |
 | mettere il server su Proxmox con un comando | [Il server su Proxmox](proxmox.md) |
 | creare io il container o la macchina virtuale per il server | [Container o VM fatti da te](server-da-zero.md) |
 | usare un NAS, un disco USB o un disco in più | [Mount point](mount-point.md) |
@@ -92,7 +92,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Gesti col dito, preferiti in comune, proxy | ⚠️ solo test automatici |
 | App su Android, Android TV, Fire TV | ⚠️ compilata, mai avviata; vale anche per WorldLiveTV dentro l'app |
 | App su iPhone | ⚠️ mai compilata |
-| App su TV LG | ✅ installata e usata su una TV vera fino alla versione 0.9.5; ⚠️ ciò che è venuto dopo è in prova |
+| App su TV LG | ✅ installata e usata su una TV vera, 0.10.1 compresa; ⚠️ replay, film e serie senza server, e la VPN, sono in prova |
 | **Installa su una TV** (TV, Fire TV, telefoni) | ⚠️ provata con TV simulate, mai con una vera |
 | Gestione delle playlist da un altro dispositivo, numeri LCN | ✅ usata in un browser con 60.000 canali di prova; ⚠️ da provare su TV e telefoni veri |
 | Server, avviato direttamente o in Docker | ✅ provato su PC a 64 bit |
@@ -100,7 +100,7 @@ Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 | Server in un container LXC di Proxmox | ✅ provato su un Proxmox VE 9.3 virtuale: creazione, aggiornamento, NAS, backup, ripristino, rimozione; creazione riuscita anche su un Proxmox di casa |
 | Server su NAS o schede ARM | ⚠️ mai provato: l'immagine Docker ARM64 non è mai stata costruita |
 | Canali WorldLiveTV | ✅ da una rete di casa in Italia, il 29/12/2026: elenco vero (11 liste, uguali a quelle di Kodi 21) e 13 canali su 17 che rispondono; ⚠️ controllata la risposta, non il video a schermo; mai su Mac, Android e server di casa |
-| Canali su YouTube e Twitch | ✅ provati su Linux; ⚠️ da provare su Windows, Mac, Android e una TV LG vera |
+| Canali su YouTube e Twitch | ✅ provati su Linux; su una TV LG vera Twitch funziona, ⚠️ YouTube ha chiesto l'accesso; da provare su Windows, Mac e Android |
 | Pagina dei comandi e installazione guidata del server | ✅ pagina online; guidata provata su un Proxmox virtuale |
 
 ## ⬇️ Scaricare Palinsestra
@@ -124,8 +124,8 @@ script dell'app ti crea una copia che si aggiorna da sola; per il server dovrai 
 
 ## 🧰 Gli script d'installazione
 
-Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla cartella `Palinsestra`.
-Per il server, la [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) scrive il comando giusto con le tue scelte.
+Sono **facoltativi**: ogni guida spiega anche i passi a mano. Si lanciano dalla cartella `Palinsestra`, tranne `get`, che non ha bisogno di cartelle.
+La [pagina dei comandi](https://konjikinoyami1991.github.io/Palinsestra/?lang=it) scrive il comando giusto con le tue scelte, per l'app e per il server.
 
 **Vuoi tenere le tue scelte?** Nella pagina premi **Esporta le scelte**: salva un file, per esempio `palinsestra-proxmox.json`, con tutto ciò che hai scelto
 per quella destinazione, cartelle e dischi compresi. Per riprenderle, anche su un altro computer, premi **Importa** e scegli quel file. Contiene i tuoi
@@ -167,7 +167,7 @@ Le loro promesse:
 - **Non cancellano mai i tuoi dati**: playlist, preferiti e impostazioni restano anche se disinstalli.
 - **La prova a vuoto** elenca i comandi senza eseguirli.
 - **Sistemano da soli quello che manca** e proseguono, dove si può fare in modo sicuro.
-- **Aggiornano**: l'app per computer [si aggiorna anche da sola](installare-app.md#-aggiornare); con `--update` (`-Update` su Windows) scaricano la versione nuova e la installano.
+- **Aggiornano**: l'app che compili tu [si aggiorna anche da sola](installare-app.md#-aggiornare), per quella pronta si rilancia il comando; con `--update` (`-Update` su Windows) scaricano la versione nuova e la installano.
 
 ---
 

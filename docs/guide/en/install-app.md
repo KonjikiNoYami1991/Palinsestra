@@ -3,22 +3,15 @@
 
 [← All the guides](../README.md) · [🇮🇹 Italiano](../installare-app.md)
 
-Choose your system: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux) ·
-[Android and iPhone](#-android-android-tv-and-iphone-experimental)
+**The quick way is one command**, which installs the [ready-made package](#-ready-made-packages) for [Windows, macOS or Linux](#with-one-command) in about a minute. You do not need
+a GitHub account. For phones and TVs: [Android and iPhone](#-android-android-tv-and-iphone-experimental).
 
 > [!TIP]
 > **Never opened a terminal?** No problem: [The words, explained](words.md) says what it is, how to open it and how to paste a
 > command. You do not have to understand the commands or retype them: you copy and paste them whole.
 
-There are two ways, both with **one command**. The quick one installs a [ready-made package](#-ready-made-packages) in about a minute. The other one,
-in the section of each system, builds the app **on your computer** and then the app updates itself.
-
-To build it you do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the
-first time is the longest. Afterwards you can [get the space back](#getting-the-space-back).
-
-For each system there is **a single command** that downloads, installs and later **updates**. It creates the `Palinsestra` folder in
-your home folder. You do not need a GitHub account. If you already have a copy
-[downloaded in another way](../README.md#️-downloading-palinsestra), you can run the script straight from there.
+Do you prefer an app that always has the latest code and **updates itself**? You can [build it on your computer](#-building-the-app-on-your-computer), again with one
+command: it takes more time and space.
 
 ---
 
@@ -68,10 +61,10 @@ curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/
 | [`palinsestra-macos.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-macos.zip) | macOS |
 | [`palinsestra-linux-x64.tar.gz`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-linux-x64.tar.gz) | Linux, 64-bit |
 
-If a link does not answer, that file has not been published: use the command for your system, further down.
+These are always the files of the [latest release](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), where the notes and `SHA256SUMS.txt` are too.
 
 > [!NOTE]
-> The Windows and Linux packages have only been started automatically, never used on an everyday computer. No package is **signed**, so Windows and macOS show a
+> The macOS package works on a real Mac with an Apple chip; those for Windows and Linux have been installed and started on test machines only. No package is **signed**, so Windows and macOS show a
 > warning if you download them with the browser: go on only if they come from here. They **do not update from inside the app**: for a new version run the command again, or download the file again.
 > Playlists and settings stay, because they are kept elsewhere.
 
@@ -98,8 +91,21 @@ mkdir -p ~/Apps && tar -xzf ~/Downloads/palinsestra-linux-x64.tar.gz -C ~/Apps
 
 ✅ **It worked if** Palinsestra's window opens. Go on to [First steps](first-steps.md).
 
-The [WorldLiveTV channels](worldlivetv.md) also need Python 3.10 or later with the `requests` module: the command installs them by itself, the
-packages do not.
+The [WorldLiveTV channels](worldlivetv.md) also need Python 3.10 or later with the `requests` module: whoever builds the app gets them by itself, with the
+packages they have to be installed ([how](worldlivetv.md#2-check-that-everything-is-ready)).
+
+---
+
+## 🔧 Building the app on your computer
+
+Only if you want the latest code, or the app that updates itself. Choose your system: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux).
+
+You do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the first time is the longest.
+Afterwards you can [get the space back](#getting-the-space-back).
+
+For each system there is **a single command** that downloads, builds, installs and later **updates**. It creates the `Palinsestra` folder in your home folder. If you
+already have a copy [downloaded in another way](../README.md#️-downloading-palinsestra), you can run the script straight from there. It takes the place of a ready-made
+package already installed; playlists and settings stay.
 
 ---
 
@@ -386,7 +392,10 @@ come only [from the server](worldlivetv.md#with-the-server).
 
 ## 🔄 Updating
 
-**The app does everything, without a terminal.** In the bar above the list of channels there is always the **Updates** button (an
+**With the ready-made package**, close Palinsestra and run [the same command](#with-one-command) as for installing: it downloads the latest release. This app has no update of its
+own.
+
+**If you built the app, it does everything by itself, without a terminal.** In the bar above the list of channels there is always the **Updates** button (an
 arrow pointing down into a tray). When it opens and every 6 hours the app checks by itself: when there is a new version a dot appears
 on the button and a notice above the channels.
 
@@ -407,7 +416,7 @@ will not have it. It works if you installed with the script from a copy download
 > If you installed Palinsestra before 31 December 2026, update once more with the command: from then on the app takes care of it. So
 > far tried only on Linux.
 
-**With the command.** Close Palinsestra and paste the same installation command again. Or, from its folder:
+**The built app, with the command.** Close Palinsestra and paste the same installation command again. Or, from its folder:
 
 | System | Command |
 |---|---|
@@ -423,6 +432,8 @@ folder. From then on use that one: the folder of the ZIP can be deleted.
 
 ## 🗑️ Uninstalling
 
+The ready-made package: [the commands are here](#with-one-command). The app you built, from the `Palinsestra` folder:
+
 | System | Command |
 |---|---|
 | Windows | `powershell -ExecutionPolicy Bypass -File install\app.ps1 -Uninstall` |
@@ -433,7 +444,7 @@ folder. From then on use that one: the folder of the ZIP can be deleted.
 
 ### Getting the space back
 
-After the installation you can delete the tools; they will be downloaded again at the next update.
+Only if you built the app. After the installation you can delete the tools; they will be downloaded again at the next update.
 
 | System | Flutter and Go downloaded by the script | Build files |
 |---|---|---|

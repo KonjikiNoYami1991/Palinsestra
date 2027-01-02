@@ -42,9 +42,9 @@ You choose the files only once and Palinsestra keeps them. Give it all of them: 
 you do not even need this: it passes its own copy to the TV (if the TV has Android 10 or newer).
 
 <details>
-<summary><b>The link does not answer, or you prefer to create the files yourself</b></summary>
+<summary><b>You prefer to create the files yourself</b></summary>
 
-If GitHub says the page does not exist, no version has been published yet: the files can be created on a computer.
+Only needed to try code newer than the release: the files can be created on a computer.
 
 | File | How to create it | What the computer needs |
 |---|---|---|
