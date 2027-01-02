@@ -7,6 +7,25 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'load_failed.dart';
+
+/// Runs [change]; `false`, with a message, if it was not saved.
+Future<bool> _saved(
+  ScaffoldMessengerState messenger,
+  Future<void> Function() change,
+) async {
+  try {
+    await change();
+    return true;
+  } on Object catch (e) {
+    messenger
+      ..clearSnackBars()
+      ..showSnackBar(
+        SnackBar(content: Text(tr('Not saved: $e', 'Non salvato: $e'))),
+      );
+    return false;
+  }
+}
 
 /// Opens the duplicate cleanup.
 Future<void> showDuplicates(BuildContext context, LibraryController library) =>
@@ -39,6 +58,7 @@ class DuplicatesPage extends StatefulWidget {
 
 class _DuplicatesPageState extends State<DuplicatesPage> {
   List<DuplicateView>? _sets;
+  Object? _error;
   int _hidden = 0;
 
   LibraryController get _lib => widget.library;
@@ -51,32 +71,41 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
 
   Future<void> _reload() async {
     final id = widget.sourceId;
-    final sets = [
-      for (final d in await _lib.duplicates())
-        if (id == null || d.members.any((m) => m.key.sourceId == id)) d,
-    ];
-    final hidden = [
-      for (final h in await _lib.hiddenVariants())
-        if (id == null || h.key.sourceId == id) h,
-    ];
+    final List<DuplicateView> sets;
+    final List<Object> hidden;
+    try {
+      sets = [
+        for (final d in await _lib.duplicates())
+          if (id == null || d.members.any((m) => m.key.sourceId == id)) d,
+      ];
+      hidden = [
+        for (final h in await _lib.hiddenVariants())
+          if (id == null || h.key.sourceId == id) h,
+      ];
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = e);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _error = null;
       _sets = sets;
       _hidden = hidden.length;
     });
   }
 
   Future<void> _hide(Set<VariantKey> keys, String what) async {
-    await _lib.setHidden(keys, true);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _saved(messenger, () => _lib.setHidden(keys, true))) return;
     await _reload();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text(what),
         action: SnackBarAction(
           label: tr('Undo', 'Annulla'),
           onPressed: () async {
-            await _lib.setHidden(keys, false);
+            await _saved(messenger, () => _lib.setHidden(keys, false));
             await _reload();
           },
         ),
@@ -85,16 +114,25 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
   }
 
   Future<void> _dismiss(DuplicateView d) async {
-    await _lib.setDuplicateDismissed(d.id, true);
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await _saved(
+      messenger,
+      () => _lib.setDuplicateDismissed(d.id, true),
+    )) {
+      return;
+    }
     await _reload();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
+    messenger.showSnackBar(
       SnackBar(
         content: Text(tr('Kept separate', 'Tenuti separati')),
         action: SnackBarAction(
           label: tr('Undo', 'Annulla'),
           onPressed: () async {
-            await _lib.setDuplicateDismissed(d.id, false);
+            await _saved(
+              messenger,
+              () => _lib.setDuplicateDismissed(d.id, false),
+            );
             await _reload();
           },
         ),
@@ -110,7 +148,9 @@ class _DuplicatesPageState extends State<DuplicatesPage> {
         if (d.isCertain) d,
     ];
     final body = sets == null
-        ? const Center(child: CircularProgressIndicator())
+        ? _error == null
+              ? const Center(child: CircularProgressIndicator())
+              : LoadFailed(_error!, _reload)
         : sets.isEmpty
         ? Center(
             child: Text(tr('No duplicates found.', 'Nessun doppione trovato.')),
@@ -308,6 +348,7 @@ class HiddenList extends StatefulWidget {
 
 class _HiddenListState extends State<HiddenList> {
   List<({VariantKey key, String source})>? _items;
+  Object? _error;
 
   @override
   void initState() {
@@ -317,17 +358,25 @@ class _HiddenListState extends State<HiddenList> {
 
   Future<void> _reload() async {
     final id = widget.sourceId;
-    final items = [
-      for (final h in await widget.library.hiddenVariants())
-        if (id == null || h.key.sourceId == id) h,
-    ];
-    if (mounted) setState(() => _items = items);
+    try {
+      final items = [
+        for (final h in await widget.library.hiddenVariants())
+          if (id == null || h.key.sourceId == id) h,
+      ];
+      if (mounted) setState(() => _items = items);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final items = _items;
-    if (items == null) return const Center(child: CircularProgressIndicator());
+    if (items == null) {
+      return _error == null
+          ? const Center(child: CircularProgressIndicator())
+          : LoadFailed(_error!, _reload);
+    }
     if (items.isEmpty) {
       return Center(
         child: Text(tr('No hidden entries.', 'Nessuna voce nascosta.')),
@@ -342,7 +391,10 @@ class _HiddenListState extends State<HiddenList> {
             subtitle: Text(i.source),
             trailing: TextButton(
               onPressed: () async {
-                await widget.library.setHidden({i.key}, false);
+                await _saved(
+                  ScaffoldMessenger.of(context),
+                  () => widget.library.setHidden({i.key}, false),
+                );
                 await _reload();
               },
               child: Text(tr('Show again', 'Rimostra')),
