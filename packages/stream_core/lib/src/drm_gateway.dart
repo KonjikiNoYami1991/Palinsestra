@@ -125,6 +125,7 @@ final class DrmGateway {
       'systems': [for (final c in configs) c.system.id],
       'keys': {for (final c in configs) ...c.keys},
       'certificates': {for (final c in configs) c.system.id: ?c.certificate},
+      'contentId': ?configs.firstOrNull?.contentId,
       ...options,
     };
     _send(_open!);

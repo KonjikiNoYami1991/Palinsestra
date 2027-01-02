@@ -18,6 +18,9 @@ void main() {
     expect(AppleStreams.knows(la7.replaceAll('/la7/', '/rai/')), isFalse);
     expect(AppleStreams.knows('${la7}x%'), isFalse);
     expect(AppleStreams.knows('https://www.la7.it/'), isFalse);
+    final c5 = la7.replaceAll('la7/La7', r'mediaset/$C5');
+    expect(AppleStreams.knows(c5), isTrue);
+    expect(AppleStreams.knows(c5.replaceAll(r'$', '')), isFalse);
   });
 
   test('address, certificate and a new token, as the site says', () async {
@@ -59,5 +62,66 @@ void main() {
     // The site has changed: the usual route remains.
     changed = true;
     expect(await streams().find(la7), isNull);
+  });
+
+  test('Mediaset: a visitor without an account, as on its site', () async {
+    final site = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => site.close(force: true));
+    final at = 'http://127.0.0.1:${site.port}';
+    final asked = <String>[];
+    var abroad = false;
+    site.listen((r) async {
+      final body = await utf8.decodeStream(r);
+      asked.add(
+        '${r.uri.path.split('/').lastWhere((p) => p.isNotEmpty)} '
+        '${r.headers.value('authorization')} $body',
+      );
+      r.response.write(switch (r.uri.path) {
+        final p when p.contains('login') =>
+          '{"response":{"sid":"s","beToken":"tok"}}',
+        final p when p.contains('check') =>
+          '{"response":{"mediaSelector":{"url":"$at/media","formats":"M3U"}}}',
+        '/media' when abroad =>
+          '<ref src="$at/no.mp4"><param name="isException" value="true"/>',
+        '/media' =>
+          '<ref src="$at/c5.m3u8?a=1&amp;b=2" security="x"><param '
+              'name="trackingData" value="aid=27|ci=1|pid=PID|d=1"/></ref>',
+        _ => 'cert',
+      });
+      await r.response.close();
+    });
+    final all = AppleStreams(
+      client: HttpClient.new,
+      mediaset: MediasetPlaces(Uri.parse('$at/')),
+    );
+    final link = la7.replaceAll('la7/La7', r'mediaset/$C5');
+    final s = (await all.find(link))!;
+    expect(s.url, '$at/c5.m3u8?a=1&b=2');
+    expect(asked[1], contains('Bearer tok {"channelCode":"C5"'));
+    final c = s.drm.configs.single;
+    expect(c.contentId, 'PID');
+    expect(
+      Uri.parse(c.licenseUrl!).queryParameters,
+      containsPair('releasePid', 'PID'),
+    );
+    expect(c.licenseUrl, contains('Account%2F27'));
+    expect(
+      utf8.decode(licenseBody(c, const LicenseChallenge([1, 2, 3]))),
+      '{"getFairplayLicense":{"spcMessage":"AQID","releasePid":"PID"}}',
+    );
+    expect(
+      licenseFrom(
+        c,
+        utf8.encode('{"getFairplayLicenseResponse":{"ckcResponse":"AAH6"}}'),
+      ),
+      [0, 1, 250],
+    );
+    // Where it does not broadcast: the usual route, which says why.
+    abroad = true;
+    expect(await all.find(link), isNull);
+    expect(
+      asked.where((a) => a.startsWith('v2.0') && a.contains('client_id')),
+      hasLength(1),
+    );
   });
 }

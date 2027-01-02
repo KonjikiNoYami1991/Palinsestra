@@ -114,6 +114,11 @@ function config(open) {
       clearKeys: open.keys,
       preferredKeySystems: open.systems,
       advanced: certificates,
+      // FairPlay: some services want their own name for the content in the request.
+      ...(open.contentId && {
+        initDataTransform: (data, type, info) => (type === 'skd'
+          ? shaka.drm.FairPlay.initDataTransform(data, open.contentId, info.serverCertificate) : data),
+      }),
     },
     streaming: { bufferingGoal: Math.max(10, open.buffer || 0), preferNativeHls: native(open) },
     // None within the limit: Shaka takes the lightest, which is also how 0 is asked for.
