@@ -188,7 +188,13 @@ class _RawTextPageState extends State<RawTextPage> {
           : tr('No changes', 'Nessun cambiamento');
       if (mounted) _close(context);
     } on _ChangedMeanwhile {
-      conflict = true;
+      conflict = mounted;
+      if (!mounted) {
+        said = tr(
+          'Text not applied: the playlist had changed meanwhile',
+          'Testo non applicato: nel frattempo la playlist era cambiata',
+        );
+      }
     } catch (e) {
       said = tr('Text not applied: $e', 'Testo non applicato: $e');
     }
