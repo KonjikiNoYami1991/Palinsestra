@@ -72,7 +72,7 @@ void main() {
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
-  AppUpdater updater() {
+  AppUpdater updater({bool dispose = true}) {
     final u = AppUpdater(
       origin: repo.origin,
       settings: AppSettings(),
@@ -80,7 +80,7 @@ void main() {
       quit: () async => quits++,
       poll: const Duration(milliseconds: 20),
     );
-    addTearDown(u.dispose);
+    if (dispose) addTearDown(u.dispose);
     return u;
   }
 
@@ -137,9 +137,13 @@ while [ ! -e fine ]; do sleep 0.05; done
     await u.install();
     expect(u.stage, UpdateStage.building);
     await _until(() => u.stage == UpdateStage.ready);
-    // The viewer chooses to stay: no surprise reopening later.
+    // Windows answers at once, while the app is still closing: the script must
+    // find the request to reopen it.
     await u.restart();
     expect(quits, 1);
+    expect(File('${dir.path}/stato è/restart').existsSync(), isTrue);
+    // The viewer chooses to stay: no surprise reopening later.
+    u.stay();
     expect(File('${dir.path}/stato è/restart').existsSync(), isFalse);
     File('${dir.path}/stato è/fine').writeAsStringSync('');
     await _until(() => u.stage == UpdateStage.failed);
@@ -162,6 +166,104 @@ while [ ! -e fine ]; do sleep 0.05; done
     expect(next.problem, 'Spazio finito');
     File('${dir.path}/stato è/state').writeAsStringSync('done');
     expect((updater()..begin()).justUpdated, isTrue);
+  });
+
+  test(
+    'closed and reopened while it compiles: it goes on from there',
+    () async {
+      File('${repo.clone}/install/app.sh').writeAsStringSync(r'''
+echo run >> "$PALINSESTRA_UPDATE_SCRIPT.runs"
+cd "$PALINSESTRA_UPDATE_DIR"
+printf build > state
+while [ ! -e pronta ]; do sleep 0.05; done
+printf ready > state
+while [ ! -e fine ]; do sleep 0.05; done
+printf 'done' > state
+''');
+      repo.commit('app/lib/c.dart', 'Novità');
+      final first = updater(dispose: false);
+      await first.check();
+      await first.install();
+      await _until(() => first.step == 'build');
+      first.dispose();
+      File('${dir.path}/stato è/restart').createSync();
+
+      final second = updater()..begin();
+      await second.check(quiet: true);
+      expect((second.stage, second.step), (UpdateStage.building, 'build'));
+      expect(second.buildingSince, isNotNull);
+      expect(File('${dir.path}/stato è/restart').existsSync(), isFalse);
+      await second.install();
+      File('${dir.path}/stato è/pronta').createSync();
+      await _until(() => second.stage == UpdateStage.ready);
+      expect(
+        File('${repo.clone}/install/app.sh.runs').readAsLinesSync(),
+        hasLength(1),
+      );
+      File('${dir.path}/stato è/fine').createSync();
+      await _until(() => second.justUpdated);
+      expect(second.stage, UpdateStage.unknown);
+    },
+  );
+
+  test(
+    'the number of a script that is no longer there means nothing',
+    () async {
+      final state = Directory('${dir.path}/stato è')..createSync();
+      File('${state.path}/state').writeAsStringSync('build');
+      File('${state.path}/script.pid').writeAsStringSync('$pid');
+      final u = updater()..begin();
+      await u.check();
+      expect(u.stage, UpdateStage.current);
+    },
+  );
+
+  testWidgets('why an update failed stays there to be read', (tester) async {
+    final state = Directory('${dir.path}/stato è')..createSync();
+    File('${state.path}/state').writeAsStringSync('failed');
+    File('${state.path}/log.txt').writeAsStringSync('✗ Spazio finito\n');
+    final u = updater();
+    await tester.runAsync(() async {
+      u.begin();
+      repo.commit('app/lib/c.dart', 'Novità');
+      // What happens by itself half a minute after the start.
+      await u.check(quiet: true);
+    });
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: UpdateButton(updater: u)),
+      ),
+    );
+    await tester.runAsync(() async {
+      await tester.tap(find.byKey(const Key('update-button')));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text('Non è riuscito: Spazio finito'), findsOneWidget);
+    // Asked for, the check happens.
+    await tester.runAsync(u.check);
+    expect(u.stage, UpdateStage.available);
+  });
+
+  testWidgets('without the source folder it says so, once by itself', (
+    tester,
+  ) async {
+    final u = updater();
+    Directory(repo.clone).renameSync('${dir.path}/altrove');
+    await tester.runAsync(() => u.check(quiet: true));
+    expect(u.stage, UpdateStage.failed);
+    expect(u.problem, contains(repo.clone));
+    expect(u.problem, isNot(contains('rete')));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: UpdateSection(updater: u)),
+      ),
+    );
+    expect(find.textContaining('non c\'è più'), findsOneWidget);
+    expect(find.text(u.command), findsNothing);
+    u.dismiss();
+    await tester.runAsync(() => u.check(quiet: true));
+    expect(u.dismissed, isTrue);
   });
 
   test('rewritten history: still a new version, not an error', () async {

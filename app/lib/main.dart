@@ -393,6 +393,7 @@ Future<void> _start(List<String> args) async {
     onExitRequested: () async {
       if (recorder case final r?) {
         if (r.active && !(await r.confirmExit?.call() ?? true)) {
+          updater?.stay();
           return AppExitResponse.cancel;
         }
         await r.close();

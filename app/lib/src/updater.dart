@@ -106,7 +106,8 @@ class AppUpdater extends ChangeNotifier {
   /// Working folder: the script's state and messages.
   final Directory folder;
 
-  /// Closes the app in an orderly way. If it returns, the user chose to stay.
+  /// Closes the app in an orderly way. It may return while the app is still
+  /// closing (Windows), or because the user chose to stay: see [stay].
   final Future<void> Function() quit;
 
   final Future<ProcessResult> Function(
@@ -146,6 +147,14 @@ class AppUpdater extends ChangeNotifier {
   /// What did not work, if [stage] is [UpdateStage.failed].
   String? problem;
 
+  /// [problem] is why the update failed, and not why a check did: it stays to
+  /// be read until something else is asked for.
+  bool updateFailed = false;
+
+  /// The folder it was compiled from is still there.
+  bool get hasSource => Directory(origin.source).existsSync();
+  bool _toldNoSource = false;
+
   /// There is something to point out: a dot on the toolbar button.
   bool get wantsAttention =>
       _stage == UpdateStage.available ||
@@ -160,6 +169,7 @@ class AppUpdater extends ChangeNotifier {
 
   Timer? _timer;
   Timer? _poller;
+  Timer? _ender;
   bool _disposed = false;
 
   File _file(String name) =>
@@ -174,17 +184,73 @@ class AppUpdater extends ChangeNotifier {
   /// Reads the outcome of the last update and starts the periodic checks.
   void begin() {
     try {
-      final state = _file('state');
-      if (state.existsSync()) {
-        final last = state.readAsStringSync();
-        state.deleteSync();
-        justUpdated = last == 'done';
-        if (last == 'failed') _fail(_lastError());
-      }
+      if (!_outcome()) _finding = _find();
     } on FileSystemException {
       // Just one piece of information less.
     }
     _schedule(firstCheck);
+  }
+
+  /// Reads how the script ended; false if it did not get there.
+  bool _outcome() {
+    final state = _file('state');
+    final last = state.existsSync() ? state.readAsStringSync() : '';
+    if (last != 'done' && last != 'failed') return false;
+    state.deleteSync();
+    if (last == 'failed') {
+      _fail(_lastError(), update: true);
+    } else {
+      justUpdated = true;
+      _to(UpdateStage.unknown);
+    }
+    return true;
+  }
+
+  Future<void> _finding = Future.value();
+
+  /// The script goes on when the app closes: the one started by the copy open
+  /// before this may still be at work.
+  Future<void> _find() async {
+    if (await _scriptAlive() && !_disposed) _resume();
+  }
+
+  Future<bool> _scriptAlive() async {
+    final number = _file('script.pid');
+    if (!number.existsSync()) return false;
+    try {
+      // With the name too: the number may have gone to another program.
+      final pid = number.readAsStringSync();
+      final (command, args, name) = Platform.isWindows
+          ? ('tasklist', ['/FI', 'PID eq $pid', '/FO', 'CSV', '/NH'], 'cmd.exe')
+          : ('ps', ['-p', pid, '-o', 'command='], 'app.sh');
+      if ('${(await Process.run(command, args)).stdout}'.contains(name)) {
+        return true;
+      }
+      number.deleteSync();
+    } on IOException {
+      // Not known: as if it were not there.
+    }
+    return false;
+  }
+
+  void _resume() {
+    stay();
+    problem = null;
+    updateFailed = false;
+    buildingSince = _file('script.pid').lastModifiedSync();
+    _to(UpdateStage.building);
+    _poller = Timer.periodic(poll, (_) => _look());
+    _ender = Timer.periodic(poll * 5, (timer) async {
+      if (!await _scriptAlive() && timer.isActive) _ended();
+    });
+    _look();
+  }
+
+  /// As long as the app is open the script waits: if it has ended, it failed.
+  void _ended() {
+    _poller?.cancel();
+    _ender?.cancel();
+    if (!_disposed && !_outcome()) _fail(_lastError(), update: true);
   }
 
   void _schedule(Duration delay) {
@@ -201,8 +267,9 @@ class AppUpdater extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _fail(String text) {
+  void _fail(String text, {bool update = false}) {
     problem = text;
+    updateFailed = update;
     dismissed = false;
     _to(UpdateStage.failed);
   }
@@ -217,12 +284,14 @@ class AppUpdater extends ChangeNotifier {
   /// Checks whether there is a new version. With [quiet] an error (for example
   /// without network) is not shown: it is retried later.
   Future<void> check({bool quiet = false}) async {
+    await _finding;
     if (_stage
         case UpdateStage.checking ||
             UpdateStage.building ||
             UpdateStage.ready) {
       return;
     }
+    if (quiet && updateFailed) return;
     final before = _stage;
     _to(UpdateStage.checking);
     // Never windows asking for credentials: only the login already saved
@@ -239,6 +308,7 @@ class AppUpdater extends ChangeNotifier {
       ...args,
     ], environment: environment).timeout(const Duration(minutes: 2));
     try {
+      if (!hasSource) throw _UpdateProblem(_noSource);
       final access = await _githubLogin(environment);
       final fetched = await git([...access, 'fetch', '--quiet']);
       if (fetched.exitCode != 0) {
@@ -291,9 +361,12 @@ class AppUpdater extends ChangeNotifier {
           : null;
       checkedAt = DateTime.now();
       problem = null;
+      updateFailed = false;
       _to(found.isEmpty ? UpdateStage.current : UpdateStage.available);
     } on Object catch (e) {
-      if (quiet) return _to(before);
+      // Without its folder no check will ever work: said once.
+      if (quiet && (hasSource || _toldNoSource)) return _to(before);
+      _toldNoSource = !hasSource;
       _fail(switch (e) {
         _UpdateProblem(:final text) => text,
         ProcessException() => tr(
@@ -308,6 +381,13 @@ class AppUpdater extends ChangeNotifier {
       });
     }
   }
+
+  String get _noSource => tr(
+    'The folder ${origin.source}, needed for updating, is no longer there. '
+        'Run the installation command of the guide again.',
+    'La cartella ${origin.source}, che serve per aggiornare, non c\'è più. '
+        'Rilancia il comando di installazione della guida.',
+  );
 
   /// The login of the GitHub program, if present; otherwise git's.
   Future<List<String>> _githubLogin(Map<String, String> environment) async {
@@ -334,13 +414,17 @@ class AppUpdater extends ChangeNotifier {
 
   /// Downloads and compiles the new version, without closing the app.
   Future<void> install() async {
+    await _finding;
     if (_stage != UpdateStage.available && _stage != UpdateStage.failed) return;
+    if (!hasSource) return _fail(_noSource);
     problem = null;
+    updateFailed = false;
     dismissed = false;
     step = null;
     buildingSince = DateTime.now();
     _to(UpdateStage.building);
     try {
+      if (await _scriptAlive()) return _resume();
       if (folder.existsSync()) folder.deleteSync(recursive: true);
       folder.createSync(recursive: true);
       final environment = {
@@ -380,17 +464,11 @@ class AppUpdater extends ChangeNotifier {
           environment: environment,
         );
       }
+      _file('script.pid').writeAsStringSync('${script.pid}');
       unawaited(script.stdout.drain<void>().catchError((_) {}));
       unawaited(script.stderr.drain<void>().catchError((_) {}));
       _poller = Timer.periodic(poll, (_) => _look());
-      unawaited(
-        script.exitCode.then((_) {
-          // As long as the app is open the script waits: if it has ended, it
-          // failed.
-          _poller?.cancel();
-          if (!_disposed) _fail(_lastError());
-        }),
-      );
+      unawaited(script.exitCode.then((_) => _ended()));
     } on Object catch (e) {
       debugPrint(tr('Update not started: $e', 'Aggiornamento non avviato: $e'));
       _fail(
@@ -398,6 +476,7 @@ class AppUpdater extends ChangeNotifier {
           'Cannot start the update.',
           'Non riesco ad avviare l\'aggiornamento.',
         ),
+        update: true,
       );
     }
   }
@@ -436,15 +515,21 @@ class AppUpdater extends ChangeNotifier {
   /// Closes the app, which reopens updated.
   Future<void> restart() async {
     if (_stage != UpdateStage.ready) return;
-    final flag = _file('restart');
     try {
-      flag.writeAsStringSync('');
+      _file('restart').writeAsStringSync('');
     } on FileSystemException {
       // It just closes: the update happens anyway.
     }
     await quit();
-    // Still here: the viewer chose not to close.
-    if (flag.existsSync()) flag.deleteSync();
+  }
+
+  /// The user chose not to close after all: no surprise reopening later.
+  void stay() {
+    try {
+      _file('restart').deleteSync();
+    } on FileSystemException {
+      // It was not there.
+    }
   }
 
   void dismiss() {
@@ -458,6 +543,7 @@ class AppUpdater extends ChangeNotifier {
     _disposed = true;
     _timer?.cancel();
     _poller?.cancel();
+    _ender?.cancel();
     super.dispose();
   }
 }

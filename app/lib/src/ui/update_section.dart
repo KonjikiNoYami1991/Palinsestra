@@ -110,6 +110,8 @@ void openUpdates(
   WltvAddon? addon,
 }) {
   if (updater != null &&
+      // Why it failed must still be there to be read.
+      !updater.updateFailed &&
       const {
         UpdateStage.unknown,
         UpdateStage.current,
@@ -386,7 +388,8 @@ class UpdateSection extends StatelessWidget {
                 ),
               const SizedBox(height: 8),
             ],
-            if (u.stage == UpdateStage.failed) ...[
+            // That command is in the same folder.
+            if (u.stage == UpdateStage.failed && u.hasSource) ...[
               Text(
                 tr(
                   'The version you are using has stayed as it was. You can try again; '
