@@ -307,9 +307,9 @@ Press **V**.
 
 ![Four channels together: the border marks the one you hear](images/multiview.webp)
 
-You hear only one pane at a time: click it, or press its number from **1** to **4**. **Enter** chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
+You hear only one pane at a time: click it, move to it with the **arrows**, or press its number from **1** to **4**. **Enter** (**OK** on the remote) chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
 
-Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault.
+Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault. When the channel offers several qualities, the panes use the lowest, like the tiles.
 
 ## 🛡️ VPN
 

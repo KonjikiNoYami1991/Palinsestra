@@ -86,6 +86,9 @@ final class HybridEngine
   ValueListenable<bool> get videoOnTop => protected.onTop;
 
   @override
+  bool get inUse => _useProtected;
+
+  @override
   Future<void> stop() async {
     _turn++;
     final e = _active;

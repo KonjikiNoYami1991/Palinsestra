@@ -181,7 +181,8 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
   Recordings ask the source without a limit. With a server the limit belongs to the TV (`/stream/<id>?max=`).
 - **FTP:** `ftpGet` (storage_core) for playlists and guides; date and size act as `ETag`.
 - **Detached windows:** second process of the app, without databases, which asks the first for everything on 127.0.0.1 with a
-  one-time key (`detached.dart`).
+  one-time key (`detached.dart`). The first also tells it, at every change, which channels take the PIN now: there they stay
+  closed, because the PIN is typed only in the main window.
 - **Tiles:** `PipSession` (`pip.dart`) keeps one `PlaybackController` per tile. Swapping does not reopen the streams:
   `EngineSlot.exchange` swaps the engines under the controllers. A refusal by the source stops the tile without automatic
   attempts; if the main channel drops right after opening a tile of the same source, the tile gives way.

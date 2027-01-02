@@ -453,6 +453,10 @@ class _HomePageState extends State<HomePage> {
         final c = t.channel;
         if (c != null && parental.requiresPin(c, library)) widget.pip!.close(t);
       }
+      for (final t in _multiview?.tiles ?? const <PlaybackController>[]) {
+        final c = t.channel;
+        if (c != null && parental.requiresPin(c, library)) unawaited(t.stop());
+      }
     }
   }
 
@@ -587,6 +591,16 @@ class _HomePageState extends State<HomePage> {
     final watched = player.variant?.entry;
     if (watched != null && ServerLocks.shared.closes(watched)) {
       unawaited(player.stop());
+    }
+    bool closes(PlaybackController p) => switch (p.variant?.entry) {
+      final e? => ServerLocks.shared.closes(e),
+      _ => false,
+    };
+    for (final t in widget.pip?.tiles ?? const <PipTile>[]) {
+      if (closes(t.playback)) widget.pip!.close(t);
+    }
+    for (final t in _multiview?.tiles ?? const <PlaybackController>[]) {
+      if (closes(t)) unawaited(t.stop());
     }
     setState(() {});
   }
@@ -1274,6 +1288,8 @@ class _HomePageState extends State<HomePage> {
       await windows.open(channel);
     } on Object {
       if (!mounted) return;
+      // Another one may have been chosen while the window did not arrive.
+      if (player.channel == null) unawaited(player.play(channel));
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -1281,15 +1297,22 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       );
-      await player.play(channel);
     }
   }
 
   /// Screen on while watching.
   late final KeepAwake _awake;
 
+  /// The multiview is open or about to: asked twice, it opens once.
+  bool _multiviewOpen = false;
+
+  /// Its tiles, while they are on screen.
+  MultiviewSession? _multiview;
+
   Future<void> _openMultiview() async {
+    if (_multiviewOpen) return;
     if (widget.multiview case final support?) {
+      _multiviewOpen = true;
       _awake.multiview = true;
       // Its tiles are enough: no double connections.
       await widget.pip?.closeAll();
@@ -1301,9 +1324,11 @@ class _HomePageState extends State<HomePage> {
           playback: player,
           support: support,
           settings: widget.settings,
+          onSession: (s) => _multiview = s,
         );
       } finally {
         _awake.multiview = false;
+        _multiviewOpen = false;
       }
     }
   }

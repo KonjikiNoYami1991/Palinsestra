@@ -10,8 +10,11 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:palinsestra/src/detached.dart';
 import 'package:palinsestra/src/drm_engine.dart';
+import 'package:palinsestra/src/engine_slot.dart';
 import 'package:palinsestra/src/hybrid_engine.dart';
+import 'package:palinsestra/src/pip.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/tracks.dart';
 import 'package:palinsestra/src/ui/drm_surface.dart';
 import 'package:stream_core/stream_core.dart' show DrmSession;
@@ -386,6 +389,47 @@ void main() {
     );
     expect(mac[1], startsWith('/Users/io/Applications/'));
     expect(DrmHost.windowBrowsers(os: 'windows'), isEmpty);
+  });
+
+  test('found out to be protected when opened: not in a tile', () async {
+    final host = _Host(DrmPlace.embedded);
+    final slot = EngineSlot(FakeEngine());
+    drm = DrmEngine(host: host);
+    p = PlaybackController(
+      HybridEngine(slot, drm),
+      pluginResolver: _Widevine(),
+    );
+    final pip = PipSession(
+      main: p,
+      mainSlot: slot,
+      createEngine: FakeEngine.new,
+      video: (_, _) => const SizedBox(),
+      settings: AppSettings(),
+    );
+    addTearDown(() async {
+      pip.dispose();
+      p.dispose();
+      await drm.dispose();
+      await host.page?.close();
+    });
+    await p.play(
+      _node('#EXTM3U\n#EXTINF:-1,La7\nplugin://plugin.video.wltvhelper/la7\n'),
+    );
+    await _until(() => drm.address != null);
+    await host.view(drm.address!);
+    await _until(() => host.commands.isNotEmpty);
+    host.say('playing');
+    await _until(() => p.state == PlaybackState.playing);
+
+    expect(await pip.shrink(), contains('protetti'));
+    expect(pip.tiles, isEmpty);
+
+    await pip.add(_node('#EXTM3U\n#EXTINF:-1,Due\nhttp://s/due\n'));
+    expect(await pip.swap(0), contains('ho chiuso La7'));
+    expect(p.channel?.name, 'Due');
+    expect(pip.tiles, isEmpty);
+    expect(drm.place.value, isNull, reason: 'its picture goes away with it');
+    expect(await pip.shrink(), isNull, reason: 'the clear one can');
   });
 
   test('where it cannot, it moves to the clear variant or says so', () async {

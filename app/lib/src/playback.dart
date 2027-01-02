@@ -101,6 +101,9 @@ abstract interface class ProtectedPlayback {
   /// The video sits above everything else (system window on Windows): the
   /// controls must go around it.
   ValueListenable<bool> get videoOnTop;
+
+  /// The last channel opened went through it (or through the official player).
+  bool get inUse;
 }
 
 /// Engine that can show YouTube and Twitch channels with their official player.
@@ -320,6 +323,10 @@ class PlaybackController extends ChangeNotifier {
   /// change is discarded.
   int _openSeq = 0;
 
+  /// Grows at every choice of the user: a [gate] slow to answer (a server, a
+  /// PIN being typed) does not bring back a channel already left.
+  int _request = 0;
+
   /// Wait between one round of attempts and the next.
   final RetryBackoff retryBackoff;
   late final List<StreamSubscription<Object?>> _subs;
@@ -438,9 +445,9 @@ class PlaybackController extends ChangeNotifier {
       now: now ?? DateTime.now(),
     );
     if (url == null) return false;
-    final check = gate;
+    final check = gate, request = ++_request;
     if (check != null && _channel?.key != channel.key) {
-      if (!await check(channel)) return false;
+      if (!await check(channel) || request != _request) return false;
     }
     _cancelRetry();
     if (_channel case final old? when old.key != channel.key) _previous = old;
@@ -496,6 +503,13 @@ class PlaybackController extends ChangeNotifier {
   OfficialVideo? get official => _official;
   OfficialVideo? _official;
 
+  /// The player of protected channels (or of YouTube and Twitch) is in charge,
+  /// even if the channel only turned out to be such when opened.
+  bool get inOtherPlayer => switch (engine) {
+    final ProtectedPlayback p => p.inUse,
+    _ => false,
+  };
+
   /// Opens the channel of [official] outside the app.
   Future<void> openOfficialPage() async {
     if (engine case final OfficialPlayback p when _official != null) {
@@ -506,9 +520,9 @@ class PlaybackController extends ChangeNotifier {
   /// Watches [channel], from the preferred variant (or from [variant]).
   Future<void> play(ChannelNode channel, {ChannelVariant? variant}) async {
     if (variant == null && (divert?.call(channel) ?? false)) return;
-    final check = gate;
+    final check = gate, request = ++_request;
     if (check != null && _channel?.key != channel.key) {
-      if (!await check(channel)) return;
+      if (!await check(channel) || request != _request) return;
     }
     _cancelRetry();
     if (_channel case final old? when old.key != channel.key) _previous = old;
@@ -606,6 +620,7 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
+    _request++;
     // A resolution still in progress reopens nothing.
     final seq = ++_openSeq;
     // So ⏯ and "last channel" resume exactly the one that was stopped.
@@ -655,6 +670,8 @@ class PlaybackController extends ChangeNotifier {
       playingSince,
       through,
       seen,
+      resolvedUrl,
+      link,
     ) = (
       _channel,
       _variant,
@@ -667,6 +684,8 @@ class PlaybackController extends ChangeNotifier {
       _playingSince,
       _through,
       _seen,
+      _resolvedUrl,
+      _link,
     );
     final byHand = _byHand;
     _byHand = other._byHand;
@@ -693,9 +712,14 @@ class PlaybackController extends ChangeNotifier {
     other._through = through;
     _seen = other._seen;
     other._seen = seen;
+    _resolvedUrl = other._resolvedUrl;
+    other._resolvedUrl = resolvedUrl;
+    _link = other._link;
+    other._link = link;
     for (final p in [this, other]) {
       // Whatever was halfway was talking to the previous engine.
       p._openSeq++;
+      p._request++;
       p._cancelRetry();
       unawaited(p.engine.setVolume(p._volume));
       p.notifyListeners();
@@ -712,6 +736,7 @@ class PlaybackController extends ChangeNotifier {
   /// Keeps [channel] stopped with [message], without opening it.
   void hold(ChannelNode channel, String message) {
     _openSeq++;
+    _request++;
     _cancelRetry();
     _channel = channel;
     _variant = channel.primary;
@@ -1152,6 +1177,9 @@ class PlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    // Whatever was halfway opens nothing more.
+    _openSeq++;
+    _request++;
     _cancelRetry();
     sleepTimer.dispose();
     idleCheck.dispose();

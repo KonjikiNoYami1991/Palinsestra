@@ -357,11 +357,12 @@ Premi **V**.
 
 ![Quattro canali insieme: il bordo indica quello che si sente](immagini/multiview.webp)
 
-Si sente un solo riquadro alla volta: cliccalo, o premi il suo numero da **1** a **4**. **Invio** ne sceglie il canale,
-**PagSu/PagGiù** lo cambia, **F** lo ingrandisce, **Esc** chiude. Puoi scegliere tra quattro disposizioni.
+Si sente un solo riquadro alla volta: cliccalo, raggiungilo con le **frecce**, o premi il suo numero da **1** a **4**.
+**Invio** (**OK** sul telecomando) ne sceglie il canale, **PagSu/PagGiù** lo cambia, **F** lo ingrandisce, **Esc** chiude.
+Puoi scegliere tra quattro disposizioni.
 
 Molti fornitori permettono **una sola connessione alla volta**: in quel caso i riquadri in più non partono. È un limite
-dell'abbonamento, non un guasto.
+dell'abbonamento, non un guasto. Quando il canale offre più qualità, qui si usa la più bassa, come nei riquadri piccoli.
 
 ## 🛡️ VPN
 
