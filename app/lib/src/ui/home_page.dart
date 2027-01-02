@@ -1048,7 +1048,7 @@ class _HomePageState extends State<HomePage> {
             MenuCommand(
               tr('In the favourites', 'Tra i preferiti'),
               _toggleCurrentFavorite,
-              checked: lib.isFavorite(channel.key),
+              checked: lib.isFavoriteHere(channel.key),
             ),
           ?commands[AppAction.record],
           ?commands[AppAction.recordings],
@@ -2126,7 +2126,7 @@ class _HomePageState extends State<HomePage> {
             'Canale in visione nei preferiti',
           ),
           on: live != null,
-          checked: live != null && lib.listsContaining(live.key).isNotEmpty,
+          checked: live != null && lib.isFavoriteHere(live.key),
           shortcut: LogicalKeyboardKey.keyD,
         ),
         MenuGroup(tr('Show', 'Mostra'), [
@@ -4374,7 +4374,7 @@ Future<void> _showChannelMenu(
   required void Function([ChannelVariant? variant]) onWatch,
   required VoidCallback? onPip,
 }) async {
-  final favorite = library.listsContaining(channel.key).isNotEmpty;
+  final favorite = library.isFavoriteHere(channel.key);
   final overlay = Overlay.of(context).context.findRenderObject()! as RenderBox;
   final action = await showMenu<VoidCallback>(
     context: context,

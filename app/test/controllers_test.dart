@@ -405,9 +405,10 @@ void main() {
 
   group('Favourites and order', () {
     late LibraryController c;
+    late ({Backend backend, Directory dir, File playlistFile}) t;
 
     setUp(() async {
-      final t = await testBackend();
+      t = await testBackend();
       addTearDown(() async {
         await t.backend.close();
         t.dir.deleteSync(recursive: true);
@@ -472,6 +473,75 @@ void main() {
       );
       expect(c.favoriteLists.single.id, news);
       expect(c.visibleChannels, hasLength(4));
+    });
+
+    test('without a list on view a favourite is removed from every list, never '
+        'added to another', () async {
+      final sport = await c.createFavoriteList('Sport');
+      final kids = await c.createFavoriteList('Kids');
+      final due = channel('Due');
+      await c.addFavorite(kids, due);
+      expect(c.isFavoriteHere(due.key), isTrue, reason: 'the menus: "Remove"');
+      await c.toggleFavorite(due);
+      expect(c.listsContaining(due.key), isEmpty);
+
+      // With a list on view only that one counts.
+      await c.addFavorite(kids, due);
+      c.selectFavorites(sport);
+      expect(c.isFavoriteHere(due.key), isFalse);
+      await c.toggleFavorite(due);
+      expect(c.listsContaining(due.key), [sport, kids]);
+      await c.toggleFavorite(due);
+      expect(c.listsContaining(due.key), [kids]);
+    });
+
+    test('two stars in a row without lists create only one', () async {
+      await Future.wait([
+        c.toggleFavorite(channel('Due')),
+        c.toggleFavorite(channel('Radio Tre')),
+      ]);
+      c.selectFavorites(c.favoriteLists.single.id);
+      expect(names(), ['Due', 'Radio Tre']);
+    });
+
+    test('moves made quickly: the answer to an earlier one does not bring its '
+        'order back', () async {
+      final all = [for (var i = 0; i < 8; i++) 'C$i'];
+      t.playlistFile.writeAsStringSync(
+        '#EXTM3U\n${[for (final n in all) '#EXTINF:-1 group-title="G",$n\nhttp://x/$n\n'].join()}',
+      );
+      await c.refreshNow();
+      final list = await c.createFavoriteList('Sport');
+      await c.setFavoriteKeys(list, [for (final n in all) channel(n).key]);
+
+      for (final show in [
+        () => c.selectGroup(['G']),
+        () => c.selectFavorites(list),
+      ]) {
+        show();
+        final seen = <List<String>>[];
+        void look() => seen.add(names());
+        c.addListener(look);
+        // C7 to the top, one place at a time.
+        await Future.wait([for (var i = 7; i > 0; i--) c.reorder(i, i - 1)]);
+        c.removeListener(look);
+        final places = [for (final l in seen) l.indexOf('C7')];
+        expect(places, [...places]..sort((a, b) => b.compareTo(a)));
+        expect(names(), ['C7', ...all.take(7)]);
+      }
+      // Saved too.
+      final again = LibraryController(t.backend);
+      addTearDown(again.dispose);
+      await again.start();
+      expect([for (final n in again.favoritesOf(list)) n.name].first, 'C7');
+      again.selectGroup(['G']);
+      expect(again.visibleChannels.first.name, 'C7');
+    });
+
+    test('playlist order asked while a move is being saved: it wins', () async {
+      c.selectGroup(['Italia', 'Generalisti']);
+      await Future.wait([c.reorder(1, 0), c.resetOrder()]);
+      expect(names(), ['Uno HD', 'Due']);
     });
 
     test('custom order of a group, then playlist order', () async {

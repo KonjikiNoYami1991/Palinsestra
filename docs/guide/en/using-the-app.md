@@ -55,7 +55,7 @@ every user has their own.
 ## ⭐ Favourites
 
 Click the **star** or press **Ctrl+D** on the channel you are watching. With the **+** next to “Favourites” you create other lists (“Football”, “Children”…); from **Ctrl+1** to **Ctrl+9** you jump to them,
-**Ctrl+0** goes back to all the channels.
+**Ctrl+0** goes back to all the channels. Pressed again, **Ctrl+D** takes the channel away: from the open list or, with no list open, from all of them.
 
 To change the order open a list and press **Edit order**: you drag the channels or use the arrows. If the button is not there, clear search and filters and put back “Playlist order”.
 

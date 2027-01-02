@@ -62,7 +62,8 @@ da dove partire. I tuoi numeri vincono su quelli della playlist, che non viene m
 ## ⭐ Preferiti
 
 Clicca la **stella** o premi **Ctrl+D** sul canale che stai guardando. Con il **+** accanto a «Preferiti» crei altre
-liste ("Calcio", "Bambini"…); da **Ctrl+1** a **Ctrl+9** ci salti al volo, **Ctrl+0** torna a tutti i canali.
+liste ("Calcio", "Bambini"…); da **Ctrl+1** a **Ctrl+9** ci salti al volo, **Ctrl+0** torna a tutti i canali. Premuto di nuovo,
+**Ctrl+D** toglie il canale: dalla lista aperta oppure, se non ce n'è una aperta, da tutte.
 
 Per cambiare l'ordine apri una lista e premi **Modifica ordine**: trascini i canali o usi le frecce. Se il pulsante
 non c'è, togli ricerca e filtri e rimetti «Ordine della playlist».
