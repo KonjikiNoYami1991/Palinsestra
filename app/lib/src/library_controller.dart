@@ -421,11 +421,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Iterable<ChannelNode> _filtered(Iterable<ChannelNode> all) {
     if (!hasFilters) return all;
     final source = _filterSource;
+    final favorites = {
+      if (_filterFavorites)
+        for (final keys in _favorites.channels.values) ...keys,
+    };
     return all.where(
       (c) =>
           (source == null || c.variants.any((v) => v.source.id == source)) &&
           (!_filterGuide || c.variants.any((v) => epgKeyOf(v) != null)) &&
-          (!_filterFavorites || listsContaining(c.key).isNotEmpty) &&
+          (!_filterFavorites || favorites.contains(c.key)) &&
           // A channel never checked stays: nobody knows.
           (!_filterWorking ||
               !c.variants.every((v) => _broken.contains(v.key))),
@@ -1447,7 +1451,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   Future<String?> usernameOf(String sourceId) async =>
       (await backend.credentials.read(sourceId))?.username;
 
-  /// Updates a source's credentials in the keychain and downloads it again.
+  /// Updates a source's credentials in the keychain; then [refreshNow].
   /// `null` (or empty) for [password] and [token] = leave them as they are; an
   /// empty [username] removes it.
   Future<void> updateCredentials(
@@ -1471,7 +1475,6 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
         values: old.values,
       ),
     );
-    await refreshNow(sourceId: sourceId);
   }
 
   @override
