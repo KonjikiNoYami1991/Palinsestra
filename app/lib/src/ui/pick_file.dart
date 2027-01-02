@@ -30,11 +30,42 @@ class BrowseButton extends StatelessWidget {
     tooltip: tr('Choose a file', 'Scegli un file'),
     icon: const Icon(Icons.folder_open),
     onPressed: () async {
-      final path = await pickFile(label, extensions);
+      final String? path;
+      try {
+        path = await pickFile(label, extensions);
+      } on Object catch (e) {
+        if (!context.mounted) return;
+        // Usually from a dialog, which would cover a message at the bottom.
+        return showDialog<void>(
+          context: context,
+          builder: (context) => AlertDialog(
+            content: Text(pickProblem(e)),
+            actions: [
+              TextButton(
+                autofocus: true,
+                onPressed: () => Navigator.pop(context),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
       if (path != null) onPicked(path);
     },
   );
 }
+
+/// Why no file arrived, from the error of [openFile] or of [pickFile].
+String pickProblem(Object error) => switch (error) {
+  // Many TVs, and Fire TVs, have no app to choose files.
+  PlatformException(code: 'ActivityNotFoundException') => tr(
+    'There is no app here to choose files. Do it from your phone or computer, '
+        'with Settings › Other devices.',
+    'Qui non c\'è un\'app per scegliere i file. Fallo dal telefono o dal '
+        'computer, con Impostazioni › Altri dispositivi.',
+  ),
+  _ => tr('Unreadable file', 'File illeggibile'),
+};
 
 /// Path of the chosen file, `null` if cancelled. On phones and TVs the chosen
 /// file is a temporary copy: one is kept in the app's data.

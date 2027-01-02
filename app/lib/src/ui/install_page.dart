@@ -203,7 +203,13 @@ class _InstallPageState extends State<InstallPage> {
   }
 
   Future<void> _addFile() async {
-    final path = await pickFile('Palinsestra (.apk, .ipk)', ['apk', 'ipk']);
+    final String? path;
+    try {
+      path = await pickFile('Palinsestra (.apk, .ipk)', ['apk', 'ipk']);
+    } on Object catch (e) {
+      if (mounted) setState(() => _fileProblem = pickProblem(e));
+      return;
+    }
     if (path == null) return;
     final problem = await _installer.add(File(path));
     // There it is a copy made for us, and the installer has its own.

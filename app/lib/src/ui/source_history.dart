@@ -9,10 +9,11 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
 import 'ask_before_leaving.dart';
 import 'load_failed.dart';
-import 'pick_file.dart' show askReplace, saveTextFile;
+import 'pick_file.dart' show askReplace, pickProblem, saveTextFile;
 import 'playlist_manager.dart' show formatWhen;
 import 'version_history_page.dart';
 
@@ -215,16 +216,18 @@ class _RulesEditorState extends State<RulesEditor> {
   }
 
   Future<void> _openFile() async {
-    final file = await openFile(acceptedTypeGroups: [_jsonType]);
-    if (file == null) return;
     final String text;
     try {
+      final file = await openFile(
+        // Phones filter by type and not by extension: everything is shown.
+        acceptedTypeGroups: [if (!AppFolders.mobile) _jsonType],
+      );
+      if (file == null) return;
       text = await file.readAsString();
-    } on Object {
+    } on Object catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Unreadable file', 'File illeggibile'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(pickProblem(e))));
       }
       return;
     }

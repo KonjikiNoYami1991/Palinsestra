@@ -3,9 +3,28 @@
 
 import 'dart:io';
 
+// ignore: depend_on_referenced_packages
+import 'package:file_selector_platform_interface/file_selector_platform_interface.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/tv_install.dart';
+import 'package:palinsestra/src/ui/install_page.dart';
 import 'package:palinsestra/src/ui/pick_file.dart';
 import 'package:storage_core/storage_core.dart';
+
+/// As on many TVs: the system has nothing to choose a file with.
+class _NoApp extends FileSelectorPlatform {
+  @override
+  Future<XFile?> openFile({
+    List<XTypeGroup>? acceptedTypeGroups,
+    String? initialDirectory,
+    String? confirmButtonText,
+  }) async => throw PlatformException(
+    code: 'ActivityNotFoundException',
+    message: 'android.content.ActivityNotFoundException: No Activity found',
+  );
+}
 
 void main() {
   late Directory dir;
@@ -39,5 +58,51 @@ void main() {
     final next = File('${dir.path}/tmp/Inbox/altra.m3u')..createSync();
     await keepPicked(picked, 'lista.m3u', data);
     expect((picked.existsSync(), next.existsSync()), (false, true));
+  });
+
+  group('without an app to choose files', () {
+    setUp(() {
+      final was = FileSelectorPlatform.instance;
+      addTearDown(() => FileSelectorPlatform.instance = was);
+      FileSelectorPlatform.instance = _NoApp();
+    });
+    final said = find.textContaining('un\'app per scegliere i file');
+
+    testWidgets('the button next to a field says so', (tester) async {
+      final picked = <String>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: BrowseButton(
+              label: 'Playlist',
+              extensions: const ['m3u'],
+              onPicked: picked.add,
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(BrowseButton));
+      await tester.pumpAndSettle();
+      expect(said, findsOneWidget);
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+      expect(said, findsNothing);
+      expect(picked, isEmpty);
+    });
+
+    testWidgets('the page that installs on a TV too', (tester) async {
+      final installer = InstallController(folder: dir, helper: '/bin/cat');
+      await tester.runAsync(installer.open);
+      await tester.pumpWidget(
+        MaterialApp(home: InstallPage(installer: installer)),
+      );
+      await tester.tap(find.byKey(const Key('install-lg')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('install-file')));
+      await tester.pump();
+      expect(said, findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(installer.close);
+    });
   });
 }
