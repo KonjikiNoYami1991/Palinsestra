@@ -28,7 +28,8 @@ final class ProtectedViewing {
   final _open = <String, ProtectedView>{};
 
   /// Opens the first version of [channel] the module can play: what the page
-  /// needs, never licence addresses or credentials.
+  /// needs, never licence addresses or credentials. Not even in the address of
+  /// the manifest: see [HiddenAddresses].
   Future<Map<String, Object?>> open(
     ServedChannel channel,
     PluginResolver? resolver, {
@@ -41,7 +42,7 @@ final class ProtectedViewing {
           v.route,
           () => _session(channel, v, resolver),
         );
-        return _keep(session, v.route, viewer, channel.id);
+        return await _keep(session, v.route, viewer, channel.id);
       } on WltvException catch (e) {
         last = StreamUnavailable(e.message);
       } on StreamUnavailable catch (e) {
@@ -116,17 +117,18 @@ final class ProtectedViewing {
     );
   }
 
-  Map<String, Object?> _keep(
+  Future<Map<String, Object?>> _keep(
     DrmSession session,
     List<String> route,
     String viewer,
     String channel,
-  ) {
+  ) async {
     final now = DateTime.now();
     _open.removeWhere((_, v) => now.difference(v.used) > _idle);
     if (_open.length >= _max) _open.remove(_open.keys.first);
-    final key = newToken(), home = Uri.parse(session.url).host;
-    final view = _open[key] = ProtectedView._(viewer, channel);
+    final key = newToken(), source = Uri.parse(session.url);
+    final view = ProtectedView._(viewer, channel);
+    final names = HiddenAddresses(newToken().substring(0, 16));
     view.relay = DrmRelay(
       _client,
       session,
@@ -134,14 +136,32 @@ final class ProtectedViewing {
       // The page says which address it wants: it must not become a way into
       // the devices at home.
       allowed: (uri) async =>
-          uri.host == home ||
+          uri.origin == source.origin ||
           !await _private(uri.host, ask: !throughVpn(route)),
       onRefused: () => view.refused = true,
+      names: names,
     );
     final configs = session.drm.configs;
+    if (configs.isEmpty) {
+      var protected = false;
+      try {
+        protected = await view.relay.isProtected();
+      } on Object {
+        // The source does not answer: the reason is that.
+      }
+      if (!protected) {
+        throw StreamUnavailable(
+          tr(
+            'This channel is not protected, or its source does not answer',
+            'Questo canale non è protetto, o la sua sorgente non risponde',
+          ),
+        );
+      }
+    }
+    _open[key] = view;
     return {
       'kind': session.drm.manifest,
-      'url': session.url,
+      'url': '${names.hide(source)}',
       'fetch': 'protected/$key/fetch?token=$viewer',
       'license': 'protected/$key/license?token=$viewer',
       'drm': {

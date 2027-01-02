@@ -107,6 +107,7 @@ final class RecordRule {
     this.priority = 1,
     this.enabled = true,
     this.owner,
+    this.withoutPin = false,
   });
 
   /// Reads a rule; throws [FormatException] with a message to show.
@@ -256,6 +257,7 @@ final class RecordRule {
       priority: within('priority', 0, 2) ?? 1,
       enabled: of<bool>('enabled') ?? true,
       owner: of<String>('owner'),
+      withoutPin: of<bool>('withoutPin') ?? false,
     );
   }
 
@@ -330,6 +332,10 @@ final class RecordRule {
   /// User of the server who made it (`null` = who sees everything), see
   /// [Recording.owner]. Decided by the server, never by who writes the rule.
   final String? owner;
+
+  /// Made without the PIN of parental control: what is blocked stays out. Decided
+  /// by the server too.
+  final bool withoutPin;
 
   String get name => label ?? text;
 
@@ -460,6 +466,7 @@ final class RecordRule {
     if (priority != 1) 'priority': priority,
     'enabled': enabled,
     'owner': ?owner,
+    if (withoutPin) 'withoutPin': true,
   };
 }
 
@@ -584,7 +591,7 @@ final class AutoRecorder {
   /// Why a channel cannot be recorded (`null` = it can): protected by DRM,
   /// on YouTube… Its programmes are left out, and the rule says so.
   /// For the user of the rule ([RecordRule.owner]).
-  final String? Function(ServedChannel channel, String? owner)? problemOf;
+  final String? Function(ServedChannel channel, RecordRule rule)? problemOf;
 
   /// Channel a recording is really taken from: the same one in another playlist
   /// has another provider (`null` = always itself).
@@ -754,7 +761,7 @@ final class AutoRecorder {
         continue;
       }
       // Never scheduled to fail at its hour: left out now, with the reason.
-      if (problemOf?.call(f.channel, rule.owner) case final problem?) {
+      if (problemOf?.call(f.channel, rule) case final problem?) {
         blocked?[f.channel.node.name] = problem;
         continue;
       }
@@ -813,7 +820,7 @@ final class AutoRecorder {
       for (final r in recorder.all) {
         if (r.rule != rule.id || r.state != RecordingState.scheduled) continue;
         final c = channels?[r.channelId];
-        if (c == null || problemOf?.call(c, rule.owner) == null) continue;
+        if (c == null || problemOf?.call(c, rule) == null) continue;
         await recorder.remove(r);
         _seen.removeWhere((_, s) => s.recording == r.id);
         changed = true;

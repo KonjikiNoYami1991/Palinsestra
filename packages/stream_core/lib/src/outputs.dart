@@ -301,7 +301,8 @@ bool severalOrigins(Iterable<ServedChannel> channels) {
 ///
 /// Channels the server cannot relay (udp, rtsp, `plugin://` without [resolver])
 /// stay with their original address. [logos] (`tvg-id` → address) are for the
-/// channels without their own.
+/// channels without their own. What [lock] blocks never shows its address; nor do,
+/// without [providerLinks], the protected channels whose address holds a login.
 String buildPlaylist(
   ChannelIndex index, {
   required String base,
@@ -309,6 +310,7 @@ String buildPlaylist(
   PluginResolver? resolver,
   Map<String, List<String>> logos = const {},
   ParentalView? lock,
+  bool providerLinks = true,
 }) {
   final sb = StringBuffer()
     ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
@@ -347,7 +349,12 @@ String buildPlaylist(
       );
     }
     sb.write(',${_line(c.node.name)}\n');
-    if (c.relayable(resolver).isNotEmpty) {
+    // Blocked, or with a login whoever asks must not read: the server's address,
+    // which says why it does not open.
+    final covered =
+        (lock?.locks(c.node.key) ?? false) ||
+        (!providerLinks && v.drm != null && coverLink(e.url) != e.url);
+    if (covered || c.relayable(resolver).isNotEmpty) {
       sb.write('$base/stream/${c.id}?token=$token\n');
     } else {
       sb.write('${_line(e.url)}\n');
@@ -357,6 +364,17 @@ String buildPlaylist(
 }
 
 String _line(String s) => s.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+
+/// Playlist entry of a finished recording. Titles come from the guide, which may
+/// write them on several lines.
+String playlistEntry({
+  required String title,
+  required String group,
+  required String url,
+  required int seconds,
+}) =>
+    '#EXTINF:${seconds < 1 ? 1 : seconds} group-title="$group",'
+    '${_line(title)}\n$url\n';
 
 /// Guide channels to put in the XMLTV: id used by the playlists → name.
 Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {

@@ -108,6 +108,7 @@ final class DataDir {
         final probe = File(_join(dir, '.palinsestra-write-test'));
         probe.writeAsStringSync('ok');
         probe.deleteSync();
+        if (dir != root) _onlyForOwner(dir);
       } on FileSystemException catch (e) {
         if (isDiskFull(e)) {
           throw FileSystemException(
@@ -132,6 +133,19 @@ final class DataDir {
           e.osError,
         );
       }
+    }
+  }
+
+  /// Playlists and archives may hold the login of a subscription: the other
+  /// users of the computer do not read them.
+  static void _onlyForOwner(String dir) {
+    if (!Platform.isLinux && !Platform.isMacOS) return;
+    if (FileStat.statSync(dir).mode & 0x3f == 0) return;
+    try {
+      // On network folders and FAT disks it may not be possible: never mind.
+      Process.runSync('chmod', ['go-rwx', dir]);
+    } on ProcessException {
+      // As above.
     }
   }
 

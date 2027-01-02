@@ -539,6 +539,9 @@ final class Converter {
     }
   }
 
+  /// The conversion with this key is still there.
+  bool has(String key) => _sessions.containsKey(key);
+
   /// One of the viewers has left: with the last one it closes right away,
   /// because many providers allow a single connection.
   void leave(String key) {

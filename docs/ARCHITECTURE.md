@@ -115,7 +115,7 @@ One set of rules (`ParentalRules`, `ParentalPin`, `PinAttempts` in `library_core
 reads the same PIN record) enforced by whoever hands out the channel, never only by the page:
 
 - **App**: `PlaybackController.gate`, `LibraryController` filter. **Server**: `server/lib/src/parental.dart`, every address of a blocked channel
-  (stream, catch-up, film, recording, conversion, link, guide) answers 423 `locked`. **LG TV without a server**: `need`, `locks` and `watched` in
+  (stream, catch-up, film, recording, conversion, link) answers 423 `locked`; titles in guide and search stay readable. **LG TV without a server**: `need`, `locks` and `watched` in
   `tv/webos/service/server.js`. New features that open or list a channel must go through these.
 - `POST /parental/unlock` gives a **temporary token that takes the place of the viewer's**, so the addresses made with it stop working when it
   expires; what is open is cut. In the app `ServerLocks` swaps it into addresses and requests, and never saves it.
