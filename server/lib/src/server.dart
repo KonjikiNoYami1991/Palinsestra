@@ -4,13 +4,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
-import 'package:storage_core/storage_core.dart' show isDiskFull;
+import 'package:storage_core/storage_core.dart' show Pace, isDiskFull;
 
 import 'access.dart';
 import 'backup.dart';
@@ -22,6 +23,7 @@ import 'hls_js.dart';
 import 'protected.dart';
 import 'shaka_js.dart';
 import 'json_file.dart';
+import 'json_pieces.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'parental.dart';
@@ -528,8 +530,10 @@ final class PalinsestraServer {
     }
   }
 
-  Future<void> _json(HttpResponse res, Object? data) {
-    final bytes = utf8.encode(jsonEncode(data));
+  Future<void> _json(HttpResponse res, Object? data) async =>
+      _jsonBytes(res, await jsonInPieces(data));
+
+  Future<void> _jsonBytes(HttpResponse res, List<int> bytes) {
     res.headers
       ..contentType = ContentType.json
       ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -657,9 +661,9 @@ final class PalinsestraServer {
       case ['tv', 'channels']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        return _json(
+        return _jsonBytes(
           req.response,
-          await _tvChannels(
+          await _tvChannelList(
             viewer,
             all: req.uri.queryParameters['all'] == '1',
             drm: req.uri.queryParameters['drm'] == '1',
@@ -1360,9 +1364,11 @@ final class PalinsestraServer {
     return req.response.close();
   }
 
+  static final _unpacked = Map<String, Uint8List>.identity();
+
   Future<void> _library64(HttpRequest req, String zipped) {
     _allow(req, const {'GET', 'HEAD'});
-    final bytes = base64.decode(zipped);
+    final bytes = _unpacked[zipped] ??= base64.decode(zipped);
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'text/javascript; charset=utf-8')
       ..set(HttpHeaders.contentEncodingHeader, 'gzip')
@@ -1393,17 +1399,19 @@ final class PalinsestraServer {
     _allow(req, const {'GET', 'HEAD'});
     final base = _base(req);
     final index = viewer.filter(_library);
-    final text = StringBuffer(
-      buildPlaylist(
-        index,
-        logos: await backend.channelLogos(),
-        lock: viewer.lock,
-        base: base,
-        token: viewer.token,
-        resolver: hub.resolver,
-        providerLinks: viewer.user?.providerLinks ?? false,
-      ),
-    );
+    final pace = Pace(), text = BytesBuilder(copy: false);
+    for (final entry in playlistPieces(
+      index,
+      logos: await backend.channelLogos(),
+      lock: viewer.lock,
+      base: base,
+      token: viewer.token,
+      resolver: hub.resolver,
+      providerLinks: viewer.user?.providerLinks ?? false,
+    )) {
+      text.add(utf8.encode(entry));
+      await pace.rest();
+    }
     // Finished recordings can be seen from every player, as a group.
     for (final r in recorder.all) {
       if (r.state != RecordingState.done ||
@@ -1413,16 +1421,18 @@ final class PalinsestraServer {
       }
       final length = r.to.difference(r.from).inSeconds;
       final day = r.start.toLocal().toIso8601String().substring(0, 16);
-      text.write(
-        playlistEntry(
-          title: '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})',
-          group: tr('Recordings', 'Registrazioni'),
-          url: '$base/recordings/${r.id}?token=${viewer.token}',
-          seconds: length,
+      text.add(
+        utf8.encode(
+          playlistEntry(
+            title: '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})',
+            group: tr('Recordings', 'Registrazioni'),
+            url: '$base/recordings/${r.id}?token=${viewer.token}',
+            seconds: length,
+          ),
         ),
       );
     }
-    final bytes = utf8.encode('$text');
+    final bytes = text.takeBytes();
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'audio/x-mpegurl; charset=utf-8')
       ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -3250,23 +3260,44 @@ final class PalinsestraServer {
     };
     final now = await backend.nowNext(keys, DateTime.now());
     final logos = await backend.channelLogos();
-    return [
-      for (final c in index.channels)
-        {
-          'id': c.id,
-          'name': c.node.name,
-          'group': c.group,
-          ..._logosOf(c.node.primary, logos),
-          'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
-          'guideId': c.node.primary.epgId,
-          'variants': c.node.variants.length,
-          'drm': ?c.protection.code,
-          'relayed': c.relayable(hub.resolver).isNotEmpty,
-          'recordFrom': ?_openVersion(c, null),
-          'now': _programme(now[_guideKey(c)]?.now),
-          'next': _programme(now[_guideKey(c)]?.next),
-        },
-    ];
+    final pace = Pace(), out = <Object?>[];
+    for (final c in index.channels) {
+      out.add({
+        'id': c.id,
+        'name': c.node.name,
+        'group': c.group,
+        ..._logosOf(c.node.primary, logos),
+        'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
+        'guideId': c.node.primary.epgId,
+        'variants': c.node.variants.length,
+        'drm': ?c.protection.code,
+        'relayed': c.relayable(hub.resolver).isNotEmpty,
+        'recordFrom': ?_openVersion(c, null),
+        'now': _programme(now[_guideKey(c)]?.now),
+        'next': _programme(now[_guideKey(c)]?.next),
+      });
+      await pace.rest();
+    }
+    return out;
+  }
+
+  /// Lists of channels being prepared, by who asked for them: several devices
+  /// that come together share the work.
+  final _preparing = <Object, Future<Uint8List>>{};
+
+  Future<Uint8List> _tvChannelList(
+    _Viewer viewer, {
+    required bool all,
+    required bool drm,
+  }) {
+    Future<Uint8List> prepare() async =>
+        jsonInPieces(await _tvChannels(viewer, all: all, drm: drm));
+    // What parental control shows depends on the moment and on who unlocked it.
+    if (viewer.lock != null || viewer.grant != null) return prepare();
+    final who = (_library, viewer.user, all, drm);
+    return _preparing[who] ??= prepare().whenComplete(
+      () => unawaited(_preparing.remove(who)),
+    );
   }
 
   /// Channels the TV can see. The numbers follow the rule of [ChannelNumbers]:
@@ -3290,6 +3321,7 @@ final class PalinsestraServer {
     List<ChannelVariant> playable(ServedChannel c) =>
         drm ? c.openable(hub.resolver) : c.relayable(hub.resolver);
     final channels = <Object?>[];
+    final pace = Pace();
     final seen = <ChannelKey>{};
     // For each playlist's "All": positions in the list being sent.
     final sent = <String, List<_Sent>>{};
@@ -3299,9 +3331,11 @@ final class PalinsestraServer {
     final onYoutube = <(Map<String, Object?>, String)>[];
     var skipped = 0;
     for (final c in listed) {
+      await pace.rest();
       if (!viewer.sees(c)) continue;
       final official = c.official;
-      if (playable(c).isEmpty && official == null) {
+      final closed = playable(c).isEmpty;
+      if (closed && official == null) {
         skipped++;
         if (!all) continue;
       }
@@ -3345,8 +3379,7 @@ final class PalinsestraServer {
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
         // page.
-        if (playable(c).isEmpty && !viewer.locked(c))
-          'official': ?official?.toLink(),
+        if (closed && !viewer.locked(c)) 'official': ?official?.toLink(),
         // Already shown in another group.
         if (!seen.add(c.node.key)) 'again': true,
         // The first is the channel itself: the server changes it by itself if
@@ -3360,9 +3393,9 @@ final class PalinsestraServer {
       channels.add(row);
       if (primary.tvgId case final id?) {
         final who = '${id.toLowerCase()}\n${names.identityKey(primary.title)}';
-        if (playable(c).isEmpty && official != null) {
+        if (closed && official != null) {
           onYoutube.add((row, who));
-        } else if (playable(c).isNotEmpty &&
+        } else if (!closed &&
             !primary.entry.streamUrl.startsWith('plugin:') &&
             c.protection.code == null &&
             !c.node.geoBlocked) {

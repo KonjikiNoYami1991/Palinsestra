@@ -212,6 +212,7 @@ class LocalServer {
     this.partial = false;    // some lists are still awaited, and the others are shown meanwhile
     this.shown = null;       // what `answer` is the list of
     this.made = 0;           // tells one `answer` from another, after a restart too
+    this.reads = 0;          // tells one read of a list from another: the time is not enough
     this.guidesRead = null;      // guides already read, and for which channels
     this.guidesMissed = 0;       // times in a row some guide did not answer, and when to ask again
     this.guidesRetry = Infinity;
@@ -358,7 +359,7 @@ class LocalServer {
       // If an update fails, better the previous channels.
       const last = before && before.key === key ? before : { key, entries: [], guides: [], skipped: 0 };
       // At switch-on the network may come a little later than the app: the first attempts are close together.
-      this.data.set(list.id, Object.assign({}, last, { at: Date.now(), tries: (last.error ? last.tries : 0) + 1, error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
+      this.data.set(list.id, Object.assign({}, last, { at: Date.now(), turn: ++this.reads, tries: (last.error ? last.tries : 0) + 1, error: e instanceof UserError ? e.message : T('Unreadable list', 'Lista non leggibile') }));
     }
   }
 
@@ -377,7 +378,7 @@ class LocalServer {
       // Whoever wants a name of their own for the list wants it for the channels too.
       if (list.agent && !has(e.headers || {}, 'user-agent')) e.headers = Object.assign({ 'User-Agent': list.agent }, e.headers);
     }
-    this.data.set(list.id, { key: linkOf(list), at: Date.now(), raw: data.entries, entries: ruled(data.entries, list.rules), rules: JSON.stringify(list.rules), guides: data.guides, skipped: data.skipped, error: null });
+    this.data.set(list.id, { key: linkOf(list), at: Date.now(), turn: ++this.reads, raw: data.entries, entries: ruled(data.entries, list.rules), rules: JSON.stringify(list.rules), guides: data.guides, skipped: data.skipped, error: null });
   }
 
   /** Where the logo of a channel may be: the list's, the guide's, the collection's. The first that answers is used. */
@@ -415,7 +416,7 @@ class LocalServer {
       const d = this.data.get(l.id), rules = JSON.stringify(l.rules);
       if (d.raw && d.rules !== rules) { d.entries = ruled(d.raw, l.rules); d.rules = rules; }
     }
-    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).at), this.lcn.version, this.wltv.version, this.parental.version, this.parental.state('tv'), this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
+    const shown = JSON.stringify([active, active.map((l) => this.data.get(l.id).turn), this.lcn.version, this.wltv.version, this.parental.version, this.parental.state('tv'), this.vpn.data.on, this.vpn.data.everything, this.vpn.data.rules, this.vpn.data.profiles.map((p) => [p.id, p.name])]);
     if (this.answer && shown === this.shown) return;
     const byId = new Map(), heads = new Map(), errors = [], markOf = (e) => (isWltv(e.url) ? this.wltv.mark(e.url) : e.drm);
     let found = [];
@@ -617,7 +618,7 @@ class LocalServer {
     for (const list of this.lists) {
       const data = !list.off && this.data.get(list.id);
       if (!data) continue;
-      from.push([list.id, data.at]);
+      from.push([list.id, data.turn]);
       const named = this.guidesFor(list, data), every = list.every || usual(list);
       for (const g of named) {
         if (!lists.has(g[0])) { urls.push(g); lists.set(g[0], list.id); }

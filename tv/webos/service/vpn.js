@@ -199,10 +199,17 @@ class Vpn {
     if (!p) throw new UserError(T('This VPN is no longer there', 'Questa VPN non c\'è più'));
     this.testing.set(id, (this.testing.get(id) || 0) + 1);
     try {
+      const old = this.runners.get(id);
+      // It had not even started: from the beginning.
+      if (old && old.state === 'failed' && !old.proxy) this.stop(id);
       this.sync();
       const r = this.runners.get(id);
       await Promise.race([r.waiting, new Promise((done) => setTimeout(done, READY).unref())]);
-      if (r.proxy) r.child.stdin.write('{"connect":true}\n');
+      if (r.proxy) {
+        // It tries again, and says how it goes: what it said before no longer counts.
+        if (r.state !== 'up') { Object.assign(r, { state: 'connecting', problem: null }); this.changed(); }
+        r.child.stdin.write('{"connect":true}\n');
+      }
       for (const limit = Date.now() + CONNECT; r.state !== 'up';) {
         if (this.runners.get(id) !== r || r.state === 'failed' || Date.now() > limit) throw new UserError(r.problem || T('The VPN server does not answer', 'Il server della VPN non risponde'));
         await new Promise((done) => setTimeout(done, 100));

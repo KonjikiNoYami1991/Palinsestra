@@ -325,6 +325,28 @@ void main() {
       expect(utf8.decode(out), '#EXTINF:-1,Canale €\nhttp://x\n');
     });
 
+    test('several channels added and removed together', () {
+      M3uEntry e(String n) => M3uEntry([
+            M3uLine('#EXTINF:-1,$n', ''),
+            M3uLine('http://$n', ''),
+          ]);
+      final doc = M3uDocument.parseString(
+          '#EXTM3U\r\n#EXTINF:-1,A\r\nhttp://a\r\n# note\r\n'
+          '#EXTINF:-1,B\r\nhttp://b');
+      doc.addEntries([e('1'), e('2')], index: 1);
+      doc.addEntries([e('3')], index: 9);
+      doc.addEntries([e('4')]);
+      doc.addEntries(const []);
+      expect([for (final x in doc.entries) x.title],
+          ['A', '1', '2', 'B', '3', '4']);
+      doc.removeEntries([doc.entries[0], doc.entries[2], e('B')]);
+      expect(
+          doc.toText(),
+          '#EXTM3U\r\n# note\r\n#EXTINF:-1,1\r\nhttp://1\r\n'
+          '#EXTINF:-1,B\r\nhttp://b\r\n#EXTINF:-1,3\r\nhttp://3\r\n'
+          '#EXTINF:-1,4\r\nhttp://4\r\n');
+    });
+
     test('header: EPG added', () {
       final doc = M3uDocument.parseString('#EXTINF:-1,A\nhttp://a\n');
       doc.setHeaderAttribute('x-tvg-url', 'https://e.example/g.xml.gz');

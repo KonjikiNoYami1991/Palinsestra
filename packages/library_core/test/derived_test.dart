@@ -201,6 +201,132 @@ void main() {
     });
   });
 
+  group('large playlists', () {
+    // 30,000 channels: with work that grows with the square these took from
+    // twenty seconds to a minute, and the databases answered nobody meanwhile.
+    String list(int n) => [
+      '#EXTM3U\n',
+      for (var i = 0; i < n; i++)
+        '#EXTINF:-1 group-title="G${i % 300}",Channel $i\nhttp://a/$i\n',
+    ].join();
+    void quick(String what, void Function() body) {
+      final w = Stopwatch()..start();
+      body();
+      expect(w.elapsed, lessThan(const Duration(seconds: 6)), reason: what);
+    }
+
+    test('creating, summing up and cutting a child takes moments', () {
+      const n = 30000;
+      final parent = doc(list(n));
+      final s = DerivedState.empty('c', [const ParentLink('a')]);
+      quick('creation', () => syncDerived(s, {'a': parent}));
+      expect(s.document.toText(), parent.toText());
+      // The same list, with a name changed everywhere: old ones missing, new
+      // ones after them.
+      final other = doc(list(n).replaceAll('http://a/', 'http://b/'));
+      for (final e in other.entries) {
+        e.title = 'New ${e.title}';
+      }
+      quick('new channels', () => syncDerived(s, {'a': other}));
+      quick('summary', () => expect(s.summary().missing, hasLength(n)));
+      final store = LibraryStore.inMemory();
+      addTearDown(store.close);
+      store
+        ..saveSource(
+          const PlaylistSource(
+            id: 'a',
+            name: 'A',
+            kind: SourceKind.file,
+            location: '/a',
+          ),
+        )
+        ..createDerived(id: 'c', name: 'C', parents: s.parents);
+      s.version = 1;
+      store.saveDerivedState(s);
+      quick('titles', () {
+        expect(store.entriesFromParent('a')['c'], hasLength(2 * n));
+      });
+      quick('removal', () {
+        s.removeEntries({for (var i = 0; i < n; i++) i});
+      });
+      expect(s.document.toText(), other.toText());
+      expect(s.origins, hasLength(n));
+      quick('parent removed', () {
+        s.detachParent('a', remove: {for (var i = 0; i < n; i += 2) i});
+      });
+      expect(s.document.entries.first.title, 'New Channel 1');
+      expect(s.origins.toSet(), {null});
+    });
+
+    test('approving many channels puts them after those of their parent', () {
+      final s = DerivedState.empty('c', [
+        const ParentLink('a', newChannels: NewChannels.review),
+        const ParentLink('b'),
+      ]);
+      syncDerived(s, {'a': doc(a1), 'b': doc(b1)});
+      expect(titles(s), ['Tre']);
+      s.resolvePendingAt({0}, approve: true);
+      expect(titles(s), ['Tre', 'Uno']);
+      syncDerived(s, {
+        'a': doc('$a1#EXTINF:-1,Quattro\nhttp://a/4\n'),
+        'b': doc('$b1#EXTINF:-1,Cinque\nhttp://b/5\n'),
+      });
+      expect(titles(s), ['Tre', 'Cinque', 'Uno']);
+      s.resolvePendingAt({0, 1}, approve: true);
+      expect(titles(s), ['Tre', 'Cinque', 'Uno', 'Due', 'Quattro']);
+      expect([for (final o in s.origins) o!.key.title], titles(s));
+      expect(s.pending, isEmpty);
+    });
+  });
+
+  test('the guide of a parent follows it when its address changes', () {
+    String parent(String password, {String more = ''}) =>
+        '#EXTM3U url-tvg="http://x/xmltv.php?username=u&password=$password'
+        '$more"\n#EXTINF:-1,Uno\nhttp://x/1\n';
+    final s = DerivedState.empty('c', [
+      const ParentLink('a'),
+      const ParentLink('b'),
+    ]);
+    syncDerived(s, {'a': doc(parent('old')), 'b': doc(a1)});
+    expect(s.document.epgUrls, [
+      'http://x/xmltv.php?username=u&password=old',
+      'http://g/a.xml',
+    ]);
+    // Saved and read again, then the password changes; the other playlist is
+    // not loaded yet and keeps its guide.
+    DerivedState again(DerivedState s) => DerivedState.decode(
+      sourceId: 'c',
+      follow: true,
+      parents: s.parents,
+      bytes: s.document.toBytes(),
+      meta: s.encodeMeta(),
+      version: 1,
+    );
+    var t = again(s);
+    syncDerived(t, {'a': doc(parent('new'))});
+    expect(t.document.epgUrls.toSet(), {
+      'http://x/xmltv.php?username=u&password=new',
+      'http://g/a.xml',
+    });
+    // A child saved by a version that did not remember where they came from.
+    t = DerivedState.decode(
+      sourceId: 'c',
+      follow: true,
+      parents: s.parents,
+      bytes: s.document.toBytes(),
+      meta: s.encodeMeta().replaceFirst(RegExp(',"guides":.*\$'), '}'),
+      version: 1,
+    );
+    syncDerived(t, {'a': doc(parent('new')), 'b': doc(a1)});
+    expect(t.document.toText(), isNot(contains('password=old')));
+    // A guide the parent drops goes away, without touching the others.
+    syncDerived(t, {
+      'a': doc(parent('new')),
+      'b': doc(a1.replaceFirst(' url-tvg="http://g/a.xml"', '')),
+    });
+    expect(t.document.epgUrls, ['http://x/xmltv.php?username=u&password=new']);
+  });
+
   group('database', () {
     late LibraryStore store;
     setUp(() {
