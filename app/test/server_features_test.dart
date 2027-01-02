@@ -36,6 +36,9 @@ class _Server {
   var rules = <Map<String, Object?>>[];
   final asked = <String>[];
 
+  /// `false`: a recording in progress cannot be stopped.
+  var stops = true;
+
   String get base => 'http://127.0.0.1:${http.port}';
 
   List<Map<String, Object?>> alerts = [];
@@ -84,13 +87,16 @@ class _Server {
         out = {'control': 'registra'};
       } else if (path.startsWith('/v1/recordings') &&
           (auth == 'Bearer registra' || auth == 'Bearer admin')) {
-        if (r.method == 'DELETE') {
+        if (path.endsWith('/stop') && !stops) {
+          r.response.statusCode = 500;
+          out = {'message': 'no'};
+        } else if (r.method == 'DELETE') {
           recordings = [
             for (final x in recordings)
               if (!path.endsWith('/${x['id']}')) x,
           ];
         }
-        out = recordings;
+        out ??= recordings;
       } else if (path.startsWith('/v1/alerts') && auth == 'Bearer registra') {
         if (r.method == 'POST') {
           final ids = (jsonDecode(body) as Map)['ids'] as List;
@@ -517,6 +523,16 @@ void main() {
     await tester.tap(find.text('Lascia registrare'));
     await tester.pumpAndSettle();
     expect(server.asked.last, startsWith('GET /v1/recordings'));
+    await tester.pumpWidget(const SizedBox());
+
+    // It cannot stop it: that is said, without asking anything else.
+    server.stops = false;
+    await press();
+    await settle(() => shown('Il server sta già registrando'));
+    await tester.tap(find.byKey(const Key('record-stop-server')));
+    await settle(() => find.byType(SnackBar).evaluate().isNotEmpty);
+    expect(server.asked.last, contains('/stop'));
+    expect(shown('Un\'ora'), isFalse);
     await tester.pumpWidget(const SizedBox());
     server.recordings = [];
     await press();
