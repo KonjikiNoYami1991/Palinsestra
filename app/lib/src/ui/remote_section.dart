@@ -28,18 +28,21 @@ class RemoteSection extends StatefulWidget {
 class _RemoteSectionState extends State<RemoteSection> {
   RemoteLists get _remote => widget.remote;
 
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
-    if (widget.autoStart) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_remote.startPairing());
-      });
-    }
+    _lifecycle = AppLifecycleListener(onShow: _remote.refresh);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(widget.autoStart ? _remote.startPairing() : _remote.refresh());
+    });
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     // The code is valid only while it is shown. After this frame: listeners
     // cannot redraw while the page is closing.
     Timer.run(() => unawaited(_remote.stopPairing()));

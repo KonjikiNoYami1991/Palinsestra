@@ -205,6 +205,9 @@ class RemoteLists extends ChangeNotifier {
     await _update();
   }
 
+  /// Looks up the addresses again: the network may have changed since.
+  Future<void> refresh() => _update();
+
   Future<void> unpairAll() => _setDevices(const []);
 
   Future<void> _setDevices(List<RemoteDevice> devices) async {
