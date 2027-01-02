@@ -661,6 +661,8 @@ class RemoteLists extends ChangeNotifier {
     _disposed = true;
     _view.history?.close();
     library.removeListener(_follow);
+    // At once, and after the opening that may be at work.
+    unawaited(_server?.close(force: true));
     unawaited(_update());
     super.dispose();
   }
