@@ -166,6 +166,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Errors of the last update, by source (credentials already removed).
   @override
   Map<String, String> get errors => _errors;
+
+  /// Why there is not a single channel: the playlists that did not load, each
+  /// with its reason. Empty if there are channels.
+  List<(PlaylistSource, String)> get failures => [
+    if (!_loading && _byKey.isEmpty)
+      for (final s in _sources)
+        if (_errors[s.id] case final why?) (s, why),
+  ];
+
   @override
   bool get loading => _loading;
   bool get isEmpty => sources.isEmpty;
@@ -423,6 +432,9 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
               !c.variants.every((v) => _broken.contains(v.key))),
     );
   }
+
+  /// So many channels that a search takes a moment.
+  bool get isHuge => _byKey.length > 10000;
 
   void search(String text) {
     _query = text.trim();
