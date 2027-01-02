@@ -311,6 +311,10 @@ davanti e senza togliere la pubblicità ([regole di YouTube](https://developers.
 
 ### Seguire un canale YouTube
 
+> [!NOTE]
+> È arrivato dopo la versione 0.10.1: nei file di quella versione (`.apk`, `.ipk` e pacchetti per computer) non c'è. Se hai installato o aggiornato
+> l'app o il server col comando dopo il 2 gennaio 2027, ce l'hai.
+
 Aggiungi il canale come se fosse una playlist: trovi la sua **diretta** e gli **ultimi video** (una quindicina), aggiornati ogni ora. Non serve un account.
 
 1. Su youtube.com apri la pagina del canale e premi la descrizione, sotto il nome.

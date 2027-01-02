@@ -7,8 +7,8 @@ The TV app **works on its own** with your lists (M3U, JSON or XML links, or Xtre
 [Palinsestra server](install-server.md) it can use that instead. Designed for webOS 22 and later.
 
 > [!WARNING]
-> Being tried out. The app has been installed and used on a real TV (webOS, UT8000 series) up to version 0.9.5; what came later has so far
-> been tried only in a browser. **Install on a TV** towards an LG has been tried only with a simulated TV.
+> Being tried out. The app has been installed and used on a real TV (webOS, UT8000 series) up to version 0.10.1, not in
+> every part: see the [release notes](../../releases/0.10.1.md). **Install on a TV** towards an LG has been tried only with a simulated TV.
 
 [The full path](roadmap.md) tells you where you are; here are the steps, **key by key**.
 
@@ -405,7 +405,7 @@ they start by themselves. The keys stay the usual ones: arrows to change channel
 - **Twitch** without a server takes up a page of its own: ↑ ↓ change channel, OK or Back return to the list. With the server Twitch's video is started with the pointer if it stands still, and you need the app for LG TVs, not the browser.
 - The VPN, recording and the choice of audio and subtitles do not apply there. A channel with a VPN chosen asks for OK every time.
 - If the same channel also exists in an open version (same `tvg-id` and same name), that one starts; the other is in “Version”.
-- You can also **follow a YouTube channel**, with its live stream and latest videos: [how](using-the-app.md#following-a-youtube-channel).
+- After version 0.10.1 you can also **follow a YouTube channel**, with its live stream and latest videos: [how](using-the-app.md#following-a-youtube-channel).
 - **Twitch** may take up to a minute to start.
 - **If the video stands still**, a message says so and OK starts it. If that is not enough, or if YouTube asks to sign in to confirm that you are not a bot, OK opens the YouTube or Twitch app. The sign-in cannot be done inside Palinsestra.
 - **When it does not work**, the reason is written there and with OK the service's app or the TV's browser opens. It happens if the broadcaster does not allow it, if it is not live, or if

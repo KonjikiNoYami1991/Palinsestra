@@ -7,8 +7,8 @@ L'app per la TV **funziona da sola** con le tue liste (link M3U, JSON o XML, opp
 [server Palinsestra](installare-server.md) può usare quello. Pensata per webOS 22 e successivi.
 
 > [!WARNING]
-> In prova. Su una TV vera (webOS, serie UT8000) l'app è stata installata e usata fino alla versione 0.9.5; ciò che è venuto dopo finora
-> solo in un browser. **Installa su una TV** verso una LG è stata provata solo con una TV simulata.
+> In prova. Su una TV vera (webOS, serie UT8000) l'app è stata installata e usata fino alla versione 0.10.1, non in
+> ogni parte: vedi le [note della versione](../releases/0.10.1.md#italiano). **Installa su una TV** verso una LG è stata provata solo con una TV simulata.
 
 [Il percorso completo](percorso.md) dice a che punto sei; qui ci sono i passi, **tasto per tasto**.
 
@@ -411,7 +411,7 @@ volta premi **OK** per accettarlo, poi partono da soli. I tasti restano quelli d
 - **Twitch** senza server occupa una pagina sua: ↑ ↓ cambiano canale, OK o Indietro tornano all'elenco. Col server il video di Twitch, se resta fermo, si avvia col puntatore, e serve l'app per TV LG, non il browser.
 - Lì non valgono la VPN, la registrazione e la scelta di audio e sottotitoli. Un canale con una VPN scelta chiede OK ogni volta.
 - Se lo stesso canale c'è anche in versione aperta (stesso `tvg-id` e stesso nome), parte quella; l'altra è in «Versione».
-- Puoi anche **seguire un canale YouTube**, con la diretta e gli ultimi video: [come si fa](usare-app.md#seguire-un-canale-youtube).
+- Dopo la versione 0.10.1 puoi anche **seguire un canale YouTube**, con la diretta e gli ultimi video: [come si fa](usare-app.md#seguire-un-canale-youtube).
 - **Twitch** può metterci fino a un minuto per partire.
 - **Se il video resta fermo**, un messaggio lo dice e OK lo avvia. Se non basta, o se YouTube chiede di accedere per confermare che non sei un bot,
   OK apre l'app di YouTube o di Twitch. L'accesso dentro Palinsestra non si può fare.

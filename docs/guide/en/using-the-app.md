@@ -267,6 +267,10 @@ Why like this? YouTube and Twitch allow their videos to be shown outside their s
 
 ### Following a YouTube channel
 
+> [!NOTE]
+> This came after version 0.10.1: it is not in the files of that release (`.apk`, `.ipk` and the packages for computers). If you installed or updated the app or
+> the server with the command after 2 January 2027, you have it.
+
 Add the channel as if it were a playlist: you find its **live stream** and its **latest videos** (about fifteen), updated every hour. No account is needed.
 
 1. On youtube.com open the channel's page and press its description, under the name.
