@@ -213,7 +213,7 @@ jobs:
               [ -z "$report" ] || break
             done
             if [ -n "$report" ]; then
-              grep -oE '"(type|signal|symbol)" ?: ?"[^"]*"' "$report" | head -40
+              grep -oE '"(type|signal|symbol)" ?: ?"[^"]*"' "$report" | head -40 || true
               if grep -q 'createPixelFormat' "$report"; then
                 echo "::warning::macOS: started as far as the video, which needs a graphics card. To be opened on a real Mac."
                 exit 0
