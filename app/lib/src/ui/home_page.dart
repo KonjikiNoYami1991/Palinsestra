@@ -2709,11 +2709,12 @@ class _HomePageState extends State<HomePage> {
             on: watching,
           ),
           line,
-          flag(
-            tr('Deinterlacing', 'Deinterlacciamento'),
-            settings.deinterlace,
-            (v) => settings.deinterlace = v,
-          ),
+          if (fullVideo)
+            flag(
+              tr('Deinterlacing', 'Deinterlacciamento'),
+              settings.deinterlace,
+              (v) => settings.deinterlace = v,
+            ),
           flag(
             tr('Hardware decoding', 'Decodifica hardware'),
             settings.hardwareDecoding,

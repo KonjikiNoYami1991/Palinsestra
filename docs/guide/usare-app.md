@@ -539,8 +539,8 @@ Le più utili quando qualcosa non ti convince:
 | il video è nero o va a scatti | spegni **Decodifica hardware** |
 | il canale si interrompe spesso | aumenta il **Buffer** |
 | la connessione è lenta o a consumo | accendi **Risparmio dati** e scegli fino a che qualità arrivare ([come funziona](#risparmio-dati)) |
-| vedi righe "a pettine" nelle scene veloci | accendi **Deinterlacciamento** |
-| la pubblicità urla | accendi **Volume livellato** |
+| vedi righe "a pettine" nelle scene veloci | accendi **Deinterlacciamento** (solo sui computer: su telefoni e TV decide il dispositivo) |
+| la pubblicità urla | accendi **Volume livellato** (solo sui computer) |
 | vuoi ripartire da dov'eri | accendi **Riprendi l'ultimo canale guardato** |
 | ti addormenti con la TV accesa | scegli dopo quanto chiederti **"Stai ancora guardando?"** |
 | sei dietro un proxy, o i download scadono | **Proxy HTTP** e **Attesa per collegarsi** |

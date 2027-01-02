@@ -6,12 +6,14 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:palinsestra/src/folders.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/reminders.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/app_menu.dart';
 import 'package:palinsestra/src/ui/settings_entries.dart';
 
 import 'helpers.dart';
@@ -170,6 +172,39 @@ void main() {
     settings.metered = true;
     expect(settings.saving, 480);
     await settle(tester);
+    expect(tester.takeException(), isNull);
+  }, variant: linux);
+
+  testWidgets('phones and TVs: no switches that do nothing there', (
+    tester,
+  ) async {
+    const useless = {'Deinterlacciamento', 'Volume livellato'};
+    addTearDown(() => AppFolders.pretendMobile = null);
+    await start(tester, const Size(1400, 900));
+    for (final phone in [false, true]) {
+      AppFolders.pretendMobile = phone;
+      settings.hardwareDecoding = !settings.hardwareDecoding; // builds again
+      await settle(tester);
+      final shown = {
+        for (final e in settingsEntries(
+          SettingsScope(
+            settings,
+            parental: ParentalControl(),
+            reminders: Reminders(),
+          ),
+        ))
+          e.title,
+      };
+      final menu = {
+        for (final g
+            in tester.widget<AppMenuBar>(find.byType(AppMenuBar)).menus)
+          for (final c in g.commands) c.label,
+      };
+      expect(shown, containsAll(['Decodifica hardware', 'Buffer']));
+      expect(shown.intersection(useless), phone ? isEmpty : useless);
+      expect(menu, contains('Decodifica hardware'));
+      expect(menu.intersection(useless), phone ? isEmpty : useless);
+    }
     expect(tester.takeException(), isNull);
   }, variant: linux);
 

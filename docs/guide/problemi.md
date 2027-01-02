@@ -134,7 +134,8 @@ Aumenta il **Buffer** e, se puoi, usa il cavo di rete al posto del Wi-Fi. Premi 
 
 ### Righe "a pettine" nelle scene veloci
 
-**Impostazioni › Video › Deinterlacciamento**.
+Sui computer: **Impostazioni › Video › Deinterlacciamento**. Su telefoni e TV la voce non c'è, perché decide il dispositivo: prova ad
+accendere o spegnere **Decodifica hardware**, nella stessa sezione.
 
 ### Voci troppo basse, o audio solo da alcune casse
 

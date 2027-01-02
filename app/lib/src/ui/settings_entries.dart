@@ -497,25 +497,26 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
         onChanged: (on) => s.hardwareDecoding = on,
       ),
     ),
-    SettingEntry(
-      SettingsSection.video,
-      tr('Deinterlacing', 'Deinterlacciamento'),
-      keywords: tr('lines comb interlaced', 'righe pettine interlacciato'),
-      shared: true,
-      build: (context) => SwitchListTile(
-        key: const Key('settings-deinterlace'),
-        contentPadding: EdgeInsets.zero,
-        title: Text(tr('Deinterlacing', 'Deinterlacciamento')),
-        subtitle: Text(
-          tr(
-            'For channels with “comb” lines in moving scenes',
-            'Per i canali con righe "a pettine" nelle scene in movimento',
+    if (fullVideo)
+      SettingEntry(
+        SettingsSection.video,
+        tr('Deinterlacing', 'Deinterlacciamento'),
+        keywords: tr('lines comb interlaced', 'righe pettine interlacciato'),
+        shared: true,
+        build: (context) => SwitchListTile(
+          key: const Key('settings-deinterlace'),
+          contentPadding: EdgeInsets.zero,
+          title: Text(tr('Deinterlacing', 'Deinterlacciamento')),
+          subtitle: Text(
+            tr(
+              'For channels with “comb” lines in moving scenes',
+              'Per i canali con righe "a pettine" nelle scene in movimento',
+            ),
           ),
+          value: s.deinterlace,
+          onChanged: (on) => s.deinterlace = on,
         ),
-        value: s.deinterlace,
-        onChanged: (on) => s.deinterlace = on,
       ),
-    ),
     SettingEntry(
       SettingsSection.video,
       tr('Memory for pausing live TV', 'Memoria per la pausa della diretta'),

@@ -121,7 +121,8 @@ Increase the **Buffer** and, if you can, use the network cable instead of Wi-Fi.
 
 ### Comb-like lines in fast scenes
 
-**Settings › Video › Deinterlacing**.
+On computers: **Settings › Video › Deinterlacing**. On phones and TVs the entry is not there, because the device decides: try turning
+**Hardware decoding** on or off, in the same section.
 
 ### Voices too low, or audio only from some speakers
 

@@ -446,8 +446,8 @@ The most useful when something does not convince you:
 | the video is black or jerky | turn **Hardware decoding** off |
 | the channel stops often | increase the **Buffer** |
 | the connection is slow or metered | turn **Data saving** on and choose up to what quality to go ([how it works](#data-saving)) |
-| you see comb-like lines in fast scenes | turn **Deinterlacing** on |
-| the adverts shout | turn **Levelled volume** on |
+| you see comb-like lines in fast scenes | turn **Deinterlacing** on (computers only: on phones and TVs the device decides) |
+| the adverts shout | turn **Levelled volume** on (computers only) |
 | you want to start from where you were | turn **Resume the last channel watched** on |
 | you fall asleep with the TV on | choose after how long to ask **“Are you still watching?”** |
 | you are behind a proxy, or downloads time out | **HTTP proxy** and **Time to wait when connecting** |

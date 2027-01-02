@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
-import 'dart:io' show Platform;
-
 import 'package:storage_core/language.dart';
+
+import 'folders.dart';
 
 /// How many speakers the audio is sent to.
 enum AudioOutput {
@@ -60,7 +60,11 @@ String? upmixFilter(int source, int output) {
 /// The desktop libmpv builds have everything: levelled volume, extra speakers
 /// to fill, compressed Dolby and DTS. Those for phones and TVs do not, and the
 /// controls are not shown there.
-final fullAudio = Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+bool get fullAudio => !AppFolders.mobile;
+
+/// The same for the deinterlacer: phones and TVs deinterlace by themselves, or
+/// not at all.
+bool get fullVideo => fullAudio;
 
 /// Codecs that can be sent compressed to the AV receiver. TrueHD and DTS-HD are
 /// left out: they need HDMI, and are not used in TV.
