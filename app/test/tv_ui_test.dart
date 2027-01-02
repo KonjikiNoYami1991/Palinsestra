@@ -179,6 +179,8 @@ void main() {
     await press(tester, _ok);
     await press(tester, _left);
     expect(find.text('OK or →  channels  ·  Back  video'), findsOneWidget);
+    engine.ready(); // no wait for the source left behind
+    await tester.pump();
   });
 
   testWidgets('several playlists: "All" under each one, and you go back there', (

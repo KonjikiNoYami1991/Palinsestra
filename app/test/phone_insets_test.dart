@@ -67,7 +67,8 @@ void main() {
     );
     created = 0;
     final lib = LibraryController(t.backend);
-    playback = PlaybackController(FakeEngine());
+    final engine = FakeEngine();
+    playback = PlaybackController(engine);
     await tester.pumpWidget(
       PalinsestraApp(
         library: lib,
@@ -83,6 +84,7 @@ void main() {
     );
     await tester.pump();
     await playback.play(lib.library!.root.allChannels.first);
+    engine.ready(); // no wait for the source left behind
     await tester.pump(const Duration(milliseconds: 400));
   }
 

@@ -128,7 +128,8 @@ void main() {
     final t = (await tester.runAsync(testBackend))!;
     final lib = LibraryController(t.backend);
     final settings = AppSettings(tvUi: tvUi);
-    final playback = PlaybackController(FakeEngine());
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
     final now = DateTime.now().toUtc();
     File('${t.dir.path}/prova.ts').writeAsStringSync('x' * 2000);
     File('${t.dir.path}/recordings.json').writeAsStringSync(
@@ -242,6 +243,7 @@ void main() {
     await settle(tester, 4);
     if (tvUi == TvUi.never) return lib;
     await press(tester, LogicalKeyboardKey.select); // watches the first one
+    engine.ready(); // no wait for the source left behind
     await tester.pump(const Duration(seconds: 1));
     return lib;
   }
