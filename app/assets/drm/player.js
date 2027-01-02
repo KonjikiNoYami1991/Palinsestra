@@ -129,10 +129,14 @@ function config(open) {
 function report(error) {
   const e = error && error.detail ? error.detail : error;
   if (!e || e.code === shaka.util.Error.Code.LOAD_INTERRUPTED) return;
-  if (e.severity === shaka.util.Error.Severity.RECOVERABLE) return;
   // Never addresses: they may contain credentials.
   const status = e.category === shaka.util.Error.Category.NETWORK || e.code === 6007
     ? httpStatus(e) : null;
+  // Of a live stream Shaka goes on asking without end: the app decides how long is too long.
+  if (e.severity === shaka.util.Error.Severity.RECOVERABLE) {
+    send('hitch', { code: e.code || 0, status, live: Boolean(player && player.isLive()) });
+    return;
+  }
   send('error', { code: e.code || 0, status });
   say(standalone ? T('The channel does not open: the reason is written in the app.', 'Il canale non si apre: il motivo è scritto nell\'app.') : '');
 }
@@ -328,7 +332,10 @@ for (const name of ['loadstart', 'loadedmetadata', 'encrypted', 'waitingforkey',
       + `${video.error ? ` error=${video.error.code} ${String(video.error.message).replace(/https?:\S+/g, '')}` : ''}`);
   });
 }
-video.addEventListener('pause', () => send('paused', { on: true }));
+// Not the pause of a channel that is over, or of the one just left.
+video.addEventListener('pause', () => {
+  if (current && shown === current.id && !video.ended) send('paused', { on: true });
+});
 video.addEventListener('play', () => send('paused', { on: false }));
 video.addEventListener('ended', () => send('ended'));
 start.addEventListener('click', play);

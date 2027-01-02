@@ -88,6 +88,23 @@ void main() {
     again.dispose();
   });
 
+  test('damaged file: set aside, and the reminders count as lost', () async {
+    final dir = await Directory.systemTemp.createTemp('rem');
+    addTearDown(() => dir.delete(recursive: true));
+    final f = File('${dir.path}/reminders.json')
+      ..writeAsStringSync('{"reminders": [{"channelKey": "mio');
+    final told = <String>[];
+    final r = await Reminders.load(f, log: told.add);
+    addTearDown(r.dispose);
+    expect(r.lost, isTrue);
+    r.addSeries(
+      const ReminderSeries(channelKey: 'k', channelName: 'K', title: 'TG'),
+    );
+    await r.flush();
+    expect(File('${f.path}.rotto').readAsStringSync(), contains('mio'));
+    expect(told, hasLength(1));
+  });
+
   test('overlaps between different channels', () {
     fakeAsync((async) {
       final clock = async.getClock(DateTime.utc(2026, 12, 19, 20));

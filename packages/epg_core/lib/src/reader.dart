@@ -9,6 +9,7 @@ import 'package:xml/xml.dart';
 import 'package:xml/xml_events.dart';
 import 'package:storage_core/language.dart';
 
+import 'encoding.dart';
 import 'model.dart';
 import 'time.dart';
 import 'xz.dart';
@@ -88,11 +89,15 @@ final class XmltvReader {
   /// Called for each element discarded because it is not valid.
   final void Function(String reason)? onSkip;
 
+  /// What a guide can begin with: a web page that says the account expired is XML
+  /// too. Some guides are only a list of programmes.
+  static const _roots = {'tv', 'xmltv', 'channel', 'programme'};
+
   /// Reads a `.xml`, `.xml.gz` or `.xz` file.
   Stream<XmltvItem> readFile(String path) => read(File(path).openRead());
 
-  /// Reads XMLTV bytes (gzip and xz recognised automatically; BOM and `encoding`
-  /// declaration handled by the decoder).
+  /// Reads XMLTV bytes (gzip and xz recognised automatically, encodings as in
+  /// [decodeXmlText]).
   ///
   /// If the document ends before the root element is closed (interrupted
   /// download) the stream ends with a [FormatException], after emitting the
@@ -116,10 +121,8 @@ final class XmltvReader {
       pending.clear();
     }
 
-    final events = _limited(
-      decompress(bytes),
-      max: maxBytes,
-      maxText: 16 << 20,
+    final events = decodeXmlText(
+      _limited(decompress(bytes), max: maxBytes, maxText: 16 << 20),
     ).toXmlEvents(entityMapping: const XmlNullEntityMapping());
     await for (final list in events) {
       for (final event in list) {
@@ -130,6 +133,11 @@ final class XmltvReader {
         flushText();
         switch (event) {
           case XmlStartElementEvent():
+            if (!sawRoot && !_roots.contains(event.name.toLowerCase())) {
+              throw FormatException(
+                tr('this is not a TV guide', 'non è una guida TV'),
+              );
+            }
             sawRoot = true;
             if (!event.isSelfClosing) depth++;
             if (stack.isEmpty &&

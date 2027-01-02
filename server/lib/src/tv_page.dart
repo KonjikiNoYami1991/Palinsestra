@@ -621,11 +621,13 @@ async function pair() {
 // ---------------------------------------------------------------- channels
 
 let retryTimer, unloaded = 0;   // rounds in a row with a list that did not load
-async function start() {
+/// `have`: the channels shown, in the rounds that only wait for a list: if there are no others nothing is drawn again.
+async function start(have) {
   clearTimeout(retryTimer);
   try {
     if (host) { await host.start(); token = host.token; }
-    const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
+    const data = await get('channels?' + (canUnlock && !host ? 'drm=1' : '') + (Number.isInteger(have) ? '&have=' + have : ''));
+    if (data.same) { retryTimer = setTimeout(start, 3000, have); return; }
     numbered = data.numbered;
     parental.update(data.parental, host || (data.features && data.features.parental && store.get(CONTROL)));
     if (extra) extra.ready(data.features);
@@ -635,14 +637,18 @@ async function start() {
     onService.resume();
     // Only from the app: the lists that did not load.
     const problem = (data.errors || []).join(' ');
+    // Those whose site says nothing yet: with the others one can watch, and they join them by themselves.
+    const waiting = data.waiting || [];
     // In "Manage" the rows of the lists already say so.
     if (view === 'panel') { /* nothing */ } else if (problem) sayOfLists(problem, true, !channels.length);
+    else if (waiting.length) sayOfLists(T('Still waiting for “', 'Aspetto ancora «') + waiting.join(T('”, “', '», «')) + T('”…', '»…'), false, !channels.length);
     else if (!channels.length && host) sayOfLists(T('No channels to show: open “Manage” to add a list or choose the groups.', 'Nessun canale da mostrare: apri «Gestisci» per aggiungere una lista o scegliere i gruppi.'), false, true);
     else if (!channels.length) sayOfLists(data.skipped ? T('The channels of these playlists cannot be watched on the TV.', 'I canali di queste playlist non si possono vedere sulla TV.') : T('No channels: add a playlist from the server\'s page.', 'Nessun canale: aggiungi una playlist dalla pagina del server.'), false, true);
     else sayOfLists('');
     // With a list that did not load, sooner: perhaps the network was not ready yet.
-    unloaded = problem ? unloaded + 1 : 0;
-    retryTimer = setTimeout(start, channels.length ? Math.min(600000, problem ? 30000 * Math.pow(2, unloaded) : Infinity) : 10000);
+    unloaded = waiting.length ? unloaded : problem ? unloaded + 1 : 0;
+    if (waiting.length) retryTimer = setTimeout(start, 3000, data.made);
+    else retryTimer = setTimeout(start, channels.length ? Math.min(600000, problem ? 30000 * Math.pow(2, unloaded) : Infinity) : 10000);
   } catch (e) {
     if (!token && !host) return;
     // 503: the server is starting. Whoever is watching must not be disturbed. "Manage" is needed

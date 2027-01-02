@@ -90,7 +90,11 @@ Database openDatabase(
         .columnAt(0)
         .toString()
         .toLowerCase();
-    db.execute('PRAGMA synchronous = ${mode == 'wal' ? 'NORMAL' : 'FULL'}');
+    db
+      ..execute('PRAGMA synchronous = ${mode == 'wal' ? 'NORMAL' : 'FULL'}')
+      // After a large write the journal would stay as large as it was, next to
+      // the database, until it is closed.
+      ..execute('PRAGMA journal_size_limit = ${16 << 20}');
   } catch (_) {
     db.close();
     rethrow;

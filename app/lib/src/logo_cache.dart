@@ -27,6 +27,7 @@ final class LogoCache {
     this.retryAfter = const Duration(minutes: 10),
     this.maxTotal = 100 * 1000 * 1000,
     this.maxLogo = 5 * 1000 * 1000,
+    this.patience = const Duration(seconds: 30),
   });
 
   /// The app's own; `null` (tests, detached windows) = in memory only.
@@ -38,9 +39,11 @@ final class LogoCache {
   final int maxTotal;
   final int maxLogo;
 
+  /// How long a logo is waited for.
+  final Duration patience;
+
   static const _parallel = 6;
-  final _client = NetworkOptions.client(timeout: const Duration(seconds: 10))
-    ..maxConnectionsPerHost = _parallel;
+  final _client = NetworkOptions.client(timeout: const Duration(seconds: 10));
   final _failed = <String, DateTime>{};
   final _loading = <String, Future<Uint8List>>{};
   final _waiting = Queue<Completer<void>>();
@@ -91,7 +94,7 @@ final class LogoCache {
       _running++;
     }
     try {
-      return await _fetch(url).timeout(const Duration(seconds: 30));
+      return await _fetch(url).timeout(patience);
     } finally {
       // The slot goes to whoever is waiting, without being freed.
       if (_waiting.isEmpty) {
@@ -102,19 +105,30 @@ final class LogoCache {
     }
   }
 
+  /// Whoever waited gives up after [patience]: the connection must be given up
+  /// too, or a site that hangs would keep it forever.
   Future<Uint8List> _fetch(Uri url) async {
+    final clock = Stopwatch()..start();
     final request = await _client.getUrl(url);
     request.headers.set(
       HttpHeaders.userAgentHeader,
       NetworkOptions.current.userAgent,
     );
-    final response = await request.close();
+    final response = await request.close().timeout(
+      patience,
+      onTimeout: () {
+        request.abort();
+        throw TimeoutException(null, patience);
+      },
+    );
+    final body = response.timeout(patience);
     if (response.statusCode != HttpStatus.ok) {
-      await response.drain<void>();
+      await body.drain<void>();
       throw HttpException('HTTP ${response.statusCode}');
     }
     final out = BytesBuilder(copy: false);
-    await for (final chunk in response) {
+    await for (final chunk in body) {
+      if (clock.elapsed > patience) throw TimeoutException(null, patience);
       out.add(chunk);
       if (out.length > maxLogo) {
         throw HttpException(tr('Logo too large', 'Logo troppo grande'));

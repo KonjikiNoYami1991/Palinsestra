@@ -77,7 +77,8 @@ class ListManager {
         );
       }
       _busy = true;
-      work = action(data)
+      // Inside a future: an action refused at once must not leave it busy.
+      work = Future.sync(() => action(data))
           .whenComplete(() => _busy = false)
           // At once, while it is known who made the change.
           .then((_) => view.history?.flush());

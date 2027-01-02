@@ -34,7 +34,9 @@ in più: il server lo dà in cambio del token di amministrazione, che l'app usa 
   vedere le registrazioni. Niente password: gli indirizzi li dà chi amministra, e si possono cambiare o togliere
   uno alla volta. L'indirizzo comune resta e mostra tutto. Uno stream già aperto finisce quando si chiude il player.
 - **Controllo parentale** (spento all'inizio): canali, gruppi e playlist che chiedono un PIN ovunque. Decide il server: stream, replay,
-  film, registrazioni, link e guide dei canali bloccati rispondono 423 a chi non ha sbloccato. Del PIN si salva solo un'impronta
+  film, registrazioni e link dei canali bloccati rispondono 423 a chi non ha sbloccato, e il loro indirizzo originale non compare da
+  nessuna parte. I titoli si leggono comunque nella guida e nella ricerca; per nascondere anche quelli si nasconde il gruppo all'utente.
+  Del PIN si salva solo un'impronta
   (PBKDF2), dopo cinque errori si aspetta. [Come si usa](../docs/guide/usare-server.md#-controllo-parentale).
 - **Film e serie**: i cataloghi delle liste Xtream Codes del server arrivano a TV e app, che ritrovano anche il punto in cui
   si era rimasti e «La mia lista». Funzionano anche nei lettori Xtream Codes: indirizzo del server, un nome utente
@@ -223,7 +225,8 @@ recente (`at`), e `removed` la toglie ovunque.
 
 `GET /tv/channels?drm=1` elenca anche i canali protetti, solo per l'app della TV LG. `GET /tv/protected/<id>` apre uno di quei canali e dà
 l'indirizzo del manifest, i sistemi DRM e due rotte a tempo, legate al token: `/protected/<chiave>/fetch` per i pezzi, ancora cifrati, e
-`/protected/<chiave>/license` per la licenza, con intestazioni e VPN della sorgente. L'indirizzo della licenza non esce dal server, e un
+`/protected/<chiave>/license` per la licenza, con intestazioni e VPN della sorgente. Gli indirizzi con le credenziali della sorgente
+escono con un nome inventato, che solo il server sa rileggere. L'indirizzo della licenza non esce dal server, e un
 manifest pubblico non può farlo puntare alla rete di casa.
 
 ## Dispositivi associati: la ricerca in rete
@@ -240,7 +243,9 @@ file di `PALINSESTRA_SECRETS_FILE`.
 
 ## Limiti attuali
 - DASH: manifest e segmenti passano dal server come per l'HLS. Quelli cifrati (DRM) solo verso l'app della TV LG: un browser li sblocca solo nelle pagine HTTPS.
-- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale. I canali protetti da DRM non stanno nella playlist unificata.
+- udp, rtp, rtsp e rtmp restano nella playlist col loro indirizzo originale, e così i canali protetti da DRM, per i player che li sanno
+  aprire. Se il canale è bloccato, o se l'indirizzo di uno protetto contiene le credenziali della sorgente, nella playlist c'è invece
+  l'indirizzo del server.
 - Dal browser: niente DRM, udp e rtsp. La conversione del video usa il processore, non la scheda grafica.
 - Film e serie arrivano solo dalle liste Xtream Codes. Il controllo sui gruppi nascosti vale per l'elenco delle serie, non per chi
   conosce già l'indirizzo di un episodio.

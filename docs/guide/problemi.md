@@ -173,8 +173,8 @@ Controlla data, ora e fuso del computer. Se sono giusti, l'errore è nella guida
 
 ### «Manca il componente della VPN»
 
-Durante l'installazione hai detto no a Go, o qualcosa non si è scaricato. Rilancia lo
-[script d'installazione](installare-app.md) e rispondi sì.
+Durante l'installazione Go, o qualcos'altro che serve, non si è scaricato. Rilancia il
+[comando di installazione](installare-app.md): scarica solo quello che manca.
 
 ### La VPN non si collega o «non risponde»
 
@@ -291,12 +291,13 @@ aprire lui, e deve poterli raggiungere.
 ### Dopo un aggiornamento è tornata la versione di prima
 
 Non è un errore tuo. Se la versione nuova si chiude da sola o non risponde entro dieci minuti, lo script rimette quella di
-prima, con playlist e impostazioni com'erano, e scrive il motivo. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
+prima, con playlist e impostazioni com'erano, e scrive il motivo. Lo stesso succede se l'aggiornamento si ferma a metà, per esempio perché il disco è pieno o lo chiudi con Ctrl+C. Riprova più avanti, oppure [chiedi aiuto](#chiedere-aiuto) allegando quello che ha scritto lo script.
 
-### «Un archivio è stato riparato»
+### «Problemi con i dati salvati»
 
-Capita dopo un blocco improvviso o un disco pieno. Palinsestra ha rimesso l'ultima copia buona: controlla playlist e preferiti, perché
-può mancare l'ultima modifica. La guida TV si riscarica da sola. Se succede spesso, controlla il disco.
+Capita dopo un blocco improvviso o un disco pieno. Il messaggio dice che cosa era rovinato. Palinsestra ha rimesso l'ultima copia
+buona, oppure ha messo da parte il file rovinato e ha ricominciato quella parte da capo: controlla playlist, preferiti e
+impostazioni, perché possono mancare le ultime modifiche. La guida TV si riscarica da sola. Se succede spesso, controlla il disco.
 
 ## Registrazioni
 

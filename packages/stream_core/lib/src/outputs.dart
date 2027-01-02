@@ -112,7 +112,7 @@ final class ServedChannel {
 /// Channels of a library, in tree order, with identifiers that are stable from
 /// one update to the next.
 final class ChannelIndex {
-  ChannelIndex._(this.channels, this.numbers)
+  ChannelIndex._(this._library, this.channels, this.numbers)
     : _byId = {for (final c in channels) c.id: c};
 
   /// [groupOrder]: parent group (`pathKey`) → keys of the children to bring to
@@ -149,8 +149,13 @@ final class ChannelIndex {
       }
     }
 
-    return ChannelIndex._(inOrder(library.root).toList(), numbers);
+    return ChannelIndex._(library, inOrder(library.root).toList(), numbers);
   }
+
+  final ChannelLibrary _library;
+
+  /// To find again the groups chosen in rules and permissions.
+  late final GroupDirectory groups = GroupDirectory(_library);
 
   /// Where to record [c] from, best first: itself and the **same** channel in
   /// other playlists and groups (see [sameChannel]), those without protection
@@ -260,9 +265,13 @@ final class ChannelIndex {
 
   /// Only the channels [test] accepts, with the same identifiers.
   ChannelIndex where(bool Function(ServedChannel c) test) =>
-      ChannelIndex._(channels.where(test).toList(), numbers);
+      ChannelIndex._(_library, channels.where(test).toList(), numbers);
 
-  static final empty = ChannelIndex._(const [], const ChannelNumbers());
+  static final empty = ChannelIndex._(
+    ChannelLibrary(GroupNode('', '', const [], '')),
+    const [],
+    const ChannelNumbers(),
+  );
 
   final List<ServedChannel> channels;
 
@@ -292,7 +301,8 @@ bool severalOrigins(Iterable<ServedChannel> channels) {
 ///
 /// Channels the server cannot relay (udp, rtsp, `plugin://` without [resolver])
 /// stay with their original address. [logos] (`tvg-id` → address) are for the
-/// channels without their own.
+/// channels without their own. What [lock] blocks never shows its address; nor do,
+/// without [providerLinks], the protected channels whose address holds a login.
 String buildPlaylist(
   ChannelIndex index, {
   required String base,
@@ -300,11 +310,32 @@ String buildPlaylist(
   PluginResolver? resolver,
   Map<String, List<String>> logos = const {},
   ParentalView? lock,
-}) {
-  final sb = StringBuffer()
-    ..write('#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n');
+  bool providerLinks = true,
+}) => playlistPieces(
+  index,
+  base: base,
+  token: token,
+  resolver: resolver,
+  logos: logos,
+  lock: lock,
+  providerLinks: providerLinks,
+).join();
+
+/// [buildPlaylist] one entry at a time, for whoever has others to serve
+/// meanwhile.
+Iterable<String> playlistPieces(
+  ChannelIndex index, {
+  required String base,
+  required String token,
+  PluginResolver? resolver,
+  Map<String, List<String>> logos = const {},
+  ParentalView? lock,
+  bool providerLinks = true,
+}) sync* {
+  yield '#EXTM3U url-tvg="$base/epg.xml.gz?token=$token"\n';
   final several = severalOrigins(index.channels);
   for (final c in index.channels) {
+    final sb = StringBuffer();
     final v = c.node.primary;
     final e = v.entry;
     sb.write('#EXTINF:${e.duration ?? '-1'}');
@@ -338,16 +369,32 @@ String buildPlaylist(
       );
     }
     sb.write(',${_line(c.node.name)}\n');
-    if (c.relayable(resolver).isNotEmpty) {
+    // Blocked, or with a login whoever asks must not read: the server's address,
+    // which says why it does not open.
+    final covered =
+        (lock?.locks(c.node.key) ?? false) ||
+        (!providerLinks && v.drm != null && coverLink(e.url) != e.url);
+    if (covered || c.relayable(resolver).isNotEmpty) {
       sb.write('$base/stream/${c.id}?token=$token\n');
     } else {
       sb.write('${_line(e.url)}\n');
     }
+    yield sb.toString();
   }
-  return sb.toString();
 }
 
 String _line(String s) => s.replaceAll(RegExp(r'[\r\n]+'), ' ').trim();
+
+/// Playlist entry of a finished recording. Titles come from the guide, which may
+/// write them on several lines.
+String playlistEntry({
+  required String title,
+  required String group,
+  required String url,
+  required int seconds,
+}) =>
+    '#EXTINF:${seconds < 1 ? 1 : seconds} group-title="$group",'
+    '${_line(title)}\n$url\n';
 
 /// Guide channels to put in the XMLTV: id used by the playlists → name.
 Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
@@ -365,7 +412,7 @@ Map<String, ServedChannel> guideChannelsOf(ChannelIndex index) {
 Stream<String> buildXmltv(
   ChannelIndex index,
   Future<Map<String, List<EpgProgramme>>> Function(List<String> ids) load, {
-  int batch = 50,
+  int batch = 10,
   Map<String, List<String>> logos = const {},
 }) async* {
   final channels = guideChannelsOf(index);

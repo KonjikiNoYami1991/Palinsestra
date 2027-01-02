@@ -33,6 +33,9 @@ class SleepTimer extends ChangeNotifier {
 
   /// Closes the app (in the real app: exit request to the system).
   Future<void> Function()? onCloseApp;
+
+  /// iPhones and iPads do not let an app close itself.
+  static bool get canCloseApp => defaultTargetPlatform != TargetPlatform.iOS;
   final Duration warnBefore;
   final Duration fade;
   final DateTime Function() _now;
@@ -49,6 +52,7 @@ class SleepTimer extends ChangeNotifier {
   /// What to do at the end (notifies listeners: the preferences remember it).
   SleepAction get action => _action;
   set action(SleepAction v) {
+    if (v == SleepAction.closeApp && !canCloseApp) return;
     if (v == _action) return;
     _action = v;
     notifyListeners();
@@ -184,6 +188,9 @@ class IdleCheck extends ChangeNotifier {
 
   final PlaybackController playback;
   final Duration answerWithin;
+
+  /// Something is being watched while the main player is stopped (multiview).
+  bool Function()? elsewhere;
   final DateTime Function() _now;
 
   late DateTime _last;
@@ -228,8 +235,9 @@ class IdleCheck extends ChangeNotifier {
   void _check() {
     final after = _after;
     if (after == null) return;
-    if (_now().difference(_last) < after || playback.channel == null) {
-      if (playback.channel == null) _last = _now();
+    final watching = playback.channel != null || (elsewhere?.call() ?? false);
+    if (_now().difference(_last) < after || !watching) {
+      if (!watching) _last = _now();
       _schedule();
       return;
     }

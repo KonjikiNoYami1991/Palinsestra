@@ -13,7 +13,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:library_core/library_core.dart'
     show
-        ChannelNode,
         CredentialVault,
         PluginResolver,
         ProtectionMemory,
@@ -27,9 +26,10 @@ import 'package:storage_core/language.dart';
 
 import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
+import 'src/audio_focus.dart';
 import 'src/backup.dart';
+import 'src/closing.dart';
 import 'src/detached.dart';
-import 'src/device_class.dart';
 import 'src/device_sync.dart';
 import 'src/drm_engine.dart';
 import 'src/engine_slot.dart';
@@ -43,6 +43,7 @@ import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
 import 'src/device_manager.dart';
 import 'src/multiview.dart';
+import 'src/out_of_view.dart';
 import 'src/parental.dart';
 import 'src/pip.dart';
 import 'src/playback.dart';
@@ -126,14 +127,12 @@ Future<void> _start(List<String> args) async {
     }
   }
   // A restore chosen last time must happen while the databases are closed.
-  try {
-    AppBackup.applyPending(data);
-  } on Object catch (e) {
-    debugPrint(tr('Restore failed: $e', 'Ripristino non riuscito: $e'));
-  }
+  final restored = AppBackup.restoreAtStart(data);
   // Databases and schedulers in their own isolate; the keychain stays here.
   final SecretStore secrets = Platform.isMacOS
       ? SingleEntryStore(SystemSecretStore())
+      : Platform.isLinux
+      ? AskOnceStore(SystemSecretStore())
       : SystemSecretStore();
   final backend = await Backend.spawn(
     _openServices(data.root, data.databases, data.cache),
@@ -179,9 +178,13 @@ Future<void> _start(List<String> args) async {
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Interface preferences in the data folder (the same as the backend's).
   final root = '$dataRoot${Platform.pathSeparator}';
-  final settings = await AppSettings.load(File('${root}settings.json'));
-  drm.preferOutside = () =>
-      settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
+  // Files found damaged, to tell the user.
+  final notices = <String>[];
+  final settings = await AppSettings.load(
+    File('${root}settings.json'),
+    log: notices.add,
+  );
+  drm.preferOutside = () => settings.onTv;
   library.worldLiveFile = File('${root}worldlive.json');
   // Before the first download, and on every change.
   // On Android the system says which networks are metered: data saving may
@@ -203,8 +206,8 @@ Future<void> _start(List<String> args) async {
     network = now;
     unawaited(backend.setNetwork(settings.network));
   });
-  // VPNs too before the first download: everyone must already know which way to
-  // go.
+  // VPNs too before the first download: from here on what goes through them is
+  // closed, until they are ready.
   final vpn = AppFolders.mobile && folders.vpnHelper == null
       ? null
       : await VpnController.load(
@@ -218,8 +221,10 @@ Future<void> _start(List<String> args) async {
   }
   Widget plainVideo(BuildContext _, PlaybackEngine engine) => Video(
     controller: (engine as MediaKitEngine).controller,
+    // [OutOfView] takes care of it: a pause of its own would stay on return.
+    pauseUponEnteringBackgroundMode: false,
     controls: null,
-    wakelock: _videoWakelock,
+    wakelock: false,
   );
   final pip = PipSession(
     main: playback,
@@ -228,12 +233,19 @@ Future<void> _start(List<String> args) async {
     video: plainVideo,
     settings: settings,
   );
-  final parental = await ParentalControl.load(File('${root}parental.json'));
-  final reminders = await Reminders.load(File('${root}reminders.json'));
+  final parental = await ParentalControl.load(
+    File('${root}parental.json'),
+    log: notices.add,
+  );
+  final reminders = await Reminders.load(
+    File('${root}reminders.json'),
+    log: notices.add,
+  );
   final sync = DeviceSync(
     library: library,
     reminders: reminders,
     file: File('${root}sync.json'),
+    repaired: (await backend.notices()).isNotEmpty,
   );
   // Playlists can also be managed from another device, or from the server. The
   // port only opens if a code is requested or someone is linked.
@@ -243,6 +255,7 @@ Future<void> _start(List<String> args) async {
     vpn: vpn,
     user: () => settings.user.id,
     settings: settings,
+    log: notices.add,
   );
   // Who makes the changes, for the version history.
   void author() => backend.author = settings.users.length > 1
@@ -273,6 +286,7 @@ Future<void> _start(List<String> args) async {
     playback: playback,
     settings: settings,
     shared: () => sync.enabled,
+    log: notices.add,
   );
   // If the local network does not allow it, watching still works, without
   // recording.
@@ -311,11 +325,57 @@ Future<void> _start(List<String> args) async {
           folder: Directory('${data.cache}${Platform.pathSeparator}update'),
           quit: quit,
         )..begin());
+  // On closing: databases closed in order (clean journal and WAL).
+  const brief = Duration(seconds: 2), patient = Duration(seconds: 10);
+  final closing = AppClosing(
+    allowed: () async {
+      if (recorder case final r? when r.active) {
+        if (!(await r.confirmExit?.call() ?? true)) {
+          updater?.stay();
+          return false;
+        }
+      }
+      return true;
+    },
+    steps: [
+      // First what the user would lose.
+      ('settings', brief, settings.flush),
+      ('parental', brief, parental.flush),
+      ('reminders', brief, reminders.flush),
+      ('films', brief, media.flush),
+      if (recorder case final r?) ('recordings', patient, r.close),
+      if (updater case final u?) ('updater', brief, u.dispose),
+      // Whoever reopens the app from here on waits for this one to end.
+      if (instance case final i?)
+        ('instance', brief, () => i.close(keepLock: true)),
+      ('media', brief, media.dispose),
+      ('sync', brief, sync.dispose),
+      if (devices.sync case final s?) ('list sync', brief, s.dispose),
+      ('remote', brief, remote.dispose),
+      ('devices', brief, devices.dispose),
+      if (windows case final w?) ('windows', brief, w.close),
+      ('pip', brief, pip.dispose),
+      ('engine', brief, engine.dispose),
+      if (sidecar case final s?) ('sidecar', brief, s.dispose),
+      if (vpn case final v?) ('vpn', brief, v.close),
+      ('library', brief, library.dispose),
+      ('archives', patient, backend.close),
+    ],
+  );
+
+  // Android knows nothing of `exitApplication`: the activity closes itself. An
+  // iPhone app cannot.
+  Future<void> leave() async {
+    if (Platform.isIOS) return;
+    if (!Platform.isAndroid) return quit();
+    if (await closing()) await NativeWindow.exit();
+  }
+
   // The timer's "Close the app": same orderly exit as the window's.
   playback.sleepTimer.onCloseApp = () async {
     // A recording in progress outranks the timer: the app stays open.
     if (recorder?.active ?? false) return;
-    await quit();
+    await leave();
   };
   runApp(
     PalinsestraApp(
@@ -323,6 +383,7 @@ Future<void> _start(List<String> args) async {
       playback: playback,
       video: (_) => _surface(playback, clear, drm),
       window: const NativeWindow(),
+      notices: notices,
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
         pluginResolver: wltv,
@@ -337,11 +398,16 @@ Future<void> _start(List<String> args) async {
       devices: devices,
       windows: windows,
       toOpen: toOpen,
+      restored: restored,
       // On phones and TVs the chosen folders are not writable as files.
       tools: AppFolders.mobile
           ? (vpn == null && wltv == null
                 ? null
-                : AppTools.mobile(vpn: vpn, addon: wltv as WltvAddon?))
+                : AppTools.mobile(
+                    vpn: vpn,
+                    quit: leave,
+                    addon: wltv as WltvAddon?,
+                  ))
           : AppTools(
               backup: (folder) async {
                 await settings.flush();
@@ -372,71 +438,47 @@ Future<void> _start(List<String> args) async {
       reminders: reminders,
     ),
   );
-  unawaited(library.start());
+  // The window first: on Linux the keychain stops the whole app until the user
+  // answers. Then the VPNs, and only then the downloads.
+  final shown = WidgetsBinding.instance.waitUntilFirstFrameRasterized.timeout(
+    const Duration(seconds: 3),
+    onTimeout: () {},
+  );
+  unawaited(library.start(network: shown.then((_) => vpn?.ready)));
   if (AppFolders.mobile) {
-    // App no longer in view: the connection to the source is dropped, and
-    // playback resumes from there on return. A recording in progress goes on
-    // instead.
-    ChannelNode? left;
-    AppLifecycleListener(
-      onHide: () {
-        if (recorder?.active ?? false) return;
-        unawaited(media.flush());
-        left = playback.channel;
-        unawaited(playback.stopAll());
-      },
-      onShow: () {
-        if (left case final c?) unawaited(playback.play(c));
-        left = null;
-      },
+    AudioFocus? sound;
+    if (Platform.isAndroid) {
+      sound = AudioFocus(
+        playback,
+        webView: drm.place,
+        take: NativeWindow.setAudio,
+      );
+      NativeWindow.onAudio(sound.told);
+    }
+    OutOfView(
+      () => [playback],
+      pip: pip,
+      before: media.flush,
+      elsewhere: () => drm.place.value == DrmPlace.outside,
+      interrupted: () => sound?.lent ?? false,
     );
   }
-  // On closing: databases closed in order (clean journal and WAL).
   AppLifecycleListener(
-    onExitRequested: () async {
-      if (recorder case final r?) {
-        if (r.active && !(await r.confirmExit?.call() ?? true)) {
-          return AppExitResponse.cancel;
-        }
-        await r.close();
-      }
-      updater?.dispose();
-      // From here on, whoever reopens the app really starts it.
-      await instance?.close();
-      await settings.flush();
-      await parental.flush();
-      await reminders.flush();
-      await media.flush();
-      media.dispose();
-      sync.dispose();
-      devices.sync?.dispose();
-      remote.dispose();
-      devices.dispose();
-      await windows?.close();
-      pip.dispose();
-      await engine.dispose();
-      await sidecar?.dispose();
-      await vpn?.close();
-      library.dispose();
-      await backend.close();
-      return AppExitResponse.exit;
-    },
+    onExitRequested: () async =>
+        await closing() ? AppExitResponse.exit : AppExitResponse.cancel,
   );
 }
 
-/// Screen kept on by the player too. Not on Linux: it repeats the request and
-/// only cancels the last one, so the screen would stay on even with the video
-/// stopped. `KeepAwake` already takes care of it.
-final _videoWakelock = !Platform.isLinux;
-
-/// The player's video, with the chosen fit. The controls are ours.
+/// The player's video, with the chosen fit. The controls are ours, and only
+/// `KeepAwake` keeps the screen on: when the video stops, the player's own
+/// wakelock would cancel its request too, even while recording.
 ///
 /// The clear video is removed while a protected one is being watched.
 Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
     ValueListenableBuilder(
       valueListenable: drm.place,
       builder: (_, place, _) => place != null
-          ? DrmSurface(engine: drm)
+          ? DrmSurface(engine: drm, playback: playback)
           : ListenableBuilder(
               listenable: Listenable.merge([slot.engine, playback.aspect]),
               builder: (_, _) {
@@ -446,8 +488,9 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                   // A tile that becomes the main one brings its video along.
                   key: ObjectKey(engine),
                   controller: engine.controller,
+                  pauseUponEnteringBackgroundMode: false, // see `plainVideo`
                   controls: null,
-                  wakelock: _videoWakelock,
+                  wakelock: false,
                   fit: switch (aspect) {
                     VideoAspect.fill => BoxFit.cover,
                     VideoAspect.stretch => BoxFit.fill,

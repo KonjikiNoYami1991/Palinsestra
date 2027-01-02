@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:io';
+
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:test/test.dart';
@@ -66,6 +68,48 @@ void main() {
     expect(row.parentValues, {'group': 'X'});
     s.editEntry(0, {'group': 'X'});
     expect(editorRows(s).first.conflicts, isEmpty);
+  });
+
+  test('the undo steps of a large playlist stay small', () {
+    final s = DerivedState.empty('c', [const ParentLink('a')]);
+    syncDerived(s, {
+      'a': M3uDocument.parseString(
+        [
+          '#EXTM3U\n',
+          for (var i = 0; i < 20000; i++)
+            '#EXTINF:-1 tvg-id="channel$i.it" tvg-logo="http://logos/$i.png" '
+                'group-title="Group ${i % 400}",Channel $i\n'
+                'http://provider/live/stream/$i.ts\n',
+        ].join(),
+      ),
+    });
+    final before = ProcessInfo.currentRss;
+    final h = EditHistory();
+    for (var i = 0; i < 40; i++) {
+      h.record(s, 'Rename');
+      s.editEntry(i, {'title': 'Name $i'});
+      expect(h.keepIfChanged(s), isTrue);
+    }
+    // Forty whole copies took about 300 MB.
+    expect(
+      ProcessInfo.currentRss - before,
+      lessThan(200 << 20),
+      reason: 'memory of 40 steps',
+    );
+    var t = s;
+    while (h.undoCount > 0) {
+      t = h.undo(t)!;
+    }
+    expect(t.document.entries[39].title, 'Channel 39');
+    // Beyond its limit the history forgets the oldest steps, never the last.
+    final small = EditHistory(maxBytes: 1);
+    for (var i = 0; i < 3; i++) {
+      small.record(t, 'Step $i');
+      t.editEntry(0, {'title': 'Other $i'});
+      expect(small.keepIfChanged(t), isTrue);
+    }
+    expect(small.undoCount, 1);
+    expect(small.undoLabel, 'Step 2');
   });
 
   test('unlimited undo and redo', () {

@@ -68,6 +68,37 @@ test('M3U: split at any point gives the same result', () => {
   }
 });
 
+test('A list whose site says nothing does not hold up the others, and joins them when it answers', async () => {
+  const row = (n) => '#EXTM3U\n#EXTINF:-1,' + n + '\nhttp://s/' + n + '.m3u8', held = [];
+  const web = http.createServer((req, res) => { if (req.url.split('?')[0] === '/silent') held.push(res); else res.end(row(req.url.slice(1))); }), server = new LocalServer();
+  await new Promise((done) => web.listen(0, '127.0.0.1', done));
+  const site = 'http://127.0.0.1:' + web.address().port, { port, token } = await server.listen();
+  const ask1 = async (method, path, data) => ask('http://127.0.0.1:' + port + '/' + path, { method, headers: { Authorization: 'Bearer ' + token }, body: data ? JSON.stringify(data) : undefined });
+  const names = async (until) => { let r; for (let i = 0; i < 150; i++) { r = await ask1('GET', 'tv/channels'); if (r.status === 200 && until(r.json)) break; await wait(20); } return r.status === 200 ? [r.json.channels.map((c) => c.name).sort(), r.json.waiting, r.json.errors] : r.status; };
+  server.patience = 150;
+  const mute = { id: 'a'.repeat(16), type: 'm3u', name: 'Mute', url: site + '/silent' }, good = { id: 'b'.repeat(16), type: 'm3u', name: 'Good', url: site + '/one' };
+  try {
+    await ask1('POST', 'lists', { rev: 0, lists: [mute, good], load: true });
+    assert.deepStrictEqual(await names(() => true), [['one'], ['Mute'], []]);
+    // Whoever already has these channels is not sent them again, until others arrive.
+    const { made } = (await ask1('GET', 'tv/channels')).json;
+    assert.deepStrictEqual((await ask1('GET', 'tv/channels?have=' + made)).json, { same: true });
+    held.pop().end(row('two'));
+    assert.deepStrictEqual(await names((j) => j.channels.length > 1), [['one', 'two'], [], []]);
+    assert.strictEqual((await ask1('GET', 'tv/channels?have=' + made)).json.channels.length, 2);
+    // The link is corrected while the old one is still silent: what happens to the old one no longer matters.
+    await ask1('POST', 'lists', { rev: server.rev, lists: [Object.assign({}, mute, { url: site + '/silent?2' }), good], load: true });
+    await wait(100);
+    for (let i = 0; i < 100 && !held.length; i++) await wait(20);
+    await ask1('POST', 'lists', { rev: server.rev, lists: [Object.assign({}, mute, { url: site + '/three' }), good], load: true });
+    assert.deepStrictEqual(await names((j) => j.channels.some((c) => c.name === 'three')), [['one', 'three'], [], []]);
+    held.pop().destroy();
+    await wait(200);
+    assert.strictEqual(server.isOld(server.lists[0]), false);
+    assert.deepStrictEqual(await names(() => true), [['one', 'three'], [], []]);
+  } finally { for (const r of held) r.destroy(); server.close(); web.close(); }
+});
+
 test('"All" of every list: by number, one channel once, without a number at the end', () => {
   const server = new LocalServer(), row = (name, group, id, number) => ({ id: name + '/' + group, name, group, tvgId: id || '', number: number || null, kind: 'hls' });
   const put = (id, view, entries) => {
@@ -915,8 +946,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
       const u = new URL(req.url);
       http.get({ host: '127.0.0.1', port: PORT_HERE, path: u.pathname, headers: Object.assign({}, req.headers, { 'x-vpn': 'si' }) }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res); });
     });
-    p.listen(0, '127.0.0.1', () => { say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] }); if (m.config.includes('FERMA')) say({ event: 'status', state: 'down', problem: 'ferma' }); });
-  } else if (m.connect) say({ event: 'status', state: 'up' });
+    p.listen(0, '127.0.0.1', () => { say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] });
+      // Refused, as by a server that still counts the previous session: asked again, it takes a moment and goes.
+      if (m.config.includes('RIFIUTATA')) { say({ event: 'status', state: 'failed', problem: 'rifiutata' }); global.slow = true; }
+      if (m.config.includes('FERMA')) say({ event: 'status', state: 'down', problem: 'ferma' }); });
+  } else if (m.connect) setTimeout(() => say({ event: 'status', state: 'up' }), global.slow ? 200 : 0);
 }).on('close', () => process.exit());
 `;
 
@@ -1016,6 +1050,13 @@ test('VPN: choices, blocking, file from the phone and channels blocked by countr
     await s.changeVpn({ do: 'set', vpn: broken, block: true });
     assert.ok((await tv('GET', base)).message.includes('Rotta'));
     await refused({ do: 'test', vpn: broken }, 'rotta');
+    // One refused before is really tried again: the answer is not the one of before.
+    await s.changeVpn({ do: 'add', name: 'Seconda', config: 'BUONA RIFIUTATA' });
+    const second = s.vpn.data.profiles[2].id;
+    await s.changeVpn({ do: 'rule', of: 'channel', id, group: 'G', key: rsi.id, vpn: second });
+    while ((s.vpn.runners.get(second) || {}).state !== 'failed') await wait(20);
+    await s.changeVpn({ do: 'test', vpn: second });
+    await s.changeVpn({ do: 'remove', vpn: second });
     // With the VPN removed its choices disappear.
     await s.changeVpn({ do: 'remove', vpn: broken });
     assert.strictEqual(s.vpn.data.rules.length, 1);
@@ -2114,6 +2155,24 @@ test('a list without channels yet is tried again soon, one that has them without
     assert.strictEqual(JSON.parse(s.answer).channels.length, 1);
     assert.deepStrictEqual([after(30), after(61)], [false, true]);
   } finally { s.close(); up.close(); }
+});
+
+test('two reads of a list in the same moment are still two', async () => {
+  let down = true;
+  const up = http.createServer((req, res) => { if (down) req.socket.destroy(); else res.end('#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1.ts\n'); });
+  await new Promise((done) => up.listen(0, '127.0.0.1', done));
+  const s = new LocalServer(), now = Date.now, still = now();
+  Date.now = () => still;
+  try {
+    s.lists = [cleanList({ type: 'm3u', name: 'Mia', url: 'http://127.0.0.1:' + up.address().port + '/' })];
+    await s.refresh();
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 0);
+    down = false;
+    await s.refresh({});
+    await s.loading;
+    assert.strictEqual(JSON.parse(s.answer).channels.length, 1);
+  } finally { Date.now = now; s.close(); up.close(); }
 });
 
 test('guides: one that did not answer is asked again, and a refresh never empties the ones on screen', async () => {

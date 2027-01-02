@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
@@ -408,5 +409,45 @@ void main() {
       expect((await next)['id'], 1);
       await ws.close();
     });
+  });
+
+  test('a manifest that is really an endless stream is given up', () async {
+    final source = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => source.close(force: true));
+    var over = false;
+    addTearDown(() => over = true);
+    source.listen((r) async {
+      r.response.bufferOutput = false;
+      while (!over) {
+        r.response.add(Uint8List(1 << 18));
+        await r.response.flush();
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    });
+    final client = HttpClient();
+    addTearDown(() => client.close(force: true));
+    final relay = DrmRelay(
+      client,
+      DrmSession(
+        url: 'http://127.0.0.1:${source.port}/x.mpd',
+        drm: _info(const DrmConfig(DrmSystem.widevine)),
+      ),
+    );
+    final page = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => page.close(force: true));
+    final outcome = page.first.then(
+      (r) => relay
+          .fetch(r, Uri.parse(relay.session.url), manifest: true)
+          .whenComplete(() => r.response.close().ignore()),
+    );
+    client
+        .getUrl(Uri.parse('http://127.0.0.1:${page.port}/'))
+        .then((r) => r.close())
+        .ignore();
+    await expectLater(outcome, throwsA(isA<HttpException>()));
+    for (var i = 0; i < 100 && source.connectionsInfo().total > 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    expect(source.connectionsInfo().total, 0);
   });
 }

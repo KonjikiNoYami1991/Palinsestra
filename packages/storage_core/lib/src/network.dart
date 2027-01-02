@@ -570,3 +570,29 @@ final class VpnDownException extends SocketException {
         ),
       );
 }
+
+/// How long a server that accepted the connection has to start its answer.
+const answerTimeout = Duration(seconds: 60);
+
+extension AnswerInTime on HttpClientRequest {
+  /// Like [close], for servers that accept the connection and then say nothing:
+  /// without a limit they would be waited for for ever. Throws
+  /// [TimeoutException].
+  Future<HttpClientResponse> answer([Duration limit = answerTimeout]) =>
+      close().timeout(
+        limit,
+        onTimeout: () {
+          abort();
+          throw TimeoutException(null, limit);
+        },
+      );
+}
+
+extension RepeatedHeaders on HttpHeaders {
+  /// The first value of header [name]. [value] throws if a server repeats it,
+  /// which is common (two `Cache-Control`, for example).
+  String? first(String name) => this[name]?.firstOrNull;
+
+  /// All the values of header [name], as if they were on one line.
+  String? joined(String name) => this[name]?.join(', ');
+}

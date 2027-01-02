@@ -70,10 +70,10 @@ class UserSection extends StatelessWidget {
         title: Text(tr('Delete ${user.name}?', 'Eliminare ${user.name}?')),
         content: Text(
           tr(
-            'Only their preferences are lost: playlists, favourites and reminders '
-                'stay.',
-            'Si perdono solo le sue preferenze: playlist, preferiti e '
-                'promemoria restano.',
+            'Their preferences, My list and the films they have begun are lost; '
+                'playlists, favourites and reminders stay.',
+            'Si perdono le sue preferenze, La mia lista e i film iniziati; '
+                'playlist, preferiti e promemoria restano.',
           ),
         ),
         actions: [

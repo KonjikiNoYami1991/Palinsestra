@@ -235,15 +235,60 @@ void main() {
       expect(seen.last.value('authorization'), 'Bearer x');
     });
 
+    test('a sentence instead of the playlist: the good copy stays', () async {
+      await loader.load(urlSource());
+      etag = '';
+      for (final answer in [
+        'Account expired',
+        'INVALID_USERNAME_OR_PASSWORD\n',
+        'Error: too many connections, try later.',
+        '#EXTM3U\nAccount expired',
+      ]) {
+        body = answer;
+        final load = await loader.load(urlSource());
+        expect(titles(load), ['Uno', 'Due'], reason: answer);
+        expect(load.isFallback, isTrue, reason: answer);
+      }
+      // Lists of addresses only are playlists too.
+      for (final list in ['http://x/1\nhttp://x/2', r'C:\Video\film.mkv']) {
+        body = list;
+        expect((await loader.load(urlSource())).isFallback, isFalse);
+      }
+    });
+
+    test('compressed playlist, and a header written twice', () async {
+      final packed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(packed.close);
+      final data = gzip.encode(utf8.encode(good));
+      packed.listen((s) async {
+        s.listen((_) {});
+        s.write(
+          'HTTP/1.1 200 OK\r\nCache-Control: no-store, max-age=0\r\n'
+          'Cache-Control: post-check=0, pre-check=0\r\n'
+          'Content-Length: ${data.length}\r\nConnection: close\r\n\r\n',
+        );
+        s.add(data);
+        await s.flush();
+        await s.close();
+      });
+      final load = await loader.load(
+        urlSource().copyWith(
+          location: 'http://127.0.0.1:${packed.port}/l.m3u.gz',
+        ),
+      );
+      expect(load.error, isNull);
+      expect(titles(load), ['Uno', 'Due']);
+    });
+
     test('hasChanged respects the update interval', () async {
       final s = urlSource();
-      expect(loader.hasChanged(s), isTrue);
+      expect(await loader.hasChanged(s), isTrue);
       await loader.load(s);
-      expect(loader.hasChanged(s), isFalse);
+      expect(await loader.hasChanged(s), isFalse);
       now = now.add(const Duration(hours: 6));
-      expect(loader.hasChanged(s), isTrue);
+      expect(await loader.hasChanged(s), isTrue);
       expect(
-        loader.hasChanged(s.copyWith(location: '${s.location}&x=1')),
+        await loader.hasChanged(s.copyWith(location: '${s.location}&x=1')),
         isTrue,
       );
       now = DateTime.utc(2026, 12, 17, 20);
@@ -278,7 +323,11 @@ void main() {
       expect(learned(), h * 24, reason: 'never beyond base × 4');
       expect(loader.nextCheckAt(s), now.add(h * 24));
       now = now.add(h * 9);
-      expect(loader.hasChanged(s), isFalse, reason: 'now it is 24 h, not 6');
+      expect(
+        await loader.hasChanged(s),
+        isFalse,
+        reason: 'now it is 24 h, not 6',
+      );
 
       body = better;
       etag = '"v2"';
@@ -372,18 +421,18 @@ void main() {
         kind: SourceKind.file,
         location: path,
       );
-      expect(loader.hasChanged(s), isTrue);
+      expect(await loader.hasChanged(s), isTrue);
       final l = await loader.load(s);
       expect(l.origin, LoadOrigin.file);
       expect(titles(l), ['Uno', 'Due']);
-      expect(loader.hasChanged(s), isFalse);
+      expect(await loader.hasChanged(s), isFalse);
 
       File(path).writeAsStringSync(better + better);
-      expect(loader.hasChanged(s), isTrue);
+      expect(await loader.hasChanged(s), isTrue);
       expect(titles(await loader.load(s)), ['Tre', 'Tre']);
 
       File(path).deleteSync();
-      expect(loader.hasChanged(s), isTrue);
+      expect(await loader.hasChanged(s), isTrue);
       final fb = await loader.load(s);
       expect(fb.origin, LoadOrigin.cache);
       expect(titles(fb), ['Tre', 'Tre']);

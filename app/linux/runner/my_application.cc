@@ -26,8 +26,10 @@ struct _MyApplication {
   GtkHeaderBar* header_bar;
   GtkCssProvider* title_style;
   gboolean mini;
+  // Last size as a normal window: not maximised, full screen nor mini player.
   gint saved_width;
   gint saved_height;
+  gboolean was_maximized;
   gboolean on_top;
   // Dark theme chosen in the desktop, before the app imposes its own.
   gboolean prefers_dark;
@@ -40,11 +42,23 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+// The mini player may be asked while the window is still leaving full screen: the size to go back to
+// cannot be read at that moment.
+static void size_allocate_cb(MyApplication* self) {
+  GdkWindow* window = gtk_widget_get_window(GTK_WIDGET(self->window));
+  if (self->mini || window == nullptr) return;
+  if ((gdk_window_get_state(window) &
+       (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN)) != 0) {
+    return;
+  }
+  gtk_window_get_size(self->window, &self->saved_width, &self->saved_height);
+}
+
 // Mini player: small 16:9 window above the others, then back to the previous size.
 static void set_mini_player(MyApplication* self, gboolean on) {
   GtkWindow* window = self->window;
   if (on && !self->mini) {
-    gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+    self->was_maximized = gtk_window_is_maximized(window);
     gtk_window_unmaximize(window);
     gtk_window_resize(window, 480, 270);
     gtk_window_set_keep_above(window, TRUE);
@@ -52,6 +66,11 @@ static void set_mini_player(MyApplication* self, gboolean on) {
   } else if (!on && self->mini) {
     gtk_window_set_keep_above(window, self->on_top);
     gtk_window_resize(window, self->saved_width, self->saved_height);
+    if (self->was_maximized) {
+      // First the normal size, for when it is no longer maximised.
+      gtk_container_check_resize(GTK_CONTAINER(window));
+      gtk_window_maximize(window);
+    }
     self->mini = FALSE;
   }
 }
@@ -234,7 +253,9 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  self->saved_width = 1280;
+  self->saved_height = 720;
+  gtk_window_set_default_size(window, self->saved_width, self->saved_height);
 
   if (wants_header_bar()) {
     self->header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
@@ -284,6 +305,8 @@ static void my_application_activate(GApplication* application) {
       "palinsestra/window", FL_METHOD_CODEC(codec));
   fl_method_channel_set_method_call_handler(self->window_channel,
                                             window_method_cb, self, nullptr);
+  g_signal_connect_swapped(window, "size-allocate",
+                           G_CALLBACK(size_allocate_cb), self);
   g_signal_connect_swapped(window, "window-state-event",
                            G_CALLBACK(window_state_cb), self);
   g_signal_connect_swapped(gtk_settings_get_default(), "notify::gtk-theme-name",

@@ -205,6 +205,14 @@ class _InstallPageState extends State<InstallPage> {
     final path = await pickFile('Palinsestra (.apk, .ipk)', ['apk', 'ipk']);
     if (path == null) return;
     final problem = await _installer.add(File(path));
+    // There it is a copy made for us, and the installer has its own.
+    if (AppFolders.mobile) {
+      try {
+        File(path).deleteSync();
+      } on FileSystemException {
+        // Already removed.
+      }
+    }
     if (mounted) setState(() => _fileProblem = problem);
   }
 

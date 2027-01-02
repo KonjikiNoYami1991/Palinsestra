@@ -29,6 +29,9 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
       runners (Linux and Docker) and with a simulated Proxmox. [ ] On a real Proxmox and on an ARM NAS
 - [ ] Next release (not before): apply the patch with README, guides and command page (server commands from the release, no more Python to install),
       kept by the release thread in the project files (`next-release/docs.patch`); add the two server archives to the files and to `SHA256SUMS.txt`
+- [ ] Android, written in January 2027 and never tried on a device: Home and return (YouTube on a TV, catch-up, corner channels,
+      multiview), **Exit Palinsestra** and reopening, a call, music from another app, headphones unplugged, `udp://` on Wi-Fi. Multiview
+      does not ask for the sound yet: its tiles cannot be paused
 - [ ] Test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
 - [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
       wrong file ("Choose the version yourself" remains)
@@ -96,6 +99,8 @@ are studied, never their implementation.
 - [x] `tools/bootstrap.sh` (Dart SDK + dependencies) and `tools/check.sh` (format + analyze + test with minimal output)
 - [x] CI on GitHub Actions (`.github/workflows/check.yml`): `tools/check.sh` (since 28/12 started by hand only, so as not to flood with emails), changed packages only (all if `tools/` or the workflow change); with `CI=true` a wrong format makes it fail
 - [x] Add the Flutter SDK to `bootstrap.sh` when `app/` is born (`tools/bootstrap.sh --flutter`)
+- [x] Trials of the install scripts when things go wrong (02/01/2027, `tools/test_install.sh`): full disk, interruptions, connection that drops,
+      files in use, leftovers; Linux, Docker, Proxmox, Mac and Windows with a fake system. [ ] On a real Proxmox after these changes
 - [x] Native dependencies in `third_party/` (SQLite 3.55.0 compiled from source, mimalloc) with sha256 in `deps.tsv` and
       `tools/deps.sh` (verify/fetch/install). Since 29/12 other people's binaries (libmpv, ANGLE) are downloaded from their original sites
 - [~] Android: connect `tools/deps.sh install android` to Gradle when `app/android/` is born; publish as
@@ -955,6 +960,9 @@ How it works: `docs/ARCHITECTURE.md`, "YouTube and Twitch". Constraint: only off
 - [x] Without a server (user request, 01/01/2027: "everything"): favourites (from the phone too), reminders, catch-up, search, Xtream films and
       series with resume. Tried in Chromium and with the tests (Node 12 and 22), only with fake sources. Recording impossible in practice:
       LG gives apps no USB, and the service ends with the app; reminders only while the app is open (LG keeps notifications for system apps)
+- [x] Hunt for defects (user request, 02/01/2027): slow lists, dropped channels, standby, pages that waited for ever, notices that disappeared
+      (`tools/test_tv.js`). With 60,000 channels and a guide of 800,000 programmes, on the PC with Node 12: about 300 MB at the peak
+- [ ] On the real LG TV: what `video.audioTracks` says on Rai 1 (`id`, `kind`, `label`, `language`), to name the audio tracks for certain
 - [ ] On the real LG TV alone: favourites after switching off, a reminder, catch-up and films of a real Xtream subscription, memory with a large catalogue
 - [x] DRM through the server: pieces and licences relayed only to the LG TV app, never recorded (`protected.dart`)
 

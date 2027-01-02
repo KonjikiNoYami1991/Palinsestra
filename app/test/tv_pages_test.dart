@@ -231,7 +231,7 @@ void main() {
         media: media,
         remote: remote,
         devices: devices,
-        tools: AppTools.mobile(vpn: vpn),
+        tools: AppTools.mobile(vpn: vpn, quit: () async {}),
       ),
     );
     await settle(tester, 4);

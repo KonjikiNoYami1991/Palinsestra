@@ -189,5 +189,5 @@ These do not travel with synchronisation, so they stay on each device: interval,
 
 - **The page does not open.** Is Palinsestra open? Are phone and TV on the same network (not the “guest” one)? The address may change if the router gives a new
   one: you find it on the same screen as the code.
-- **“Palinsestra is not answering”.** The page tries again by itself: if the TV was off, wait for the app to be open again.
+- **“Palinsestra does not answer”.** The page tries again by itself: if the TV was off, wait for the app to be open again.
 - **A channel does not take its number.** The name in the list is too different: open it and choose **Number…**.

@@ -161,6 +161,8 @@ final class Converter {
   final Duration idle;
 
   final _sessions = <String, _Session>{};
+
+  /// What there is in the streams opened lately, and until when it holds.
   final _facts = <String, (MediaFacts, DateTime)>{};
   final _client = HttpClient()..autoUncompress = false;
   Timer? _timer;
@@ -364,6 +366,7 @@ final class Converter {
         );
       }
       await Future<void>.delayed(const Duration(milliseconds: 80));
+      s.touched = DateTime.now();
     }
     s.touched = DateTime.now();
   }
@@ -425,7 +428,7 @@ final class Converter {
     required bool live,
   }) async {
     final now = DateTime.now();
-    _facts.removeWhere((_, v) => now.difference(v.$2).inMinutes >= 10);
+    _facts.removeWhere((_, v) => now.isAfter(v.$2));
     if (_facts[path] case (final known, _)?) return known;
     // Almost always a little is enough; if something is missing, listen longer.
     var facts = await _ask(input, options, live ? 1200000 : 5000000, live);
@@ -443,7 +446,12 @@ final class Converter {
         ),
       );
     }
-    _facts[path] = (facts, now);
+    // A film never changes; a channel may pass to another version, or its
+    // broadcaster to another format.
+    final keep = live
+        ? const Duration(seconds: 30)
+        : const Duration(minutes: 10);
+    _facts[path] = (facts, now.add(keep));
     return facts;
   }
 
@@ -515,7 +523,9 @@ final class Converter {
     final s = _sessions[key];
     final m = _names.firstMatch(name);
     if (s == null || m == null) return null;
-    s.touched = DateTime.now();
+    s
+      ..touched = DateTime.now()
+      ..read = true;
     if (int.tryParse(m[2] ?? '') case final n? when n > s.asked) s.asked = n;
     try {
       final file = File('${s.folder.path}/$name');
@@ -539,6 +549,9 @@ final class Converter {
     }
   }
 
+  /// The conversion with this key is still there.
+  bool has(String key) => _sessions.containsKey(key);
+
   /// One of the viewers has left: with the last one it closes right away,
   /// because many providers allow a single connection.
   void leave(String key) {
@@ -546,11 +559,15 @@ final class Converter {
     if (s != null && --s.viewers <= 0) _end(s);
   }
 
+  static const _unread = Duration(seconds: 10);
+
   void _tend(Timer _) {
     final now = DateTime.now();
     for (final s in _sessions.values.toList()) {
       // Finished but still to be watched: it stays as long as someone asks.
-      if (now.difference(s.touched) > idle) {
+      // Nobody has asked for anything yet: a page closed while it was waiting
+      // must not hold the place and the source's connection for long.
+      if (now.difference(s.touched) > (s.read ? idle : _unread)) {
         _end(s);
       } else if (!s.live) {
         _pace(s);
@@ -659,6 +676,9 @@ final class _Session {
   int asked = 0;
   bool paused = false;
   DateTime touched = DateTime.now();
+
+  /// The viewer has received something.
+  bool read = false;
 
   bool get over => exitCode != null;
 }

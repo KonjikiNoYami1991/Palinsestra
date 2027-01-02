@@ -51,7 +51,8 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   check. Used by hand on Linux with test streams, never with real channels.
 - ⚠️ Android, two APKs from the same code (`tools/android.sh`): `standard` from Android 10, `legacy` from 8.0 (choice
   of the user: no 6 and 7) with less memory and zero-copy video (`app/lib/src/device_class.dart`).
-  Compiled on 28/12/2026, **never started** on a device. Signature: `PALINSESTRA_ANDROID_KEY=/path/key.properties`,
+  Out of view and sound shared with the other apps: `out_of_view.dart`, `audio_focus.dart` (01/2027).
+  Compiled on 2/1/2027, **never started** on a device. Signature: `PALINSESTRA_ANDROID_KEY=/path/key.properties`,
   always the same key (in the project's private folder, `android/firma/`), never in the repository.
 - ⚠️ `app/ios`: project written but **never compiled**. macOS
   27.3: compiled with `install/app.sh`, starts, real channels ok (not yet VPN, DRM, recordings). Windows:

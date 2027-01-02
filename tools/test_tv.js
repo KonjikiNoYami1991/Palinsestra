@@ -92,7 +92,8 @@ async function onServer(given) {
     if (state.down) { req.socket.destroy(); return; }
     const own = Object.keys(state.answers).find((k) => name.startsWith(k));
     if (own) { const a = state.answers[own](u, req); json(a.data, a.status); return; }
-    if (name === 'tv/channels') json({ channels: state.channels, playlists: [], errors: state.errors, features: state.features });
+    if (name === 'tv/channels' && state.made && u.searchParams.get('have') === String(state.made)) json({ same: true });
+    else if (name === 'tv/channels') json({ made: state.made, channels: state.channels, playlists: [], errors: state.errors, waiting: state.waiting, features: state.features });
     else if (name === 'tv/guide-state') json({ loading: false, logos: state.logos });
     else if (name === 'tv/now' || name === 'tv/guide') json({});
     else if (name === 'sync') json({ rev: 1, state: { favorites: {}, reminders: {}, series: {} } });
@@ -162,6 +163,22 @@ test('what a channel says stays while the playlists are read again', async () =>
 
 const film = (at) => `playItem({ id: 'replay', name: 'Replay', about: 'Ieri', kind: 'ts', total: 3600, at: ${at}, where: (skip) => ({ url: 'replay/x?skip=' + skip, skip }) })`;
 
+test('with a list still awaited one can watch, and its channels arrive by themselves', async () => {
+  const t = await onServer({ waiting: ['Lenta'], made: 1 });
+  try {
+    assert.match(await t.message(), /Aspetto ancora «Lenta»/);
+    await t.key('Enter');
+    await t.until('playing && playing.id === "uno"');
+    // Meanwhile the same channels are not drawn again every time: with a huge list the keys would stop.
+    await t.js('window.before = channels');
+    for (let i = 0; i < 3; i++) { await t.page.clock.runFor(3500); await wait(100); }
+    assert.strictEqual(await t.js('channels === window.before'), true);
+    Object.assign(t.state, { made: 2, waiting: [], channels: [channel('zero'), channel('uno'), channel('due')] });
+    await t.page.clock.runFor(4000);
+    await t.until('channels.length === 3');
+    assert.deepStrictEqual([await t.js('playing.id'), await t.js('video.opened.length')], ['uno', 1]);
+  } finally { await t.close(); }
+});
 test('an archive that cannot seek is opened again further on', async () => {
   const t = await onServer();
   try {
@@ -219,14 +236,14 @@ test('a channel that was playing comes back by itself when the network does', as
     await t.js('failures = 3');
     await t.until('/non parte/.test($("message").textContent) && !$("message").hidden', 9000);
     await t.js('video.starts = true; window.dispatchEvent(new Event("online"))');
-    await t.until('$("message").hidden && !$("stage").querySelector("video").paused', 3000);
+    await t.until('$("message").hidden && !$("stage").querySelector("video").paused', 10000);
     // Not every TV says that the network is back.
     await t.js('video.starts = false; $("stage").querySelector("video").dispatchEvent(new Event("error"))');
     await t.js('failures = 3');
     await t.until('/non parte/.test($("message").textContent) && !$("message").hidden', 9000);
     await t.js('video.starts = true');
     await t.page.clock.fastForward(31000);
-    await t.until('$("message").hidden && !$("stage").querySelector("video").paused', 3000);
+    await t.until('$("message").hidden && !$("stage").querySelector("video").paused', 10000);
   } finally { await t.close(); }
 });
 

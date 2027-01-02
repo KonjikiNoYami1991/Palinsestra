@@ -27,6 +27,7 @@ import 'theme.dart';
 import 'touch_scope.dart';
 import 'title_bar.dart';
 import 'tracks_dialog.dart';
+import 'zap_delay.dart';
 
 /// A detached window: a channel with its own controls, its own zapping and its
 /// own list.
@@ -98,6 +99,12 @@ class _DetachedPageState extends State<DetachedPage> {
 
   late final KeepAwake _awake = KeepAwake(widget.window, player);
   final _search = TextEditingController();
+  final _searchFocus = FocusNode(debugLabel: 'Search');
+  final _page = FocusNode(debugLabel: 'Page');
+  late final _steps = ZapDelay(
+    current: () => player.channel,
+    open: (c) => unawaited(player.play(c)),
+  );
   bool _list = false;
   bool _fullscreen = false;
   bool _onTop = false;
@@ -109,7 +116,11 @@ class _DetachedPageState extends State<DetachedPage> {
   void initState() {
     super.initState();
     _awake;
-    player.addListener(_onPlayer);
+    player
+      ..gate = _allowed
+      ..addListener(_onPlayer);
+    widget.link.addListener(_onBlocked);
+    FocusManager.instance.addListener(_keepFocus);
     widget.window.onLeftFullscreen(() {
       if (mounted) _setFullscreen(false);
     });
@@ -123,9 +134,15 @@ class _DetachedPageState extends State<DetachedPage> {
   @override
   void dispose() {
     _clock?.cancel();
+    FocusManager.instance.removeListener(_keepFocus);
+    widget.link.removeListener(_onBlocked);
     player.removeListener(_onPlayer);
+    if (player.gate == _allowed) player.gate = null;
+    _steps.dispose();
     _awake.dispose();
     _search.dispose();
+    _searchFocus.dispose();
+    _page.dispose();
     super.dispose();
   }
 
@@ -136,6 +153,48 @@ class _DetachedPageState extends State<DetachedPage> {
     }
     if (mounted) setState(() {});
   }
+
+  /// Out of a text field (a click elsewhere) the focus stays above the page,
+  /// where its keys are not heard.
+  void _keepFocus() {
+    if (_page.enclosingScope?.hasPrimaryFocus ?? false) _page.requestFocus();
+  }
+
+  /// Parental control, which lives in the main window.
+  Future<bool> _allowed(ChannelNode c) async {
+    if (widget.link.allows(c)) return true;
+    _sayBlocked(c);
+    return false;
+  }
+
+  /// The unlock is over, or there is one.
+  void _onBlocked() {
+    if (player.channel case final c? when !widget.link.allows(c)) {
+      unawaited(player.stop());
+      _sayBlocked(c);
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _sayBlocked(ChannelNode c) => WidgetsBinding.instance
+    ..addPostFrameCallback((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                '“${c.name}” is blocked: to watch it, type the PIN in the main '
+                    'window.',
+                '"${c.name}" è bloccato: per guardarlo scrivi il PIN nella '
+                    'finestra principale.',
+              ),
+            ),
+          ),
+        );
+    })
+    ..ensureVisualUpdate();
 
   /// Asks the main window what is on air.
   Future<void> _askNow() async {
@@ -152,12 +211,7 @@ class _DetachedPageState extends State<DetachedPage> {
     if (mounted && player.channel?.key == c.key) setState(() => _now = guide);
   }
 
-  void _zap(int delta) {
-    final all = widget.link.channels;
-    if (all.isEmpty) return;
-    final i = all.indexWhere((c) => c.key == player.channel?.key);
-    unawaited(player.play(all[(i + delta) % all.length]));
-  }
+  void _zap(int delta) => _steps.step(delta, widget.link.allowed);
 
   void _setFullscreen(bool on) {
     if (on == _fullscreen) return;
@@ -168,6 +222,11 @@ class _DetachedPageState extends State<DetachedPage> {
   void _setList(bool on) {
     if (!on) _search.clear();
     setState(() => _list = on);
+    if (!on) return _page.requestFocus();
+    // The page already has the focus: the field would not take it by itself.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _list) _searchFocus.requestFocus();
+    });
   }
 
   void _escape() => _list ? _setList(false) : _setFullscreen(false);
@@ -201,6 +260,19 @@ class _DetachedPageState extends State<DetachedPage> {
       _ => null,
     },
   );
+
+  /// Those that keep going while the key is held down; the others would go on
+  /// and off.
+  static const _repeated = {
+    AppAction.channelUp,
+    AppAction.channelDown,
+    AppAction.variantNext,
+    AppAction.variantPrevious,
+    AppAction.rewind,
+    AppAction.forward,
+    AppAction.volumeUp,
+    AppAction.volumeDown,
+  };
 
   /// Only the actions that make sense here.
   VoidCallback? _handler(AppAction a) => switch (a) {
@@ -244,26 +316,49 @@ class _DetachedPageState extends State<DetachedPage> {
     _ => null,
   };
 
+  static ShortcutActivator _activator(
+    LogicalKeyboardKey k, {
+    bool repeats = true,
+  }) {
+    final key = SingleActivator(k, includeRepeats: repeats);
+    return isTypingKey(k) ? UnlessTyping(key) : key;
+  }
+
   @override
   Widget build(BuildContext context) => CallbackShortcuts(
     bindings: {
       const SingleActivator(LogicalKeyboardKey.escape): _escape,
       for (final a in AppAction.values)
         if (_handler(a) case final run?)
-          for (final k in settings.keysOf(a))
-            isTypingKey(k)
-                    ? UnlessTyping(SingleActivator(k))
-                    : SingleActivator(k):
-                run,
+          for (final k in settings.keysOf(a)) ...{
+            _activator(k, repeats: _repeated.contains(a)): run,
+            // Taken, so that the button with the focus does not get it.
+            if (!_repeated.contains(a)) _activator(k): () {},
+          },
     },
     child: Focus(
+      focusNode: _page,
       autofocus: true,
       child: _chrome(
         Scaffold(
           backgroundColor: Colors.black,
           body: Row(
             children: [
-              Expanded(child: _player(context)),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _player(context),
+                    ListenableBuilder(
+                      listenable: _steps,
+                      builder: (context, _) => switch (_steps.pending) {
+                        final c? => _next(c),
+                        _ => const SizedBox.shrink(),
+                      },
+                    ),
+                  ],
+                ),
+              ),
               if (_list) SizedBox(width: 300, child: _channels(context)),
             ],
           ),
@@ -519,11 +614,32 @@ class _DetachedPageState extends State<DetachedPage> {
     );
   }
 
+  /// The channel reached with the key held down, about to open.
+  Widget _next(ChannelNode c) => Align(
+    alignment: Alignment.topRight,
+    child: Semantics(
+      liveRegion: true,
+      child: Container(
+        margin: const EdgeInsets.all(16),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.black87,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          [?_guide.number(c), c.name].join('  '),
+          key: const Key('detached-next'),
+          style: const TextStyle(color: Colors.white),
+        ),
+      ),
+    ),
+  );
+
   Widget _channels(BuildContext context) {
     final search = ChannelSearch(_search.text);
     final all = search.isEmpty
-        ? widget.link.channels
-        : widget.link.channels.where((c) => search.score(c) != null).toList();
+        ? widget.link.allowed
+        : widget.link.allowed.where((c) => search.score(c) != null).toList();
     return Material(
       child: Column(
         children: [
@@ -532,7 +648,7 @@ class _DetachedPageState extends State<DetachedPage> {
             child: TextField(
               key: const Key('detached-search'),
               controller: _search,
-              autofocus: true,
+              focusNode: _searchFocus,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) {
                 if (all.firstOrNull case final c?) player.play(c);

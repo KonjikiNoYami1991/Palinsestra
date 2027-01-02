@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'playback.dart';
+import 'settings.dart';
 
 /// How to create the extra players for multiview and their video surface
 /// (libmpv in the app, fakes in the tests).
@@ -48,6 +51,7 @@ class MultiviewSession extends ChangeNotifier {
     this.support, {
     this._layout = MultiviewLayout.four,
     this.gate,
+    this.settings,
   }) {
     _fit();
   }
@@ -56,6 +60,22 @@ class MultiviewSession extends ChangeNotifier {
 
   /// Gate for blocked channels (parental control), as in the main player.
   final Future<bool> Function(ChannelNode)? gate;
+
+  /// Preferences for the tiles' players (hardware decoding, languages, data
+  /// saving…).
+  final AppSettings? settings;
+
+  /// The last request to [gate].
+  Future<void> _asking = Future.value();
+
+  /// One at a time: two blocked channels must not ask for the PIN together.
+  Future<bool> _ask(ChannelNode channel) {
+    final answer = _asking.then(
+      (_) async => _tiles.isNotEmpty && (await gate?.call(channel) ?? true),
+    );
+    _asking = answer.then((_) {}, onError: (_) {});
+    return answer;
+  }
 
   MultiviewLayout _layout;
   final _tiles = <PlaybackController>[];
@@ -90,8 +110,10 @@ class MultiviewSession extends ChangeNotifier {
               support.createEngine(),
               pluginResolver: support.pluginResolver,
             )
-            ..gate = gate
+            ..gate = (gate == null ? null : _ask)
+            ..saving = (() => settings?.saving)
             ..rescue = support.rescue;
+      unawaited(settings?.applyTo(p.engine, grid: true));
       p.addListener(notifyListeners);
       _tiles.add(p);
     }

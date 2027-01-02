@@ -64,6 +64,7 @@ final class EpgUpdater {
     this.reader = const XmltvReader(),
     this.tempDir,
     this.idleTimeout = const Duration(seconds: 60),
+    this.maxTime = const Duration(minutes: 30),
     this.userAgent,
   }) : _client = client ?? NetworkOptions.client(),
        _ownsClient = client == null;
@@ -73,6 +74,9 @@ final class EpgUpdater {
 
   /// Maximum time without receiving bytes before giving up the download.
   final Duration idleTimeout;
+
+  /// Maximum time for a whole download.
+  final Duration maxTime;
 
   /// `null` = that of the network preferences.
   final String? userAgent;
@@ -140,9 +144,9 @@ final class EpgUpdater {
         request.headers.set(HttpHeaders.ifModifiedSinceHeader, lm);
       }
     }
-    final response = await request.close();
-    final etag = response.headers.value(HttpHeaders.etagHeader);
-    final lastModified = response.headers.value(HttpHeaders.lastModifiedHeader);
+    final response = await request.answer(idleTimeout);
+    final etag = response.headers.first(HttpHeaders.etagHeader);
+    final lastModified = response.headers.first(HttpHeaders.lastModifiedHeader);
 
     if (response.statusCode == HttpStatus.notModified) {
       await response.drain<void>();
@@ -171,10 +175,18 @@ final class EpgUpdater {
     try {
       final file = File('${dir.path}/download');
       var bytes = 0;
+      final since = Stopwatch()..start();
       await body
           .timeout(idleTimeout)
           .map((chunk) {
             bytes += chunk.length;
+            // For example the address of a channel, which never ends.
+            if (bytes > reader.maxBytes) {
+              throw FormatException(
+                tr('guide too large', 'guida troppo grande'),
+              );
+            }
+            if (since.elapsed > maxTime) throw TimeoutException(null, maxTime);
             return chunk;
           })
           .pipe(file.openWrite());
@@ -204,18 +216,18 @@ final class EpgUpdater {
     String path, {
     bool force = false,
   }) async {
-    final stat = await File(path).stat();
+    final stat = await File(path).stat().timeout(idleTimeout);
     if (stat.type == FileSystemEntityType.notFound) {
       throw FileSystemException(tr('File not found', 'File non trovato'), path);
     }
     final modified = stat.modified.toUtc();
-    if (!force && fileChanged(source, path) == false) {
+    if (!force && await fileChanged(source, path) == false) {
       store.markChecked(source);
       return const EpgUpdateResult(EpgUpdateStatus.notModified);
     }
     final stats = await store.import(
       source,
-      reader.readFile(path),
+      reader.read(File(path).openRead().timeout(idleTimeout)),
       fileSize: stat.size,
       fileModified: modified,
     );
@@ -228,10 +240,10 @@ final class EpgUpdater {
 
   /// `true` if file [path] differs from the last import of [source] (or was
   /// never imported), `false` if equal, `null` if it does not exist.
-  bool? fileChanged(String source, String path) {
-    final f = File(path);
-    if (!f.existsSync()) return null;
-    final stat = f.statSync();
+  Future<bool?> fileChanged(String source, String path) async {
+    // Without blocking: a folder on a NAS that is off can take minutes.
+    final stat = await File(path).stat().timeout(idleTimeout);
+    if (stat.type == FileSystemEntityType.notFound) return null;
     final prev = store.sourceInfo(source);
     return prev?.importedAt == null ||
         prev!.fileSize != stat.size ||

@@ -46,10 +46,8 @@ class _ToolsSectionState extends State<ToolsSection> {
     final folder = await widget.pickFolder(tr('Save here', 'Salva qui'));
     if (folder == null) return;
     try {
-      _backup = tr(
-        'Saved in ${await widget.tools.backup(folder)}',
-        'Salvato in ${await widget.tools.backup(folder)}',
-      );
+      final path = await widget.tools.backup(folder);
+      _backup = tr('Saved in $path', 'Salvato in $path');
     } on Object {
       _backup = tr(
         'Backup failed: cannot write to $folder',
@@ -118,10 +116,10 @@ class _ToolsSectionState extends State<ToolsSection> {
           tr(
             'Playlists, favourites, orders, reminders, rules and settings. '
                 'The passwords stay in the system keychain: on another computer '
-                'they must be typed again.',
+                'they must be typed again, and the VPNs imported again.',
             'Playlist, preferiti, ordini, promemoria, regole e impostazioni. '
                 'Le password restano nel portachiavi del sistema: su un altro '
-                'computer andranno riscritte.',
+                'computer andranno riscritte, e le VPN importate di nuovo.',
           ),
         ),
         const SizedBox(height: 8),

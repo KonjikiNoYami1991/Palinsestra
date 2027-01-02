@@ -257,7 +257,7 @@ final class AppServices {
 
   Future<void> close() async {
     _copying?.cancel();
-    // Together: a playlist that does not answer must not keep the guide open.
+    // Together: both give up what they are downloading.
     await Future.wait([refresh.dispose(), epgScheduler.dispose()]);
     loader.close();
     media.close();

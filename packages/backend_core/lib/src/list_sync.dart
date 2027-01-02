@@ -111,7 +111,7 @@ class ListSyncService {
   final _links = <String, _Link>{};
   String _salt = _hex(16);
   Timer? _timer, _soon;
-  Future<void> _work = Future.value();
+  Future<void> _work = Future.value(), _saving = Future.value();
   String? _busy;
   Object? _seen;
   bool closed = false;
@@ -184,8 +184,9 @@ class ListSyncService {
         case MissingChoice.restore:
           break;
       }
-    } on DeviceException catch (e) {
-      link.error = e.message;
+    } on Object catch (e) {
+      // The question stays, to be answered again.
+      link.error = e is DeviceException ? e.message : problemOf(e);
       notifyListeners();
       return;
     }
@@ -197,18 +198,13 @@ class ListSyncService {
   });
 
   /// Compares with all devices at once.
-  Future<void> syncNow() {
-    for (final l in _links.values) {
-      l.retryAt = null;
-    }
-    return _all(seek: true);
-  }
+  Future<void> syncNow() => _all(seek: true);
 
   Future<void> _all({bool seek = false}) => _queue(() async {
     for (final d in manager.devices) {
       final link = _links[d.id];
       if (link == null || closed) continue;
-      if (link.retryAt?.isAfter(DateTime.now()) ?? false) continue;
+      if (!seek && (link.retryAt?.isAfter(DateTime.now()) ?? false)) continue;
       final due = switch ((seekEvery, link.sought)) {
         (final every?, final last?) =>
           link.away && DateTime.now().difference(last) > every,
@@ -220,8 +216,12 @@ class ListSyncService {
     }
   });
 
-  Future<void> _queue(Future<void> Function() job) =>
-      _work = _work.then((_) => closed ? null : job());
+  /// One thing at a time. One that fails does not stop those after it.
+  Future<void> _queue(Future<void> Function() job) {
+    final next = _work.then((_) => closed ? null : job());
+    _work = next.then((_) {}, onError: (Object _) {});
+    return next;
+  }
 
   String _seal(String s) =>
       '${Hmac(sha256, utf8.encode(_salt)).convert(utf8.encode(s))}';
@@ -270,9 +270,10 @@ class ListSyncService {
         final full = await records.read();
         final hereSeen = link.pick(full), thereSeen = link.pick(found);
         var here = hereSeen, there = thereSeen, now = stamp, again = false;
+        (Object, StackTrace)? failed;
         final plan = planSync(link.memory, here, there, _seal);
         if (!plan.isEmpty) {
-          again = await _carryOut(d, link, plan, full, stamp);
+          (:again, :failed) = await _carryOut(d, link, plan, full, stamp);
           here = link.pick(await records.read());
           final after = await _pull(d);
           there = link.pick(after.lists!);
@@ -290,9 +291,12 @@ class ListSyncService {
         }
         link
           ..missing = plan.missing
-          ..stamp = again ? null : now
+          ..stamp = again || failed != null ? null : now
           ..version = records.version;
         await _save();
+        if (failed case (final e, final trace)) {
+          Error.throwWithStackTrace(e, trace);
+        }
       }
       link
         ..last = DateTime.now()
@@ -334,9 +338,9 @@ class ListSyncService {
   ///
   /// [full] are the playlists here with all their fields: a new playlist starts
   /// from the choices here even if afterwards each goes its own way. [stamp]
-  /// says how the other device was when it was decided. True if a comparison
-  /// must be redone.
-  Future<bool> _carryOut(
+  /// says how the other device was when it was decided. `again`: a comparison
+  /// must be redone; `failed`: the first thing refused.
+  Future<({bool again, (Object, StackTrace)? failed})> _carryOut(
     ManagedDevice d,
     _Link link,
     SyncPlan plan,
@@ -344,13 +348,15 @@ class ListSyncService {
     String? stamp,
   ) async {
     var again = false;
-    DeviceException? failed;
-    Future<void> attempt(Future<void> Function() step) async {
+    (Object, StackTrace)? failed;
+    Future<bool> attempt(Future<void> Function() step) async {
       try {
         await step();
-      } on DeviceException catch (e) {
-        if (e.unreachable) rethrow;
-        failed ??= e;
+        return true;
+      } on Object catch (e, trace) {
+        if (e is DeviceException && e.unreachable) rethrow;
+        failed ??= (e, trace);
+        return false;
       }
     }
 
@@ -374,31 +380,40 @@ class ListSyncService {
         link.memory.pairs.add(SyncPair('${r['id']}', id));
       });
     }
+    void undone(String here, ListRecord fields) =>
+        (plan.undone[here] ??= {}).addAll(fields.keys);
     for (final MapEntry(:key, :value) in plan.putThere.entries) {
-      await attempt(
+      final done = await attempt(
         () => manager.call(d, 'api/put', {
           'list': {...value, 'id': key},
         }),
       );
+      if (!done) {
+        undone(link.memory.pairs.firstWhere((p) => p.there == key).here, value);
+      }
     }
-    await Backend.as(d.name, () => _here(link, plan));
+    // What arrives from the other device: in the history it carries its name.
+    await Backend.as(d.name, () async {
+      for (final r in plan.createHere) {
+        await attempt(() async {
+          final id = await records.create(r);
+          link.memory.pairs.add(SyncPair(id, '${r['id']}'));
+        });
+      }
+      for (final MapEntry(:key, :value) in plan.putHere.entries) {
+        if (!await attempt(() => records.patch(key, value))) undone(key, value);
+      }
+      if (plan.orderHere case final ids?) {
+        plan.orderUndone = !await attempt(() => records.order(ids));
+      }
+      await attempt(() async => records.view.history?.flush());
+    });
     if (plan.orderThere case final ids?) {
-      await attempt(() => manager.call(d, 'api/order', {'ids': ids}));
+      plan.orderUndone = !await attempt(
+        () => manager.call(d, 'api/order', {'ids': ids}),
+      );
     }
-    if (failed case final e?) throw e;
-    return again;
-  }
-
-  /// What arrives from the other device: in the history it carries its name.
-  Future<void> _here(_Link link, SyncPlan plan) async {
-    for (final r in plan.createHere) {
-      link.memory.pairs.add(SyncPair(await records.create(r), '${r['id']}'));
-    }
-    for (final MapEntry(:key, :value) in plan.putHere.entries) {
-      await records.patch(key, value);
-    }
-    if (plan.orderHere case final ids?) await records.order(ids);
-    await records.view.history?.flush();
+    return (again: again, failed: failed);
   }
 
   void _schedule() {
@@ -430,7 +445,10 @@ class ListSyncService {
     unawaited(_save());
   }
 
-  Future<void> _save() async {
+  /// One at a time: they go through the same temporary file.
+  Future<void> _save() => _saving = _saving.then((_) => _write());
+
+  Future<void> _write() async {
     final f = file;
     if (f == null) return;
     try {

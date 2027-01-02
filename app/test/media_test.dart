@@ -234,6 +234,45 @@ void main() {
     expect(m.continueWatching, isEmpty);
   });
 
+  test('a user keeps what they have until they are removed', () async {
+    final s = await setup();
+    addTearDown(s.close);
+    final file = File('${s.dir.path}/other.json')
+      ..writeAsStringSync(
+        '{"users": {"u1": {"entries": [], "list": [{"source": "s", '
+        '"kind": "movie", "id": 7, "name": "Il film di Anna"}]}}}',
+      );
+    // The settings were lost: they no longer know Anna.
+    final settings = AppSettings();
+    final media = await MediaLibrary.load(
+      file,
+      library: s.library,
+      playback: s.playback,
+      settings: settings,
+    );
+    addTearDown(media.dispose);
+    await media.flush();
+    expect(file.readAsStringSync(), contains('Il film di Anna'));
+
+    final bea = settings.addUser('Bea')!;
+    media.toggleMyList(
+      MediaTitle(
+        sourceId: 's',
+        kind: MediaKind.movie,
+        id: 8,
+        name: 'Il film di Bea',
+      ),
+    );
+    await media.flush();
+    expect(file.readAsStringSync(), contains('Il film di Bea'));
+    settings.removeUser(bea.id);
+    await media.flush();
+    expect(
+      file.readAsStringSync(),
+      allOf(contains('Il film di Anna'), isNot(contains('Il film di Bea'))),
+    );
+  });
+
   test('parental control: adult categories and PIN', () async {
     final s = await setup();
     addTearDown(s.close);

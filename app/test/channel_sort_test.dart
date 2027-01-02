@@ -43,6 +43,29 @@ void main() {
     expect(names(), ['Due', 'Plugin', 'Radio Tre', 'Uno HD']);
   });
 
+  test('the filter on a playlist goes away with the playlist', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'A', location: t.playlistFile.path);
+    for (final gone in <Future<void> Function(PlaylistSource)>[
+      (s) => lib.removeSource(s.id),
+      (s) => lib.editSource(s.copyWith(enabled: false)),
+    ]) {
+      final other = File('${t.dir.path}/other.m3u')
+        ..writeAsStringSync('#EXTM3U\n#EXTINF:-1,Other\nhttp://x/other\n');
+      final id = await lib.addSource(name: 'B', location: other.path);
+      lib.setFilters(source: id);
+      expect(lib.visibleChannels, hasLength(1));
+      await gone(lib.sources.firstWhere((s) => s.id == id));
+      expect(lib.hasFilters, isFalse);
+      expect(lib.visibleChannels, hasLength(greaterThan(1)));
+    }
+  });
+
   test('filters: source, favourites, guide; no reordering', () async {
     final t = await testBackend();
     addTearDown(() async {
@@ -126,6 +149,40 @@ void main() {
       expect([for (final g in lib2.topGroups) g.name], ['Italia', 'Musica']);
       expect(again.groupOrder, isEmpty);
       await again.flush();
+    },
+  );
+
+  test(
+    'order and collapsed groups survive a second playlist, and its removal',
+    () async {
+      final t = await testBackend();
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final lib = LibraryController(t.backend);
+      final settings = AppSettings();
+      final unbind = settings.bind(lib, PlaybackController(FakeEngine()));
+      addTearDown(unbind);
+      await lib.addSource(name: 'A', location: t.playlistFile.path);
+      final musica = lib.topGroups.last;
+      lib
+        ..moveGroup(musica, -1)
+        ..toggleGroup(musica);
+
+      final other = File('${t.dir.path}/b.m3u')
+        ..writeAsStringSync(
+          '#EXTM3U\n#EXTINF:-1 group-title="Sport",Gara\nhttp://s/gara\n',
+        );
+      final b = await lib.addSource(name: 'B', location: other.path);
+      final a = lib.topGroups.firstWhere((g) => g.name == 'A');
+      expect([for (final g in lib.subgroups(a)) g.name], ['Musica', 'Italia']);
+      expect(lib.isClosed(lib.subgroups(a).first), isTrue);
+
+      await lib.removeSource(b);
+      expect([for (final g in lib.topGroups) g.name], ['Musica', 'Italia']);
+      expect(lib.isClosed(lib.topGroups.first), isTrue);
+      expect(settings.groupOrder, lib.groupOrder);
     },
   );
 }

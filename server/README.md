@@ -16,7 +16,7 @@ local copy of the playlist). Recording takes one more permission: the server giv
   keeping the file. A scheduled recording waits for space to become available.
 - **General settings** from the web page: recordings folder, space to leave free, margins, backup. They apply at once, without restarting. The environment variables remain the starting value; what is chosen in the page (saved in `<data>/settings.json`) has precedence. Recordings already made stay in their folder and keep appearing.
 - **Users** (optional): each has their own addresses for playlist and guide, the groups to hide and the choice of whether to see the recordings. No passwords: the addresses are given by the administrator, and can be changed or removed one at a time. The common address stays and shows everything. A stream already open ends when the player is closed.
-- **Parental control** (off to begin with): channels, groups and playlists that ask for a PIN everywhere. The server decides: streams, catch-up, films, recordings, links and guides of blocked channels answer 423 to whoever has not unlocked. Only a hash of the PIN is saved (PBKDF2); after five mistakes you have to wait.
+- **Parental control** (off to begin with): channels, groups and playlists that ask for a PIN everywhere. The server decides: streams, catch-up, films, recordings and links of blocked channels answer 423 to whoever has not unlocked, and their original address is never written anywhere. Their titles stay readable in the guide and in the search; to hide them too, hide the group from the user. Only a hash of the PIN is saved (PBKDF2); after five mistakes you have to wait.
   [How to use it](../docs/guide/en/using-the-server.md#-parental-control).
 - **Films and series**: the catalogues of the server's Xtream Codes lists reach TVs and apps, which also find the point where you left off and “My list”. They also work in Xtream Codes players: the server's address, any user name and the players' token as the password. There you find only films and series: the channels stay in the playlist.
 - **Catch-up**: the channels that declare it can be watched again through the server (`catchup="default"` in the playlist).
@@ -164,7 +164,7 @@ which way a channel, its group or its playlist goes (`of`: `channel`, `group`, `
 
 `GET /viewing` and `POST /viewing` do the same with films watched and “My list”: `{entries, list}`; for every entry the most recent applies (`at`), and `removed` takes it away everywhere.
 
-`GET /tv/channels?drm=1` also lists the protected channels, only for the LG TV app. `GET /tv/protected/<id>` opens one of those channels and gives the address of the manifest, the DRM systems and two timed routes, tied to the token: `/protected/<key>/fetch` for the pieces, still encrypted, and `/protected/<key>/license` for the licence, with the source's headers and VPN. The address of the
+`GET /tv/channels?drm=1` also lists the protected channels, only for the LG TV app. `GET /tv/protected/<id>` opens one of those channels and gives the address of the manifest, the DRM systems and two timed routes, tied to the token: `/protected/<key>/fetch` for the pieces, still encrypted, and `/protected/<key>/license` for the licence, with the source's headers and VPN. The addresses that hold the login of the source go out under an invented name that only the server can read back. The address of the
 licence does not leave the server, and a public manifest cannot make it point to the home network.
 
 ## Linked devices: searching the network
@@ -176,7 +176,7 @@ With the server stopped: copy the chosen `library-….db` file in place of `<dat
 
 ## Current limits
 - DASH: manifest and segments go through the server as for HLS. Encrypted ones (DRM) only towards the LG TV app: a browser unlocks them only in HTTPS pages.
-- udp, rtp, rtsp and rtmp stay in the playlist with their original address. Channels protected by DRM are not in the unified playlist.
+- udp, rtp, rtsp and rtmp stay in the playlist with their original address, and so do the channels protected by DRM, for the players able to open them. If the channel is blocked, or the address of a protected one holds the login of the source, the playlist has the server's address instead.
 - In the browser: no DRM, udp and rtsp. Video conversion uses the processor, not the graphics card.
 - Films and series come only from Xtream Codes lists. The check on hidden groups applies to the list of the series, not to whoever already knows the address of an episode.
 - Recordings: protected streams (DRM, SAMPLE-AES) cannot be recorded; HLS with AES-128 and the key in the stream can. HLS with separate audio and live DASH in MP4 (numbered or timed segments, several periods) become a single file, without ffmpeg.

@@ -152,8 +152,10 @@ final class SourceCredentials {
   var out = u;
   if (u.userInfo.isNotEmpty) {
     final i = u.userInfo.indexOf(':');
-    user = Uri.decodeComponent(i < 0 ? u.userInfo : u.userInfo.substring(0, i));
-    pass = i < 0 ? null : Uri.decodeComponent(u.userInfo.substring(i + 1));
+    String part(int from, [int? to]) =>
+        _decoded(u.userInfo.substring(from, to), Uri.decodeComponent);
+    user = i < 0 ? part(0) : part(0, i);
+    pass = i < 0 ? null : part(i + 1);
     out = out.replace(userInfo: '');
   }
   var query = out.query;
@@ -164,9 +166,9 @@ final class SourceCredentials {
           final eq = p.indexOf('=');
           if (eq < 0) return p;
           final rawKey = p.substring(0, eq);
-          final key = Uri.decodeQueryComponent(rawKey).toLowerCase();
+          final key = queryKey(rawKey);
           if (!secretQueryKeys.contains(key)) return p;
-          final value = Uri.decodeQueryComponent(p.substring(eq + 1));
+          final value = _decoded(p.substring(eq + 1), Uri.decodeQueryComponent);
           if (SourceCredentials.placeholder.hasMatch(value)) return p;
           final name = switch (key) {
             'user' || 'username' || 'usr' || 'login' => 'username',
@@ -192,6 +194,7 @@ final class SourceCredentials {
   }
   // Uri.replace would encode the braces: it is put together by hand.
   final base = out
+      .removeFragment()
       .replace(query: '')
       .toString()
       .replaceFirst(RegExp(r'\?$'), '');
@@ -205,6 +208,17 @@ final class SourceCredentials {
       values: values,
     ),
   );
+}
+
+/// [raw] as it is if it cannot be decoded (bytes that are not UTF-8).
+String _decoded(String raw, String Function(String) decode) {
+  try {
+    return decode(raw);
+  } on FormatException {
+    return raw;
+  } on ArgumentError {
+    return raw;
+  }
 }
 
 /// Where the sources' credentials live.

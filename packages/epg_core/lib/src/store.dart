@@ -498,6 +498,20 @@ final class EpgStore {
       if (!copy.unwanted.contains(source)) {
         _transaction(() {
           final old = _copyOf(source);
+          // A server in trouble may answer with an empty guide, which must not
+          // take the place of the good one.
+          if (old != null &&
+              copy.stats.programmes == 0 &&
+              _db.select('SELECT 1 FROM programme WHERE source = ? LIMIT 1', [
+                old,
+              ]).isNotEmpty) {
+            throw FormatException(
+              tr(
+                'the new guide has no programmes: the previous one stays',
+                'la guida nuova non ha programmi: resta quella di prima',
+              ),
+            );
+          }
           _db
             ..execute(
               '''

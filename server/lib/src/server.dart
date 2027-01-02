@@ -4,13 +4,14 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
-import 'package:storage_core/storage_core.dart' show isDiskFull;
+import 'package:storage_core/storage_core.dart' show Pace, isDiskFull;
 
 import 'access.dart';
 import 'backup.dart';
@@ -22,6 +23,7 @@ import 'hls_js.dart';
 import 'protected.dart';
 import 'shaka_js.dart';
 import 'json_file.dart';
+import 'json_pieces.dart';
 import 'lists.dart';
 import 'mpegts_js.dart';
 import 'parental.dart';
@@ -227,8 +229,12 @@ final class PalinsestraServer {
     index: () => _index,
     file: File('${config.dataDir.root}/record-rules.json'),
     log: _log,
-    problemOf: (c, owner) =>
-        _index!.recordingProblem(c, hub.resolver, sees: _seenBy(owner)),
+    problemOf: (c, rule) =>
+        rule.withoutPin &&
+            parental.enabled &&
+            parental.on(lists.library).locks(c.node.key)
+        ? _locked.message
+        : _index!.recordingProblem(c, hub.resolver, sees: _seenBy(rule.owner)),
     sourceOf: (c, owner) => _recordFrom(c, owner).firstOrNull ?? c,
   );
   late final ViewingStates viewing = ViewingStates(
@@ -365,12 +371,16 @@ final class PalinsestraServer {
   /// The library, the order of the groups or the numbers have changed.
   void _reindex({bool fresh = true}) {
     if (lists.library case final library? when fresh) {
-      _index = ChannelIndex.of(
+      final index = ChannelIndex.of(
         library,
         groupOrder: lists.groupOrder,
         numbers: ChannelNumbers(lists.numbers),
       );
+      // First: nobody must see, even for a moment, what is hidden from them.
+      users.follow(index.groups);
+      _index = index;
       _tree = library.root;
+      auto.followGroups();
       if (hub.resolver case final WltvCatalog component) {
         unawaited(
           ProtectionMemory.current
@@ -520,8 +530,10 @@ final class PalinsestraServer {
     }
   }
 
-  Future<void> _json(HttpResponse res, Object? data) {
-    final bytes = utf8.encode(jsonEncode(data));
+  Future<void> _json(HttpResponse res, Object? data) async =>
+      _jsonBytes(res, await jsonInPieces(data));
+
+  Future<void> _jsonBytes(HttpResponse res, List<int> bytes) {
     res.headers
       ..contentType = ContentType.json
       ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -649,9 +661,9 @@ final class PalinsestraServer {
       case ['tv', 'channels']:
         final viewer = _viewer(req);
         _allow(req, const {'GET'});
-        return _json(
+        return _jsonBytes(
           req.response,
-          await _tvChannels(
+          await _tvChannelList(
             viewer,
             all: req.uri.queryParameters['all'] == '1',
             drm: req.uri.queryParameters['drm'] == '1',
@@ -704,15 +716,15 @@ final class PalinsestraServer {
         );
       case ['protected', final key, final what]:
         return _protected(req, _viewer(req), key, what);
-      case ['stream', final id]:
-        return _stream(req, _viewer(req), id);
-      case ['stream', final id, final part]:
-        final viewer = _viewer(req);
-        _allow(req, const {'GET'});
-        final c = _index?[id];
-        if (c == null ? viewer.lock != null : !viewer.sees(c)) throw _notFound;
-        if (c != null && viewer.locked(c)) throw _locked;
-        return hub.servePart(req, id, part, query: 'token=${viewer.token}');
+      case ['stream' || 'replay' || 'movie' || 'series', ...]:
+        // What a source sends may claim to be a page: opened by itself, its
+        // scripts must not run as ours. Videos still play.
+        req.response.headers.set(
+          'Content-Security-Policy',
+          "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; "
+              "form-action 'none'",
+        );
+        return _video(req, path);
       case ['recordings', final id]:
         return _recordingFile(req, _viewer(req), id);
       case ['tv', 'recordings']:
@@ -726,29 +738,8 @@ final class PalinsestraServer {
       case ['tv', 'films', ...final rest]:
         _allow(req, const {'GET'});
         return _films(req, _viewer(req), rest);
-      case ['replay', final id]:
-        return _replay(req, _viewer(req), id);
-      case ['replay', final key, final part]:
-        final viewer = _viewer(req);
-        _allow(req, const {'GET'});
-        _open(viewer, key.split('-').first);
-        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
       case ['player_api.php']:
         return _xtream(req);
-      case [('movie' || 'series') && final kind, _, final token, final file]:
-        return _film(req, _viewer(req, token: token), kind, file);
-      case ['movie' || 'series', _, final token, final key, final part]:
-        final viewer = _viewer(req, token: token);
-        _allow(req, const {'GET'});
-        // `movie-7` or `series-31`, as [Films.channel] names them.
-        final n = int.tryParse(key.split('-').last) ?? (throw _notFound);
-        await _openTitle(
-          viewer,
-          _kind(key.split('-').first),
-          n,
-          episode: key.startsWith('series'),
-        );
-        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
       case ['viewing']:
         return _viewing(req, _viewer(req));
       case ['sync']:
@@ -926,6 +917,43 @@ final class PalinsestraServer {
     throw _denied;
   }
 
+  /// Streams, catch-ups and films, with their pieces.
+  Future<void> _video(HttpRequest req, List<String> path) async {
+    switch (path) {
+      case ['stream', final id]:
+        return _stream(req, _viewer(req), id);
+      case ['stream', final id, final part]:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        final c = _index?[id];
+        if (c == null ? viewer.lock != null : !viewer.sees(c)) throw _notFound;
+        if (c != null && viewer.locked(c)) throw _locked;
+        return hub.servePart(req, id, part, query: 'token=${viewer.token}');
+      case ['replay', final id]:
+        return _replay(req, _viewer(req), id);
+      case ['replay', final key, final part]:
+        final viewer = _viewer(req);
+        _allow(req, const {'GET'});
+        _open(viewer, key.split('-').first);
+        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
+      case [('movie' || 'series') && final kind, _, final token, final file]:
+        return _film(req, _viewer(req, token: token), kind, file);
+      case ['movie' || 'series', _, final token, final key, final part]:
+        final viewer = _viewer(req, token: token);
+        _allow(req, const {'GET'});
+        // `movie-7` or `series-31`, as [Films.channel] names them.
+        final n = int.tryParse(key.split('-').last) ?? (throw _notFound);
+        await _openTitle(
+          viewer,
+          _kind(key.split('-').first),
+          n,
+          episode: key.startsWith('series'),
+        );
+        return hub.servePart(req, key, part, query: 'token=${viewer.token}');
+    }
+    throw _notFound;
+  }
+
   // -------------------------------------------------------- parental control
 
   static ApiError get _locked => ApiError(
@@ -983,11 +1011,26 @@ final class PalinsestraServer {
   /// blocked again.
   final _watching = <_Watching>{};
 
-  void _cutBlocked() {
-    final now = {
-      for (final w in _watching)
-        if (_stillLocked(w.viewer) case final lock? when w.locked(lock)) w,
-    };
+  void _cutBlocked() => _cut(
+    (w) => switch (_stillLocked(w.viewer)) {
+      final lock? => w.locked(lock),
+      null => false,
+    },
+  );
+
+  /// A user removed, with new addresses or with other hidden groups: what they
+  /// can no longer open stops too.
+  void _cutUsers() => _cut((w) {
+    final old = w.viewer.user;
+    if (old == null) return false;
+    final now = users[old.id];
+    return now == null ||
+        now.token != old.token ||
+        (w.channel != null && !now.sees(w.channel!));
+  });
+
+  void _cut(bool Function(_Watching w) gone) {
+    final now = _watching.where(gone).toSet();
     for (final w in now) {
       w.cut();
     }
@@ -1007,12 +1050,14 @@ final class PalinsestraServer {
     HttpRequest req,
     _Viewer viewer,
     bool Function(ParentalView lock) locked,
-    Future<void> Function() work,
-  ) async {
+    Future<void> Function() work, {
+    ServedChannel? channel,
+  }) async {
     final w = _Watching(
       viewer,
       locked,
       () => req.response.deadline = const Duration(milliseconds: 1),
+      channel,
     );
     _watching.add(w);
     try {
@@ -1319,9 +1364,11 @@ final class PalinsestraServer {
     return req.response.close();
   }
 
+  static final _unpacked = Map<String, Uint8List>.identity();
+
   Future<void> _library64(HttpRequest req, String zipped) {
     _allow(req, const {'GET', 'HEAD'});
-    final bytes = base64.decode(zipped);
+    final bytes = _unpacked[zipped] ??= base64.decode(zipped);
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'text/javascript; charset=utf-8')
       ..set(HttpHeaders.contentEncodingHeader, 'gzip')
@@ -1352,16 +1399,19 @@ final class PalinsestraServer {
     _allow(req, const {'GET', 'HEAD'});
     final base = _base(req);
     final index = viewer.filter(_library);
-    final text = StringBuffer(
-      buildPlaylist(
-        index,
-        logos: await backend.channelLogos(),
-        lock: viewer.lock,
-        base: base,
-        token: viewer.token,
-        resolver: hub.resolver,
-      ),
-    );
+    final pace = Pace(), text = BytesBuilder(copy: false);
+    for (final entry in playlistPieces(
+      index,
+      logos: await backend.channelLogos(),
+      lock: viewer.lock,
+      base: base,
+      token: viewer.token,
+      resolver: hub.resolver,
+      providerLinks: viewer.user?.providerLinks ?? false,
+    )) {
+      text.add(utf8.encode(entry));
+      await pace.rest();
+    }
     // Finished recordings can be seen from every player, as a group.
     for (final r in recorder.all) {
       if (r.state != RecordingState.done ||
@@ -1371,17 +1421,18 @@ final class PalinsestraServer {
       }
       final length = r.to.difference(r.from).inSeconds;
       final day = r.start.toLocal().toIso8601String().substring(0, 16);
-      text.write(
-        tr(
-          '#EXTINF:${length < 1 ? 1 : length} group-title="Recordings",${r.title} '
-              '(${r.channel}, ${day.replaceFirst('T', ' ')})\n$base/recordings/${r.id}?token=${viewer.token}\n',
-          '#EXTINF:${length < 1 ? 1 : length} group-title="Registrazioni",'
-              '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})\n'
-              '$base/recordings/${r.id}?token=${viewer.token}\n',
+      text.add(
+        utf8.encode(
+          playlistEntry(
+            title: '${r.title} (${r.channel}, ${day.replaceFirst('T', ' ')})',
+            group: tr('Recordings', 'Registrazioni'),
+            url: '$base/recordings/${r.id}?token=${viewer.token}',
+            seconds: length,
+          ),
         ),
       );
     }
-    final bytes = utf8.encode('$text');
+    final bytes = text.takeBytes();
     req.response.headers
       ..set(HttpHeaders.contentTypeHeader, 'audio/x-mpegurl; charset=utf-8')
       ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -1454,6 +1505,7 @@ final class PalinsestraServer {
       viewer,
       (lock) => lock.locks(channel.node.key),
       () => _relayed(req, channel, 'token=${viewer.token}'),
+      channel: channel,
     );
   }
 
@@ -1940,11 +1992,13 @@ final class PalinsestraServer {
         return _json(req.response, await _prepare(await _body(req), viewer));
       case ['play', final key]:
         _allow(req, const {'DELETE'});
-        converter.leave(key);
+        _leaveConversion(key);
         return _json(req.response, const <String, Object?>{});
       case ['play', final key, final name]:
         _allow(req, const {'GET', 'HEAD'});
-        final part = await converter.read(key, name) ?? (throw _notFound);
+        final part =
+            await converter.read(_conversions[key] ?? '', name) ??
+            (throw _notFound);
         req.response.headers
           ..set(HttpHeaders.contentTypeHeader, part.type)
           ..set(HttpHeaders.cacheControlHeader, 'no-store');
@@ -1975,9 +2029,10 @@ final class PalinsestraServer {
     final String path;
     // Whether what is being prepared is blocked, if the PIN is needed again.
     var locked = (ParentalView lock) => false;
+    ServedChannel? channel;
     switch (kind) {
       case 'channel' || 'replay':
-        final c = _open(viewer, id);
+        final c = channel = _open(viewer, id);
         locked = (lock) => lock.locks(c.node.key);
         final start = _typed<int>(body, 'start');
         final end = _typed<int>(body, 'end');
@@ -2023,9 +2078,17 @@ final class PalinsestraServer {
       caps: caps.whereType<String>().toSet(),
       audio: _typed<int>(body, 'audio'),
     );
-    final key = made['key'];
-    if (parental.enabled && key is String) {
-      final w = _Watching(viewer, locked, () => converter.leave(key));
+    if (made['key'] case final String shared) {
+      // Several people may share a conversion: each has a key of their own, which
+      // stops working for them alone.
+      final key = newToken();
+      _conversions
+        ..removeWhere((_, shared) => !converter.has(shared))
+        ..[key] = shared;
+      made
+        ..['key'] = key
+        ..['url'] = '${made['url']}'.replaceFirst(shared, key);
+      final w = _Watching(viewer, locked, () => _leaveConversion(key), channel);
       _watching.add(w);
       // Blocked again while it was being prepared.
       if (_stillLocked(viewer) case final lock? when locked(lock)) {
@@ -2034,6 +2097,13 @@ final class PalinsestraServer {
       Timer(ServerParental.maxUnlock, () => _watching.remove(w));
     }
     return made;
+  }
+
+  /// Key given to a viewer → conversion.
+  final _conversions = <String, String>{};
+
+  void _leaveConversion(String key) {
+    if (_conversions.remove(key) case final shared?) converter.leave(shared);
   }
 
   // --------------------------------------------- catch-up, films and series
@@ -2090,6 +2160,7 @@ final class PalinsestraServer {
       viewer,
       (lock) => lock.locks(channel.node.key),
       () => hub.serve(req, file, query: 'token=${viewer.token}'),
+      channel: channel,
     );
   }
 
@@ -2451,10 +2522,12 @@ final class PalinsestraServer {
         users.save(
           (users[id] ?? (throw _notFound)).copyWith(token: newToken()),
         );
+        _cutUsers();
         return _json(res, _users(req));
       case ('DELETE', ['users', final id]):
         if (users[id] == null) throw _notFound;
         users.remove(id);
+        _cutUsers();
         shared.forget(id);
         viewing.forget(id);
         return _json(res, _users(req));
@@ -2779,7 +2852,18 @@ final class PalinsestraServer {
       case ('POST', ['rules', 'import']):
         try {
           final body = await _body(req, max: 1024 * 1024);
-          final n = await auto.import(body, check: (r) => _checked(r, viewer));
+          final n = await auto.import(
+            body,
+            check: (r) {
+              // An id already in use by a rule they cannot touch: theirs is another.
+              final old = auto.rules.where((x) => x.id == r.id).firstOrNull;
+              if (old != null &&
+                  (!_seesRule(viewer, old) || _lockedRule(viewer, old))) {
+                r = RecordRule.fromJson(r.toJson(), id: RecordRule.newId());
+              }
+              return _checked(r, viewer);
+            },
+          );
           return await _json(res, {'imported': n, 'rules': _rules(viewer)});
         } on FormatException catch (e) {
           throw ApiError(400, 'invalid', e.message);
@@ -3087,6 +3171,7 @@ final class PalinsestraServer {
       ...rule.toJson(),
       'channelNames': names,
       'owner': viewer.user?.id,
+      'withoutPin': viewer.lock != null,
     });
   }
 
@@ -3175,23 +3260,44 @@ final class PalinsestraServer {
     };
     final now = await backend.nowNext(keys, DateTime.now());
     final logos = await backend.channelLogos();
-    return [
-      for (final c in index.channels)
-        {
-          'id': c.id,
-          'name': c.node.name,
-          'group': c.group,
-          ..._logosOf(c.node.primary, logos),
-          'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
-          'guideId': c.node.primary.epgId,
-          'variants': c.node.variants.length,
-          'drm': ?c.protection.code,
-          'relayed': c.relayable(hub.resolver).isNotEmpty,
-          'recordFrom': ?_openVersion(c, null),
-          'now': _programme(now[_guideKey(c)]?.now),
-          'next': _programme(now[_guideKey(c)]?.next),
-        },
-    ];
+    final pace = Pace(), out = <Object?>[];
+    for (final c in index.channels) {
+      out.add({
+        'id': c.id,
+        'name': c.node.name,
+        'group': c.group,
+        ..._logosOf(c.node.primary, logos),
+        'number': index.numbers.of(c.node) ?? c.node.primary.entry.tvgChno,
+        'guideId': c.node.primary.epgId,
+        'variants': c.node.variants.length,
+        'drm': ?c.protection.code,
+        'relayed': c.relayable(hub.resolver).isNotEmpty,
+        'recordFrom': ?_openVersion(c, null),
+        'now': _programme(now[_guideKey(c)]?.now),
+        'next': _programme(now[_guideKey(c)]?.next),
+      });
+      await pace.rest();
+    }
+    return out;
+  }
+
+  /// Lists of channels being prepared, by who asked for them: several devices
+  /// that come together share the work.
+  final _preparing = <Object, Future<Uint8List>>{};
+
+  Future<Uint8List> _tvChannelList(
+    _Viewer viewer, {
+    required bool all,
+    required bool drm,
+  }) {
+    Future<Uint8List> prepare() async =>
+        jsonInPieces(await _tvChannels(viewer, all: all, drm: drm));
+    // What parental control shows depends on the moment and on who unlocked it.
+    if (viewer.lock != null || viewer.grant != null) return prepare();
+    final who = (_library, viewer.user, all, drm);
+    return _preparing[who] ??= prepare().whenComplete(
+      () => unawaited(_preparing.remove(who)),
+    );
   }
 
   /// Channels the TV can see. The numbers follow the rule of [ChannelNumbers]:
@@ -3215,6 +3321,7 @@ final class PalinsestraServer {
     List<ChannelVariant> playable(ServedChannel c) =>
         drm ? c.openable(hub.resolver) : c.relayable(hub.resolver);
     final channels = <Object?>[];
+    final pace = Pace();
     final seen = <ChannelKey>{};
     // For each playlist's "All": positions in the list being sent.
     final sent = <String, List<_Sent>>{};
@@ -3224,9 +3331,11 @@ final class PalinsestraServer {
     final onYoutube = <(Map<String, Object?>, String)>[];
     var skipped = 0;
     for (final c in listed) {
+      await pace.rest();
       if (!viewer.sees(c)) continue;
       final official = c.official;
-      if (playable(c).isEmpty && official == null) {
+      final closed = playable(c).isEmpty;
+      if (closed && official == null) {
         skipped++;
         if (!all) continue;
       }
@@ -3270,7 +3379,7 @@ final class PalinsestraServer {
         if (vpn.enabled) 'vpn': ?vpn.profileOf(primary.route)?.name,
         // It does not go through the server: the TV opens the official app or
         // page.
-        if (playable(c).isEmpty) 'official': ?official?.toLink(),
+        if (closed && !viewer.locked(c)) 'official': ?official?.toLink(),
         // Already shown in another group.
         if (!seen.add(c.node.key)) 'again': true,
         // The first is the channel itself: the server changes it by itself if
@@ -3284,9 +3393,9 @@ final class PalinsestraServer {
       channels.add(row);
       if (primary.tvgId case final id?) {
         final who = '${id.toLowerCase()}\n${names.identityKey(primary.title)}';
-        if (row.containsKey('official')) {
+        if (closed && official != null) {
           onYoutube.add((row, who));
-        } else if (playable(c).isNotEmpty &&
+        } else if (!closed &&
             !primary.entry.streamUrl.startsWith('plugin:') &&
             c.protection.code == null &&
             !c.node.geoBlocked) {
@@ -3728,6 +3837,11 @@ final class PalinsestraServer {
           ),
         );
       }
+      // The old address's login does not go to the new one.
+      if (!SourceCredentials.placeholder.hasMatch(location) &&
+          location != old.location) {
+        await backend.credentials.delete(id);
+      }
       final (kind, saved) = await _location(id, location);
       next = next.copyWith(kind: kind, location: saved);
     }
@@ -3950,6 +4064,7 @@ final class PalinsestraServer {
         providerLinks: _typed<bool>(body, 'providerLinks'),
       ),
     );
+    _cutUsers();
   }
 
   List<Object?> _users(HttpRequest req) {
@@ -4093,13 +4208,17 @@ final class _Viewer {
       user == null && lock == null ? index : index.where(sees);
 }
 
-/// Something under way that parental control may have to interrupt.
+/// Something under way that may have to be interrupted: parental control, a user
+/// who is no longer there.
 final class _Watching {
-  _Watching(this.viewer, this.locked, this.cut);
+  _Watching(this.viewer, this.locked, this.cut, [this.channel]);
 
   final _Viewer viewer;
   final bool Function(ParentalView lock) locked;
   final void Function() cut;
+
+  /// The channel, unless it is a film or a recording.
+  final ServedChannel? channel;
 }
 
 // Standalone functions: closures sent to the databases' isolate must not carry

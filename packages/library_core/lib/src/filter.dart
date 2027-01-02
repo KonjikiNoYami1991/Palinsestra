@@ -62,10 +62,16 @@ class SourceFilter {
 
   /// Is group [pathKey] (and hence all its content) excluded?
   bool excludesGroup(String pathKey) {
-    for (final g in excludedGroups) {
-      if (pathKey == g ||
-          pathKey.startsWith('$g${GroupNode.pathKeySeparator}')) {
-        return true;
+    // The group itself or one of those that contain it.
+    if (excludedGroups.isNotEmpty) {
+      const separator = GroupNode.pathKeySeparator;
+      if (excludedGroups.contains(pathKey)) return true;
+      for (
+        var i = pathKey.indexOf(separator);
+        i >= 0;
+        i = pathKey.indexOf(separator, i + separator.length)
+      ) {
+        if (excludedGroups.contains(pathKey.substring(0, i))) return true;
       }
     }
     return newGroups == NewGroupPolicy.exclude && isNewGroup(pathKey);
