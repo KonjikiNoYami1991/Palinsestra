@@ -126,6 +126,8 @@ async function inApp(playlist, more) {
   return Object.assign(t, { service, close: async () => { await t.page.context().close(); service.close(); s.close(); site.close(); } });
 }
 
+const PLAYS = '$("stage").querySelector("video") && !$("stage").querySelector("video").paused';
+
 // ------------------------------------------------------------------- messages
 
 test('what a channel says stays while the playlists are read again', async () => {
@@ -173,6 +175,18 @@ test('an archive that cannot seek is opened again further on', async () => {
     await t.key('ArrowLeft');
     await t.until('video.opened.length === 3');
     assert.match(await t.js('video.opened[2]'), /skip=10\d$/);
+  } finally { await t.close(); }
+});
+
+test('a video file among the channels can still be moved through after the channels are read again', async () => {
+  const t = await onServer({ channels: [channel('uno', { kind: null })], answers: { 'stream/': () => ({ data: 'a file' }) } });
+  try {
+    await t.js('video.duration = 3600; play(channels[0])');
+    await t.until(PLAYS);
+    await t.js('start()');
+    await t.js('$("stage").querySelector("video").currentTime = 100');
+    await t.key('ArrowRight');
+    assert.ok(await t.js('$("stage").querySelector("video").currentTime') > 120);
   } finally { await t.close(); }
 });
 
@@ -258,6 +272,68 @@ test('a reminder waits while someone types a PIN or a text', async () => {
     await t.js('closePanel(); checkReminders()');
     assert.strictEqual(await t.js('$("ask").hidden'), false);
   } finally { await t.close(); }
+});
+
+test('the way to the server through the TV is asked for again when it has closed', async () => {
+  const t = await onServer({});
+  try {
+    await t.page.exposeFunction('reopened', () => { t.state.down = false; });
+    await t.js('window.asked = []; window.PalmServiceBridge = class { call(name, more) { asked.push([name, JSON.parse(more).server]); reopened().then(() => this.onservicecallback(JSON.stringify({ returnValue: true, address: location.origin }))); } }; 0');
+    t.state.down = true;
+    assert.deepStrictEqual((await t.js('get("channels")')).channels.length, 2);
+    assert.deepStrictEqual(await t.js('asked'), [['luna://org.palinsestra.tv.service/tunnel', t.server.url.slice(0, -1)]]);
+  } finally { await t.close(); }
+});
+
+test('after standby the channel waits for the network to come back', async () => {
+  const t = await onServer();
+  try {
+    await t.js('play(channels[0])');
+    await t.until(PLAYS);
+    await t.js('window.away = true; Object.defineProperty(document, "hidden", { get: () => away }); document.dispatchEvent(new Event("visibilitychange"))');
+    await t.js('video.starts = false; away = false; document.dispatchEvent(new Event("visibilitychange"))');
+    for (let i = 0; i < 15 && await t.js('failures') < 4; i++) { await t.page.clock.runFor(2000); await wait(60); }
+    assert.strictEqual(await t.js('failures'), 4);
+    await t.js('video.starts = true');
+    await t.page.clock.runFor(31000);
+    await t.until(PLAYS + ' && failures === 0');
+  } finally { await t.close(); }
+});
+
+test('the names of the audio tracks are told even when the TV does not say which is which', async () => {
+  const t = await onServer();
+  try {
+    await t.js('play(channels[0])');
+    await t.until(PLAYS);
+    // As on the real TV with Rai 1: four tracks, only the first with its language.
+    await t.js('$("stage").querySelector("video").audioTracks = ["it", "", "", ""].map((language, i) => ({ language, label: "", kind: "", enabled: !i }));'
+      + 'info.playlist = async () => ({ sounds: [["ita", "Italiano"], ["qaa", "Lingua Originale"], ["qad", "Audiodescrizione"]].map(([LANGUAGE, NAME]) => ({ LANGUAGE, NAME })) }); playback.pick()');
+    await t.until('/Audiodescrizione/.test($("panel-note").textContent)');
+    assert.strictEqual(await t.js('$("panel-note").textContent'), 'Canale uno · il canale ha: Italiano, Lingua Originale, Audiodescrizione');
+  } finally { await t.close(); }
+});
+
+test('the app keeps trying a server that is not ready when the TV is switched on', async () => {
+  let ready = false;
+  const home = await serve((req, res) => {
+    if (!ready) { req.socket.destroy(); return; }
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.end(req.url === '/health' ? '{"status":"ready"}' : 'PALINSESTRA');
+  });
+  const app = await serve((req, res) => {
+    const name = req.url.slice(1);
+    if (name && name !== 'index.html') { file(res, name); return; }
+    res.setHeader('Content-Type', TYPES['.html']);
+    res.end(fs.readFileSync(path.join(root, 'tv', 'webos', 'app', 'index.html')));
+  });
+  const t = await tv(app.url, { script: (url) => localStorage.setItem('palinsestra-server', url), data: home.url.slice(0, -1) });
+  try {
+    await t.page.clock.runFor(3000);
+    await t.until('!$("server").hidden');
+    ready = true;
+    await t.page.clock.runFor(6000);
+    await t.page.waitForURL(home.url + 'tv', { timeout: 5000 });
+  } finally { await t.close(); home.close(); app.close(); }
 });
 
 (async () => {

@@ -554,6 +554,16 @@ function sayOfLists(text, bad, stay) {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/// The way to the server through this TV (service/tunnel.js) closes when nobody uses it for a while, as
+/// with the app hidden, or if webOS closes the service: it is asked for again. True if it is there.
+const reach = () => new Promise((done) => {
+  if (host || !NEAR.test(location.origin) || !window.PalmServiceBridge) { done(false); return; }
+  const way = new PalmServiceBridge();
+  setTimeout(() => done(false), 5000);
+  way.onservicecallback = (text) => { let answer = {}; try { answer = JSON.parse(text); } catch (e) { /* below */ } done(answer.address === location.origin); };
+  way.call('luna://org.palinsestra.tv.service/tunnel', JSON.stringify({ server }));
+});
+
 async function get(path) {
   const ask = () => fetch(at('tv/' + path), { headers: { Authorization: 'Bearer ' + token } });
   let r;
@@ -562,7 +572,7 @@ async function get(path) {
     r = await ask().catch(() => null);
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
-    r = await ask();
+    r = await ask().catch(async (e) => { if (!await reach()) throw e; return ask(); });
     // The temporary token of an unlock is gone: back to the TV's own.
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
@@ -682,7 +692,12 @@ function setChannels(all, each) {
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
-  if (playing) playing = joined || all.find((c) => c.id === playing.id) || playing;
+  if (playing) {
+    const { kind } = playing;
+    playing = joined || all.find((c) => c.id === playing.id) || playing;
+    // What was understood from the stream, when the address does not say it.
+    if (!playing.kind) playing.kind = kind;
+  }
   const same = groups.findIndex((g) => entryKey(g) === oldGroup);
   openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
@@ -1201,6 +1216,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
+    failures = 0;
     if (source && source.drm) turnsOutProtected(channel, stream); else if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
@@ -1612,7 +1628,9 @@ $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearTimeout(zapTimer); close(); }
   else {
-    // The TV may have closed the internal service while the app was hidden.
+    // The TV may have closed the internal service while the app was hidden. After standby the network
+    // takes a while to come back: what was playing is waited for.
+    if (playing && failures <= 3) lost = Date.now();
     const again = () => { if (playing) { failures = 0; paused = false; say(''); open(playing); } };
     if (host) host.start().then(again, again); else again();
   }
@@ -4351,6 +4369,15 @@ const tvPlaybackJs = r'''
     return list.map((t, i) => ({ t, name: names.indexOf(names[i]) === names.lastIndexOf(names[i]) ? names[i] : names[i] + ' (' + (names.slice(0, i).filter((n) => n === names[i]).length + 1) + ')' }));
   }
 
+  /// The names the playlist gives, when the TV does not say which track is which: whoever listens can tell.
+  function unsure() {
+    const v = video(), list = declared.of === attempt && v && !engine ? [...(v.audioTracks || [])] : [];
+    if (!list.length || !declared.sounds.length) return '';
+    const sure = probe.matched(list, declared.sounds);
+    if (list.every((t, i) => sure[i] || info.language(t.language))) return '';
+    return T('the channel has: ', 'il canale ha: ') + [...new Set(declared.sounds.map((x) => x.NAME || info.language(x.LANGUAGE)).filter(Boolean))].join(', ');
+  }
+
   // The choice holds for that channel, and comes back when it is reopened.
   const kept = () => { try { return JSON.parse(store.get(KEPT)) || {}; } catch (e) { return {}; } };
   function remember(what, id) {
@@ -4403,7 +4430,7 @@ const tvPlaybackJs = r'''
     const p = {
       over: true,
       title: T('Audio and subtitles', 'Audio e sottotitoli'),
-      note: playing.name,
+      get note() { return [playing && playing.name, mine === attempt && unsure()].filter(Boolean).join(' · '); },
       empty: T('The channel has stopped: go back to the video.', 'Il canale si è fermato: torna al video.'),
       count: () => (mine === attempt ? rows().length : 0),
       row: (i) => { const r = rows()[i]; return r && { key: r.what + i, name: r.name, right: r.x.active ? '✓' : '' }; },

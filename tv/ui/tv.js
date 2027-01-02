@@ -237,6 +237,16 @@ function sayOfLists(text, bad, stay) {
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
 
+/// The way to the server through this TV (service/tunnel.js) closes when nobody uses it for a while, as
+/// with the app hidden, or if webOS closes the service: it is asked for again. True if it is there.
+const reach = () => new Promise((done) => {
+  if (host || !NEAR.test(location.origin) || !window.PalmServiceBridge) { done(false); return; }
+  const way = new PalmServiceBridge();
+  setTimeout(() => done(false), 5000);
+  way.onservicecallback = (text) => { let answer = {}; try { answer = JSON.parse(text); } catch (e) { /* below */ } done(answer.address === location.origin); };
+  way.call('luna://org.palinsestra.tv.service/tunnel', JSON.stringify({ server }));
+});
+
 async function get(path) {
   const ask = () => fetch(at('tv/' + path), { headers: { Authorization: 'Bearer ' + token } });
   let r;
@@ -245,7 +255,7 @@ async function get(path) {
     r = await ask().catch(() => null);
     if (!r || r.status === 401) { await host.start(); token = host.token; r = await ask(); }
   } else {
-    r = await ask();
+    r = await ask().catch(async (e) => { if (!await reach()) throw e; return ask(); });
     // The temporary token of an unlock is gone: back to the TV's own.
     if (r.status === 401 && parental.drop()) r = await ask();
     if (r.status === 401) { token = null; store.set(TOKEN, null); stop(); pair(); throw new Error('unpaired'); }
@@ -365,7 +375,12 @@ function setChannels(all, each) {
   if (window.palinsestraManage) groups.unshift({ name: MANAGE, list: [], open: palinsestraManage.open });
   if (guide && all.length) groups.unshift({ name: GUIDE, list: [], open: openGuideOfAll });
   const joined = playing && groups.reduce((found, g) => found || (entryKey(g) === oldGroup && g.list.find((c) => c.id === playing.id)), null);
-  if (playing) playing = joined || all.find((c) => c.id === playing.id) || playing;
+  if (playing) {
+    const { kind } = playing;
+    playing = joined || all.find((c) => c.id === playing.id) || playing;
+    // What was understood from the stream, when the address does not say it.
+    if (!playing.kind) playing.kind = kind;
+  }
   const same = groups.findIndex((g) => entryKey(g) === oldGroup);
   openGroup(same < 0 ? groups.findIndex((g) => g.key === ALL) : same, oldId);
 }
@@ -884,6 +899,7 @@ function open(channel, index) {
   video.addEventListener('playing', () => {
     if (!alive()) return;
     started = true;
+    failures = 0;
     if (source && source.drm) turnsOutProtected(channel, stream); else if (!channel.item) playsFreely(channel, stream);
     endProbes();
     clearTimeout(startTimer);
@@ -1295,7 +1311,9 @@ $('stage').addEventListener('wheel', (e) => { if (view === 'watch') zap(e.deltaY
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { clearTimeout(zapTimer); close(); }
   else {
-    // The TV may have closed the internal service while the app was hidden.
+    // The TV may have closed the internal service while the app was hidden. After standby the network
+    // takes a while to come back: what was playing is waited for.
+    if (playing && failures <= 3) lost = Date.now();
     const again = () => { if (playing) { failures = 0; paused = false; say(''); open(playing); } };
     if (host) host.start().then(again, again); else again();
   }
