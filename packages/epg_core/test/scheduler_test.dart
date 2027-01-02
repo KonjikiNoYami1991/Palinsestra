@@ -69,6 +69,9 @@ void main() {
     tmp.deleteSync(recursive: true);
   });
 
+  String xmltvTime(DateTime t) =>
+      '${t.toIso8601String().substring(0, 19).replaceAll(RegExp('[-:T]'), '')}'
+      ' +0000';
   String base() => 'http://127.0.0.1:${server.port}';
   final evening = DateTime.utc(2026, 12, 17, 20, 30);
 
@@ -130,6 +133,27 @@ void main() {
     expect(store.sourceInfos(), isEmpty);
     expect(titleAt(evening), '-');
     expect(requests, isEmpty);
+  });
+
+  test('closing during an import: at once, the data of before stays', () async {
+    final file = File('${tmp.path}/g.xml')..writeAsStringSync(guide('Primo'));
+    store.saveFeed(
+      EpgFeed(name: 'a', kind: EpgFeedKind.file, location: file.path),
+    );
+    await scheduler.refresh();
+    // Large enough for the closing to arrive halfway.
+    final at = DateTime.utc(2026, 12, 17, 20);
+    String when(int i) => xmltvTime(at.add(Duration(minutes: i)));
+    file.writeAsStringSync(
+      '<tv>${[for (var i = 0; i < 200000; i++) '<programme start="${when(i)}" '
+            'channel="c1"><title>Secondo</title></programme>'].join()}</tv>',
+    );
+    final round = scheduler.refresh();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await scheduler.dispose();
+    expect((await round).updated, isEmpty);
+    expect(titleAt(at), 'Primo');
+    expect(store.sourceInfo('a')!.error, isNull);
   });
 
   test('configuration saved and migrated', () {

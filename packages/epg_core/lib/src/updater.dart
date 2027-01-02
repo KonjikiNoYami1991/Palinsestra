@@ -239,6 +239,13 @@ final class EpgUpdater {
             stat.modified.toUtc().millisecondsSinceEpoch;
   }
 
+  /// Interrupts the update in progress, if any, which fails: for closing without
+  /// waiting for a whole guide. Nothing can be downloaded afterwards.
+  void abort() {
+    store.stopImport();
+    if (_ownsClient) _client.close(force: true);
+  }
+
   /// Closes the HTTP client, if created by this object.
   void close() {
     if (_ownsClient) _client.close();

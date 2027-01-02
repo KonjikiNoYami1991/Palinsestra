@@ -258,7 +258,7 @@ Some types (`udp://`, `rtp://`, `rtsp://`, `rtmp://`) are passed to the player w
 
 ### After an update the previous version came back
 
-It is not your mistake. If the new version does not start within three minutes, the script puts the previous one back by itself, with playlists and settings as they were. Try again later, or [ask for help](#asking-for-help) attaching what the script wrote.
+It is not your mistake. If the new version closes by itself or does not answer within ten minutes, the script puts the previous one back, with playlists and settings as they were, and writes the reason. Try again later, or [ask for help](#asking-for-help) attaching what the script wrote.
 
 ### “An archive was repaired”
 

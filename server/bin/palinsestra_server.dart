@@ -80,6 +80,8 @@ Future<void> _serve() async {
   config.dataDir.ensure();
   final tokenFile = File('${config.dataDir.root}/server-token');
   final tokens = AccessTokens.load(config.token, tokenFile);
+  // If the start stops halfway, the log says where.
+  _log(tr('Opening the archives…', 'Apro gli archivi…'));
   final backend = await Backend.spawn(
     _opening(config.backupDir),
     credentials: ServerVault.fromEnvironment(),
