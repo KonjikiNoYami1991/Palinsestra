@@ -48,7 +48,10 @@ func certificate(template, parent *x509.Certificate, signer *ecdsa.PrivateKey) (
 
 // StartOpenVPN opens an OpenVPN server on a free local UDP port, made like those of the services:
 // user name and password, tls-auth, AES-256-CBC in the file.
-func StartOpenVPN() (*Server, error) {
+func StartOpenVPN() (*Server, error) { return StartOpenVPNWith("") }
+
+// StartOpenVPNWith also sends one more option to whoever connects, such as "session-timeout 2".
+func StartOpenVPNWith(option string) (*Server, error) {
 	base := x509.Certificate{
 		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "CA di prova"},
 		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
@@ -83,6 +86,11 @@ func StartOpenVPN() (*Server, error) {
 	port := conn.LocalAddr().(*net.UDPAddr).Port
 	network := netip.PrefixFrom(netip.MustParseAddr(gateway), 24)
 	ctx, cancel := context.WithCancel(context.Background())
+	var more []string
+	if option != "" {
+		// The library has no field for the others: in the message they are separated by commas.
+		more = []string{"DOMAIN prova.test," + option}
+	}
 	material := func(s string) openvpn.Material { return openvpn.Material{Content: []byte(s)} }
 	server, err := openvpn.NewServer(openvpn.ServerOptions{
 		Context:   ctx,
@@ -108,7 +116,7 @@ func StartOpenVPN() (*Server, error) {
 			AddressPools: []netip.Prefix{network.Masked()}, Topology: "subnet",
 			LocalAddress: []netip.Prefix{network}, VPNGateway: network.Addr(),
 		},
-		Push: openvpn.ServerPushOptions{DNS: []netip.Addr{network.Addr()}, RedirectGateway: true},
+		Push: openvpn.ServerPushOptions{DNS: []netip.Addr{network.Addr()}, DHCPOptions: more, RedirectGateway: true},
 	})
 	if err != nil {
 		cancel()

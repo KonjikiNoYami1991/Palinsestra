@@ -289,11 +289,17 @@ network card, driver or administrator. Every configuration in use has its own pr
 port of 127.0.0.1.
 
 - **Where:** `VpnService` (`backend_core`, without Flutter) is the same in the app (`VpnController`, `app/lib/src/vpn.dart`) and in the server.
+  `vpn.json` has names and rules, the keychain the keys. A file that cannot be read, even in part, is set aside as `vpn.json.damaged`
+  before another is written; the file of a VPN whose keys are missing, imported again, gives them back to it with its rules.
 - **Start:** it passes configuration, user name and password on stdin, never in the
   arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
 - **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 30 seconds without
   connections (or 10 minutes with connections that carry nothing) close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
-  it answers 504. So fallback and return do not touch the rest of the app.
+  it answers 504. So fallback and return do not touch the rest of the app. What went out from the normal network for want of the
+  VPN is counted: until it ends the process says `direct` and goes on retrying, and when the VPN is back it is closed, so that the
+  player and the recorder start again inside. `{"connect": true}` leaves alone a VPN that is already connected.
+- **Retries:** every 15 s if the server does not answer; 30 s after the server ends the session; 5 minutes after it refuses user name
+  and password, then 10, so as not to lock the account; never for faults of the configuration (certificates, ciphers).
 - **Rules:** `NetworkOptions.routes` (`NetworkRoutes`), equal in every isolate and in the detached windows. `NetworkOptions.via`
   runs a job on behalf of `ChannelVariant.route` (channel, groups, playlist) with a Dart zone: HTTP client, FTP and
   sidecar look there for which rule applies, and the first wins. Whoever opens something for a channel or a playlist **must** use it.
@@ -316,8 +322,9 @@ port of 127.0.0.1.
   direct, or are refused with blocking; with `no_proxy` towards external names the VPN does not start, because mpv would skip the proxy.
 - **Sidecar:** a single process; the channel's proxy goes with every request (`/v1/resolve?...&proxy=`).
 - **Home network:** direct, except for `AllowedIPs` or `route` that name private networks. Outside the VPN's networks the proxy
-  answers 403.
+  answers 403 with blocking; without, it opens from the normal network.
 - **OpenVPN** (`vpn/ovpn.go`): `tun` only, certificates inside the file; scripts, external files, `tap` and 2FA refused or ignored.
+  With several `remote` lines each server has 10 s (unless the file has its own `hand-window`), and a new tunnel begins with the last one tried.
 - **Android:** from Android 10 only programs in the libraries folder can be run: the component is inside the APK as
   `libpalinsestra_vpn.so` (`tools/android.sh`), extracted on installation (`useLegacyPackaging`). With cgo, because names are
   looked up the way Android does. No Android `VpnService`: it would only serve to divert the whole device.

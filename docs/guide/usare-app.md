@@ -658,7 +658,7 @@ passare a un altro computer: **Ripristina…**, poi chiudi e riapri l'app. I dat
 `before-restore`, così puoi ripensarci. Utenti e password delle playlist restano nel portachiavi del sistema e su un
 altro computer vanno riscritti; i video registrati non fanno parte del backup.
 
-Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo.
+Anche le chiavi della [VPN](#️-vpn) vanno importate di nuovo: importa gli stessi file, e ciò che avevi scelto per loro resta.
 
 L'app non invia statistiche né dati d'uso. Si collega solo agli indirizzi delle tue playlist, guide e loghi.
 

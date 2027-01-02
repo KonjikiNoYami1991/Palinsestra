@@ -552,7 +552,7 @@ On Android TV, Google TV, Fire TV and boxes the app switches by itself to the **
 **To make a safety copy**: **Settings › Backup and checks › Save a backup…** and choose a folder. To go back, or move to another computer: **Restore…**, then close and reopen the app. The data from before ends up in the `before-restore` subfolder, so you can change your mind. User names and passwords of
 the playlists stay in the system's keychain and on another computer have to be typed again; the recorded videos are not part of the backup.
 
-The keys of the [VPN](#️-vpn) have to be imported again too.
+The keys of the [VPN](#️-vpn) have to be imported again too: import the same files, and what you had chosen for them stays.
 
 The app sends no statistics or usage data. It connects only to the addresses of your playlists, guides and logos.
 

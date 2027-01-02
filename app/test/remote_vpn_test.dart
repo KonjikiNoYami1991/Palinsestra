@@ -26,10 +26,12 @@ while read -r line; do echo '{"event":"status","state":"up"}'; done
 
 class _Secrets implements SecretStore {
   final all = <String, String>{};
+  bool broken = false;
   @override
   Future<String?> read(String key) async => all[key];
   @override
-  Future<void> write(String key, String value) async => all[key] = value;
+  Future<void> write(String key, String value) async =>
+      broken ? throw StateError('closed') : all[key] = value;
   @override
   Future<void> delete(String key) async => all.remove(key);
   @override
@@ -46,11 +48,12 @@ void main() {
         '#EXTINF:-1 group-title="G",Due\nhttp://s/2.ts\n',
       );
     await lib.addSource(name: 'Mia', location: list.path);
+    final secrets = _Secrets();
     final helper = File('${t.dir.path}/helper')..writeAsStringSync(_helper);
     Process.runSync('chmod', ['+x', helper.path]);
     final vpn = await VpnController.load(
       File('${t.dir.path}/vpn.json'),
-      secrets: _Secrets(),
+      secrets: secrets,
       apply: t.backend.setRoutes,
       helper: helper.path,
       environment: const {},
@@ -133,6 +136,17 @@ void main() {
       remote.change({'do': 'rule', 'id': source, 'vpn': 'altra'}),
       refused('non c\'è più'),
     );
+    // What was not saved is told to whoever asked.
+    final login = {
+      'do': 'login',
+      'vpn': id,
+      'username': 'io',
+      'password': 'nuova',
+    };
+    secrets.broken = true;
+    await expectLater(remote.change(login), refused('solo finché'));
+    secrets.broken = false;
+    await remote.change(login);
     await remote.change({'do': 'remove', 'vpn': id});
     expect(vpn.rules, isEmpty);
   }, skip: Platform.isWindows);

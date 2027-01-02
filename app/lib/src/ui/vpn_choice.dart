@@ -142,13 +142,13 @@ typedef _Put = Future<void> Function(
   bool inherit,
 });
 
-/// The channels one can choose together: which go through a VPN now, by name,
-/// and how to change them.
+/// The channels one can choose together: which go through a VPN now, by id and
+/// by name, and how to change them.
 class _Many {
-  const _Many(this.channels, this.nameOf, this.save);
+  const _Many(this.channels, this.vpnOf, this.save);
 
   final List<ChannelNode> channels;
-  final String? Function(ChannelNode channel) nameOf;
+  final ({String? id, String name})? Function(ChannelNode channel) vpnOf;
   final Future<void> Function(List<ChannelNode> channels, String? vpn) save;
 }
 
@@ -216,7 +216,10 @@ Future<void> showVpnChoice(
         ? null
         : _Many(
             channels,
-            (c) => vpn.profileOf(c.primary.route)?.name,
+            (c) => switch (vpn.profileOf(c.primary.route)) {
+              final p? => (id: p.id, name: p.name),
+              _ => null,
+            },
             (all, id) => vpn.chooseAll(
               [for (final c in all) (c.primary.route, 0, c.name)],
               id,
@@ -304,14 +307,19 @@ Future<bool> showServerVpnChoice(
         : server.choose(levels[i], id, only: only),
     many: channels.length < 2
         ? null
-        : _Many(channels, (c) => ServerVpnMarks.instance.of(serverVpnOf(c)!), (
-            all,
-            id,
-          ) async {
-            for (final c in all) {
-              await serverVpnOf(c)!.choose('channel', id, only: id == null);
-            }
-          }),
+        : _Many(
+            channels,
+            // The server only says the names.
+            (c) => switch (ServerVpnMarks.instance.of(serverVpnOf(c)!)) {
+              final name? => (id: null, name: name),
+              _ => null,
+            },
+            (all, id) async {
+              for (final c in all) {
+                await serverVpnOf(c)!.choose('channel', id, only: id == null);
+              }
+            },
+          ),
   );
   if (changed) await ServerVpnMarks.instance.refresh(server);
   return changed;
@@ -403,13 +411,12 @@ class _VpnChoiceDialogState extends State<_VpnChoiceDialog> {
     }
   }
 
-  Future<void> _several(String name) async {
+  Future<void> _several(String from, String name) async {
     final changes = await showDialog<Map<ChannelNode, bool>>(
       context: context,
-      builder: (_) => _ManyDialog(vpn: name, many: widget.many!),
+      builder: (_) => _ManyDialog(id: from, name: name, many: widget.many!),
     );
     if (changes == null || !mounted) return;
-    final from = _from;
     if (await _try(() async {
           final on = [
             for (final MapEntry(:key, :value) in changes.entries)
@@ -490,7 +497,7 @@ class _VpnChoiceDialogState extends State<_VpnChoiceDialog> {
               children: [
                 for (final p in now.profiles)
                   ChoiceChip(
-                    key: Key('vpn-from-${p.name}'),
+                    key: Key('vpn-from-${p.id}'),
                     label: Text(p.name),
                     selected: p.id == from,
                     onSelected: (_) => setState(() => _from = p.id),
@@ -534,7 +541,7 @@ class _VpnChoiceDialogState extends State<_VpnChoiceDialog> {
             'vpn-many',
             Icons.checklist,
             tr('several channels…', 'più canali…'),
-            () => _several(name),
+            () => _several(from!, name),
           ),
         if (now.current != null || now.levels.any((l) => l.own)) ...[
           Padding(
@@ -602,9 +609,9 @@ class _VpnChoiceDialogState extends State<_VpnChoiceDialog> {
 
 /// Several channels at once: ticked = through the VPN. Gives only what changed.
 class _ManyDialog extends StatefulWidget {
-  const _ManyDialog({required this.vpn, required this.many});
+  const _ManyDialog({required this.id, required this.name, required this.many});
 
-  final String vpn;
+  final String id, name;
   final _Many many;
 
   @override
@@ -615,7 +622,10 @@ class _ManyDialogState extends State<_ManyDialog> {
   final _want = <ChannelNode, bool>{};
   String _text = '';
 
-  bool _is(ChannelNode c) => widget.many.nameOf(c) == widget.vpn;
+  bool _is(ChannelNode c) => switch (widget.many.vpnOf(c)) {
+    (id: final id?, name: _) => id == widget.id,
+    final vpn => vpn?.name == widget.name,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -627,8 +637,8 @@ class _ManyDialogState extends State<_ManyDialog> {
     return AlertDialog(
       title: Text(
         tr(
-          'Which channels go through ${widget.vpn}',
-          'Quali canali passano da ${widget.vpn}',
+          'Which channels go through ${widget.name}',
+          'Quali canali passano da ${widget.name}',
         ),
       ),
       content: SizedBox(
@@ -649,14 +659,14 @@ class _ManyDialogState extends State<_ManyDialog> {
                 itemCount: found.length,
                 itemBuilder: (context, i) {
                   final c = found[i];
-                  final other = widget.many.nameOf(c);
+                  final other = widget.many.vpnOf(c)?.name;
                   return CheckboxListTile(
                     key: ValueKey('vpn-many-${c.key.value}'),
                     dense: true,
                     autofocus: i == 0,
                     controlAffinity: ListTileControlAffinity.leading,
                     title: Text(c.name),
-                    subtitle: other == null || other == widget.vpn
+                    subtitle: other == null || _is(c)
                         ? null
                         : Text(tr('Now through $other', 'Adesso da $other')),
                     value: _want[c] ?? _is(c),

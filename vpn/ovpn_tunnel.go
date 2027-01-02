@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/netip"
 	"slices"
+	"strconv"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -28,6 +29,7 @@ type ovpnTunnel struct {
 	cancel context.CancelFunc
 	ctx    context.Context
 	opened time.Time
+	first  int32 // server it began with
 
 	rx, tx atomic.Uint64
 
@@ -41,12 +43,22 @@ type ovpnTunnel struct {
 	probing bool
 }
 
+// handWindow is how long a server has to answer when the file lists others: with OpenVPN's minute
+// the next one would come too late for whoever is waiting.
+var handWindow = 10 * time.Second
+
 func openOVPN(c *ovpnConfig) (*ovpnTunnel, error) {
 	ctx, cancel := context.WithCancel(context.Background())
-	t := &ovpnTunnel{config: c, ctx: ctx, cancel: cancel, opened: time.Now()}
+	t := &ovpnTunnel{config: c, ctx: ctx, cancel: cancel, opened: time.Now(), first: c.first.Load()}
 	options := c.options
 	options.Context = ctx
-	options.Transport.DialContext = dialRemote
+	if all := options.Transport.Remotes; len(all) > 1 {
+		options.Transport.Remotes = slices.Concat(all[t.first:], all[:t.first])
+		if options.Timing.HandWindow == 0 {
+			options.Timing.HandWindow = handWindow
+		}
+	}
+	options.Transport.DialContext = t.dial
 	options.OnTunnelConfiguration = t.configure
 	options.Logger = lastError{ContextLogger: logger.NOP(), t: t}
 	client, err := openvpn.NewClient(options)
@@ -78,6 +90,17 @@ func (l lastError) DebugContext(_ context.Context, args ...any) {
 		l.t.last = err
 		l.t.mu.Unlock()
 	}
+}
+
+// dial remembers which server is being tried: a new client goes on from there.
+func (t *ovpnTunnel) dial(ctx context.Context, network, address string) (net.Conn, error) {
+	for i, r := range t.config.options.Transport.Remotes {
+		if r.Protocol == network && net.JoinHostPort(r.Host, strconv.Itoa(int(r.Port))) == address {
+			t.config.first.Store(int32(i))
+			break
+		}
+	}
+	return dialRemote(ctx, network, address)
 }
 
 // dialRemote looks up the server with the system's DNS. A name can have many addresses: one is
@@ -217,6 +240,9 @@ func (t *ovpnTunnel) Status(now time.Time) Status {
 		}
 	default:
 		s.State, s.Problem = "failed", ovpnProblem(err)
+		s.refused = errors.Is(err, openvpn.ErrAuthenticationFailed)
+		s.ended = errors.Is(err, openvpn.ErrServerHalt) || errors.Is(err, openvpn.ErrPingExitTimeout) ||
+			errors.Is(err, openvpn.ErrInactiveTimeout) || errors.Is(err, openvpn.ErrSessionTimeout)
 	}
 	if err == nil {
 		t.last = nil
@@ -232,7 +258,7 @@ func ovpnProblem(err error) string {
 	case errors.Is(err, errNoServer):
 		return errNoServer.Error()
 	case errors.As(err, &auth), errors.Is(err, openvpn.ErrAuthenticationFailed):
-		return "nome utente o password rifiutati dal server"
+		return tr("user name or password refused by the server", "nome utente o password rifiutati dal server")
 	case errors.Is(err, openvpn.ErrPeerCertificateVerification), errors.Is(err, openvpn.ErrPeerCertificateName),
 		errors.Is(err, openvpn.ErrPeerCertificateExtUsage), errors.Is(err, openvpn.ErrPeerCertificateKeyUsage),
 		errors.Is(err, openvpn.ErrPeerCertificatePurpose), errors.Is(err, openvpn.ErrPeerCertificateRevoked):
@@ -242,7 +268,7 @@ func ovpnProblem(err error) string {
 	case errors.Is(err, openvpn.ErrCompressionPushRejected):
 		return tr("the server demands compression, which is not secure", "il server pretende la compressione, che non è sicura")
 	case errors.Is(err, openvpn.ErrHandshakeTimeout):
-		return tr("the server does not answer", "il server non risponde")
+		return errSilent.Error()
 	}
 	return tr("connection to the server failed", "collegamento al server non riuscito")
 }
@@ -276,7 +302,14 @@ func (t *ovpnTunnel) recover() bool {
 		t.client.RestartSession()
 		return false
 	}
-	return time.Since(t.opened) > 40*time.Second
+	if time.Since(t.opened) <= 40*time.Second {
+		return false
+	}
+	if servers := len(t.config.options.Transport.Remotes); t.config.first.Load() == t.first {
+		// It never got past the one it began with.
+		t.config.first.Store((t.first + 1) % int32(servers))
+	}
+	return true
 }
 
 func (t *ovpnTunnel) Close() {

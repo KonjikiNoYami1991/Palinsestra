@@ -27,6 +27,8 @@ type Status struct {
 	Received  uint64 `json:"rx"`
 	Sent      uint64 `json:"tx"`
 	Problem   string `json:"problem,omitempty"`
+	// Of a "failed" that can pass: the server ended the session, or refused user name and password.
+	ended, refused bool
 }
 
 // Tunnel is a WireGuard connection entirely inside this process: no network card, no driver, no

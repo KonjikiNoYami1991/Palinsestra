@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart';
 
 import '../folders.dart';
 import '../library_controller.dart';
@@ -73,6 +74,64 @@ IconData vpnIcon(VpnState state) => switch (state) {
 
 bool _isBad(VpnState s) => s == VpnState.down || s == VpnState.failed;
 
+/// A VPN's file from a link, if [text] is one (`null` = it is not): nobody pastes
+/// a whole file on a TV. [wait] is for each step: connection, answer, data.
+Future<String?> downloadVpnFile(
+  String text, {
+  Duration wait = const Duration(seconds: 20),
+}) async {
+  final url = Uri.tryParse(text);
+  if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
+    return null;
+  }
+  final client = NetworkOptions.client(timeout: wait);
+  try {
+    final res = await client.getUrl(url).then((r) => r.close()).timeout(wait);
+    if (res.statusCode != HttpStatus.ok) {
+      throw VpnException(
+        tr(
+          'The link answers with an error (${res.statusCode})',
+          'Il link risponde con un errore (${res.statusCode})',
+        ),
+      );
+    }
+    final bytes = <int>[];
+    await for (final part in res.timeout(wait)) {
+      bytes.addAll(part);
+      if (bytes.length > 200000) {
+        throw VpnException(
+          tr(
+            'Not a VPN configuration file',
+            'Non è un file di configurazione VPN',
+          ),
+        );
+      }
+    }
+    final config = utf8.decode(bytes, allowMalformed: true);
+    if (config.trimLeft().startsWith(
+      RegExp(r'<!|<html', caseSensitive: false),
+    )) {
+      throw VpnException(
+        tr(
+          'At this address there is a page, not the VPN file',
+          'A questo indirizzo c\'è una pagina, non il file della VPN',
+        ),
+      );
+    }
+    return config;
+  } on VpnException {
+    rethrow;
+  } on VpnDownException catch (e) {
+    throw VpnException(e.message);
+  } on Exception {
+    throw VpnException(
+      tr('The VPN link does not answer', 'Il link della VPN non risponde'),
+    );
+  } finally {
+    client.close(force: true);
+  }
+}
+
 /// Import of the configurations and choice of what goes through them.
 class VpnSection extends StatefulWidget {
   const VpnSection({
@@ -106,64 +165,11 @@ class _VpnSectionState extends State<VpnSection> {
   bool _busy = false;
   String? _message;
 
-  /// Result of the last test, by configuration.
+  /// Result of the last test, by configuration, and those still running.
   final _tests = <String, String>{};
+  final _testing = <String>{};
 
   VpnController get vpn => widget.vpn;
-
-  /// A VPN's file from a link, if [text] is one: nobody pastes a whole file on
-  /// a TV.
-  static Future<String?> _download(String text) async {
-    final url = Uri.tryParse(text);
-    if (url == null || !(url.isScheme('http') || url.isScheme('https'))) {
-      return null;
-    }
-    final client = HttpClient()
-      ..connectionTimeout = const Duration(seconds: 15);
-    try {
-      final res = await (await client.getUrl(url)).close();
-      if (res.statusCode != HttpStatus.ok) {
-        throw VpnException(
-          tr(
-            'The link answers with an error (${res.statusCode})',
-            'Il link risponde con un errore (${res.statusCode})',
-          ),
-        );
-      }
-      final bytes = <int>[];
-      await for (final part in res.timeout(const Duration(seconds: 20))) {
-        bytes.addAll(part);
-        if (bytes.length > 200000) {
-          throw VpnException(
-            tr(
-              'Not a VPN configuration file',
-              'Non è un file di configurazione VPN',
-            ),
-          );
-        }
-      }
-      final config = utf8.decode(bytes, allowMalformed: true);
-      if (config.trimLeft().startsWith(
-        RegExp(r'<!|<html', caseSensitive: false),
-      )) {
-        throw VpnException(
-          tr(
-            'At this address there is a page, not the VPN file',
-            'A questo indirizzo c\'è una pagina, non il file della VPN',
-          ),
-        );
-      }
-      return config;
-    } on VpnException {
-      rethrow;
-    } on Exception {
-      throw VpnException(
-        tr('The VPN link does not answer', 'Il link della VPN non risponde'),
-      );
-    } finally {
-      client.close(force: true);
-    }
-  }
 
   Future<void> _add(String name, String config) async {
     setState(() {
@@ -174,7 +180,7 @@ class _VpnSectionState extends State<VpnSection> {
     try {
       VpnProfile p;
       try {
-        config = await _download(config.trim()) ?? config;
+        config = await downloadVpnFile(config.trim()) ?? config;
         p = await vpn.add(name, config);
       } on VpnLoginNeeded {
         if (!mounted) return;
@@ -197,9 +203,11 @@ class _VpnSectionState extends State<VpnSection> {
             )
           : tr(
               '“${p.name}” carries only some networks: channels that are elsewhere '
-                  'do not open from here',
+                  'use the normal network, or stop if you turn on “If it drops, '
+                  'block”',
               '"${p.name}" porta solo alcune reti: i canali che stanno altrove '
-                  'da qui non si aprono',
+                  'usano la rete normale, o si fermano se accendi "Se cade, '
+                  'blocca"',
             );
     } on VpnException catch (e) {
       message = e.message;
@@ -235,7 +243,8 @@ class _VpnSectionState extends State<VpnSection> {
     try {
       // A configuration file is small: anything else was picked by mistake.
       if (await File(path).length() > 256 * 1024) throw const FormatException();
-      text = await File(path).readAsString();
+      // Comments may have been written with an old Windows alphabet.
+      text = utf8.decode(await File(path).readAsBytes(), allowMalformed: true);
     } on Object {
       if (mounted) {
         setState(
@@ -277,14 +286,30 @@ class _VpnSectionState extends State<VpnSection> {
       context: context,
       builder: (_) => _LoginDialog(name: p.name),
     );
-    if (login case (final user, final password)) {
-      await vpn.setLogin(p.id, user, password);
+    if (login == null) return;
+    String? message;
+    try {
+      await vpn.setLogin(p.id, login.$1, login.$2);
+    } on VpnException catch (e) {
+      message = e.message;
+    }
+    if (mounted) {
+      setState(() {
+        _tests.remove(p.id);
+        _message = message;
+      });
     }
   }
 
   Future<void> _test(VpnProfile p) async {
+    if (!_testing.add(p.id)) return;
     setState(() => _tests[p.id] = tr('Connecting…', 'Mi collego…'));
-    final problem = await vpn.test(p.id);
+    final String? problem;
+    try {
+      problem = await vpn.test(p.id);
+    } finally {
+      _testing.remove(p.id);
+    }
     if (mounted) {
       setState(() => _tests[p.id] = problem ?? tr('It works ✓', 'Funziona ✓'));
     }
@@ -594,14 +619,19 @@ class _VpnSectionState extends State<VpnSection> {
                 Expanded(
                   child: Semantics(
                     liveRegion: true,
-                    child: Text(
-                      switch (_tests[p.id]) {
-                        final test? => tr('Test: $test', 'Prova: $test'),
-                        _ => vpnProfileText(vpn, p),
-                      },
-                      style: _isBad(state)
-                          ? TextStyle(color: t.colorScheme.error)
-                          : null,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          vpnProfileText(vpn, p),
+                          style: _isBad(state)
+                              ? TextStyle(color: t.colorScheme.error)
+                              : null,
+                        ),
+                        // While it is down, an old result would deny it.
+                        if (_tests[p.id] case final test? when !_isBad(state))
+                          Text(tr('Test: $test', 'Prova: $test')),
+                      ],
                     ),
                   ),
                 ),
