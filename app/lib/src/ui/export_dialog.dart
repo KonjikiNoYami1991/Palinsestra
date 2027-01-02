@@ -35,6 +35,7 @@ Future<void> showExportDialog(
     // When off, it is not in the library: the text as is remains.
     seen: seen && source.enabled,
     original: true,
+    own: () => library.ownFiles,
     read: ({required seen, required credentials}) async =>
         await library.exportList(
           source.id,
@@ -51,16 +52,18 @@ Future<void> showExportDialog(
 );
 
 /// Like [showExportDialog], for a playlist managed with [call]: of another
-/// device or of this one.
+/// device or of this one, which has its [own] files.
 Future<void> showListExport(
   BuildContext context,
   ListsCall call,
   String list,
-  String name,
-) => showDialog<void>(
+  String name, {
+  List<String> Function()? own,
+}) => showDialog<void>(
   context: context,
   builder: (_) => ExportDialog(
     name: name,
+    own: own,
     read: ({required seen, required credentials}) async => switch (await call(
       'export',
       {'id': list, 'credentials': credentials},
@@ -84,6 +87,7 @@ class ExportDialog extends StatefulWidget {
     required this.read,
     this.seen = true,
     this.original = false,
+    this.own,
   });
 
   final String name;
@@ -92,6 +96,9 @@ class ExportDialog extends StatefulWidget {
 
   /// The text without one's own edits is also available.
   final bool original;
+
+  /// Files the playlists are read from: they cannot be replaced.
+  final List<String> Function()? own;
 
   @override
   State<ExportDialog> createState() => _ExportDialogState();
@@ -198,11 +205,24 @@ class _ExportDialogState extends State<ExportDialog> {
     String? said;
     var done = false;
     try {
-      if (await saveTextFile(widget.name, _format.extension, _text())
+      if (await saveTextFile(
+            widget.name,
+            _format.extension,
+            _text(),
+            replace: _replace,
+            own: widget.own?.call() ?? const [],
+          )
           case final where?) {
         said = tr('Saved: $where', 'Salvata: $where');
         done = true;
       }
+    } on OwnPlaylistFile {
+      said = tr(
+        'Palinsestra reads a playlist from that file and never changes it: '
+            'choose another name',
+        'Palinsestra legge una playlist da quel file e non lo cambia mai: '
+            'scegli un altro nome',
+      );
     } on NoPlaceToSave {
       said = tr(
         'There is no app here to choose where to save. Open “Manage from '
@@ -218,6 +238,33 @@ class _ExportDialogState extends State<ExportDialog> {
     if (said != null) _say(said);
     if (done) Navigator.pop(context);
   }
+
+  Future<bool> _replace(String name) async =>
+      mounted &&
+      (await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(tr('Replace “$name”?', 'Sostituire «$name»?')),
+              content: Text(
+                tr(
+                  'There is already a file with this name.',
+                  'C\'è già un file con questo nome.',
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(tr('Cancel', 'Annulla')),
+                ),
+                FilledButton(
+                  autofocus: true,
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(tr('Replace', 'Sostituisci')),
+                ),
+              ],
+            ),
+          ) ??
+          false);
 
   void _say(String text) => ScaffoldMessenger.of(context)
     ..clearSnackBars()

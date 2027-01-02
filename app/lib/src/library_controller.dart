@@ -15,6 +15,7 @@ import 'package:storage_core/storage_core.dart'
     show NetworkOptions, readDataFile;
 import 'package:storage_core/language.dart';
 
+import 'folders.dart';
 import 'health_run.dart';
 import 'guide_data.dart';
 import 'server_recorder.dart';
@@ -168,6 +169,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   ChannelLibrary? get library => _library;
   @override
   List<PlaylistSource> get sources => _sources;
+
+  /// Files the playlists are read from: an export must not replace them.
+  List<String> get ownFiles => [
+    for (final s in _sources)
+      if (s.kind == SourceKind.file) s.location,
+  ];
   @override
   SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
 
@@ -812,12 +819,14 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String name,
     required XtreamLogin login,
     bool choose = false,
+    String? id,
   }) async {
     await login.check();
     return addSource(
       name: name.trim().isEmpty ? login.base.host : name,
       location: login.apiUrl,
       choose: choose,
+      id: id,
     );
   }
 
@@ -899,8 +908,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Deletes a guide added by hand, with its programmes.
   @override
   Future<void> removeGuide(String name) async {
+    final gone = (await backend.guides()).where((g) => g.name == name);
     await backend.removeGuide(name);
     _guideChanged();
+    if (gone.firstOrNull?.feed case final feed?) {
+      await AppFolders.forgetPicked(feed.location);
+    }
   }
 
   // ---------------------------------------- partial import and duplicates
@@ -1305,6 +1318,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final fresh = sources.where((s) => s.id == newId).firstOrNull;
     if (old == null || fresh == null) return;
     final c = await backend.credentials.read(newId);
+    final before = await backend.credentials.read(oldId);
     if (c != null) {
       await backend.credentials.write(oldId, c);
     } else if (_keychain?.isUnread(newId) ?? false) {
@@ -1313,14 +1327,23 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       await backend.credentials.delete(oldId);
     }
+    // The new one goes last: stopped half way, its link is still somewhere.
+    try {
+      _sources = await backend.saveSource(
+        old.copyWith(
+          kind: fresh.kind,
+          location: fresh.location,
+          userAgent: fresh.userAgent,
+        ),
+      );
+    } on Object {
+      await (before == null
+          ? backend.credentials.delete(oldId)
+          : backend.credentials.write(oldId, before));
+      rethrow;
+    }
+    await refreshNow(sourceId: oldId);
     await removeSource(newId);
-    await editSource(
-      old.copyWith(
-        kind: fresh.kind,
-        location: fresh.location,
-        userAgent: fresh.userAgent,
-      ),
-    );
   }
 
   /// Hides (or shows again) entries: they stay in the playlist, not in the
@@ -1517,10 +1540,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
   }) async {
+    final gone = _sources.where((s) => s.id == id).firstOrNull;
     _apply(
       await backend.removeSource(id, removeFromChildren: removeFromChildren),
     );
     await backend.credentials.delete(AppServices.serverCredentialKey(id));
+    // "New version of": another playlist may read the same file.
+    if (gone != null && !_sources.any((s) => s.location == gone.location)) {
+      await AppFolders.forgetPicked(gone.location);
+    }
     await loadFamily();
   }
 

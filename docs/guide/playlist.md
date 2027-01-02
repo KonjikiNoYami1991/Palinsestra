@@ -34,6 +34,8 @@ Il **+** in alto a destra aggiunge una playlist. Per ognuna puoi:
 - in **Impostazioni**, decidere ogni quanto aggiornarla. Di norma ogni 12 ore, più di rado se non cambia mai;
 - in **Panoramica**, aggiornare subito, correggere le **Credenziali…** o eliminarla.
 
+Se il server rifiuta il link, la finestra resta aperta come l'hai compilata e dice perché. Una playlist lasciata senza scegliere che cosa importare dice **in attesa: scegli che cosa importare**: premila per scegliere.
+
 **Tante insieme?** L'icona con le spunte in alto, **Scegli più voci…**: le spunti, o **Seleziona tutto**, e poi **Accendi**,
 **Spegni** o **Elimina**. Eliminando una playlist spariscono anche le scelte fatte su gruppi e canali e la sua cronologia.
 

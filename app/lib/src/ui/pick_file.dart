@@ -86,10 +86,29 @@ class NoPlaceToSave implements Exception {
   const NoPlaceToSave();
 }
 
+/// The chosen file is the one a playlist of this app is read from: it is never
+/// changed.
+class OwnPlaylistFile implements Exception {
+  const OwnPlaylistFile();
+}
+
 /// Saves [text] to a file chosen in the system's window, initially
 /// `<name>.<extension>`. Returns where, or `null` if cancelled.
-Future<String?> saveTextFile(String name, String extension, String text) async {
-  final base = safeFileName(name, fallback: 'playlist');
+///
+/// [replace] is asked before replacing a file the system said nothing about;
+/// [own] are the files of the playlists: writing one throws [OwnPlaylistFile].
+Future<String?> saveTextFile(
+  String name,
+  String extension,
+  String text, {
+  Future<bool> Function(String name)? replace,
+  Iterable<String> own = const [],
+}) async {
+  // A playlist added from a file is often called "list.m3u" already.
+  final base = safeFileName(
+    name.replaceFirst(RegExp(r'\.(m3u8?|json|csv)$', caseSensitive: false), ''),
+    fallback: 'playlist',
+  );
   if (Platform.isAndroid) {
     // The text goes through a temporary file: a list can be huge.
     final dir = await Directory.systemTemp.createTemp('esporta');
@@ -129,9 +148,33 @@ Future<String?> saveTextFile(String name, String extension, String text) async {
   );
   if (to == null) return null;
   // Windows does not add the extension to a name typed without one.
-  final path = to.path.split(RegExp(r'[/\\]')).last.contains('.')
-      ? to.path
-      : '${to.path}.$extension';
-  await File(path).writeAsString(text, flush: true);
+  final whole = to.path.split(RegExp(r'[/\\]')).last.contains('.');
+  final path = whole ? to.path : '${to.path}.$extension';
+  final file = File(path), exists = file.existsSync();
+  if (own.any(
+    (f) =>
+        f == path ||
+        exists &&
+            File(f).existsSync() &&
+            FileSystemEntity.identicalSync(f, path),
+  )) {
+    throw const OwnPlaylistFile();
+  }
+  final title = path.split(RegExp(r'[/\\]')).last;
+  // GTK's window replaces without asking, and nobody knew of the extension.
+  if (exists &&
+      (Platform.isLinux || !whole) &&
+      !(await replace?.call(title) ?? false)) {
+    return null;
+  }
+  // A full disk must not cost the old file.
+  final part = createFreeFile(file.parent.path, title, 'tmp');
+  try {
+    await part.writeAsString(text, flush: true);
+    await part.rename(path);
+  } on Object {
+    if (part.existsSync()) part.deleteSync();
+    rethrow;
+  }
   return path;
 }

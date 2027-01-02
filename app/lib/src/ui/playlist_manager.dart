@@ -304,7 +304,14 @@ class _SourceList extends StatelessWidget {
         final error = library.errors[s.id] ?? st?.error;
         final derived = s.kind == SourceKind.derived;
         final pending = library.family[s.id]?.pending.length ?? 0;
+        // Added, but the window to choose what to import was left open.
+        final waiting = s.enabled && error == null && library.isPending(s.id);
         final parts = [
+          if (waiting)
+            tr(
+              'waiting: choose what to import',
+              'in attesa: scegli che cosa importare',
+            ),
           if (derived) tr('derived', 'derivata'),
           if (!s.enabled) tr('off', 'disattivata'),
           if (st?.entries case final n?) tr('$n entries', '$n voci'),
@@ -391,7 +398,9 @@ class _SourceList extends StatelessWidget {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
-              onTap: () => onOpen(s),
+              onTap: waiting
+                  ? () => showImportChoice(context, library, s.id)
+                  : () => onOpen(s),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -475,7 +484,7 @@ class SourceDetail extends StatelessWidget {
               HiddenList(library: library, sourceId: source.id),
               SourceHistory(library: library, sourceId: source.id),
               _Settings(
-                key: ValueKey(source),
+                key: ValueKey(source.id),
                 library: library,
                 source: source,
               ),
@@ -768,6 +777,22 @@ class _ContentState extends State<_Content> {
   late Future<SourceFilter> _filter = widget.library.sourceFilter(
     widget.source.id,
   );
+  bool _opening = false;
+
+  /// With a huge playlist the window takes seconds to appear.
+  Future<void> _choose() async {
+    setState(() => _opening = true);
+    try {
+      await showImportChoice(context, widget.library, widget.source.id);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _opening = false;
+          _filter = widget.library.sourceFilter(widget.source.id);
+        });
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) => ListView(
@@ -809,13 +834,13 @@ class _ContentState extends State<_Content> {
       Align(
         alignment: Alignment.centerLeft,
         child: FilledButton.icon(
-          onPressed: () async {
-            await showImportChoice(context, widget.library, widget.source.id);
-            setState(
-              () => _filter = widget.library.sourceFilter(widget.source.id),
-            );
-          },
-          icon: const Icon(Icons.checklist),
+          onPressed: _opening ? null : _choose,
+          icon: _opening
+              ? const SizedBox.square(
+                  dimension: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.checklist),
           label: Text(
             tr('Choose groups and channels', 'Scegli gruppi e canali'),
           ),
@@ -866,6 +891,36 @@ class _SettingsState extends State<_Settings> {
   late Duration? _every = widget.source.refreshInterval;
   late bool _adaptive = widget.source.adaptive;
   bool _busy = false;
+  String? _error;
+
+  /// A child has no address: its channels come from its parents.
+  bool get _derived => widget.source.kind == SourceKind.derived;
+
+  @override
+  void didUpdateWidget(_Settings oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.source != widget.source) {
+      _show(widget.source, unless: oldWidget.source);
+    }
+  }
+
+  /// Puts [s] in the fields; with [unless], only in those still as in that: what
+  /// is being typed stays.
+  void _show(PlaylistSource s, {PlaylistSource? unless}) {
+    void text(TextEditingController field, String now, String? was) {
+      if (field.text != now && (unless == null || field.text == was)) {
+        field.text = now;
+      }
+    }
+
+    text(_name, s.name, unless?.name);
+    text(_location, s.location, unless?.location);
+    text(_agent, s.userAgent ?? '', unless?.userAgent ?? '');
+    if (unless == null || _every == unless.refreshInterval) {
+      _every = s.refreshInterval;
+    }
+    if (unless == null || _adaptive == unless.adaptive) _adaptive = s.adaptive;
+  }
 
   @override
   void dispose() {
@@ -878,24 +933,47 @@ class _SettingsState extends State<_Settings> {
   Future<void> _save() async {
     final s = widget.source;
     final loc = _location.text.trim();
-    if (loc.isEmpty) return;
-    setState(() => _busy = true);
+    if (loc.isEmpty && !_derived) {
+      setState(
+        () => _error = s.kind == SourceKind.url
+            ? tr('Type the link', 'Scrivi il link')
+            : tr('Type the path of the file', 'Scrivi il percorso del file'),
+      );
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
     final agent = _agent.text.trim();
-    await widget.library.editSource(
-      PlaylistSource(
-        id: s.id,
-        name: _name.text.trim().isEmpty ? s.name : _name.text.trim(),
-        kind: s.kind,
-        location: loc,
-        enabled: s.enabled,
-        priority: s.priority,
-        refreshInterval: _every,
-        userAgent: agent.isEmpty ? null : agent,
-        adaptive: _adaptive,
-      ),
-    );
+    try {
+      await widget.library.editSource(
+        PlaylistSource(
+          id: s.id,
+          name: _name.text.trim().isEmpty ? s.name : _name.text.trim(),
+          kind: s.kind,
+          location: loc,
+          enabled: s.enabled,
+          priority: s.priority,
+          refreshInterval: _every,
+          userAgent: agent.isEmpty ? null : agent,
+          adaptive: _adaptive,
+        ),
+      );
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = tr('Not saved: try again', 'Non salvato: riprova');
+      });
+      return;
+    }
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() {
+      _busy = false;
+      // The login typed in the link is no longer there.
+      _show(widget.library.sources.where((x) => x.id == s.id).firstOrNull ?? s);
+    });
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(content: Text(tr('Settings saved', 'Impostazioni salvate'))),
     );
@@ -912,21 +990,23 @@ class _SettingsState extends State<_Settings> {
           controller: _name,
           decoration: InputDecoration(labelText: tr('Name', 'Nome')),
         ),
-        const SizedBox(height: 12),
-        TextField(
-          controller: _location,
-          decoration: InputDecoration(
-            labelText: isUrl
-                ? 'Link'
-                : tr('Path of the file', 'Percorso del file'),
-            helperText: isUrl
-                ? tr(
-                    'User, password and token go into the system keychain',
-                    'Utente, password e token vanno nel portachiavi del sistema',
-                  )
-                : null,
+        if (!_derived) ...[
+          const SizedBox(height: 12),
+          TextField(
+            controller: _location,
+            decoration: InputDecoration(
+              labelText: isUrl
+                  ? 'Link'
+                  : tr('Path of the file', 'Percorso del file'),
+              helperText: isUrl
+                  ? tr(
+                      'User, password and token go into the system keychain',
+                      'Utente, password e token vanno nel portachiavi del sistema',
+                    )
+                  : null,
+            ),
           ),
-        ),
+        ],
         if (isUrl) ...[
           const SizedBox(height: 12),
           TextField(
@@ -939,25 +1019,30 @@ class _SettingsState extends State<_Settings> {
             ),
           ),
         ],
-        const SizedBox(height: 12),
-        DropdownButtonFormField<Duration?>(
-          initialValue: _every,
-          decoration: InputDecoration(
-            labelText: tr('Automatic update', 'Aggiornamento automatico'),
-          ),
-          items: [
-            for (final d in choices)
-              DropdownMenuItem(
-                value: d,
-                child: Text(
-                  d == null
-                      ? tr('By hand', 'Manuale')
-                      : tr('Every ${formatEvery(d)}', 'Ogni ${formatEvery(d)}'),
+        if (!_derived) ...[
+          const SizedBox(height: 12),
+          DropdownButtonFormField<Duration?>(
+            initialValue: _every,
+            decoration: InputDecoration(
+              labelText: tr('Automatic update', 'Aggiornamento automatico'),
+            ),
+            items: [
+              for (final d in choices)
+                DropdownMenuItem(
+                  value: d,
+                  child: Text(
+                    d == null
+                        ? tr('By hand', 'Manuale')
+                        : tr(
+                            'Every ${formatEvery(d)}',
+                            'Ogni ${formatEvery(d)}',
+                          ),
+                  ),
                 ),
-              ),
-          ],
-          onChanged: (d) => setState(() => _every = d),
-        ),
+            ],
+            onChanged: (d) => setState(() => _every = d),
+          ),
+        ],
         if (isUrl && _every != null)
           SwitchListTile(
             key: const Key('adaptive-refresh'),
@@ -976,6 +1061,16 @@ class _SettingsState extends State<_Settings> {
             ),
             onChanged: (v) => setState(() => _adaptive = v),
           ),
+        if (_error case final error?) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+        ],
         const SizedBox(height: 16),
         Align(
           alignment: Alignment.centerLeft,
@@ -1221,8 +1316,22 @@ Future<bool> offerSisters(
   if (!context.mounted) return false;
   switch (choice) {
     case 'replace':
-      await library.replaceSource(c.b.id, newId);
-      return true;
+      try {
+        await library.replaceSource(c.b.id, newId);
+        return true;
+      } on Object {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Not done: both playlists are still there',
+                'Non riuscito: le due playlist ci sono ancora',
+              ),
+            ),
+          ),
+        );
+      }
     case 'merge':
       await showCreateChildDialog(context, library, parents: {c.b.id, newId});
     case 'compare':

@@ -38,6 +38,7 @@ class ListSettingsPage extends StatefulWidget {
     required this.list,
     required this.name,
     this.groups,
+    this.own,
     this.export = false,
   });
 
@@ -47,6 +48,9 @@ class ListSettingsPage extends StatefulWidget {
 
   /// Group names, for the preview of the rules.
   final Future<List<String>> Function()? groups;
+
+  /// See [showListExport].
+  final List<String> Function()? own;
 
   /// It can be exported to a file (older devices do not know how).
   final bool export;
@@ -58,7 +62,8 @@ class ListSettingsPage extends StatefulWidget {
 class _ListSettingsPageState extends State<ListSettingsPage> {
   _Json? _data;
   String? _error;
-  bool _busy = false;
+  int _pending = 0;
+  Future<void> _queue = Future.value();
 
   @override
   void initState() {
@@ -76,10 +81,17 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
     if (mounted) setState(() {});
   }
 
-  /// One change at a time, then read again.
-  Future<bool> _send(String path, _Json data, [String? done]) async {
-    if (_busy) return false;
-    setState(() => _busy = true);
+  /// One change at a time, in the order they were made, then read again.
+  Future<bool> _send(String path, _Json data, [String? done]) {
+    _pending++;
+    // A rule waiting for its turn is sent also if the page was left.
+    if (mounted) setState(() {});
+    final result = _queue.then((_) => _change(path, data, done));
+    _queue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
+
+  Future<bool> _change(String path, _Json data, String? done) async {
     var ok = false;
     String said;
     try {
@@ -90,8 +102,9 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
       said = e.message;
     }
     if (ok) await _load();
+    _pending--;
     if (!mounted) return ok;
-    setState(() => _busy = false);
+    setState(() {});
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(SnackBar(content: Text(said)));
@@ -208,7 +221,7 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
             'Impostazioni di «${widget.name}»',
           ),
         ),
-        bottom: _busy || data == null && _error == null
+        bottom: _pending > 0 || data == null && _error == null
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),
                 child: LinearProgressIndicator(),
@@ -410,8 +423,13 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
               'Con le tue modifiche: ordine, gruppi, numeri e canali visibili',
             ),
           ),
-          onTap: () =>
-              showListExport(context, widget.call, widget.list, widget.name),
+          onTap: () => showListExport(
+            context,
+            widget.call,
+            widget.list,
+            widget.name,
+            own: widget.own,
+          ),
         ),
     ];
   }

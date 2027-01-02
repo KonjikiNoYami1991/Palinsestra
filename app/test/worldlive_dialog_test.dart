@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -103,7 +104,13 @@ void main() {
     await tester.tap(find.byKey(const Key('worldlive-list-radio')));
     await tester.pump();
     await tester.tap(find.byKey(const Key('worldlive-add')));
-    await settle(10);
+    for (
+      var i = 0;
+      i < 30 && find.byKey(const Key('worldlive-add')).evaluate().isNotEmpty;
+      i++
+    ) {
+      await settle(2);
+    }
 
     expect(catalog.asked, {
       'tv': {'g2'},
@@ -154,6 +161,62 @@ void main() {
       await t.backend.close();
       t.dir.deleteSync(recursive: true);
     });
+  });
+
+  testWidgets('WorldLiveTV: cancelled while it is being added', (tester) async {
+    HttpOverrides.global = null;
+    final answer = Completer<void>();
+    final http = (await tester.runAsync(
+      () => HttpServer.bind(InternetAddress.loopbackIPv4, 0),
+    ))!;
+    http.listen((req) async {
+      await answer.future;
+      req.response.write('#EXTM3U\n#EXTINF:-1,Uno\nhttp://example.invalid/1\n');
+      await req.response.close();
+    });
+    final t = (await tester.runAsync(testBackend))!;
+    final library = LibraryController(t.backend)
+      ..worldLive = _FakeCatalog('http://127.0.0.1:${http.port}');
+    addTearDown(
+      () => tester.runAsync(() async {
+        await http.close(force: true);
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      }),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 30)),
+        );
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+    }
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAddSourceDialog(context, library),
+            child: const Text('apri'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('source-type-worldLive')));
+    await settle();
+    await tester.tap(find.byKey(const Key('worldlive-list-radio')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('worldlive-add')));
+    await settle();
+    expect(find.text('Un attimo…'), findsOneWidget);
+    await tester.tap(find.text('Annulla'));
+    await settle();
+    answer.complete();
+    await settle();
+    expect(library.sources, isEmpty);
   });
 
   test('damaged choices: set aside before saving the new ones', () async {

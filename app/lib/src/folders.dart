@@ -3,6 +3,7 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:storage_core/storage_core.dart';
 
@@ -32,7 +33,29 @@ final class AppFolders {
   /// This app's APK, to give to other devices.
   final String? package;
 
-  static bool get mobile => Platform.isAndroid || Platform.isIOS;
+  static bool get mobile =>
+      pretendMobile ?? (Platform.isAndroid || Platform.isIOS);
+
+  /// For the tests: as on a phone.
+  @visibleForTesting
+  static bool? pretendMobile;
+
+  /// Copies of the files chosen on phones and TVs, see `pickFile`.
+  Directory get picked => Directory('${data.root}/file');
+
+  /// Deletes [path] if it is one of the copies in [picked]: nobody needs it any
+  /// more. Any other file belongs to the user.
+  static Future<void> forgetPicked(String path) async {
+    if (!mobile || path.isEmpty) return;
+    try {
+      final file = File(path), copies = (await find()).picked;
+      if (FileSystemEntity.identicalSync(file.parent.path, copies.path)) {
+        file.deleteSync();
+      }
+    } on Object {
+      // Already gone.
+    }
+  }
 
   static Future<AppFolders> find() async {
     if (!mobile) return AppFolders(data: DataDir.resolve());

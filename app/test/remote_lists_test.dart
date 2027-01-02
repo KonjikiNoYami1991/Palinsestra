@@ -15,6 +15,18 @@ import 'package:palinsestra/src/ui/remote_section.dart';
 
 import 'helpers.dart';
 
+class _CountingLists extends RemoteLists {
+  _CountingLists({required super.library, super.port});
+
+  var refreshed = 0;
+
+  @override
+  Future<void> refresh() {
+    refreshed++;
+    return super.refresh();
+  }
+}
+
 void main() {
   test('management from the browser of another device', () async {
     final t = await testBackend();
@@ -614,5 +626,38 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     await wait();
     expect(remote.code, isNull);
+  });
+
+  testWidgets('the address is looked up again when the page opens, and when '
+      'the app comes back', (tester) async {
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final remote = _CountingLists(library: lib, port: 0);
+    addTearDown(
+      () => tester.runAsync(() async {
+        remote.dispose();
+        lib.dispose();
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      }),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(body: RemoteSection(remote: remote)),
+      ),
+    );
+    await tester.pump();
+    expect(remote.refreshed, 1);
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    expect(remote.refreshed, 2);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(milliseconds: 1));
   });
 }

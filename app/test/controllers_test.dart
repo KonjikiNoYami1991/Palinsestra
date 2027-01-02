@@ -26,6 +26,25 @@ class _WaitingVault implements CredentialVault {
   Future<void> delete(String sourceId) async {}
 }
 
+/// Keychain that no longer answers when a login must be deleted.
+class _StuckVault implements CredentialVault {
+  final saved = <String, SourceCredentials>{};
+  String? stuck;
+
+  @override
+  Future<SourceCredentials?> read(String sourceId) async => saved[sourceId];
+  @override
+  Future<void> write(String sourceId, SourceCredentials c) async =>
+      saved[sourceId] = c;
+  @override
+  Future<void> delete(String sourceId) => sourceId == stuck
+      ? Completer<void>().future
+      : Future.sync(() => saved.remove(sourceId));
+}
+
+List<PlaylistSource> Function(AppServices) _savedSources() =>
+    (services) => services.library.sources();
+
 void main() {
   test('declared guides: attribute names ignoring case', () {
     expect(declaredEpgUrls({'URL-TVG': 'http://a'}), 'http://a');
@@ -319,6 +338,45 @@ void main() {
         await c.replaceSource(a, b);
         expect(c.sources.map((s) => s.id), [a]);
         expect(c.sources.single.name, 'Alfa');
+      },
+    );
+
+    test('"new version": stopped half way, the new link is not lost', () async {
+      final vault = _StuckVault();
+      final t = await testBackend(credentials: vault);
+      addTearDown(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+      final c = LibraryController(t.backend);
+      addTearDown(c.dispose);
+      final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+      final link = t.playlistFile.copySync('${t.dir.path}/nuova.m3u').path;
+      final b = await c.addSource(name: 'B', location: link);
+      // The app is closed while the new playlist is going away.
+      vault.stuck = b;
+      unawaited(c.replaceSource(a, b).catchError((Object _) {}));
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      final saved = await t.backend.run(_savedSources());
+      expect(saved.firstWhere((s) => s.id == a).location, link);
+    });
+
+    test(
+      '"new version" that cannot be saved: the old login comes back',
+      () async {
+        final vault = _StuckVault();
+        final t = await testBackend(credentials: vault);
+        addTearDown(() => t.dir.deleteSync(recursive: true));
+        final c = LibraryController(t.backend);
+        addTearDown(c.dispose);
+        final a = await c.addSource(name: 'A', location: t.playlistFile.path);
+        final b = await c.addSource(name: 'B', location: t.playlistFile.path);
+        vault.saved[a] = const SourceCredentials(username: 'old');
+        vault.saved[b] = const SourceCredentials(username: 'new');
+        await t.backend.close();
+        await expectLater(c.replaceSource(a, b), throwsStateError);
+        expect(vault.saved[a]?.username, 'old');
+        expect(vault.saved[b]?.username, 'new');
       },
     );
 
