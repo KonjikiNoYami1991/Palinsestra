@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:backend_core/backend_core.dart';
 import 'package:epg_core/epg_core.dart';
@@ -478,20 +479,35 @@ typedef ProviderLimit = ({String provider, int max});
 final class XtreamLimits {
   final _known = <String, int?>{};
 
+  /// Questions waiting for an answer, and those left without one: a panel that
+  /// is silent is not asked again for every programme.
+  final _asking = <String, Future<int?>>{};
+  final _silent = <String, DateTime>{};
+  static const _patience = Duration(minutes: 10);
+
   Future<ProviderLimit?> call(ServedChannel c) async {
     final v = c.chosen ?? c.node.primary;
     final login = XtreamLogin.fromStream(v.entry.streamUrl);
     if (login == null || !XtreamLogin.isSource(v.source.location)) return null;
     final id = '${login.base.host}:${login.base.port}/${login.username}';
     if (!_known.containsKey(id)) {
+      final since = _silent[id];
+      if (since != null && DateTime.now().difference(since).abs() < _patience) {
+        return null;
+      }
       try {
-        final account = await NetworkOptions.via(
+        _known[id] = await (_asking[id] ??= NetworkOptions.via(
           v.route,
-          () => login.check(timeout: const Duration(seconds: 4)),
-        );
-        _known[id] = account.maxConnections;
+          () async =>
+              (await login.check(timeout: const Duration(seconds: 4)))
+                  .maxConnections,
+        ));
+        _silent.remove(id);
       } on Object {
-        return null; // unknown for now: asked again at the next round
+        _silent[id] = DateTime.now();
+        return null; // unknown for now: asked again later
+      } finally {
+        _asking.remove(id);
       }
     }
     final max = _known[id];
@@ -508,7 +524,9 @@ typedef FoundProgramme = ({
 });
 
 /// Searches the guide and matches each programme to the first channel of the
-/// library that airs it. Times take `tvg-shift` into account.
+/// library that airs it. Times take `tvg-shift` into account. Of those that
+/// pass [accepts] the first [limit] come back. An end further away than
+/// [longest] is a mistake of the guide: as if it were not written.
 Future<List<FoundProgramme>> findProgrammes(
   Backend backend,
   ChannelIndex index,
@@ -517,44 +535,84 @@ Future<List<FoundProgramme>> findProgrammes(
   required DateTime to,
   String? channelId,
   bool Function(ServedChannel channel)? where,
+  bool Function(FoundProgramme found)? accepts,
+  Duration? longest,
+  int limit = 5000,
 }) async {
-  final byGuide = <String, ServedChannel>{};
+  final byGuide = <String, ({ServedChannel channel, Duration shift, int at})>{};
+  // tvg-shift moves the times: as much is looked at on each side.
+  var later = Duration.zero, earlier = Duration.zero;
   for (final c in index.channels) {
     if (channelId != null && c.id != channelId) continue;
     if (where != null && !where(c)) continue;
-    if (c.node.primary.epgId case final id?) byGuide.putIfAbsent(id, () => c);
+    final id = c.node.primary.epgId;
+    if (id == null || byGuide.containsKey(id)) continue;
+    final shift = _shiftOf(c);
+    byGuide[id] = (channel: c, shift: shift, at: byGuide.length);
+    if (shift > later) later = shift;
+    if (-shift > earlier) earlier = -shift;
   }
-  if (byGuide.isEmpty) return const [];
-  // One more day on each side: tvg-shift moves the times.
-  const slack = Duration(days: 1);
-  final found = await backend.searchProgrammes(
-    query,
-    from.subtract(slack),
-    to.add(slack),
-    limit: 5000,
-    // The guide may spell the ids in another way: with the library's ones the
-    // programmes come back under those.
-    guideIds: byGuide.keys.toSet(),
-  );
   final out = <FoundProgramme>[];
-  for (final p in found) {
-    final c = byGuide[p.channelId.toLowerCase()];
-    if (c == null) continue;
-    final shift = parseTvgShift(c.node.primary.entry.attribute('tvg-shift'));
-    final start = p.start.add(shift);
-    final stop = (p.stop ?? p.start.add(EpgStore.fallbackDuration)).add(shift);
-    if (stop.isAfter(from) && start.isBefore(to)) {
-      out.add((channel: c, programme: p, start: start, stop: stop));
-    }
+  void cut() {
+    int place(FoundProgramme f) => byGuide[f.channel.node.primary.epgId]!.at;
+    out.sort((a, b) {
+      final time = a.start.compareTo(b.start);
+      return time != 0 ? time : place(a) - place(b);
+    });
+    if (out.length > limit) out.length = limit;
   }
+
+  // A common word is found in tens of thousands of programmes: a few channels
+  // at a time, or the limit of a search would leave out those the filters want.
+  const most = 5000;
+  Future<void> look(List<String> ids) async {
+    final found = await backend.searchProgrammes(
+      query,
+      from.subtract(later),
+      to.add(earlier),
+      limit: most,
+      // The guide may spell the ids in another way: with the library's ones the
+      // programmes come back under those.
+      guideIds: ids.toSet(),
+    );
+    if (found.length >= most && ids.length > 1) {
+      final half = ids.length ~/ 2;
+      await look(ids.sublist(0, half));
+      return look(ids.sublist(half));
+    }
+    for (final p in found) {
+      final c = byGuide[p.channelId.toLowerCase()];
+      if (c == null) continue;
+      final start = p.start.add(c.shift);
+      var stop = (p.stop ?? p.start.add(EpgStore.fallbackDuration)).add(
+        c.shift,
+      );
+      if (longest != null && stop.difference(start) > longest) {
+        stop = start.add(EpgStore.fallbackDuration);
+      }
+      if (!stop.isAfter(from) || !start.isBefore(to)) continue;
+      final f = (channel: c.channel, programme: p, start: start, stop: stop);
+      if (accepts == null || accepts(f)) out.add(f);
+    }
+    if (out.length > 4 * limit) cut();
+  }
+
+  final ids = byGuide.keys.toList();
+  for (var i = 0; i < ids.length; i += 200) {
+    await look(ids.sublist(i, min(i + 200, ids.length)));
+  }
+  cut();
   return out;
 }
+
+Duration _shiftOf(ServedChannel c) =>
+    parseTvgShift(c.node.primary.entry.attribute('tvg-shift'));
 
 /// Applies the rules to the guide and schedules the recordings.
 ///
 /// An episode is recorded only once, even if it is repeated or if the recording
-/// is later cancelled or deleted. If the guide moves it before the start, the
-/// recording moves too.
+/// is later cancelled or deleted; if nothing could be recorded, the next airing
+/// is tried. If the guide moves it before the start, the recording moves too.
 final class AutoRecorder {
   AutoRecorder({
     required this.backend,
@@ -624,9 +682,15 @@ final class AutoRecorder {
 
   List<RecordRule> get rules => List.unmodifiable(_rules);
 
+  /// Something to save since the last time.
+  bool _changed = false;
+
   /// Episodes taken so far by a rule (what [RecordRule.limit] counts).
-  int madeBy(String rule) =>
-      _seen.keys.where((k) => k.startsWith('$rule\n')).length;
+  int madeBy(String rule) => _seen.entries
+      .where((e) => e.key.startsWith('$rule\n') && !_failed(e.value.recording))
+      .length;
+
+  bool _failed(String id) => recorder[id]?.state == RecordingState.failed;
 
   /// Programmes of a rule left out at the last round: no connection free.
   int skippedBy(String rule) => _skipped[rule] ?? 0;
@@ -703,7 +767,10 @@ final class AutoRecorder {
       _rules[i] = now;
       changed = true;
     }
-    if (changed) _store();
+    if (!changed) return;
+    _store();
+    // Whoever is going over the rules has the old ones in hand.
+    if (_running != null) _again = true;
   }
 
   /// Adds or replaces a rule.
@@ -728,13 +795,31 @@ final class AutoRecorder {
     return had;
   }
 
-  Future<void> _dropScheduled(String rule) async {
-    for (final r in recorder.all) {
-      if (r.rule != rule || r.state != RecordingState.scheduled) continue;
-      await recorder.remove(r);
-      _seen.removeWhere((_, s) => s.recording == r.id);
+  Future<void> _dropScheduled(String rule) => _drop(_scheduledBy(rule));
+
+  List<Recording> _scheduledBy(String rule) => [
+    for (final r in recorder.unsorted)
+      if (r.rule == rule && r.state == RecordingState.scheduled) r,
+  ];
+
+  /// Takes away recordings still to be made, as if never found.
+  Future<void> _drop(List<Recording> which) => recorder.together(() async {
+    final gone = <String>{};
+    final pace = Pace();
+    try {
+      for (final r in which) {
+        if (r.state != RecordingState.scheduled) continue;
+        await recorder.remove(r);
+        gone.add(r.id);
+        await pace.rest();
+      }
+    } finally {
+      if (gone.isNotEmpty) {
+        _seen.removeWhere((_, s) => gone.contains(s.recording));
+        _changed = true;
+      }
     }
-  }
+  });
 
   /// What [rule] would record, repeats excluded.
   Future<List<FoundProgramme>> preview(
@@ -743,7 +828,21 @@ final class AutoRecorder {
   }) async {
     final channels = index();
     if (channels == null) return const [];
-    rule = rule.followed(channels.groups);
+    final episodes = await _episodes(
+      rule.followed(channels.groups),
+      channels,
+      blocked: blocked,
+    );
+    return [for (final airings in episodes.values) airings.first];
+  }
+
+  /// What the guide has for [rule]: each episode with its airings still to come,
+  /// the first one first.
+  Future<Map<String, List<FoundProgramme>>> _episodes(
+    RecordRule rule,
+    ChannelIndex channels, {
+    Map<String, String>? blocked,
+  }) async {
     final now = _now();
     final found = await findProgrammes(
       backend,
@@ -752,30 +851,73 @@ final class AutoRecorder {
       from: now,
       to: now.add(horizon),
       where: rule.everyChannel ? null : rule.wants,
+      longest: Recorder.maxLength,
+      accepts: (f) {
+        if (!f.start.isAfter(now) ||
+            !rule.accepts(f.programme, f.start, f.stop)) {
+          return false;
+        }
+        // Never scheduled to fail at its hour: left out now, with the reason.
+        final problem = problemOf?.call(f.channel, rule);
+        if (problem != null) blocked?[f.channel.node.name] = problem;
+        return problem == null;
+      },
     );
-    final episodes = <String>{}, taken = <String>{};
-    final out = <FoundProgramme>[];
+    final daily = _dailyPlots(rule, found);
+    final episodes = <String, List<FoundProgramme>>{}, taken = <String>{};
+    final pace = Pace();
     for (final f in found) {
-      if (!f.start.isAfter(now) ||
-          !rule.accepts(f.programme, f.start, f.stop)) {
-        continue;
-      }
-      // Never scheduled to fail at its hour: left out now, with the reason.
-      if (problemOf?.call(f.channel, rule) case final problem?) {
-        blocked?[f.channel.node.name] = problem;
-        continue;
-      }
-      if (!episodes.add(episodeKey(f, rule.repeats))) continue;
+      await pace.rest();
       // Copies of a channel recorded from the same place: once is enough.
-      if (sourceOf == null ||
-          taken.add(
-            '${_sourceId(f.channel, rule.owner)}\n'
-            '${f.start.millisecondsSinceEpoch ~/ 60000}',
+      if (sourceOf != null &&
+          !taken.add(
+            '${_sourceId(f.channel, rule.owner)}\n${_minute(f.start)}',
           )) {
-        out.add(f);
+        continue;
       }
+      final key = episodeKey(f, rule.repeats);
+      (episodes[daily.contains('${f.channel.id}\n$key')
+                  ? episodeKey(f, Repeats.all)
+                  : key] ??=
+              [])
+          .add(f);
     }
-    return out;
+    return episodes;
+  }
+
+  static int _minute(DateTime t) => t.millisecondsSinceEpoch ~/ 60000;
+
+  /// Channels and episodes whose plot says nothing: many guides give the news
+  /// the same one every day. The same programme at the same hour on three days
+  /// or more is a new one each time.
+  Set<String> _dailyPlots(RecordRule rule, List<FoundProgramme> found) {
+    final days = <String, Map<int, Set<int>>>{};
+    void note(String id, DateTime at) {
+      final t = at.toLocal();
+      ((days[id] ??= {})[(t.hour * 60 + t.minute) ~/ 10] ??= {}).add(
+        DateTime.utc(t.year, t.month, t.day).millisecondsSinceEpoch,
+      );
+    }
+
+    for (final f in found) {
+      if (!_onlyPlot(f.programme)) continue;
+      final key = episodeKey(f, rule.repeats), id = '${f.channel.id}\n$key';
+      // The one already taken is a day too.
+      if (!days.containsKey(id)) {
+        if (_seen['${rule.id}\n$key'] case final s?
+            when recorder[s.recording]?.channelId == f.channel.id) {
+          note(id, s.at);
+        }
+      }
+      note(id, f.start);
+    }
+    return {
+      for (final MapEntry(:key, value: hours) in days.entries)
+        if (hours.entries.any(
+          (h) => {...h.value, ...?hours[(h.key + 1) % 144]}.length > 2,
+        ))
+          key,
+    };
   }
 
   /// One round over all the rules; whoever arrives during a round asks for
@@ -806,134 +948,265 @@ final class AutoRecorder {
   }
 
   Future<void> _apply() async {
-    var changed = false;
     followGroups();
+    _again = false;
     for (final rule in _rules.toList()) {
-      if (_closed) return;
-      if (!rule.enabled) {
-        await _dropScheduled(rule.id);
-        continue;
-      }
-      // A channel that became protected since the last round: what was
-      // scheduled there would only fail.
-      final channels = index();
-      for (final r in recorder.all) {
-        if (r.rule != rule.id || r.state != RecordingState.scheduled) continue;
-        final c = channels?[r.channelId];
-        if (c == null || problemOf?.call(c, rule) == null) continue;
-        await recorder.remove(r);
-        _seen.removeWhere((_, s) => s.recording == r.id);
-        changed = true;
-      }
-      var skipped = 0;
-      final blocked = <String, String>{};
-      final found = await preview(rule, blocked: blocked);
-      if (blocked.isNotEmpty &&
-          blocked.keys.join('\n') != blockedBy(rule.id).keys.join('\n')) {
+      if (_closed) break;
+      try {
+        await recorder.together(() => _applyOne(rule));
+      } on Object catch (e) {
+        // The others go on.
         log(
           tr(
-            'Automatic recordings: “${rule.name}” does not record on ${blocked.keys.join(', ')} '
-                '(${blocked.values.toSet().join('; ')})',
-            'Registrazioni automatiche: "${rule.name}" non registra su '
-                '${blocked.keys.join(', ')} (${blocked.values.toSet().join('; ')})',
+            'Automatic recordings: “${rule.name}” failed ($e)',
+            'Registrazioni automatiche: "${rule.name}" non riuscita ($e)',
           ),
         );
       }
-      _blocked[rule.id] = blocked;
-      for (final f in found) {
-        final key = '${rule.id}\n${episodeKey(f, rule.repeats)}';
-        final old = _seen[key];
-        if (old != null) {
-          final r = recorder[old.recording];
-          final moved =
-              r != null &&
-              r.state == RecordingState.scheduled &&
-              (r.channelId == f.channel.id &&
-                  (!r.start.isAtSameMomentAs(f.start) ||
-                      !r.stop.isAtSameMomentAs(f.stop)));
-          if (!moved) continue;
-          await recorder.remove(r);
-        } else if (_alreadyPlanned(f, rule.owner)) {
-          continue;
-        } else if (rule.limit > 0 && madeBy(rule.id) >= rule.limit) {
-          break;
-        }
-        if (!await _makeRoom(rule, f)) {
-          // Not marked as seen: a rerun at a free hour is taken.
-          skipped++;
-          continue;
-        }
-        Duration? minutes(int? m) => m == null ? null : Duration(minutes: m);
-        final r = await recorder.add(
-          channelId: f.channel.id,
-          channel: f.channel.node.name,
-          title: titleOf(f.programme),
-          start: f.start,
-          stop: f.stop,
-          rule: rule.id,
-          before: minutes(rule.before),
-          after: minutes(rule.after),
-          subfolder: rule.folder,
-          nameAs: rule.fileName,
-          owner: rule.owner,
-        );
-        _seen[key] = (recording: r.id, at: f.start);
-        changed = true;
-        log(
-          tr(
-            'Automatic recording scheduled: ${r.title}',
-            'Registrazione automatica in programma: ${r.title}',
-          ),
-        );
-      }
-      if (skipped > 0 && skipped != _skipped[rule.id]) {
-        log(
-          tr(
-            'Automatic recordings: “${rule.name}” skips $skipped, the provider '
-                'has no free connections at that time',
-            'Registrazioni automatiche: "${rule.name}" ne salta $skipped, '
-                'il fornitore non ha collegamenti liberi a quell\'ora',
-          ),
-        );
-      }
-      _skipped[rule.id] = skipped;
-      await _trim(rule);
     }
     final old = _now().subtract(const Duration(days: 400));
     final before = _seen.length;
     _seen.removeWhere((_, s) => s.at.isBefore(old));
-    if (changed || _seen.length != before) _store();
+    if (_changed || _seen.length != before) _store();
+  }
+
+  Future<void> _applyOne(RecordRule rule) async {
+    // Deleted or changed while it was being applied.
+    bool gone() => _closed || !_rules.any((r) => identical(r, rule));
+    if (!rule.enabled) return _dropScheduled(rule.id);
+    final channels = index();
+    if (channels == null) return;
+    // A channel that became protected since the last round: what was
+    // scheduled there would only fail.
+    await _drop([
+      for (final r in _scheduledBy(rule.id))
+        if (channels[r.channelId] case final c?
+            when problemOf?.call(c, rule) != null)
+          r,
+    ]);
+    final blocked = <String, String>{};
+    final episodes = await _episodes(rule, channels, blocked: blocked);
+    if (gone()) return;
+    if (blocked.isNotEmpty &&
+        blocked.keys.join('\n') != blockedBy(rule.id).keys.join('\n')) {
+      log(
+        tr(
+          'Automatic recordings: “${rule.name}” does not record on ${blocked.keys.join(', ')} '
+              '(${blocked.values.toSet().join('; ')})',
+          'Registrazioni automatiche: "${rule.name}" non registra su '
+              '${blocked.keys.join(', ')} (${blocked.values.toSet().join('; ')})',
+        ),
+      );
+    }
+    _blocked[rule.id] = blocked;
+    await _followGuide(rule, channels, episodes, gone);
+    final pace = Pace();
+    var made = madeBy(rule.id), skipped = 0;
+    for (final MapEntry(key: episode, value: airings) in episodes.entries) {
+      await pace.rest();
+      if (gone()) return;
+      final key = '${rule.id}\n$episode';
+      if (_seen[key] case final old?) {
+        if (!_failed(old.recording)) continue;
+        // Nothing came out of it: another airing is as good as the first.
+        _seen.remove(key);
+        _changed = true;
+      }
+      if (airings.any((f) => _alreadyPlanned(f, rule.owner))) continue;
+      // Those already scheduled go on following the guide.
+      if (rule.limit > 0 && made >= rule.limit) continue;
+      var found = false;
+      for (final f in airings) {
+        if (!await _makeRoom(rule, f)) continue;
+        if (gone()) return;
+        found = await _schedule(rule, key, f, gone);
+        break;
+      }
+      // Not marked as seen: a rerun at a free hour is taken.
+      found ? made++ : skipped++;
+    }
+    if (gone()) return;
+    if (skipped > 0 && skipped != _skipped[rule.id]) {
+      log(
+        tr(
+          'Automatic recordings: “${rule.name}” skips $skipped, the provider '
+              'has no free connections at that time',
+          'Registrazioni automatiche: "${rule.name}" ne salta $skipped, '
+              'il fornitore non ha collegamenti liberi a quell\'ora',
+        ),
+      );
+    }
+    _skipped[rule.id] = skipped;
+    await _trim(rule);
+  }
+
+  Future<bool> _schedule(
+    RecordRule rule,
+    String key,
+    FoundProgramme f,
+    bool Function() gone,
+  ) async {
+    Duration? minutes(int? m) => m == null ? null : Duration(minutes: m);
+    final r = await recorder.add(
+      channelId: f.channel.id,
+      channel: f.channel.node.name,
+      title: titleOf(f.programme),
+      start: f.start,
+      stop: f.stop,
+      rule: rule.id,
+      before: minutes(rule.before),
+      after: minutes(rule.after),
+      subfolder: rule.folder,
+      nameAs: rule.fileName,
+      owner: rule.owner,
+    );
+    if (gone()) {
+      await recorder.remove(r);
+      return false;
+    }
+    _seen[key] = (recording: r.id, at: f.start);
+    _changed = true;
+    log(
+      tr(
+        'Automatic recording scheduled: ${r.title}',
+        'Registrazione automatica in programma: ${r.title}',
+      ),
+    );
+    return true;
+  }
+
+  /// What [rule] has scheduled and the guide no longer shows at that hour: moved
+  /// or longer, it follows; replaced by something else, it is taken away.
+  Future<void> _followGuide(
+    RecordRule rule,
+    ChannelIndex channels,
+    Map<String, List<FoundProgramme>> episodes,
+    bool Function() gone,
+  ) async {
+    final scheduled = _scheduledBy(rule.id);
+    if (scheduled.isEmpty) return;
+    final on = <String, List<({String key, FoundProgramme f})>>{};
+    for (final MapEntry(key: episode, value: airings) in episodes.entries) {
+      for (final f in airings) {
+        (on[f.channel.id] ??= []).add((key: '${rule.id}\n$episode', f: f));
+      }
+    }
+    final keys = {
+      for (final MapEntry(:key, :value) in _seen.entries)
+        if (key.startsWith('${rule.id}\n')) value.recording: key,
+    };
+    final now = _now();
+    final away = <Recording>[];
+    for (final r in scheduled) {
+      if (gone()) return;
+      final key = keys[r.id], c = channels[r.channelId];
+      if (key == null || c == null || !r.start.isAfter(now)) continue;
+      final title = ProgrammeQuery.fold(r.title);
+      bool same(EpgProgramme p) {
+        final other = ProgrammeQuery.fold(p.title);
+        return title.contains(other) || other.contains(title);
+      }
+
+      // The airing at its hour, or the nearest one of the same episode.
+      ({String key, FoundProgramme f})? found;
+      var exact = false;
+      Duration distance(FoundProgramme f) => f.start.difference(r.start).abs();
+      for (final x in on[c.id] ?? const <({String key, FoundProgramme f})>[]) {
+        final f = x.f;
+        if (_minute(f.start) == _minute(r.start)) {
+          (found, exact) = (x, true);
+          break;
+        }
+        final it =
+            x.key == key ||
+            '${rule.id}\n${episodeKey(f, rule.repeats)}' == key ||
+            f.start.isBefore(r.stop) &&
+                f.stop.isAfter(r.start) &&
+                same(f.programme);
+        if (it && (found == null || distance(f) < distance(found.f))) found = x;
+      }
+      if (found == null) {
+        if (await _replaced(r, c, same)) away.add(r);
+        continue;
+      }
+      final f = found.f, other = exact ? key : found.key;
+      if (exact && r.stop.isAtSameMomentAs(f.stop)) continue;
+      // Taken by another recording, or no connection free at the new hour: one
+      // that only changed length stays as it is, the others look for a repeat.
+      if (other != key && _seen.containsKey(other) ||
+          !await _makeRoom(rule, f, insteadOf: r)) {
+        if (!exact) away.add(r);
+        continue;
+      }
+      if (gone()) return;
+      await _drop([r]);
+      await _schedule(rule, other, f, gone);
+    }
+    await _drop(away);
+  }
+
+  /// Whether the guide has something else in the place of [r]. A guide that says
+  /// nothing changes nothing.
+  Future<bool> _replaced(
+    Recording r,
+    ServedChannel c,
+    bool Function(EpgProgramme p) same,
+  ) async {
+    final id = c.node.primary.epgId;
+    if (id == null) return false;
+    final key = (tvgId: id, shift: _shiftOf(c));
+    final list = (await backend.programmes([key], r.start, r.stop))[key];
+    if (list == null || list.any(same)) return false;
+    final middle = r.start.add(r.stop.difference(r.start) ~/ 2);
+    return list.any(
+      (p) =>
+          !p.start.isAfter(middle) &&
+          (p.stop ?? p.start.add(EpgStore.fallbackDuration)).isAfter(middle),
+    );
   }
 
   /// Already in the list, by hand or through another rule.
   bool _alreadyPlanned(FoundProgramme f, String? owner) {
-    final source = _sourceId(f.channel, owner);
-    return recorder.all.any((r) {
+    String? source;
+    for (final r in recorder.unsorted) {
       if (r.start.difference(f.start).abs() >= const Duration(minutes: 1)) {
-        return false;
+        continue;
       }
       if (r.channelId == f.channel.id) return true;
       final c = index()?[r.channelId];
-      return c != null && _sourceId(c, r.owner) == source;
-    });
+      if (c == null) continue;
+      source ??= _sourceId(f.channel, owner);
+      if (_sourceId(c, r.owner) == source) return true;
+    }
+    return false;
   }
 
-  /// Whether [f] can be recorded with the connections its provider allows.
-  /// Recordings chosen by hand always stay; scheduled ones of rules with a
-  /// lower priority give way.
-  Future<bool> _makeRoom(RecordRule rule, FoundProgramme f) async {
+  /// Whether [f] can be recorded with the connections its provider allows,
+  /// possibly [insteadOf] another. Recordings chosen by hand always stay;
+  /// scheduled ones of rules with a lower priority give way.
+  Future<bool> _makeRoom(
+    RecordRule rule,
+    FoundProgramme f, {
+    Recording? insteadOf,
+  }) async {
     final limit = await _limitOf(f.channel, rule.owner);
     if (limit == null) return true;
     final channels = index();
     final lead = Duration(minutes: rule.before ?? recorder.before.inMinutes);
     final tail = Duration(minutes: rule.after ?? recorder.after.inMinutes);
     final from = f.start.subtract(lead), to = f.stop.add(tail);
+    final together = [
+      for (final r in recorder.unsorted)
+        if (r.state.index < RecordingState.done.index &&
+            r.from.isBefore(to) &&
+            r.to.isAfter(from) &&
+            !identical(r, insteadOf))
+          r,
+    ];
+    // The same channel shares one connection.
+    if (together.any((r) => r.channelId == f.channel.id)) return true;
     final busy = <Recording>[];
-    for (final r in recorder.all) {
-      if (r.state.index >= RecordingState.done.index) continue;
-      if (!r.from.isBefore(to) || !r.to.isAfter(from)) continue;
-      // The same channel shares one connection.
-      if (r.channelId == f.channel.id) return true;
+    for (final r in together) {
       final c = channels?[r.channelId];
       if (c == null) continue;
       if ((await _limitOf(c, r.owner))?.provider == limit.provider) busy.add(r);
@@ -966,9 +1239,8 @@ final class AutoRecorder {
           'Registrazione automatica rimandata per priorità: ${r.title}',
         ),
       );
-      await recorder.remove(r);
-      _seen.removeWhere((_, s) => s.recording == r.id);
     }
+    await _drop(out);
     // Their rules look for another airing at the next round, right away.
     if (out.isNotEmpty) _again = true;
     return true;
@@ -981,13 +1253,24 @@ final class AutoRecorder {
       (r) => r.rule == rule.id && r.state == RecordingState.done,
     );
     for (final r in done.skip(rule.keep).toList()) {
-      log(
-        tr(
-          'Deleted the oldest recording of “${rule.name}”',
-          'Eliminata la registrazione più vecchia di "${rule.name}"',
-        ),
-      );
-      await recorder.remove(r);
+      try {
+        await recorder.remove(r);
+        log(
+          tr(
+            'Deleted the oldest recording of “${rule.name}”',
+            'Eliminata la registrazione più vecchia di "${rule.name}"',
+          ),
+        );
+      } on FileSystemException catch (e) {
+        log(
+          tr(
+            'The oldest recording of “${rule.name}” cannot be deleted: '
+                '${e.osError?.message ?? e.message}',
+            'La registrazione più vecchia di "${rule.name}" non si può '
+                'eliminare: ${e.osError?.message ?? e.message}',
+          ),
+        );
+      }
     }
   }
 
@@ -998,6 +1281,15 @@ final class AutoRecorder {
     return sub.isEmpty ? p.title : '${p.title} - $sub';
   }
 
+  static Iterable<String> _marks(Iterable<String?> texts) =>
+      texts.nonNulls.map(ProgrammeQuery.fold).where((s) => s.isNotEmpty);
+
+  /// Nothing but the plot tells it from the other episodes.
+  static bool _onlyPlot(EpgProgramme p) =>
+      p.descriptions.isNotEmpty &&
+      _marks([p.episodeNums.firstOrNull?.value, p.subTitles.firstOrNull?.value])
+          .isEmpty;
+
   /// Recognises the same episode when repeated. Without number, subtitle or
   /// plot every airing counts as new.
   static String episodeKey(FoundProgramme f, [Repeats repeats = Repeats.skip]) {
@@ -1006,11 +1298,11 @@ final class AutoRecorder {
     if (repeats == Repeats.all) {
       return '${ProgrammeQuery.fold(p.title)}\n$airing';
     }
-    final what = [
+    final what = _marks([
       p.episodeNums.firstOrNull?.value,
       p.subTitles.firstOrNull?.value,
       p.descriptions.firstOrNull?.value,
-    ].nonNulls.map(ProgrammeQuery.fold).where((s) => s.isNotEmpty).firstOrNull;
+    ]).firstOrNull;
     return '${ProgrammeQuery.fold(p.title)}\n'
         '${what == null
             ? airing
@@ -1047,6 +1339,7 @@ final class AutoRecorder {
   }
 
   void _store() {
+    _changed = false;
     try {
       file.parent.createSync(recursive: true);
       File('${file.path}.tmp')
@@ -1065,7 +1358,8 @@ final class AutoRecorder {
         )
         ..renameSync(file.path);
     } on FileSystemException catch (e) {
-      // Full disk: the rules go on from memory, and the next change saves them.
+      // Full disk: the rules go on from memory, and the next round saves them.
+      _changed = true;
       log(
         tr(
           'The recording rules cannot be saved for now: ${e.osError?.message ?? e.message}',

@@ -3609,7 +3609,7 @@ function showRecordings(all) {
       ...(r.error ? [[r.error, true]] : []),
     ],
     actions: [
-      ...(r.url ? [[T('Download', 'Scarica'), async () => { location.href = r.url; return T('Download started.', 'Scaricamento avviato.'); }]] : []),
+      ...(r.url ? [[T('Download', 'Scarica'), async () => { Object.assign(document.createElement('a'), { href: r.url, download: '' }).click(); return T('Download started.', 'Scaricamento avviato.'); }]] : []),
       ...(r.state === 'recording' ? [[r.paused ? T('Resume', 'Riprendi') : T('Pause', 'Pausa'), () => api('POST', 'recordings/' + r.id + (r.paused ? '/resume' : '/pause')).then(() => r.paused ? T('Recording resumed.', 'Registrazione ripresa.') : T('Recording paused: this part does not stay in the file.', 'Registrazione in pausa: questo tratto non resta nel file.'))]] : []),
       ...(r.state === 'recording' ? [[T('Stop', 'Ferma'), () => api('POST', 'recordings/' + r.id + '/stop').then(() => T('Recording stopped.', 'Registrazione fermata.'))]] : []),
       [T('Delete', 'Elimina'), () => remove(T('“', '«') + r.title + T('”, file included', '», file compreso'), 'recordings/' + r.id)],

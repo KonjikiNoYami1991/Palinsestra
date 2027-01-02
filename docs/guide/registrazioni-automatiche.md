@@ -54,7 +54,7 @@ Sono chiuse per non affollare la finestra: si aprono con un clic su **Opzioni av
 | **Nome della regola** | Un nome tuo al posto del titolo cercato, per riconoscerla nell'elenco. |
 | **Distingui maiuscole e minuscole** | «TG» non trova più «Tg». |
 | **Deve contenere** / **Non deve contenere** | Filtri in più, uno per riga. Si cerca in titolo, sottotitolo e trama; per un posto solo comincia la riga con `titolo:`, `sottotitolo:` o `trama:`. Esempio: `trama: replica` in «Non deve contenere». |
-| **Se una puntata torna in onda** | Di solito si registra una volta sola, anche se la replica è su un altro canale. Puoi chiedere una volta per canale, oppure ogni messa in onda. |
+| **Se una puntata torna in onda** | Di solito si registra una volta sola, anche se la replica è su un altro canale. Puoi chiedere una volta per canale, oppure ogni messa in onda. Se non si è potuto registrare nulla (canale spento, disco pieno) si prova con la messa in onda dopo. I programmi che la guida descrive ogni giorno con le stesse parole alla stessa ora, come i telegiornali, valgono ogni volta come nuovi. |
 | **Periodo** | La regola vale solo tra due date: per un torneo, un festival, le vacanze. |
 | **Durata minima e massima** | Salta le anteprime di 5 minuti o le maratone di 6 ore. |
 | **Minuti in più prima e dopo** | Margini diversi da quelli generali solo per questa regola (lo sport finisce spesso tardi). |
@@ -112,7 +112,8 @@ playlist](usare-server.md#️-registrare).
 
 **Esporta** salva tutte le regole in un file (`palinsestra-rules.json`); **Importa** le rilegge, nell'app o sul server.
 Nell'app sono nel pulsante con le due frecce in alto nelle Registrazioni; sul server sono sopra **Nuova regola**. I canali
-si riconoscono solo se la lista è la stessa: una regola per canali che non ci sono viene rifiutata con un messaggio, quelle
+si riconoscono solo se la lista è la stessa: una regola va avanti con quelli che trova, e se non ce n'è nessuno viene
+rifiutata con un messaggio, quelle
 per gruppi o per tutti i canali funzionano ovunque.
 
 ## Se qualcosa non torna
@@ -120,6 +121,8 @@ per gruppi o per tutti i canali funzionano ovunque.
 - **La regola non trova niente**: controlla che il canale abbia la guida, e prova *contiene queste parole* con una parola
   sola.
 - **Registra troppo**: restringi con canali, giorni e ore, oppure aggiungi una riga in **Non deve contenere**.
+- **Una registrazione è sparita dall'elenco**: a quell'ora la guida ora dà altro su quel canale. Se il programma si è solo
+  spostato, la registrazione lo segue.
 - **Ha saltato una puntata**: se era una replica è voluto. Se serviva un collegamento già occupato lo leggi nell'elenco
   delle regole.
 - **Le regole di prima**: continuano a funzionare come sempre, senza toccarle.

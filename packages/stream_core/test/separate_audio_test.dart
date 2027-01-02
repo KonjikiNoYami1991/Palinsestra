@@ -226,6 +226,7 @@ void main() {
       free: (_) async => 1 << 50,
       retryAfter: const Duration(milliseconds: 50),
       checkEvery: const Duration(milliseconds: 50),
+      closedFor: Duration.zero,
       mayCheck: mayCheck,
     )..start();
     addTearDown(r.close);
@@ -249,6 +250,15 @@ void main() {
       start: from,
       stop: from.add(const Duration(minutes: 1)),
     );
+  }
+
+  /// The channel was live and its source closed it: what is missing up to the end
+  /// is told, besides [holes] others.
+  void closed(Recording x, {int holes = 0}) {
+    expect(x.error, Recorder.closedBySource);
+    expect(x.health.holes.last.length.inSeconds, greaterThan(20));
+    x.health.holes.removeLast();
+    expect(x.health.holeCount, holes);
   }
 
   test('a full disk does not stop who is recording, and the list is saved as '
@@ -397,8 +407,7 @@ void main() {
         s.ended = true;
         final x = again.all.single;
         await until(() => x.state == RecordingState.done);
-        expect(x.error, isNull);
-        expect(x.health.holeCount, 0);
+        closed(x);
         expect(x.file, endsWith('-Uno-Prova.mp4'));
         if (!tools) return;
         final file = again.fileOf(x)!.path;
@@ -444,7 +453,7 @@ void main() {
       }
       s.ended = true;
       await until(() => x.state == RecordingState.done);
-      expect(x.error, isNull);
+      closed(x);
       expect(x.file, endsWith('-Uno-Prova.$kind'));
       final file = r.fileOf(x)!;
       if (mp4) {
@@ -505,8 +514,7 @@ void main() {
       await until(() => x.state == RecordingState.done);
       expect(again.fileOf(x)!.path, file.path);
       expect(file.lengthSync(), greaterThan(before));
-      expect(x.error, isNull);
-      expect(x.health.holeCount, 0);
+      closed(x);
       if (!tools) return;
       faithful(s, file.path);
       final seconds = packets(file.path, 'v:0');
@@ -529,7 +537,7 @@ void main() {
       final x = again.all.single;
       await until(() => x.state == RecordingState.done);
       // Segment 3, two seconds long.
-      expect(x.health.holeCount, 1);
+      closed(x, holes: 1);
       expect(x.health.lost.inSeconds, inInclusiveRange(2, 3));
       if (tools) faithful(s, again.fileOf(x)!.path, whole: false);
     });
@@ -563,7 +571,7 @@ void main() {
       final last = recorder(s);
       final x = last.all.single;
       await until(() => x.state == RecordingState.done);
-      expect(x.health.holeCount, 1, reason: 'segment 5');
+      closed(x, holes: 1); // segment 5
     });
 
     test('AES-128 with the key in the stream, $kind', () async {
@@ -720,6 +728,7 @@ void main() {
               Uri.parse('http://127.0.0.1:${relay.port}/s/$id?k=1'),
           log: (_) {},
           free: (_) async => 1 << 50,
+          closedFor: Duration.zero,
         )..start();
         addTearDown(r.close);
         expect(await r.check('c'), (problem: null, lasting: false));
@@ -732,7 +741,7 @@ void main() {
           s.ended = true;
         }
         await until(() => x.state == RecordingState.done);
-        expect(x.error, isNull);
+        dash == null ? expect(x.error, isNull) : closed(x);
         if (tools) faithful(s, r.fileOf(x)!.path);
       },
     );
@@ -1046,6 +1055,7 @@ void main() {
         free: (_) async => 1 << 50,
         retryAfter: const Duration(milliseconds: 50),
         checkEvery: const Duration(milliseconds: 50),
+        closedFor: Duration.zero,
       )..start();
       addTearDown(r.close);
       expect(await r.check('c'), (problem: null, lasting: false));

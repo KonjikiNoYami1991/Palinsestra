@@ -30,6 +30,7 @@ class Home {
     Map<String, String> files = const {},
     StreamHub? hub,
     String? vpnHelper,
+    void Function(Directory dir)? before,
   }) async {
     final home = Home._(
       Directory.systemTemp.createTempSync('palinsestra-robust'),
@@ -44,6 +45,7 @@ class Home {
     });
     File('${home.dir.path}/settings.json')
         .writeAsStringSync('{"marginBefore": 0, "marginAfter": 0}');
+    before?.call(home.dir);
     addTearDown(home.close);
     home.server = await PalinsestraServer.start(
       ServerConfig(
@@ -409,6 +411,86 @@ void main() {
         ['News'],
       ]);
     });
+  });
+
+  group('recordings and rules', () {
+    test('a channel that is gone does not lock its rule', () async {
+      final home = await Home.start();
+      await home.add('a', channel('Uno') + channel('Due'));
+      final index = ChannelIndex.of(home.server.lists.library!);
+      final ids = [for (final c in index.channels) c.id];
+      await home.api(
+        'POST',
+        'rules',
+        body: {'text': 'News', 'channelIds': ids},
+      );
+      final exported = await home.api('GET', 'rules/export');
+      await home.api('DELETE', 'sources/a');
+      await home.add('a', channel('Uno'));
+      final rule = ((await home.api('GET', 'rules'))! as List).single as Map;
+      await home.api(
+        'PUT',
+        'rules/${rule['id']}',
+        body: {...rule, 'enabled': false},
+      );
+      final now = home.server.auto.rules.single;
+      expect(now.enabled, isFalse);
+      // It may come back.
+      expect(now.channelIds, ids);
+      expect(now.channelNames, ['Uno', 'Due']);
+
+      // The server reads back what it wrote.
+      await home.api('POST', 'rules/import', body: exported);
+      expect(home.server.auto.rules.single.channelNames, ['Uno']);
+      final (status, text) = await home.ask(
+        'POST',
+        '/v1/rules/import',
+        token: admin,
+        body: {
+          'rules': [
+            {
+              'text': 'Sport',
+              'channelIds': ['none'],
+            },
+          ],
+        },
+      );
+      expect(status, 400);
+      expect(text, contains('Sport'));
+    });
+
+    test('a recording whose file cannot be deleted says why', () async {
+      final at = DateTime.now().subtract(const Duration(days: 1));
+      final home = await Home.start(
+        before: (dir) => File('${dir.path}/recordings.json').writeAsStringSync(
+          jsonEncode([
+            {
+              'id': '1',
+              'channelId': 'c',
+              'channel': 'Uno',
+              'title': 'Film',
+              'start': at.toUtc().toIso8601String(),
+              'stop': at
+                  .add(const Duration(hours: 1))
+                  .toUtc()
+                  .toIso8601String(),
+              'state': 'done',
+              // A file that not even root can delete.
+              'directory': '/proc/self',
+              'file': 'comm',
+            },
+          ]),
+        ),
+      );
+      final (status, text) = await home.ask(
+        'DELETE',
+        '/v1/recordings/1',
+        token: admin,
+      );
+      expect(status, 503);
+      expect(text, contains('cannot be touched'));
+      expect(home.server.recorder.all, hasLength(1));
+    }, testOn: 'linux');
   });
 
   group('the addresses of the source stay on the server', () {

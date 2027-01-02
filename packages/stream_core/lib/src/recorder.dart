@@ -47,6 +47,8 @@ final class Recording {
     this.owner,
     this.via,
     this.playlist,
+    this.size,
+    this.paused = false,
     RecordingHealth? health,
   }) : health = health ?? RecordingHealth();
 
@@ -73,6 +75,8 @@ final class Recording {
     owner: j['owner'] as String?,
     via: j['via'] as String?,
     playlist: j['playlist'] as String?,
+    size: j['size'] as int?,
+    paused: j['paused'] == true,
     health: RecordingHealth.fromJson(j['health']),
   );
 
@@ -100,6 +104,18 @@ final class Recording {
   void endNow() {
     stop = DateTime.now();
     after = Duration.zero;
+  }
+
+  /// Counts a stretch without data at the start or at the end of the programme
+  /// (the margins are there to be used up): a channel always takes some seconds
+  /// to open.
+  void missing({required DateTime from, required DateTime to}) {
+    final length = to.difference(from);
+    final usual = stop.difference(start) * 0.02;
+    const least = Duration(seconds: 5), most = Duration(seconds: 20);
+    if (length > (usual < least ? least : (usual > most ? most : usual))) {
+      health.hole(from, length);
+    }
   }
 
   /// Name of the file in the recordings folder (from the first byte).
@@ -146,11 +162,15 @@ final class Recording {
   /// [recordingBaseName].
   final String? nameAs;
 
-  final RecordingHealth health;
+  RecordingHealth health;
+
+  /// Bytes of the file (`null` = not known yet). Kept here because the folder may
+  /// be on a NAS that is off: whoever shows the list must not wait for it.
+  int? size;
 
   /// Paused by choice of whoever is recording: the connection stays open but
   /// nothing is written.
-  bool paused = false;
+  bool paused;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -175,6 +195,8 @@ final class Recording {
     'owner': ?owner,
     'via': ?via,
     'playlist': ?playlist,
+    'size': ?size,
+    if (paused) 'paused': true,
     if (health.bytes > 0) 'health': health.toJson(),
   };
 }
@@ -197,6 +219,12 @@ final class _Fatal implements Exception {
 class _Retry implements Exception {
   const _Retry(this.message);
   final String message;
+}
+
+/// The playlist says it is over, but the channel was live: the encoder is
+/// starting again, or the event has ended.
+final class _ClosedBySource extends _Retry {
+  _ClosedBySource() : super(Recorder.closedBySource);
 }
 
 /// The key of an encrypted stream does not arrive: no segment can be read.
@@ -225,6 +253,7 @@ final class Recorder {
     this.before = Duration.zero,
     this.after = Duration.zero,
     this.checkEvery = const Duration(seconds: 5),
+    this.closedFor = const Duration(minutes: 5),
     this.free = freeSpace,
     this._offMessage,
     this.onChange,
@@ -275,6 +304,12 @@ final class Recorder {
   /// are two complete files, with a single connection to the source.
   Duration before;
   Duration after;
+
+  /// How long a live channel must go on saying it is over to be believed: an
+  /// encoder that starts again says it too, and is back after a moment.
+  final Duration closedFor;
+  static String get closedBySource =>
+      tr('The source closed the stream', 'La sorgente ha chiuso lo stream');
 
   /// How often to check times and space.
   final Duration checkEvery;
@@ -334,26 +369,53 @@ final class Recorder {
   List<Recording> get all =>
       _all.values.toList()..sort((a, b) => b.start.compareTo(a.start));
 
+  /// The same without the cost of sorting, for whoever looks at them for every
+  /// programme of a guide.
+  Iterable<Recording> get unsorted => _all.values;
+
   Recording? operator [](String id) => _all[id];
 
-  String _folderOf(Recording r) =>
+  /// Folder of the file of [r].
+  String folderOf(Recording r) =>
       r.file == null ? directory : r.directory ?? defaultDirectory;
 
   File? fileOf(Recording r) =>
-      r.file == null ? null : File('${_folderOf(r)}/${r.file}');
+      r.file == null ? null : File('${folderOf(r)}/${r.file}');
 
-  int sizeOf(Recording r) {
+  int sizeOf(Recording r) => r.size ?? 0;
+
+  /// Looks at the file for its size; the one already known if the disk does not
+  /// answer.
+  Future<int> _measure(Recording r) async {
     final f = fileOf(r);
-    return f != null && f.existsSync() ? f.lengthSync() : 0;
+    if (f == null) return 0;
+    try {
+      r.size = await onDisk(
+        folderOf(r),
+        () async => await f.exists() ? await f.length() : 0,
+      );
+    } on FileSystemException {
+      // The known one stays.
+    }
+    return sizeOf(r);
   }
 
-  void start() {
-    try {
-      Directory(directory).createSync(recursive: true);
-    } on FileSystemException {
-      // A disconnected USB disk or a NAS that is off: it is retried at every
-      // recording.
+  /// Files may have been deleted or moved by hand while the program was off.
+  Future<void> _measureAll() async {
+    for (final r in _all.values.toList()) {
+      if (_closed) return;
+      if (r.state != RecordingState.recording && r.file != null) {
+        await _measure(r);
+      }
     }
+    onChange?.call();
+  }
+
+  /// When [start] was called: of what came before nothing is known.
+  DateTime? startedAt;
+
+  void start() {
+    startedAt = DateTime.now();
     final index = File(indexFile);
     if (index.existsSync()) {
       try {
@@ -361,6 +423,7 @@ final class Recorder {
           final r = Recording.fromJson(j as Map<String, Object?>);
           _all[r.id] = r;
         }
+        _readRunning();
       } on FileSystemException {
         rethrow;
       } on Object {
@@ -376,8 +439,20 @@ final class Recorder {
         );
       }
     }
-    unawaited(_tick());
+    unawaited(_begin());
     _timer = Timer.periodic(checkEvery, (_) => _tick());
+  }
+
+  Future<void> _begin() async {
+    final folder = directory;
+    try {
+      await onDisk(folder, () => Directory(folder).create(recursive: true));
+    } on FileSystemException {
+      // A disconnected USB disk or a NAS that is off: it is retried at every
+      // recording.
+    }
+    unawaited(_measureAll());
+    await _tick();
   }
 
   /// Closing of the server: the recordings under way stay "under way", so they
@@ -392,7 +467,10 @@ final class Recorder {
     for (final j in jobs) {
       j.end();
     }
-    await Future.wait([for (final j in jobs) j.finished]);
+    // A disk that does not answer must not keep the program from closing.
+    await Future.wait([for (final j in jobs) j.finished])
+        .timeout(const Duration(seconds: 20), onTimeout: () => const []);
+    if (_all.isNotEmpty) _store(flush: true);
   }
 
   Future<String?> _titleOf(String id, DateTime from, DateTime to) async {
@@ -422,7 +500,11 @@ final class Recorder {
     final lead = before ?? this.before;
     final name = title ?? await _titleOf(channelId, start, stop) ?? untitled;
     final now = DateTime.now();
-    final id = '${now.microsecondsSinceEpoch}';
+    var at = now.microsecondsSinceEpoch;
+    while (_all.containsKey('$at')) {
+      at++;
+    }
+    final id = '$at';
     // It cannot begin in the past.
     final early = start.isAfter(now) ? start.difference(now) : Duration.zero;
     final r = _all[id] = Recording(
@@ -442,8 +524,26 @@ final class Recorder {
     );
     if (check != null) _learn(r, check);
     _save();
-    unawaited(_tick());
+    if (_held == 0) unawaited(_tick());
     return r;
+  }
+
+  int _held = 0;
+  bool _waiting = false;
+
+  /// Many changes in a row, such as a rule that finds thousands of programmes:
+  /// the list is written only at the end (and at every check meanwhile), not once
+  /// for each.
+  Future<T> together<T>(Future<T> Function() changes) async {
+    _held++;
+    try {
+      return await changes();
+    } finally {
+      if (--_held == 0 && _waiting) {
+        _save();
+        unawaited(_tick());
+      }
+    }
   }
 
   /// Opens the channel for a moment, as a recording would, and says if it can
@@ -546,14 +646,19 @@ final class Recorder {
   void setPaused(Recording r, bool on) {
     if (!_running.containsKey(r.id) || r.paused == on) return;
     r.paused = on;
-    if (on) r.health.pause();
-    onChange?.call();
+    on ? r.health.pause() : r.health.resume(DateTime.now());
+    _save();
   }
 
   /// Stops a recording under way, keeping the file.
   Future<void> stop(Recording r) async {
     final job = _running[r.id];
-    if (job == null) return;
+    if (job == null) {
+      // Under way, but waiting for space or for the channels after a restart.
+      if (r.state != RecordingState.recording) return;
+      r.endNow();
+      return _finish(r);
+    }
     r.endNow();
     job.end();
     await job.finished;
@@ -562,15 +667,76 @@ final class Recorder {
   /// Cancels or deletes, file included.
   Future<void> remove(Recording r) async {
     await stop(r);
-    final f = fileOf(r);
-    if (f != null && f.existsSync()) f.deleteSync();
+    if (fileOf(r) case final f?) {
+      await onDisk(folderOf(r), () async {
+        if (await f.exists()) await f.delete();
+      });
+    }
     _all.remove(r.id);
     _save();
   }
 
   void _save() {
+    if (_held > 0) {
+      _waiting = true;
+      return;
+    }
+    _waiting = false;
     _store(flush: true);
     onChange?.call();
+  }
+
+  String get _runningFile => '$indexFile.now';
+
+  /// Where the recordings under way have got to, in a small file of its own: it
+  /// is written at every segment, and the whole list can weigh megabytes.
+  void _storeRunning() {
+    try {
+      final now = {
+        for (final id in _running.keys)
+          if (_all[id] case final r? when r.state == RecordingState.recording)
+            id: {
+              'size': ?r.size,
+              'position': ?r.position,
+              'health': r.health.toJson(),
+            },
+      };
+      if (now.isEmpty) {
+        final old = File(_runningFile);
+        if (old.existsSync()) old.deleteSync();
+        return;
+      }
+      File('$_runningFile.tmp')
+        ..writeAsStringSync(jsonEncode(now))
+        ..renameSync(_runningFile);
+    } on FileSystemException {
+      // The list, which says more, is tried again at every check.
+      _unsaved = true;
+    }
+  }
+
+  void _readRunning() {
+    try {
+      final file = File(_runningFile);
+      if (!file.existsSync()) return;
+      final now = jsonDecode(file.readAsStringSync()) as Map<String, Object?>;
+      for (final MapEntry(key: id, :value) in now.entries) {
+        final r = _all[id], saved = value! as Map<String, Object?>;
+        final size = saved['size'] as int? ?? 0;
+        // Older than the list: the program was changed in between.
+        if (r == null ||
+            r.state != RecordingState.recording ||
+            size < (r.size ?? 0)) {
+          continue;
+        }
+        r
+          ..size = size
+          ..position = saved['position'] as Map<String, Object?>?
+          ..health = RecordingHealth.fromJson(saved['health']);
+      }
+    } on Object {
+      // The list alone is enough to go on, a few seconds further back.
+    }
   }
 
   /// The list could not be written: it is tried again at every check.
@@ -601,28 +767,34 @@ final class Recorder {
   }
 
   /// One check at a time; whoever arrives during a round asks for another.
-  Future<void> _tick() async {
-    while (_checking != null) {
-      await _checking;
+  Future<void> _tick() {
+    final now = _checking;
+    if (now == null) {
+      return _checking = _check().whenComplete(() => _checking = null);
     }
-    final run = _checking = _check();
-    try {
-      await run;
-    } finally {
-      _checking = null;
-    }
+    return _queued ??= now.then((_) {}, onError: (_) {}).then((_) {
+      _queued = null;
+      return _tick();
+    });
   }
+
+  Future<void>? _queued;
 
   Future<void> _check() async {
     if (_closed) return;
-    if (_unsaved) _store(flush: true);
+    if (_unsaved || _waiting) _store(flush: true);
+    for (final job in _running.values.toList()) {
+      // Their timers do not count the time the computer slept.
+      if (!job.r.to.isAfter(DateTime.now())) job.end();
+    }
+    if (_running.isNotEmpty) _storeRunning();
     // Space problems of every folder needed now.
     final folders = {
       for (final r in _all.values)
         if (_running.containsKey(r.id) ||
             (r.state.index < RecordingState.done.index &&
                 !r.from.isAfter(DateTime.now())))
-          _folderOf(r),
+          folderOf(r),
     };
     unawaited(_look());
     if (folders.isEmpty) return;
@@ -631,7 +803,7 @@ final class Recorder {
     // A failed reading does not stop whoever is already recording: a truly full
     // disk gives a write error anyway.
     for (final job in _running.values.toList()) {
-      if (problems[_folderOf(job.r)] != lowSpace) continue;
+      if (problems[folderOf(job.r)] != lowSpace) continue;
       job.r.error = stoppedForSpace;
       job.fatal = true;
       job.end();
@@ -656,13 +828,14 @@ final class Recorder {
       if (!r.to.isAfter(now)) {
         // The program was off.
         r.error ??= offMessage;
-        _finish(r);
+        await _finish(r);
+        if (_closed) return;
         continue;
       }
       // Folder changed at this very instant: more about it at the next round.
-      if (!problems.containsKey(_folderOf(r))) continue;
+      if (!problems.containsKey(folderOf(r))) continue;
       if (ready?.call() == false) continue;
-      final problem = problems[_folderOf(r)];
+      final problem = problems[folderOf(r)];
       if (problem != null) {
         // It retries until the end time: space may be freed in the meantime.
         if (r.error != problem) {
@@ -689,11 +862,12 @@ final class Recorder {
         ),
       );
       unawaited(
-        job.run().whenComplete(() {
-          _running.remove(r.id);
+        job.run().whenComplete(() async {
           // Half a second of margin: timers round off.
           final now = DateTime.now().add(const Duration(milliseconds: 500));
-          if (job.fatal || !r.to.isAfter(now)) _finish(r);
+          if (job.fatal || !r.to.isAfter(now)) await _finish(r);
+          _running.remove(r.id);
+          if (!_closed) _storeRunning();
           job.done();
         }),
       );
@@ -701,16 +875,35 @@ final class Recorder {
     }
   }
 
-  void _finish(Recording r) {
+  final _finishing = <String, Future<void>>{};
+
+  Future<void> _finish(Recording r) =>
+      _finishing[r.id] ??= _complete(r)
+          .whenComplete(() => unawaited(_finishing.remove(r.id)));
+
+  Future<void> _complete(Recording r) async {
     final file = fileOf(r);
-    if (file != null && file.path.endsWith('.mp4') && file.existsSync()) {
+    if (file != null && file.path.endsWith('.mp4') && await _measure(r) > 0) {
       try {
-        Mp4Merger.finish(file);
+        await onDisk(
+          folderOf(r),
+          () => Mp4Merger.finishAside(file.path),
+          limit: const Duration(minutes: 10),
+        );
       } on Object {
         // Without an index it plays just the same.
       }
     }
-    r.state = sizeOf(r) > 0 ? RecordingState.done : RecordingState.failed;
+    final some = await _measure(r) > 0;
+    // What is missing up to the end of the programme: nothing arrived any more.
+    if (some) {
+      if (r.health.reached case final last? when !r.paused) {
+        r.missing(from: last, to: r.stop);
+      }
+    }
+    r
+      ..paused = false
+      ..state = some ? RecordingState.done : RecordingState.failed;
     _save();
     log(
       tr(
@@ -796,6 +989,9 @@ final class _Job {
 
   /// The next data arrives after an interruption.
   bool _broken = false;
+
+  /// Data already taken from the source could not be written.
+  bool _unwritten = false;
   bool _steady = false;
 
   Future<void> get finished => _finished.future;
@@ -807,6 +1003,25 @@ final class _Job {
     _timer.cancel();
     _source.close();
   }
+
+  /// The playlists of this channel go on without an end: one that says it is over
+  /// belongs to a source that is starting again, not to a complete video.
+  late bool _live = r.position?['live'] == true;
+
+  /// Since when it says so.
+  DateTime? _closedSince;
+
+  /// When something new last came out of a playlist.
+  DateTime? _news;
+
+  /// How many times the same segment did not arrive, and whether the one before
+  /// was given up too.
+  int _tries = 0;
+  bool _gaveUp = false;
+
+  /// Bytes surely in the file when a write failed: what follows is removed.
+  int? _sound;
+  bool _opened = false;
 
   /// Version being recorded, and how many attempts in a row gave nothing.
   late String? _version = r.file == null ? null : r.via ?? r.channelId;
@@ -833,10 +1048,12 @@ final class _Job {
         _sequence.last = null;
         _map = null;
         _reader = null;
+        _news = null;
         for (final x in _renditions.values) {
           x
             ..last = null
             ..map = null
+            ..news = null
             ..jump = true;
         }
         _switched = true;
@@ -854,6 +1071,8 @@ final class _Job {
   bool _switched = false;
 
   Future<void> run() async {
+    // After an abrupt stop only the file knows how much is there.
+    if (r.file != null) await owner._measure(r);
     while (!_end.isCompleted) {
       final version = _choose();
       if (version == null) {
@@ -870,18 +1089,28 @@ final class _Job {
         _refused[version] = e.message;
         continue;
       } on FileSystemException {
+        if (_end.isCompleted) break;
+        // A NAS that restarts is back in a moment: the programme goes on, and the
+        // attempts with it. If the disk is really full, `_check` stops here.
         r.error = tr(
           'Disk full or folder not writable',
           'Disco pieno o cartella non scrivibile',
         );
-        fatal = true;
-        break;
+        await _leaveFile();
       } on Object catch (e) {
         if (_end.isCompleted) break;
         r.error = e is _Retry
             ? e.message
             : tr('Stream interrupted', 'Stream interrotto');
+        if (e is _ClosedBySource) {
+          final since = _closedSince ??= DateTime.now();
+          if (DateTime.now().difference(since) >= owner.closedFor) {
+            fatal = true;
+            break;
+          }
+        }
       }
+      if (r.health.bytes > before) _closedSince = null;
       _failures = r.health.bytes > before ? 0 : _failures + 1;
       _broken = true;
       await Future.any([Future<void>.delayed(owner.retryAfter), _end.future]);
@@ -896,9 +1125,22 @@ final class _Job {
     } on FileSystemException {
       // The disk is full: what is already written stays.
     }
-    await _out?.close();
-    r.paused = false;
+    await _leaveFile();
   }
+
+  /// Closes the file; the next piece opens it again.
+  Future<void> _leaveFile() async {
+    final out = _out;
+    _out = null;
+    _sound = r.size;
+    try {
+      await out?.close().timeout(const Duration(seconds: 15));
+    } on Object {
+      // The disk does not answer, or refuses: there is nothing else to do.
+    }
+  }
+
+  String get _folder => owner.folderOf(r);
 
   Future<void> _write(List<int> bytes, String extension) async {
     if (r.paused) return;
@@ -911,32 +1153,83 @@ final class _Job {
         final folder = r.subfolder == null
             ? owner.directory
             : '${owner.directory}${Platform.pathSeparator}${r.subfolder}';
+        final name = recordingBaseName(
+          r.start,
+          r.channel,
+          r.title,
+          template: r.nameAs,
+        );
+        final created = await onDisk(
+          folder,
+          () => _createAside(folder, name, extension),
+        );
         r
-          ..file = createFreeFile(
-            folder,
-            recordingBaseName(r.start, r.channel, r.title, template: r.nameAs),
-            extension,
-          ).uri.pathSegments.last
+          ..file = created
+          ..size = 0
           ..directory = folder == owner.defaultDirectory ? null : folder;
       }
       // After a restart: with the clock of the source, or the numbers of its
       // segments, the loss is measured exactly, otherwise by the time that went
       // by. After an abrupt stop only the file knows that something was there.
-      if (_steady && owner.sizeOf(r) > 0) {
-        r.health.resume(owner.fileOf(r)!.lastModifiedSync());
+      final file = owner.fileOf(r)!;
+      if (_steady && !_opened && owner.sizeOf(r) > 0) {
+        r.health.resume(await onDisk(_folder, file.lastModified));
         _broken = true;
       }
-      _out = await owner.fileOf(r)!.open(mode: FileMode.writeOnlyAppend);
+      final out = await onDisk(
+        _folder,
+        () => file.open(mode: FileMode.writeOnlyAppend),
+      );
+      _out = out;
+      // Of a write that failed a part may be there.
+      if (_sound case final n? when await out.length() > n) {
+        await out.truncate(n);
+        await out.setPosition(n);
+      }
+      if (r.health.bytes == 0) {
+        r.missing(from: r.start, to: DateTime.now());
+      }
+      _opened = true;
       owner._save();
     }
-    await _out!.writeFrom(bytes);
+    await onDisk(
+      _folder,
+      () => _out!.writeFrom(bytes),
+      limit: const Duration(seconds: 30),
+    );
+    r.size = owner.sizeOf(r) + bytes.length;
     r.health.received(
       bytes.length,
       DateTime.now(),
-      broken: _broken,
+      broken: _broken || _unwritten,
       steady: _steady,
     );
-    _broken = false;
+    _broken = _unwritten = false;
+  }
+
+  /// Away from who is watching: the folder of a NAS can take its time.
+  static Future<String> _createAside(
+    String folder,
+    String name,
+    String extension,
+  ) => Isolate.run(
+    () => createFreeFile(folder, name, extension).uri.pathSegments.last,
+  );
+
+  /// Nothing new for a while: the source repeats the same playlist, which is how
+  /// many channels die.
+  void _expectNews(DateTime? last, MediaPlaylist p) {
+    final wait = owner.stall > Duration(seconds: p.target * 4)
+        ? owner.stall
+        : Duration(seconds: p.target * 4);
+    if (last != null && DateTime.now().difference(last) > wait) {
+      throw _Retry(
+        tr(
+          'The channel sends nothing new',
+          'Il canale non manda più niente di nuovo',
+        ),
+      );
+    }
   }
 
   Future<void> _capture(Uri url) async {
@@ -948,7 +1241,7 @@ final class _Job {
     if (type.contains('dash+xml')) {
       return _dash(url, await utf8.decodeStream(res).timeout(owner.stall));
     }
-    if (res.contentLength >= 0) throw _Source.complete;
+    _Source.refuseFiles(res, live: r.health.bytes > 0);
     _sameFormat('ts');
     _continuity.reset();
     _steady = true;
@@ -992,16 +1285,26 @@ final class _Job {
     while (!_end.isCompleted) {
       final p = MediaPlaylist.parse(playlist);
       if (p.unsupported case final why?) throw _Fatal(why);
+      if (!p.ended) _live = true;
+      // Nothing to take from a copy that is closed too: what it still shows is
+      // already in the file.
+      if (p.ended && _live && _sequence.last == null) throw _ClosedBySource();
       if (p.segments.isNotEmpty) {
         _sameFormat(p.segments.last.map == null ? 'ts' : 'mp4');
       }
       final last = _sequence.last;
-      final (:from, :restarted) = _sequence.next(p);
+      final (:from, :restarted) = _sequence.next(p, live: _live);
       // The source's window has moved on: those segments no longer exist. After
       // an interruption the clock already measures the gap.
       if (last != null && !restarted && !_broken && p.first > last + 1) {
         _missing((p.first - last - 1) * p.target);
       }
+      if (from < p.segments.length || _news == null) {
+        _news = DateTime.now();
+      } else if (!p.ended) {
+        _expectNews(_news, p);
+      }
+      var again = false;
       for (var i = from; i < p.segments.length; i++) {
         if (_end.isCompleted) return;
         final s = p.segments[i];
@@ -1014,12 +1317,25 @@ final class _Job {
             await _source.segment(at, s),
             _map == null ? 'ts' : 'mp4',
           );
+          _tries = 0;
+          _gaveUp = false;
         } on FileSystemException {
           rethrow;
         } on _NoKey {
           rethrow;
         } on Object {
           if (_end.isCompleted) return;
+          // The source often still has it a moment later.
+          if (_tries < 2) {
+            _tries++;
+            again = true;
+            break;
+          }
+          _tries = 0;
+          // Two in a row: it is not the segment but the connection, and as soon
+          // as it is back these may still be there.
+          if (_gaveUp) rethrow;
+          _gaveUp = true;
           r.error = _hole;
           _missing(p.target);
         }
@@ -1028,10 +1344,12 @@ final class _Job {
           'version': _version,
           'segment': _sequence.last,
           'map': ?_map,
+          'live': _live,
         };
-        owner._store(flush: false);
+        owner._storeRunning();
       }
-      if (p.ended) {
+      if (p.ended && !again) {
+        if (_live) throw _ClosedBySource();
         r.endNow();
         return end();
       }
@@ -1083,7 +1401,7 @@ final class _Job {
   /// A DASH channel: always one track at a time, like HLS with separate audio.
   Future<void> _dash(Uri url, String text) async {
     final reader = _reader ??= DashReader();
-    _readDash(reader, text, url);
+    _readDash(reader, text, url, live: _live);
     _manifest = url;
     final all = [
       for (final (i, t) in reader.tracks.indexed)
@@ -1096,10 +1414,16 @@ final class _Job {
 
   late Uri _manifest;
 
-  static void _readDash(DashReader reader, String text, Uri url) {
+  static void _readDash(
+    DashReader reader,
+    String text,
+    Uri url, {
+    bool live = false,
+  }) {
     try {
       reader.read(text, url);
     } on DashRefused catch (e) {
+      if (e.finished && live) throw _ClosedBySource();
       throw e.finished ? _Source.complete : _Fatal(e.message);
     }
   }
@@ -1114,7 +1438,12 @@ final class _Job {
     if (reader.age > const Duration(milliseconds: 900)) {
       await (_reading ??= () async {
         try {
-          _readDash(reader, await source.text(_manifest), _manifest);
+          _readDash(
+            reader,
+            await source.text(_manifest),
+            _manifest,
+            live: _live,
+          );
         } finally {
           _reading = null;
         }
@@ -1148,7 +1477,8 @@ final class _Job {
       throw _otherFormat;
     }
     final resumed = _merger == null && r.file != null;
-    final merger = _merger ??= _mergerFor(mp4: mp4);
+    final merger = _merger ??= await _mergerFor(mp4: mp4);
+    if (first.any((p) => !p.ended)) _live = true;
     for (final x in all) {
       if (!merger.tracks.contains(x.track)) merger.tracks.add(x.track);
     }
@@ -1162,6 +1492,13 @@ final class _Job {
             ? from[x.track]! - 1
             : x.dash!.lastBefore(merger.reached(x.track) ?? 0);
       }
+    }
+    // Nothing to take from a copy that is closed too: what it still shows is
+    // already in the file.
+    if (_live &&
+        first.every((p) => p.ended) &&
+        all.every((x) => x.last == null)) {
+      throw _ClosedBySource();
     }
     // The playlists are read at slightly different moments: a track that began
     // one segment after the video would leave the first seconds silent. What
@@ -1186,6 +1523,7 @@ final class _Job {
                 playlist,
                 () => stopped,
                 seconds: i == 0 ? null : before,
+                leads: i == 0,
               );
               x.track.coming = false;
               if (over) return;
@@ -1214,6 +1552,7 @@ final class _Job {
     ]);
     if (failure case final e?) throw e;
     if (!_end.isCompleted) {
+      if (_live) throw _ClosedBySource();
       r.endNow();
       end();
     }
@@ -1228,12 +1567,17 @@ final class _Job {
     ),
   );
 
-  TrackMerger _mergerFor({required bool mp4}) {
+  Future<TrackMerger> _mergerFor({required bool mp4}) async {
     final merger = mp4 ? Mp4Merger() : TsMerger();
     _sameFormat(merger.extension);
     if (owner.fileOf(r) case final file?
-        when merger is Mp4Merger && file.existsSync()) {
-      merger.resume(file);
+        when merger is Mp4Merger && await owner._measure(r) > 0) {
+      await onDisk(
+        _folder,
+        () => merger.resumeAside(file),
+        limit: const Duration(minutes: 10),
+      );
+      await owner._measure(r);
     }
     return merger;
   }
@@ -1245,11 +1589,21 @@ final class _Job {
     MediaPlaylist p,
     bool Function() stopped, {
     double? seconds,
+    bool leads = false,
   }) async {
     if (p.unsupported case final why?) throw _Fatal(why);
     final merger = _merger!;
-    final (:from, :restarted) = x.sequence.next(p, seconds: seconds);
+    final (:from, :restarted) = x.sequence.next(
+      p,
+      seconds: seconds,
+      live: _live,
+    );
     if (restarted) x.jump = true;
+    if (from < p.segments.length || x.news == null) {
+      x.news = DateTime.now();
+    } else if (leads && !p.ended) {
+      _expectNews(x.news, p);
+    }
     for (var i = from; i < p.segments.length; i++) {
       while (merger.isAhead(x.track) && !_end.isCompleted && !stopped()) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
@@ -1279,9 +1633,10 @@ final class _Job {
         rethrow;
       } on Object {
         if (_end.isCompleted) return false;
-        // With DASH the time says that it should be there: the source may be a
-        // little behind.
-        if (x.dash != null && i >= p.segments.length - 2 && x.tries < 5) {
+        // The source often still has it a moment later. With DASH the time says
+        // that it should be there: it may be a little behind.
+        final behind = x.dash != null && i >= p.segments.length - 2;
+        if (x.tries < (behind ? 5 : 2)) {
           x.tries++;
           return false;
         }
@@ -1382,14 +1737,21 @@ final class _Job {
       }
       if (all && !owner._closed) merger.alignEnd();
       final ready = merger.take(all: all).toList();
-      for (final bytes in ready) {
-        await _write(bytes, merger.extension);
+      try {
+        for (final bytes in ready) {
+          await _write(bytes, merger.extension);
+        }
+      } on FileSystemException {
+        // These are gone from the merger: the loss is measured by the time.
+        _unwritten = true;
+        rethrow;
       }
       if (ready.isNotEmpty) {
         r.position = merger.position(
           (t) => _renditions.entries.firstWhere((e) => e.value.track == t).key,
         );
-        owner._store(flush: false);
+        r.position?['live'] = _live;
+        owner._storeRunning();
       }
       if (merger is Mp4Merger && merger.changed) {
         merger.changed = false;
@@ -1420,9 +1782,16 @@ final class _Sequence {
 
   /// Index of the first segment to take from [p]. At first the last three, or
   /// those of the last [seconds].
-  ({int from, bool restarted}) next(MediaPlaylist p, {double? seconds}) {
+  ///
+  /// [live]: the channel never ends, whatever this playlist says.
+  ({int from, bool restarted}) next(
+    MediaPlaylist p, {
+    double? seconds,
+    bool live = false,
+  }) {
     final size = p.segments.length, last = this.last;
-    int recent(double? s) => p.ended
+    final ended = p.ended && !live;
+    int recent(double? s) => ended
         ? 0
         : s == null
         ? max(0, size - 3)
@@ -1437,7 +1806,7 @@ final class _Sequence {
     // for a moment does not mean that the numbering began again (failover or
     // restart of the source). That one goes far back, or lasts.
     final now = DateTime.now(), since = now.difference(_back ??= now);
-    if (!p.ended &&
+    if (!ended &&
         behind <= max(10, size) &&
         since < Duration(seconds: p.target * 3)) {
       return (from: size, restarted: false);
@@ -1466,6 +1835,9 @@ final class _Rendition {
   int tries = 0;
 
   final sequence = _Sequence();
+
+  /// When something new last came out of its playlist.
+  DateTime? news;
 
   /// Last segment taken, between one attempt and the next too.
   int? get last => sequence.last;
@@ -1592,7 +1964,7 @@ final class _Source {
       return _probeDash(url, await utf8.decodeStream(res).timeout(stall));
     }
     if (!type.contains('mpegurl')) {
-      if (res.contentLength >= 0) throw complete;
+      refuseFiles(res);
       await res.timeout(stall).first;
       return;
     }
@@ -1662,6 +2034,17 @@ final class _Source {
           'file',
     ),
   );
+
+  /// A film says how long it is. So does a notice of a few words, or an empty
+  /// answer: there the channel may come back, as it may if it was [live] until a
+  /// moment ago.
+  static void refuseFiles(HttpClientResponse res, {bool live = false}) {
+    if (res.contentLength < 0) return;
+    throw live || res.contentLength < 1 << 20
+        ? _Retry(Recorder.unavailable)
+        : complete;
+  }
+
   static _Fatal get complete => _Fatal(
     tr(
       'Films and files are not recorded: they are already complete',

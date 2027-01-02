@@ -11,7 +11,7 @@ import 'package:epg_core/epg_core.dart';
 import 'package:library_core/library_core.dart';
 import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
-import 'package:storage_core/storage_core.dart' show Pace, isDiskFull;
+import 'package:storage_core/storage_core.dart' show Pace, isDiskFull, onDisk;
 
 import 'access.dart';
 import 'backup.dart';
@@ -1884,12 +1884,18 @@ final class PalinsestraServer {
     if (r == null ||
         r.state != RecordingState.done ||
         !_seesRecording(viewer, r) ||
-        file == null ||
-        !file.existsSync()) {
+        file == null) {
       throw _notFound;
     }
     if (_lockedRecording(viewer, r)) throw _locked;
-    final size = file.lengthSync();
+    final FileStat stat;
+    try {
+      stat = await onDisk(recorder.folderOf(r), file.stat);
+    } on FileSystemException catch (e) {
+      throw _unreachable(e);
+    }
+    if (stat.type != FileSystemEntityType.file) throw _notFound;
+    final size = stat.size;
     final res = req.response;
     res.headers
       ..set(
@@ -2785,6 +2791,19 @@ final class PalinsestraServer {
     }
   }
 
+  /// The file of a recording cannot be reached or deleted: a NAS that is off, a
+  /// folder that is read only.
+  static ApiError _unreachable(FileSystemException e) => ApiError(
+    HttpStatus.serviceUnavailable,
+    'file',
+    tr(
+      'The recording\'s file cannot be touched: '
+          '${e.osError?.message ?? e.message}',
+      'Il file della registrazione non si può toccare: '
+          '${e.osError?.message ?? e.message}',
+    ),
+  );
+
   /// Recordings and rules, for the administrator and for the devices that can
   /// record: [viewer] only touches those of the channels they can see.
   Future<void> _recordingApi(
@@ -2832,7 +2851,11 @@ final class PalinsestraServer {
         recorder.setPaused(recording(id), path.last == 'pause');
         return _json(res, _recordings(req, viewer));
       case ('DELETE', ['recordings', final id]):
-        await recorder.remove(recording(id));
+        try {
+          await recorder.remove(recording(id));
+        } on FileSystemException catch (e) {
+          throw _unreachable(e);
+        }
         return _json(res, _recordings(req, viewer));
       case ('GET', ['rules']):
         return _json(res, _rules(viewer));
@@ -2861,7 +2884,7 @@ final class PalinsestraServer {
                   (!_seesRule(viewer, old) || _lockedRule(viewer, old))) {
                 r = RecordRule.fromJson(r.toJson(), id: RecordRule.newId());
               }
-              return _checked(r, viewer);
+              return _checked(r, viewer, imported: true);
             },
           );
           return await _json(res, {'imported': n, 'rules': _rules(viewer)});
@@ -2877,8 +2900,8 @@ final class PalinsestraServer {
           ]),
         );
       case ('PUT', ['rules', final id]):
-        rule(id);
-        await auto.save(_rule(await _body(req), viewer, id: id));
+        final old = rule(id);
+        await auto.save(_rule(await _body(req), viewer, old: old));
         return _json(res, _rules(viewer));
       case ('DELETE', ['rules', final id]):
         await auto.remove(rule(id).id);
@@ -3011,6 +3034,7 @@ final class PalinsestraServer {
           ...r.toJson()
             ..remove('position')
             ..remove('owner')
+            ..remove('size')
             ..remove('via'),
           'error': r.notice,
           'bytes': recorder.sizeOf(r),
@@ -3129,23 +3153,35 @@ final class PalinsestraServer {
         },
   ];
 
-  RecordRule _rule(Map<String, Object?> body, _Viewer viewer, {String? id}) {
+  /// [old]: the rule that is being changed.
+  RecordRule _rule(
+    Map<String, Object?> body,
+    _Viewer viewer, {
+    RecordRule? old,
+  }) {
     try {
       // The names come from the library, never from who writes the rule.
       final read = RecordRule.fromJson({
         ...body,
         'channelNames': null,
         'channel': null,
-      }, id: id ?? RecordRule.newId());
-      return _checked(read, viewer);
+      }, id: old?.id ?? RecordRule.newId());
+      return _checked(read, viewer, old: old);
     } on FormatException catch (e) {
       throw ApiError(400, 'invalid', e.message);
     }
   }
 
   /// A user chooses among the channels they see; groups and "every channel"
-  /// belong to who sees them all.
-  RecordRule _checked(RecordRule rule, _Viewer viewer) {
+  /// belong to who sees them all. Channels that were already in the [old] rule
+  /// and are gone stay there: they may come back. An [imported] one goes on
+  /// without them, if there is something else.
+  RecordRule _checked(
+    RecordRule rule,
+    _Viewer viewer, {
+    RecordRule? old,
+    bool imported = false,
+  }) {
     if (viewer.user != null &&
         (rule.channelIds.isEmpty || rule.groups.isNotEmpty)) {
       throw ApiError(
@@ -3154,10 +3190,17 @@ final class PalinsestraServer {
         tr('channelId: choose a channel', 'channelId: scegli un canale'),
       );
     }
-    final names = <String>[];
+    final ids = <String>[], names = <String>[];
     for (final id in rule.channelIds) {
       final c = _library[id];
+      final before = old?.channelIds.indexOf(id) ?? -1;
+      if (c == null && before >= 0) {
+        ids.add(id);
+        names.add(old!.channelNames.elementAtOrNull(before) ?? '');
+        continue;
+      }
       if (c == null || !viewer.sees(c)) {
+        if (imported) continue;
         throw ApiError(
           400,
           'invalid',
@@ -3165,10 +3208,23 @@ final class PalinsestraServer {
         );
       }
       if (viewer.locked(c)) throw _locked;
+      ids.add(id);
       names.add(c.node.name);
+    }
+    // For channels that are all missing it would record everywhere.
+    if (ids.isEmpty && rule.channelIds.isNotEmpty && rule.groups.isEmpty) {
+      throw ApiError(
+        400,
+        'invalid',
+        tr(
+          'The rule “${rule.name}” is for channels that are not here',
+          'La regola «${rule.name}» è per canali che qui non ci sono',
+        ),
+      );
     }
     return RecordRule.fromJson({
       ...rule.toJson(),
+      'channelIds': ids,
       'channelNames': names,
       'owner': viewer.user?.id,
       'withoutPin': viewer.lock != null,

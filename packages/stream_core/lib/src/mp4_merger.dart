@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:storage_core/language.dart';
@@ -525,13 +526,27 @@ final class Mp4Merger extends TrackMerger {
 
   /// Takes up [file] again after a restart: new data follows what is there.
   /// A piece cut short by an abrupt stop is removed.
-  void resume(File file) {
+  void resume(File file) => _take(_reopen(file));
+
+  /// [resume] in another isolate: a recording of hours is thousands of jumps
+  /// through the file, and meanwhile the channels must go on.
+  Future<void> resumeAside(File file) async =>
+      _take(await _reopenAside(file.path));
+
+  static Future<_Found> _reopenAside(String path) =>
+      Isolate.run(() => _reopen(File(path)));
+
+  static _Found _reopen(File file) {
     final found = _scan(file);
     if (found.end < file.lengthSync()) {
       file.openSync(mode: FileMode.append)
         ..truncateSync(found.end)
         ..closeSync();
     }
+    return found;
+  }
+
+  void _take(_Found found) {
     if (found.traks.isEmpty) return;
     _inFile = found.traks;
     _end = found.length;
@@ -579,15 +594,11 @@ final class Mp4Merger extends TrackMerger {
     }
   }
 
-  static ({
-    List<_Trak> traks,
-    List<({int id, int time, int at, bool entry})> fragments,
-    int length,
-    int end,
-    int? place,
-    bool indexed,
-  })
-  _scan(File file) {
+  /// [finish] in another isolate, like [resumeAside].
+  static Future<void> finishAside(String path) =>
+      Isolate.run(() => finish(File(path)));
+
+  static _Found _scan(File file) {
     final f = file.openSync();
     var traks = <_Trak>[];
     final fragments = <({int id, int time, int at, bool entry})>[];
@@ -659,6 +670,16 @@ final class Mp4Merger extends TrackMerger {
     );
   }
 }
+
+/// What a file already holds.
+typedef _Found = ({
+  List<_Trak> traks,
+  List<({int id, int time, int at, bool entry})> fragments,
+  int length,
+  int end,
+  int? place,
+  bool indexed,
+});
 
 /// Layout of a `trun`: optional bytes after the count, and bytes per sample.
 ({int head, int row}) _rows(int flags) => (

@@ -1,30 +1,51 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:ffi/ffi.dart';
+import 'package:storage_core/storage_core.dart';
 
 /// Bytes free for the user on the disk that contains [directory]; `null` if
 /// there is no way to know. It uses `df` (Linux, macOS, Android, Docker image)
 /// or the Windows system function.
-Future<int?> freeSpace(String directory) async {
+///
+/// A NAS that is off can block `df` for ever: after [limit] nothing is known, and
+/// no other one is started on that folder until it comes back.
+Future<int?> freeSpace(
+  String directory, {
+  String df = 'df',
+  Duration limit = const Duration(seconds: 5),
+}) async {
+  Process? running;
   try {
-    if (Platform.isWindows) return _windowsFreeSpace(directory);
-    // A NAS that is off can block df: better not to wait for it forever.
-    final r = await Process.run(
-      'df',
-      ['-Pk', directory],
-      environment: const {'LC_ALL': 'C'},
-    ).timeout(const Duration(seconds: 5));
-    if (r.exitCode != 0) return null;
-    final row = const LineSplitter().convert('${r.stdout}'.trim()).last;
-    // …  used  free  percentage%  mount point
-    final m = RegExp(r'\s(\d+)\s+\d+%\s').firstMatch(row);
-    return m == null ? null : int.parse(m[1]!) * 1024;
+    if (Platform.isWindows) {
+      return await onDisk(
+        directory,
+        () => Isolate.run(() => _windowsFreeSpace(directory)),
+        limit: limit,
+      );
+    }
+    return await onDisk(directory, () async {
+      final p = running = await Process.start(
+        df,
+        ['-Pk', directory],
+        environment: const {'LC_ALL': 'C'},
+      );
+      unawaited(p.stderr.drain<void>().onError<Object>((_, _) {}));
+      final text = await p.stdout.transform(utf8.decoder).join();
+      if (await p.exitCode != 0) return null;
+      final row = const LineSplitter().convert(text.trim()).last;
+      // …  used  free  percentage%  mount point
+      final m = RegExp(r'\s(\d+)\s+\d+%\s').firstMatch(row);
+      return m == null ? null : int.parse(m[1]!) * 1024;
+    }, limit: limit);
   } on Object {
+    running?.kill(ProcessSignal.sigkill);
     return null;
   }
 }
