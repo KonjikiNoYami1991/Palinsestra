@@ -74,7 +74,7 @@ flowchart LR
 
 Palinsestra è **in sviluppo**: funziona, ma aspettati qualche spigolo.
 
-- **Sul computer e per il server** la strada consigliata è [un comando](#-gli-script-dinstallazione), che compila il programma e lo aggiorna. Per i computer ci sono anche i [pacchetti pronti](installare-app.md#-pacchetti-pronti), non firmati.
+- **Sul computer e per il server** basta [un comando](#-gli-script-dinstallazione). Sul computer installa il [pacchetto pronto](installare-app.md#-pacchetti-pronti), oppure compila un'app che poi si aggiorna da sola; per il server compila il programma e lo aggiorna.
 - **Per Android, Android TV, Fire TV e TV LG** ci sono i [file da scaricare](installare-su-tv.md#-prima-il-file). Su Android e Fire TV è **sperimentale**: nessuno l'ha ancora avviata su
   un dispositivo vero. Per iPhone non c'è un file.
 - Che cosa è stato provato davvero:
@@ -133,6 +133,7 @@ percorsi e indirizzi di casa, ma nessuna password: resta sul tuo computer, la pa
 
 | Script | Per | Prima prova a vuoto |
 |---|---|---|
+| [`install/get.sh`](../../install/get.sh), [`get.ps1`](../../install/get.ps1) | app sul computer, [già pronta](installare-app.md#-pacchetti-pronti): non compila niente | – |
 | [`install/app.sh`](../../install/app.sh) | app su Linux e macOS | `install/app.sh --dry-run` |
 | [`install/app.ps1`](../../install/app.ps1) | app su Windows | `… -File install\app.ps1 -DryRun` |
 | [`install/server-docker.sh`](../../install/server-docker.sh) | server con Docker | `install/server-docker.sh --dry-run` |

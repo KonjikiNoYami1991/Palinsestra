@@ -10,10 +10,10 @@ Scegli il tuo sistema: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-lin
 > **Mai aperto un terminale?** Nessun problema: [Le parole, spiegate](parole.md) dice che cos'è, come si apre e come si
 > incolla un comando. Non devi capire i comandi né riscriverli: si copiano e si incollano interi.
 
-Ci sono due strade. Quella consigliata è **un comando**: compila l'app **sul tuo computer**, prepara ciò che manca e poi la tiene aggiornata.
-Quella più rapida è un [pacchetto pronto](#-pacchetti-pronti), con qualche limite.
+Ci sono due strade, tutte e due con **un comando**. Quella rapida installa un [pacchetto pronto](#-pacchetti-pronti) in un minuto circa. L'altra,
+nella sezione di ogni sistema, compila l'app **sul tuo computer**, e poi l'app si aggiorna da sola.
 
-Col comando non serve saper programmare, ma
+Per compilarla non serve saper programmare, ma
 servono pazienza e spazio: gli strumenti occupano alcuni GB (di più su Windows e macOS) e la prima volta è la più
 lunga. Dopo puoi [recuperare lo spazio](#recuperare-spazio).
 
@@ -25,6 +25,44 @@ tua cartella Inizio. Non serve un account GitHub. Se hai già una copia
 
 ## 📦 Pacchetti pronti
 
+### Con un comando
+
+Questi comandi scaricano il pacchetto pronto dell'ultima versione, ne controllano lo sha256 e lo installano solo per il tuo utente, in un minuto circa. Rilanciati, aggiornano; i tuoi dati restano.
+
+**Windows 10/11, in PowerShell o nel Prompt dei comandi**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1 | iex"
+```
+
+**macOS, nel Terminale**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+**Linux (Intel o AMD a 64 bit)**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+✅ **Ha funzionato se** le ultime righe dicono che Palinsestra è installata: la trovi nel menu Start su Windows, nella cartella `Applicazioni` **della tua cartella Inizio** sul
+Mac, nel menù delle applicazioni su Linux. Poi passa ai [Primi passi](primi-passi.md). Se avevi già installato l'app compilandola, il comando la lascia com'è:
+quella si aggiorna da sola.
+
+Per togliere l'app (playlist e impostazioni restano), su Windows e poi su macOS e Linux:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1))) -Uninstall"
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash -s -- --uninstall
+```
+
+### A mano
+
 | File | Per |
 |---|---|
 | [`palinsestra-windows-x64.zip`](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-windows-x64.zip) | Windows 10 e 11 a 64 bit |
@@ -35,7 +73,7 @@ Se un link non risponde, quel file non è stato pubblicato: usa il comando del t
 
 > [!NOTE]
 > I pacchetti per Windows e Linux sono stati solo avviati in automatico, mai usati su un computer di tutti i giorni. Nessun pacchetto è **firmato**, quindi Windows e macOS
-> mostrano un avviso: prosegui solo se li hai scaricati da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si riscarica il file.
+> mostrano un avviso se li scarichi col browser: prosegui solo se vengono da qui. I pacchetti **non si aggiornano dall'app**: per una versione nuova si rilancia il comando, o si riscarica il file.
 > Playlist e impostazioni restano, perché stanno altrove.
 
 **Windows**

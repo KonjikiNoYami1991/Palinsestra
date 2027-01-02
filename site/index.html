@@ -141,6 +141,10 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   #targets label { padding: 12px 14px }
 }
 
+/* The app on the computer. */
+#computer { margin: 48px 0 32px; display: grid; gap: 14px } #computer-commands { display: grid; gap: 20px } #computer-commands > div { display: grid; gap: 10px; min-width: 0 }
+#computer pre { margin: 0; background: #0b1a15; color: #e6f3ed; border-radius: 10px; padding: 16px; white-space: pre-wrap; overflow-wrap: anywhere; font: .95rem/1.5 ui-monospace, "Cascadia Code", Consolas, Menlo, monospace }
+
 /* TVs and phones. */
 .tv #jump { display: none !important }
 #tv-ask { display: grid; gap: 32px } #tv-ask section { display: grid; gap: 14px }
@@ -190,6 +194,7 @@ footer a { color: #fff } footer p { flex: 1 1 320px }
   </main>
   <main id="tv" hidden><div id="tv-ask"></div><div id="tv-result"></div></main>
   <button type="button" class="main" id="jump"></button>
+  <section id="computer" aria-labelledby="h-computer"><h2 id="h-computer" data-t="computer"></h2><p data-t="computerText"></p><div id="computer-commands"></div></section>
 </div>
 
 <footer><div class="wrap"><p data-t="private"></p><a data-t="guides" id="guides" href="https://github.com/KonjikiNoYami1991/Palinsestra/blob/main/docs/guide/README.md"></a><a data-t="source" href="https://github.com/KonjikiNoYami1991/Palinsestra/tree/main/install"></a></div></footer>
@@ -220,6 +225,12 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) +
 /* ------------------------------------------------------------------ texts: [Italian, English] */
 let lang = 0;
 const L = (pair) => Array.isArray(pair) ? pair[lang] : pair;
+// The same commands as in the README: install/get.ps1 and get.sh.
+const GET = 'https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.';
+const COMPUTER = [
+  [['Windows 10/11, in PowerShell o nel Prompt dei comandi', 'Windows 10/11, in PowerShell or the Command Prompt'], `powershell -NoProfile -ExecutionPolicy Bypass -Command "irm ${GET}ps1 | iex"`],
+  [['macOS e Linux (64 bit), nel terminale', 'macOS and Linux (64-bit), in the terminal'], `curl -fsSL ${GET}sh | bash`],
+];
 const TEXT = {
   title: ['Installa Palinsestra', 'Install Palinsestra'],
   intro: ['Il server di casa, o l\'app su TV e telefoni. Scegli dove: qui trovi il comando già scritto o i passi da fare, uno per uno.',
@@ -232,6 +243,8 @@ const TEXT = {
   import: ['Importa', 'Import'],
   export: ['Esporta le scelte', 'Export the choices'],
   reset: ['Ricomincia', 'Start again'],
+  computer: ['Vuoi l\'app sul computer?', 'Do you want the app on a computer?'],
+  computerText: ['Il comando scarica il pacchetto pronto dell\'ultima versione, ne controlla l\'impronta e lo installa solo per il tuo utente. Rilanciato, aggiorna.', 'The command downloads the ready-made package of the latest release, checks its checksum and installs it for your user only. Run again, it updates.'],
   private: ['Le tue scelte restano in questo browser: la pagina non le invia a nessuno.', 'Your choices stay in this browser: the page sends them to nobody.'],
   guides: ['Tutte le guide', 'All the guides'],
   source: ['Leggi gli script prima di lanciarli', 'Read the scripts before running them'],
@@ -692,6 +705,7 @@ function drawForm(s) {
   document.title = L(TEXT.title);
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = L(TEXT[e.dataset.t]);
   $('lang').textContent = L(['English', 'Italiano']);
+  $('computer-commands').innerHTML = COMPUTER.map(([name, c], i) => `<div><h3>${L(name)}</h3><pre id="computer-${i}">${esc(c)}</pre><div class="actions"><button type="button" class="plain" data-computer="${i}">${L(['Copia il comando', 'Copy the command'])}</button></div></div>`).join('');
   $('targets').innerHTML = `<legend>${L(TEXT.where)}</legend>` + Object.entries(TARGETS).map(([k, [name, text, art]]) =>
     `<label><input type="radio" name="target" id="t-${k}" value="${k}" ${k === S.target ? 'checked' : ''}><svg viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${art}</svg><b>${L(name)}</b><span>${L(text)}</span></label>`).join('');
   $('actions').innerHTML = Object.entries(ACTIONS).filter(([k]) => k !== 'folders' || S.target === 'proxmox').map(([k, l]) => `<button type="button" id="a-${k}" data-action="${k}" aria-pressed="${k === S.action}">${L(l)}</button>`).join('');
@@ -1180,6 +1194,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.tv) { const [k, v] = b.dataset.tv.split('='), mine = S.values.tv; if (k === 'device' && v !== mine.device) S.values.tv = { address: mine.address, via: mine.via }; S.values.tv[k] = v; draw(); }
+  else if (b.dataset.computer) copyText(COMPUTER[b.dataset.computer][1], ['Comando copiato: ora incollalo nel terminale.', 'Command copied: now paste it in the terminal.'], $('computer-' + b.dataset.computer));
   else if (b.dataset.from) copyText(b.dataset.copy, ['Comando copiato: ora incollalo nella Shell di Proxmox.', 'Command copied: now paste it in the Proxmox Shell.'], $(b.dataset.from));
   else if (b.dataset.copy) copyText(b.dataset.copy, ['Indirizzo copiato.', 'Address copied.'], document.querySelector('#tv-result .address'));
   else if (b.dataset.add) {

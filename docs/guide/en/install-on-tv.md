@@ -56,6 +56,30 @@ computer** too, and to move from a file you created to a downloaded one (or the 
 
 </details>
 
+## ⌨️ From a computer's terminal
+
+Only for those who prefer commands: the app does the same by itself.
+
+**LG TV**, from a computer with [Node.js](https://nodejs.org/), after turning on developer mode and Key Server ([guide](lg-tv.md)):
+
+```sh
+npm install -g @webos-tools/cli
+curl -fLO https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-tv-lg.ipk
+ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP of the TV
+ares-novacom --device tv --getkey   # asks for the passphrase
+ares-install --device tv palinsestra-tv-lg.ipk
+```
+
+**Android TV, Fire TV, phones** *(experimental)*, from a computer with [adb](https://developer.android.com/tools/adb), after turning on debugging ([guide](android-tv.md)). For Android 8 and 9 and Fire OS 7 the file is `palinsestra-legacy.apk`. With “Wireless debugging” first run `adb pair` with the address and the code the TV shows, then `adb connect` with the other address it shows:
+
+```sh
+curl -fLO https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-standard.apk
+adb connect 192.168.1.50:5555   # IP of the TV, then Allow on its screen
+adb install -r palinsestra-standard.apk
+```
+
+In Windows PowerShell write `curl.exe` instead of `curl`. iPhone and iPad have no command.
+
 ## 📺 Android TV, Google TV and Fire TV
 
 1. In the app: **TVs and other devices… → Install on a TV or a phone…**, then the type of TV. Or open the page of the

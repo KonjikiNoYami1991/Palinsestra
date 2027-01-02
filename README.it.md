@@ -34,8 +34,36 @@ registrazioni e un server facoltativo per l'homelab.
 
 ## 🚀 Per iniziare
 
-**Un solo comando** da copiare e incollare nel terminale: scarica Palinsestra, installa quello che manca e la compila sul tuo
-computer. **Lo stesso comando la aggiorna**; i tuoi dati restano.
+**Un solo comando** da copiare e incollare nel terminale.
+
+### 💻 App sul computer
+
+Questi comandi scaricano il pacchetto pronto dell'ultima versione, ne controllano lo sha256 e lo installano solo per il tuo utente, in un minuto circa. Rilanciati, aggiornano; i tuoi dati restano.
+
+**Windows 10/11, in PowerShell o nel Prompt dei comandi**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1 | iex"
+```
+
+**macOS, nel Terminale**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+**Linux (Intel o AMD a 64 bit)**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+Per togliere l'app, e per i limiti di questi pacchetti, vedi la [guida](docs/guide/installare-app.md#-pacchetti-pronti). I file si possono anche scaricare
+a mano dall'[ultima versione](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest).
+
+### 🔧 App compilata sul tuo computer
+
+Servono diversi GB e più tempo (anche mezz'ora o più), ma poi l'app **si aggiorna da sola** dal pulsante Aggiornamenti. Installa quello che manca e prende il codice più recente.
 
 <details>
 <summary><b>🍎 App su macOS</b></summary>
@@ -74,6 +102,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Comm
 Per Debian e Ubuntu; per Fedora, Arch e openSUSE cambia la prima riga: vedi la [guida](docs/guide/installare-app.md#-linux).
 
 </details>
+
+### 🗄️ Server
+
+Questi comandi compilano il codice più recente; rilanciati, lo aggiornano.
 
 <details>
 <summary><b>🐳 Server con Docker</b></summary>
@@ -120,14 +152,10 @@ Gli script parlano **italiano o inglese**, secondo la lingua del sistema; per sc
 Preferisci vedere prima, o fare a mano? Le guide spiegano ogni passo: [app](docs/guide/installare-app.md),
 [server](docs/guide/installare-server.md). Dopo si passa ai [primi passi](docs/guide/primi-passi.md).
 
-### 💻 Pacchetti pronti per computer
-
-Più rapidi del comando, ma **non firmati** (Windows e macOS mostrano un avviso) e senza aggiornamento dall'app. Si scaricano
-dall'[ultima versione](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), poi segui la [guida](docs/guide/installare-app.md#-pacchetti-pronti).
-
 ### 📱 Su TV e telefoni
 
 Qui non c'è niente da compilare: scarica il file e [mandalo alla TV dalla rete di casa](docs/guide/installare-su-tv.md), senza chiavette.
+Preferisci il terminale? [I comandi per TV LG e Android](docs/guide/installare-su-tv.md#️-dal-terminale-di-un-computer).
 
 | Dispositivo | File | Guida |
 |---|---|---|

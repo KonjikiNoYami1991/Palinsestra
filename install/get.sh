@@ -51,10 +51,12 @@ update_menu() {
   fi
 }
 
-# The libraries the app in folder $1 needs and the system does not have, one per line.
+# The libraries the app in folder $1 needs and the system does not have, one per line. libjvm is only
+# for a part used on Android.
 missing_libs() {
   {
-    LD_LIBRARY_PATH="$1/lib" ldd "$1/palinsestra" "$1"/lib/*.so 2>/dev/null | awk '/=> not found/ {print $1}'
+    LD_LIBRARY_PATH="$1/lib" ldd "$1/palinsestra" "$1"/lib/*.so 2>/dev/null |
+      sed -n 's/^[[:space:]]*\([^ ]*\) => not found.*/\1/p' | grep -vx 'libjvm\.so' || true
     # Opened while running, so ldd does not see it.
     { PATH="$PATH:/sbin:/usr/sbin" ldconfig -p 2>/dev/null || true; } | grep 'libGLESv2\.so\.2' >/dev/null || echo libGLESv2.so.2
   } | sort -u
@@ -73,8 +75,8 @@ linux_libs() {
     if command -v apt-get >/dev/null 2>&1; then
       $sudo apt-get update -qq </dev/null &&
         $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libmpv2 libgtk-3-0 libsecret-1-0 libgles2 </dev/null >/dev/null || true
-    elif command -v dnf >/dev/null 2>&1; then $sudo dnf install -y -q $capabilities </dev/null || true
-    elif command -v zypper >/dev/null 2>&1; then $sudo zypper --non-interactive --quiet install $capabilities </dev/null || true
+    elif command -v dnf >/dev/null 2>&1; then $sudo dnf install -y -q --setopt=install_weak_deps=False $capabilities </dev/null || true
+    elif command -v zypper >/dev/null 2>&1; then $sudo zypper --non-interactive --quiet install --no-recommends $capabilities </dev/null || true
     elif command -v pacman >/dev/null 2>&1; then $sudo pacman -S --needed --noconfirm gtk3 mpv libsecret libglvnd </dev/null || true
     fi
     libs="$(missing_libs "$1")"
@@ -162,7 +164,7 @@ main() {
     die "The download did not succeed: check the connection and try again. The files are here: $REPO/releases/latest" \
       "Lo scaricamento non è riuscito: controlla la connessione e riprova. I file sono qui: $REPO/releases/latest"
   fi
-  expected="$(tr -d '\r' <"$TMP/sums" | awk -v f="$file" '$2 == f {print $1}')"
+  expected="$(tr -d '\r' <"$TMP/sums" | sed -n "s/^\([0-9a-f]\{64\}\)  *$file\$/\1/p")"
   [ -n "$expected" ] && [ "$(sha256 "$TMP/$file")" = "$expected" ] ||
     die "The downloaded file is not the expected one (different sha256): thrown away. Nothing was changed." \
       "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Non ho cambiato nulla."

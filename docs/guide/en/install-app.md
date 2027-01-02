@@ -10,10 +10,10 @@ Choose your system: [Windows](#-windows) · [macOS](#-macos) · [Linux](#-linux)
 > **Never opened a terminal?** No problem: [The words, explained](words.md) says what it is, how to open it and how to paste a
 > command. You do not have to understand the commands or retype them: you copy and paste them whole.
 
-There are two ways. The recommended one is **a command**: it builds the app **on your computer**, prepares what is missing and then keeps
-it updated. The quicker one is a [ready-made package](#-ready-made-packages), with a few limits.
+There are two ways, both with **one command**. The quick one installs a [ready-made package](#-ready-made-packages) in about a minute. The other one,
+in the section of each system, builds the app **on your computer** and then the app updates itself.
 
-With the command you do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the
+To build it you do not need to know how to program, but you need patience and space: the tools take up a few GB (more on Windows and macOS) and the
 first time is the longest. Afterwards you can [get the space back](#getting-the-space-back).
 
 For each system there is **a single command** that downloads, installs and later **updates**. It creates the `Palinsestra` folder in
@@ -23,6 +23,44 @@ your home folder. You do not need a GitHub account. If you already have a copy
 ---
 
 ## 📦 Ready-made packages
+
+### With one command
+
+These commands download the ready-made package of the latest release, check its sha256 and install it for your user only, in about a minute. Run again, they update; your data stays.
+
+**Windows 10/11, in PowerShell or the Command Prompt**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1 | iex"
+```
+
+**macOS, in the Terminal**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+**Linux (64-bit Intel or AMD)**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+✅ **It worked if** the last lines say that Palinsestra is installed: you find it in the Start menu on Windows, in the `Applications` folder **of your home folder** on a
+Mac, in the applications menu on Linux. Then go to [First steps](first-steps.md). If you had already installed the app by building it, the command leaves it as it is:
+that one updates itself.
+
+To remove the app (playlists and settings stay), on Windows and then on macOS and Linux:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1))) -Uninstall"
+```
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash -s -- --uninstall
+```
+
+### By hand
 
 | File | For |
 |---|---|
@@ -34,7 +72,7 @@ If a link does not answer, that file has not been published: use the command for
 
 > [!NOTE]
 > The Windows and Linux packages have only been started automatically, never used on an everyday computer. No package is **signed**, so Windows and macOS show a
-> warning: go on only if you downloaded them from here. They **do not update from inside the app**: for a new version you download the file again.
+> warning if you download them with the browser: go on only if they come from here. They **do not update from inside the app**: for a new version run the command again, or download the file again.
 > Playlists and settings stay, because they are kept elsewhere.
 
 **Windows**

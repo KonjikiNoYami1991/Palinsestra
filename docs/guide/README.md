@@ -72,7 +72,7 @@ flowchart LR
 
 Palinsestra is **in development**: it works, but expect a few rough edges.
 
-- **On computers and for the server** the recommended way is [one command](#-the-installation-scripts), which builds and updates the program. For computers there are [ready-made packages](en/install-app.md#-ready-made-packages) too, not signed.
+- **On computers and for the server** [one command](#-the-installation-scripts) is enough. On computers it installs the [ready-made package](en/install-app.md#-ready-made-packages), or builds an app that then updates itself; for the server it builds and updates the program.
 - **For Android, Android TV, Fire TV and LG TVs** there are [files to download](en/install-on-tv.md#-first-the-file). On Android and Fire TV it is **experimental**: nobody has started it on a real device yet. For iPhone there is no file.
 - What has really been tried:
 
@@ -127,6 +127,7 @@ on your computer, the page does not send it to anybody.
 
 | Script | For | Dry run first |
 |---|---|---|
+| [`install/get.sh`](../../install/get.sh), [`get.ps1`](../../install/get.ps1) | app on the computer, [ready-made](en/install-app.md#-ready-made-packages): nothing is built | – |
 | [`install/app.sh`](../../install/app.sh) | app on Linux and macOS | `install/app.sh --dry-run` |
 | [`install/app.ps1`](../../install/app.ps1) | app on Windows | `… -File install\app.ps1 -DryRun` |
 | [`install/server-docker.sh`](../../install/server-docker.sh) | server with Docker | `install/server-docker.sh --dry-run` |

@@ -56,6 +56,30 @@ gli aggiornamenti, e per passare da un file creato da te a uno scaricato (o al c
 
 </details>
 
+## ⌨️ Dal terminale di un computer
+
+Solo per chi preferisce i comandi: l'app fa lo stesso da sola.
+
+**TV LG**, da un computer con [Node.js](https://nodejs.org/), dopo aver acceso la modalità sviluppatore e Key Server ([guida](tv-lg.md)):
+
+```sh
+npm install -g @webos-tools/cli
+curl -fLO https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-tv-lg.ipk
+ares-setup-device --add tv --info "{'host':'192.168.1.50','port':'9922','username':'prisoner'}"   # IP della TV
+ares-novacom --device tv --getkey   # chiede la passphrase
+ares-install --device tv palinsestra-tv-lg.ipk
+```
+
+**Android TV, Fire TV, telefoni** *(sperimentale)*, da un computer con [adb](https://developer.android.com/tools/adb), dopo aver acceso il debug ([guida](android-tv.md)). Per Android 8 e 9 e Fire OS 7 il file è `palinsestra-legacy.apk`. Con «Debug wireless» prima lancia `adb pair` con l'indirizzo e il codice che mostra la TV, poi `adb connect` con l'altro indirizzo che mostra:
+
+```sh
+curl -fLO https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest/download/palinsestra-standard.apk
+adb connect 192.168.1.50:5555   # IP della TV, poi Consenti sul suo schermo
+adb install -r palinsestra-standard.apk
+```
+
+In PowerShell su Windows scrivi `curl.exe` al posto di `curl`. Per iPhone e iPad non c'è un comando.
+
 ## 📺 Android TV, Google TV e Fire TV
 
 1. Nell'app: **TV e altri dispositivi… → Installa su una TV o un telefono…**, poi il tipo di TV. Oppure apri la pagina del

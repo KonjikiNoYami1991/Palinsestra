@@ -34,8 +34,36 @@ recordings and an optional homelab server.
 
 ## 🚀 Getting started
 
-**A single command** to copy and paste into the terminal: it downloads Palinsestra, installs what is missing and builds it on
-your own computer. **The same command updates it**; your data stays. Script messages are in English, or in Italian if your system is.
+**A single command** to copy and paste into the terminal. Script messages are in English, or in Italian if your system is.
+
+### 💻 App on the computer
+
+These commands download the ready-made package of the latest release, check its sha256 and install it for your user only, in about a minute. Run again, they update; your data stays.
+
+**Windows 10/11, in PowerShell or the Command Prompt**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.ps1 | iex"
+```
+
+**macOS, in the Terminal**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+**Linux (64-bit Intel or AMD)**
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/KonjikiNoYami1991/Palinsestra/main/install/get.sh | bash
+```
+
+To remove the app, and for the limits of these packages, see the [guide](docs/guide/en/install-app.md#-ready-made-packages). You can also download the
+files yourself from the [latest version](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest).
+
+### 🔧 App built on your computer
+
+It needs several GB and more time (up to half an hour, or longer), but then the app **updates itself** from the Updates button. It installs what is missing and takes the latest code.
 
 <details>
 <summary><b>🍎 App on macOS</b></summary>
@@ -74,6 +102,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "cd ~; if (-not (Get-Comm
 For Debian and Ubuntu; on Fedora, Arch and openSUSE the first line changes: see the [guide](docs/guide/en/install-app.md#-linux).
 
 </details>
+
+### 🗄️ Server
+
+These commands build the latest code; run again, they update it.
 
 <details>
 <summary><b>🐳 Server with Docker</b></summary>
@@ -121,14 +153,10 @@ Prefer to look first, or do it by hand? The guides explain every step: [app](doc
 [server](docs/guide/en/install-server.md). Then move on to the
 [first steps](docs/guide/en/first-steps.md).
 
-### 💻 Ready-made packages for computers
-
-Quicker than the command, but **not signed** (Windows and macOS show a warning) and they do not update from inside the app. Download them from the
-[latest version](https://github.com/KonjikiNoYami1991/Palinsestra/releases/latest), then follow the [guide](docs/guide/en/install-app.md#-ready-made-packages).
-
 ### 📱 On TVs and phones
 
 Here there is nothing to build: download the file and [send it to the TV over the home network](docs/guide/en/install-on-tv.md), without USB sticks.
+Prefer the terminal? [The commands for LG TV and Android](docs/guide/en/install-on-tv.md#️-from-a-computers-terminal).
 
 | Device | File | Guide |
 |---|---|---|
