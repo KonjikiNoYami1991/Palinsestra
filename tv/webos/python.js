@@ -14,7 +14,7 @@ const { spawnSync } = require('child_process');
 // Without _decimal and _uuid Python uses its own versions, and two libraries fewer are included.
 const LEAVE = new RegExp('^(test|tkinter|idlelib|turtledemo|turtle\\.py|lib2to3|pydoc_data|ensurepip|site-packages|config-3.*|__pycache__'
   + '|lib-dynload/(_test.*|_xx.*|xx.*|_tkinter.*|_dbm.*|_gdbm.*|_curses.*|readline.*|_crypt.*|_decimal.*|_uuid.*|_lsprof.*|nis.*|ossaudiodev.*|spwd.*))$');
-const LICENSES = ['Apache-2.0', 'bzip2.COPYING', 'certifi.LICENSE', 'charset-normalizer.LICENSE', 'idna.LICENSE', 'libffi.LICENSE', 'python.LICENSE', 'requests.NOTICE', 'sqlite.NOTICE', 'urllib3.LICENSE', 'xz.COPYING', 'xz.COPYING.0BSD', 'zlib.LICENSE'];
+const LICENSES = ['Apache-2.0', 'bzip2.COPYING', 'certifi.LICENSE', 'charset-normalizer.LICENSE', 'expat.COPYING', 'idna.LICENSE', 'libffi.LICENSE', 'python.LICENSE', 'requests.NOTICE', 'sqlite.NOTICE', 'urllib3.LICENSE', 'xz.COPYING', 'xz.COPYING.0BSD', 'zlib.LICENSE'];
 
 const run = (command, args) => { const r = spawnSync(command, args, { stdio: ['ignore', 'inherit', 'inherit'] }); return !r.error && r.status === 0; };
 
@@ -32,8 +32,8 @@ function tree(from, to, leave, at) {
 /** Puts the component in `service`; `null` if it worked, otherwise what is missing. */
 function prepare(root, service, work) {
   if (process.platform === 'win32') return 'it needs Linux or macOS';
-  if (!run('bash', [path.join(root, 'tools', 'deps.sh'), 'fetch', 'webos'])) return 'its archives were not downloaded';
-  const from = path.join(root, 'third_party', 'webos'), names = fs.readFileSync(path.join(root, 'third_party', 'deps.tsv'), 'utf8').split('\n').filter((l) => l.startsWith('webos\t')).map((l) => path.basename(l.split('\t')[1]));
+  if (!['webos', 'python'].every((p) => run('bash', [path.join(root, 'tools', 'deps.sh'), 'fetch', p]))) return 'its archives were not downloaded';
+  const from = path.join(root, 'third_party'), names = fs.readFileSync(path.join(root, 'third_party', 'deps.tsv'), 'utf8').split('\n').filter((l) => /^(webos|python)\t/.test(l)).map((l) => l.split('\t')[1]);
   fs.mkdirSync(work, { recursive: true });
   const out = path.join(service, 'python'), lib = path.join(out, 'lib', 'python3.12'), modules = path.join(lib, 'site-packages');
   for (const name of names.filter((n) => n.endsWith('.tar.gz'))) if (!run('tar', ['-xzf', path.join(from, name), '-C', work])) return 'tar is missing';
@@ -49,7 +49,6 @@ function prepare(root, service, work) {
   const same = ['python3.12', 'python3'].find((p) => String(spawnSync(p, ['-I', '-c', 'import sys; print("%d.%d" % sys.version_info[:2])']).stdout).trim() === '3.12');
   if (!same || !run(same, ['-I', '-m', 'compileall', '-q', '-s', out, '--invalidation-mode', 'unchecked-hash', lib])) console.log('NOTE: without Python 3.12 on this computer the first WorldLiveTV channel takes longer on the TV.');
   for (const f of LICENSES) fs.copyFileSync(path.join(root, 'app', 'assets', 'licenses', f + '.txt'), path.join(service, 'licenses', f + '.txt'));
-  fs.copyFileSync(path.join(__dirname, 'licenses', 'expat.COPYING.txt'), path.join(service, 'licenses', 'expat.COPYING.txt'));
   return null;
 }
 

@@ -275,6 +275,12 @@ void main() {
       expect(WltvSidecarConfig.discover(env: {}, executable: exe)!.python, [
         python.path,
       ]);
+      // That of the ready-made package for Windows.
+      final windows = File('${tmp.path}/sidecar/python/python.exe')
+        ..createSync();
+      expect(WltvSidecarConfig.discover(env: {}, executable: exe)!.python, [
+        windows.path,
+      ]);
     });
 
     test('default interpreters', () {

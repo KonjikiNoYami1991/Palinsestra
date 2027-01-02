@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # Native dependencies
 
-The **sources** (SQLite, mimalloc) and three components with a permissive licence (WebView2, mpegts.js, hls.js) are in the repository. The programs **already built by others** (`media_kit/`, `libmpv/`, `webos/`) are not: the build downloads them from their original sites, checks the sha256 and keeps them here, where git ignores them. That way we do not redistribute other people's binaries. The network is needed only
+The **sources** (SQLite, mimalloc) and three components with a permissive licence (WebView2, mpegts.js, hls.js) are in the repository. The programs **already built by others** (`media_kit/`, `libmpv/`, `webos/`, `python/`) are not: the build downloads them from their original sites, checks the sha256 and keeps them here, where git ignores them. That way we do not redistribute other people's binaries. The network is needed only
 the first time. The list with hashes and original URLs is [`deps.tsv`](deps.tsv); the script is [`tools/deps.sh`](../tools/deps.sh).
 
 | Folder | What | Version | Licence | Used by |
@@ -17,7 +17,8 @@ the first time. The list with hashes and original URLs is [`deps.tsv`](deps.tsv)
 | `mpegts/` | mpegts.js, MPEG-TS player for the browser | 1.8.2 | Apache-2.0 (it has es6-promise inside, MIT) | the server's `/tv` page; after an update `dart tools/embed_tv.dart` |
 | `hls/` | hls.js, HLS player for the browser | 1.7.5 | Apache-2.0 | the server's page for watching; only the `sourceMappingURL` line removed; after an update `dart tools/embed_tv.dart` |
 | (in `app/assets/drm/`) | Shaka Player, player for DASH and protected channels | that of the folder | Apache-2.0 | app (protected channels) and the server's pages (DASH): a single copy, after an update `dart tools/embed_tv.dart` |
-| `webos/` | Python for the LG TV (python-build-standalone, armv7 gnueabi) plus `requests`, `urllib3`, `idna`, `charset-normalizer` and `certifi`; `tv/webos/python.js` puts only what is needed in the ipk | 3.12.16 (15/12/2026), requests 2.34.2 | Python PSF-2.0, with OpenSSL Apache-2.0, SQLite public domain, expat and libffi MIT, bzip2, xz 0BSD, zlib; requests Apache-2.0, urllib3 and charset-normalizer MIT, idna BSD-3-Clause, certifi MPL-2.0: texts in `service/licenses` in the ipk | LG TV ipk, WorldLiveTV component |
+| `webos/` | Python for the LG TV (python-build-standalone, armv7 gnueabi) plus the modules of `python/`; `tv/webos/python.js` puts only what is needed in the ipk | 3.12.16 (15/12/2026) | Python PSF-2.0, with OpenSSL Apache-2.0, SQLite public domain, expat and libffi MIT, bzip2, xz 0BSD, zlib; requests Apache-2.0, urllib3 and charset-normalizer MIT, idna BSD-3-Clause, certifi MPL-2.0: texts in `service/licenses` in the ipk | LG TV ipk, WorldLiveTV component |
+| `python/` | Python for the ready-made packages for computers (python-build-standalone: Linux x64, Windows x64, macOS for Apple chips and Intel, joined into one) and, for every Python, `requests`, `urllib3`, `idna`, `charset-normalizer` and `certifi`; `tools/python.sh` puts only what is needed in the packages, without Microsoft's `vcruntime140*.dll` | 3.12.16 (15/12/2026), requests 2.34.2 | the same as `webos/`: in the list of `app/lib/src/license_data.dart` and in `THIRD_PARTY_NOTICES.txt` | `app.yml` packages, WorldLiveTV component |
 | (not in a folder) | Python for Android with Chaquopy, plus `requests` and its dependencies: Gradle downloads them from Maven Central and PyPI while building | Chaquopy 17.2.0, Python 3.11 | Chaquopy MIT, Python PSF-2.0, requests Apache-2.0 | Android APK, WorldLiveTV component (`app/android/app/build.gradle.kts`) |
 
 On Linux libmpv is not included: the system's is used (`libmpv-dev`).
