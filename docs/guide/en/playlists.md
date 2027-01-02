@@ -32,6 +32,8 @@ The **+** at the top right adds a playlist. For each one you can:
 - in **Settings**, decide how often to update it. Normally every 12 hours, less often if it never changes;
 - in **Overview**, update right away, correct the **Login…** or delete it.
 
+If the server refuses the link, the window stays open as you filled it in and says why. A playlist left without choosing what to import says **waiting: choose what to import**: press it to choose.
+
 **Many together?** The icon with the ticks at the top, **Select several…**: you tick them, or **Select all**, and then **Turn on**, **Turn off** or **Delete**. Deleting a
 playlist also removes the choices made on groups and channels and its history.
 
