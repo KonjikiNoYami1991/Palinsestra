@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# By hand: can a protected channel play inside a macOS app, with the system's own web view and Apple's
+# official FairPlay module? See tools/mac_fairplay/.
+name: mac-fairplay
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sw_vers
+          swiftc -o "$RUNNER_TEMP/probe" tools/mac_fairplay/probe.swift
+          python3 tools/mac_fairplay/serve.py 8799 & sleep 5
+          "$RUNNER_TEMP/probe" http://127.0.0.1:8799/ & sleep 40
+          screencapture -x "$RUNNER_TEMP/screen.png" || true
+          wait %2 || true; kill %1
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screen-${{ matrix.os }}
+          path: ${{ runner.temp }}/screen.png
