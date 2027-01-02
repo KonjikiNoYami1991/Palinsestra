@@ -170,6 +170,9 @@ final class Timeline {
 /// Player state for the interface.
 enum PlaybackState { idle, opening, playing, failed }
 
+/// Programme taken from the archive.
+typedef _Replay = ({String title, DateTime start, DateTime end});
+
 /// Manages what is being watched and **safe failover**: if a variant does not
 /// work, it only moves to variants of the same channel
 /// (`ChannelNode.failoverCandidates`), never to a different channel.
@@ -392,8 +395,8 @@ class PlaybackController extends ChangeNotifier {
   ChannelVariant? get variant => _variant;
 
   /// Programme being replayed from the archive (`null` = live).
-  String? get replayTitle => _replay;
-  String? _replay;
+  String? get replayTitle => _replay?.title;
+  _Replay? _replay;
 
   /// First variant of [channel] that declares catch-up, with its information
   /// (`null` = the channel cannot be replayed).
@@ -439,7 +442,7 @@ class PlaybackController extends ChangeNotifier {
     _failures = 0;
     _failoverAt = null;
     _message = null;
-    _replay = title;
+    _replay = (title: title, start: start, end: end);
     _official = null;
     _state = PlaybackState.opening;
     _openSeq++;
@@ -580,15 +583,19 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
-  /// Retries the current channel at once, from the preferred variant.
+  /// Retries the current channel at once, from the preferred variant; of an
+  /// archive, the same programme.
   Future<void> retryNow() async {
     final channel = _channel;
     if (channel == null) return;
+    if (_replay case (:final title, :final start, :final end)) {
+      await playReplay(channel, title: title, start: start, end: end);
+      return;
+    }
     _cancelRetry();
     _tried.clear();
     _message = null;
     _failoverAt = null;
-    _replay = null;
     _byHand = false;
     await _open(_first(channel));
   }

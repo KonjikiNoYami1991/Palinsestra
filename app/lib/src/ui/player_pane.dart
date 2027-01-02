@@ -1056,14 +1056,17 @@ class _InfoBar extends StatelessWidget {
                   ),
                 ),
               ),
-            if (playback.state == PlaybackState.failed &&
-                playback.retryAt != null)
+            if (playback.state == PlaybackState.failed)
               TextButton.icon(
                 key: const Key('player-retry'),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
                 onPressed: playback.retryNow,
                 icon: const Icon(Icons.refresh),
-                label: Text(tr('Try again now', 'Riprova ora')),
+                label: Text(
+                  playback.retryAt == null
+                      ? tr('Try again', 'Riprova')
+                      : tr('Try again now', 'Riprova ora'),
+                ),
               ),
             TransportBar(
               leading: leading,

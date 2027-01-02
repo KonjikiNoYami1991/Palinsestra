@@ -194,6 +194,30 @@ void main() {
       expect(ok, isFalse);
     });
   });
+
+  test('"Try again" after a failed catch-up tries the catch-up', () {
+    fakeAsync((async) {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine);
+      final start = DateTime.now().subtract(const Duration(hours: 3));
+      p.playReplay(
+        _channel('#EXTM3U\n#EXTINF:-1 catchup="shift",X\nhttp://s/x\n'),
+        title: 'Notiziario',
+        start: start,
+        end: start.add(const Duration(minutes: 30)),
+      );
+      async.flushMicrotasks();
+      engine.fail();
+      async.flushMicrotasks();
+      expect(p.state, PlaybackState.failed);
+      p.retryNow();
+      async.flushMicrotasks();
+      expect(engine.opened, hasLength(2));
+      expect(engine.opened.last, engine.opened.first);
+      expect((p.replayTitle, p.state), ('Notiziario', PlaybackState.opening));
+      p.dispose();
+    });
+  });
 }
 
 /// Fake resolver: it answers according to the map (exception or stream).
