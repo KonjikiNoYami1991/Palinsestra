@@ -434,6 +434,45 @@ cat >/dev/null
     });
   }
 
+  group('the file from a link', () {
+    setUp(() => HttpOverrides.global = null);
+    tearDown(() => NetworkOptions.current = const NetworkOptions());
+
+    Future<String> serve(void Function(HttpRequest r) answer) async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen(answer);
+      return '127.0.0.1:${server.port}';
+    }
+
+    test('a server that accepts and never answers ends the wait', () async {
+      final at = await serve((_) {});
+      await expectLater(
+        downloadVpnFile(
+          'http://$at/casa.conf',
+          wait: const Duration(milliseconds: 300),
+        ),
+        throwsA(
+          isA<VpnException>().having((e) => '$e', 'text', contains('risponde')),
+        ),
+      );
+    });
+
+    test('goes through the proxy of the settings', () async {
+      final asked = <Uri>[];
+      final at = await serve((r) {
+        asked.add(r.requestedUri);
+        r.response
+          ..write('client')
+          ..close();
+      });
+      NetworkOptions.current = NetworkOptions(proxy: at);
+      expect(await downloadVpnFile('http://vpn.example/a.ovpn'), 'client');
+      expect('${asked.single}', 'http://vpn.example/a.ovpn');
+      expect(await downloadVpnFile('client\nremote a'), isNull);
+    });
+  });
+
   test(
     'the channel waits for the VPN and restarts as soon as it is there',
     () async {
@@ -641,6 +680,150 @@ cat >/dev/null
     expect(out('rtsp://192.168.1.9/x'), isNull);
     expect(out('rtsp://192.168.7.9/x'), 'rtsp', reason: 'network of the VPN');
   });
+
+  Future<void> section(
+    WidgetTester tester,
+    VpnController vpn, [
+    String? path,
+  ]) => tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: VpnSection(vpn: vpn, pick: () async => path),
+        ),
+      ),
+    ),
+  );
+  Future<void> wait(WidgetTester tester, bool Function() done) async {
+    for (var i = 0; i < 200 && !done(); i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(done(), isTrue);
+  }
+
+  testWidgets('Test: one at a time, and its result does not hide the state', (
+    tester,
+  ) async {
+    // Connects slowly, and goes down when the file `down` appears.
+    File(helper).writeAsStringSync(r'''#!/bin/sh
+here=$(dirname "$0")
+read -r line
+case "$line" in *'"check":true'*) echo '{"event":"checked","full":true}'; exit 0 ;; esac
+echo '{"event":"ready","port":4321,"private":[]}'
+(while [ -d "$here" ]; do [ -f "$here/down" ] && echo '{"event":"status","state":"down"}' && exit; sleep 0.05; done) &
+while read -r line; do
+  echo "$line" >>"$here/asked"
+  sleep 0.3
+  echo '{"event":"status","state":"up"}'
+done
+''');
+    late VpnController vpn;
+    late VpnProfile p;
+    await tester.runAsync(() async {
+      vpn = await load();
+      p = await vpn.add('Casa', 'BUONA');
+      await vpn.setRule(via(p, rsi));
+    });
+    await section(tester, vpn);
+    final button = find.byKey(const Key('vpn-test-Casa'));
+    for (var i = 0; i < 2; i++) {
+      await tester.runAsync(() => tester.tap(button));
+      await tester.pump();
+    }
+    await wait(
+      tester,
+      () => find.text('Prova: Funziona ✓').evaluate().isNotEmpty,
+    );
+    expect(find.text('Collegata'), findsOneWidget);
+    expect(File('${dir.path}/asked').readAsLinesSync(), hasLength(1));
+    File('${dir.path}/down').writeAsStringSync('');
+    await wait(tester, () => vpn.stateOf(p.id) == VpnState.down);
+    await tester.pump();
+    expect(find.textContaining('Funziona'), findsNothing);
+    expect(find.textContaining('intanto si usa la rete normale'), findsOne);
+    await tester.runAsync(vpn.close);
+  }, skip: Platform.isWindows);
+
+  testWidgets('a file with letters of an old Windows alphabet is read', (
+    tester,
+  ) async {
+    final conf = File('${dir.path}/casa.conf')
+      ..writeAsBytesSync([...'# Citt'.codeUnits, 0xe0, ...'\nBUONA'.codeUnits]);
+    late VpnController vpn;
+    await tester.runAsync(() async => vpn = await load());
+    await section(tester, vpn, conf.path);
+    await tester.runAsync(
+      () => tester.tap(find.byKey(const Key('vpn-import'))),
+    );
+    await wait(tester, () => vpn.profiles.isNotEmpty);
+    expect(vpn.profiles.single.name, 'casa');
+    await tester.runAsync(vpn.close);
+  }, skip: Platform.isWindows);
+
+  testWidgets('two files with the same name are two different choices', (
+    tester,
+  ) async {
+    late VpnController vpn;
+    final channels = const LibraryBuilder()
+        .build([
+          LoadedPlaylist(
+            const PlaylistSource(
+              id: 'a',
+              name: 'A',
+              kind: SourceKind.url,
+              location: '',
+            ),
+            M3uDocument.parseString(
+              '#EXTM3U\n#EXTINF:-1,Uno\nhttp://s/1\n#EXTINF:-1,Due\nhttp://s/2\n',
+            ),
+          ),
+        ])
+        .allChannels
+        .toList();
+    await tester.runAsync(() async {
+      vpn = await load();
+      final first = await vpn.add('wg0', 'BUONA 1');
+      await vpn.add('wg0', 'BUONA 2');
+      await vpn.setEverything(first.id);
+    });
+    expect([for (final p in vpn.profiles) p.name], ['wg0', 'wg0 2']);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showVpnChoice(
+              context,
+              vpn,
+              label: 'Uno',
+              route: channels.first.primary.route,
+              among: channels,
+            ),
+            child: const Text('apri'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('apri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(Key('vpn-from-${vpn.profiles.last.id}')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('vpn-many')));
+    await tester.pumpAndSettle();
+    expect(find.text('Adesso da wg0'), findsNWidgets(2));
+    expect(
+      [
+        for (final c in tester.widgetList<CheckboxListTile>(
+          find.byType(CheckboxListTile),
+        ))
+          c.value,
+      ],
+      [false, false],
+    );
+    await tester.runAsync(vpn.close);
+  }, skip: Platform.isWindows);
 
   testWidgets('imports a file with a password, then the choice for a channel', (
     tester,

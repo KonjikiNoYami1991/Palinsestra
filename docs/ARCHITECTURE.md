@@ -315,7 +315,7 @@ port of 127.0.0.1.
   direct, or are refused with blocking; with `no_proxy` towards external names the VPN does not start, because mpv would skip the proxy.
 - **Sidecar:** a single process; the channel's proxy goes with every request (`/v1/resolve?...&proxy=`).
 - **Home network:** direct, except for `AllowedIPs` or `route` that name private networks. Outside the VPN's networks the proxy
-  answers 403.
+  answers 403 with blocking; without, it opens from the normal network.
 - **OpenVPN** (`vpn/ovpn.go`): `tun` only, certificates inside the file; scripts, external files, `tap` and 2FA refused or ignored.
   With several `remote` lines each server has 10 s (unless the file has its own `hand-window`), and a new tunnel begins with the last one tried.
 - **Android:** from Android 10 only programs in the libraries folder can be run: the component is inside the APK as
