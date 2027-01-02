@@ -301,7 +301,8 @@ Record only what the law and your contract allow you to, for personal use: recor
 
 **The space is under control.** If less than 5 GB is left free (it can be changed) the server does not start, and if it is recording it stops **keeping the file**. A scheduled recording waits for space to become available.
 
-If the channel drops or the server restarts, it picks up by itself in the same file. The part lost in the meantime is missing.
+If the channel drops or the server restarts, it picks up by itself in the same file. The part lost in the meantime is missing, and the list says how much. The same goes for
+the disk: if a NAS disappears for a moment, the recording goes on as soon as it is back.
 
 Channels with **separate audio and video** (usually the main ones) end up in a single file, with all the languages and the audio description inside: you choose the audio in the player.
 

@@ -103,15 +103,19 @@ final class RecordingAlerts {
     final known = {for (final r in recorder.all) 'recording-${r.id}'};
     // Of the recordings no longer in the list nothing is remembered.
     _seen[reader ?? ''] = {...?_seen[reader ?? ''], ...ids}.intersection(known);
-    final tmp = File('${file.path}.tmp')
-      ..writeAsStringSync(
-        jsonEncode({
-          for (final MapEntry(:key, :value) in _seen.entries)
-            if (value.isNotEmpty) key: [...value],
-        }),
-        flush: true,
-      );
-    tmp.renameSync(file.path);
+    try {
+      File('${file.path}.tmp')
+        ..writeAsStringSync(
+          jsonEncode({
+            for (final MapEntry(:key, :value) in _seen.entries)
+              if (value.isNotEmpty) key: [...value],
+          }),
+          flush: true,
+        )
+        ..renameSync(file.path);
+    } on FileSystemException {
+      // Full disk: they stay seen until the program closes.
+    }
   }
 
   /// [named]: the recordings whose title can be said.
@@ -256,7 +260,12 @@ final class RecordingAlerts {
       case RecordingState.recording:
         // While it is going well the last problem is already over.
         // Just after a restart nothing is known yet.
-        final last = r.health.last ?? (r.health.bytes > 0 ? now : r.from);
+        final started = recorder.startedAt;
+        final last =
+            r.health.last ??
+            (r.health.bytes > 0 && started != null && started.isAfter(r.from)
+                ? started
+                : r.from);
         if (!r.paused && now.difference(last) > const Duration(minutes: 1)) {
           return alert(
             tr(
@@ -280,6 +289,12 @@ final class RecordingAlerts {
           return alert(
             tr('“${r.title}” is incomplete', '«${r.title}» è incompleta'),
             r.error!,
+          );
+        }
+        if (r.health.missing > 0.25) {
+          return alert(
+            tr('“${r.title}” is incomplete', '«${r.title}» è incompleta'),
+            lost(),
           );
         }
         if (r.health.quality == RecordingQuality.poor) {

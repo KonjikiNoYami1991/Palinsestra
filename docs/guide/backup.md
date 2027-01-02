@@ -17,7 +17,9 @@ sai **che cosa contiene**. Scegli la parte che ti riguarda:
 | Il programma | si riscarica | niente |
 
 Il server fa già da solo una copia al giorno del suo **archivio** ([dettagli](usare-server.md#-backup)), ma sullo stesso disco e
-senza password né registrazioni. Protegge da un errore, non da un disco rotto.
+senza le password delle liste né le registrazioni. Protegge da un errore, non da un disco rotto. Non dare quelle copie ad
+altri se usi le [playlist derivate](playlist.md#creare-una-figlia-e-modificarla): contengono anche gli indirizzi dei loro
+canali, e quelli di Xtream Codes hanno dentro utente e password.
 
 > [!WARNING]
 > Questi backup contengono password e token. Tienili dove solo tu puoi leggerli.

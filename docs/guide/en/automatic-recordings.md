@@ -51,7 +51,7 @@ They are closed so as not to crowd the window: they open with a click on **Advan
 | **Name of the rule** | A name of yours instead of the title searched for, to recognise it in the list. |
 | **Match case** | “NEWS” no longer finds “News”. |
 | **Must contain** / **Must not contain** | More filters, one per line. They are looked for in title, subtitle and plot; for one place only start the line with `title:`, `subtitle:` or `plot:`. Example: `plot: repeat` in “Must not contain”. |
-| **If an episode is shown again** | Normally it is recorded only once, even if the repeat is on another channel. You can ask for once per channel, or every showing. |
+| **If an episode is shown again** | Normally it is recorded only once, even if the repeat is on another channel. You can ask for once per channel, or every showing. If nothing could be recorded (channel off, disk full) the next showing is tried. Programmes that the guide describes with the same words every day at the same hour, such as the news, count as new each time. |
 | **Period when it applies** | The rule applies only between two dates: for a tournament, a festival, the holidays. |
 | **Minimum and maximum length** | Skips 5-minute previews or 6-hour marathons. |
 | **Extra minutes before and after** | Margins different from the general ones for this rule only (sport often finishes late). |
@@ -102,12 +102,13 @@ failing when the programme is on. If the same channel also has an unprotected ve
 ## Taking the rules elsewhere
 
 **Export…** saves all the rules in a file (`palinsestra-rules.json`); **Import** reads them back, in the app or on the server. In the app they are in the button with the
-two arrows at the top of the Recordings; on the server they are above **New rule**. The channels are recognised only if the list is the same: a rule for channels that are
-not there is refused with a message, those for groups or for all the channels work everywhere.
+two arrows at the top of the Recordings; on the server they are above **New rule**. The channels are recognised only if the list is the same: a rule goes
+on with those it finds, and if none is there it is refused with a message, those for groups or for all the channels work everywhere.
 
 ## If something does not add up
 
 - **The rule finds nothing**: check that the channel has a guide, and try *contains these words* with a single word.
 - **It records too much**: narrow it with channels, days and hours, or add a line in **Must not contain**.
+- **A recording disappeared from the list**: at that hour the guide now has something else on that channel. If the programme only moved, the recording follows it.
 - **It skipped an episode**: if it was a repeat, that is on purpose. If a connection was already in use you read it in the list of the rules.
 - **The rules from before**: they keep working as always, without touching them.

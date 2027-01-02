@@ -349,7 +349,8 @@ condivise fuori casa.
 **Lo spazio è sotto controllo.** Se resta meno di 5 GB liberi (si può cambiare) il server non comincia, e se sta
 registrando si ferma **tenendo il file**. Una registrazione programmata aspetta che si liberi spazio.
 
-Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La parte persa nel frattempo manca.
+Se il canale cade o il server si riavvia, riprende da solo nello stesso file. La parte persa nel frattempo manca, e
+l'elenco dice quanta. Vale anche per il disco: se un NAS sparisce per un momento, la registrazione prosegue appena torna.
 
 I canali con **audio e video separati** (i principali, di solito) finiscono in un file solo, con dentro tutte le lingue e
 l'audiodescrizione: l'audio si sceglie nel lettore.

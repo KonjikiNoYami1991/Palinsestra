@@ -15,3 +15,4 @@ export 'src/network.dart';
 export 'src/pace.dart';
 export 'src/renamed.dart';
 export 'src/repair.dart';
+export 'src/slow_disk.dart';

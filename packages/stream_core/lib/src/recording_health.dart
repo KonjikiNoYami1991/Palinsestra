@@ -25,7 +25,8 @@ final class RecordingHealth {
       ..recorded = Duration(milliseconds: number('recordedMs'))
       ..errors = number('errors')
       .._lostMore = Duration(seconds: number('lostMore'))
-      .._more = number('more');
+      .._more = number('more')
+      .._reached = DateTime.tryParse('${data['last']}');
     if (data['holes'] case final List<Object?> holes) {
       for (final x in holes) {
         if (x case {'at': final String at, 'seconds': final int seconds}) {
@@ -61,6 +62,11 @@ final class RecordingHealth {
 
   /// When the last data arrived (`null` = not since the start).
   DateTime? get last => _last;
+
+  /// The same, also from before a restart (`null` = unknown, or paused).
+  DateTime? get reached => _last ?? _reached;
+  DateTime? _reached;
+
   final _recent = <({DateTime at, int bytes})>[];
 
   int get holeCount => holes.length + _more;
@@ -106,7 +112,7 @@ final class RecordingHealth {
 
   /// The pause wanted by the user is not a gap.
   void pause() {
-    _last = null;
+    _last = _reached = null;
     _recent.clear();
   }
 
@@ -123,11 +129,16 @@ final class RecordingHealth {
   int? get averageRate =>
       recorded.inSeconds < 5 ? null : bytes * 8000 ~/ recorded.inMilliseconds;
 
-  RecordingQuality get quality {
+  /// What part of the recording is missing, from 0 to 1.
+  double get missing {
     final total = recorded + lost;
-    final share = total == Duration.zero
+    return total == Duration.zero
         ? 0.0
         : lost.inMilliseconds / max(1, total.inMilliseconds);
+  }
+
+  RecordingQuality get quality {
+    final share = missing;
     // A few packets lost per hour are not noticeable.
     final perMinute = errors / max(1, recorded.inSeconds / 60);
     if (share > 0.02 || perMinute > 20) return RecordingQuality.poor;
@@ -139,6 +150,7 @@ final class RecordingHealth {
     'bytes': bytes,
     'recordedMs': recorded.inMilliseconds,
     'errors': errors,
+    'last': ?reached?.toUtc().toIso8601String(),
     'holes': [
       for (final h in holes)
         {'at': h.at.toUtc().toIso8601String(), 'seconds': h.length.inSeconds},
