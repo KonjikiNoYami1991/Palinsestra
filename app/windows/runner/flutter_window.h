@@ -45,6 +45,7 @@ class FlutterWindow : public Win32Window {
   bool mini_ = false;
   bool on_top_ = false;
   RECT saved_frame_{};
+  bool saved_zoomed_ = false;
 
   void CreateDrmChannel();
   bool ApplyTitleBar(const flutter::EncodableMap& bar);
