@@ -29,8 +29,10 @@ while read line; do
       echo '{"event":"found","kind":"android","address":"192.168.1.50","pair":37002,"wireless":true}'
       echo '{"event":"found","kind":"lg","address":"192.168.1.60","keys":true,"name":"salotto"}'
       echo '{"event":"scanned"}';;
+    *'"do":"pair","address":"192.168.1.99'*) ;;
     *'"code":"000000"'*) echo '{"event":"error","code":"code","message":"Il codice non va"}';;
     *'"do":"pair"'*) echo '{"event":"paired"}';;
+    *'"address":"192.168.1.99'*) echo '{"event":"step","step":"authorize","percent":0}';;
     *'"do":"install"'*)
       echo '{"event":"step","step":"connect","percent":0}'
       echo '{"event":"step","step":"send","percent":50}'
@@ -98,6 +100,45 @@ void main() {
     expect(installer.isPaired(tv), isFalse);
     expect(installer.packages, hasLength(3));
   });
+
+  test('given up halfway, it can start again', () async {
+    await installer.add(make('a.apk', 'ok-android-29'));
+    const wrong = InstallTarget(
+      kind: 'android',
+      address: '192.168.1.99',
+      port: 5555,
+    );
+    Future<void> reach(InstallStage stage) async {
+      while (installer.stage != stage) {
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+      }
+    }
+
+    // The TV waits for an answer that does not come.
+    final work = installer.install(wrong);
+    await reach(InstallStage.authorize);
+    await installer.cancel();
+    await work;
+    expect((installer.stage, installer.problem), (InstallStage.idle, null));
+
+    final pairing = installer.pair(wrong.address, 37002, '123456');
+    await reach(InstallStage.pairing);
+    await installer.cancel();
+    expect(await pairing, isFalse);
+    expect(installer.isPaired(wrong), isFalse);
+
+    await installer.install(
+      const InstallTarget(
+        kind: 'android',
+        address: '192.168.1.50',
+        port: 37001,
+      ),
+    );
+    expect(installer.stage, InstallStage.done);
+    // With nothing in progress it does nothing.
+    await installer.cancel();
+    expect(installer.stage, InstallStage.done);
+  }, timeout: const Timeout(Duration(seconds: 20)));
 
   test('plain debugging wins over the one that needs pairing', () {
     const plain = InstallTarget(kind: 'android', address: 'a', port: 5555);

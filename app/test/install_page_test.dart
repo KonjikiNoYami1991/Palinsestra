@@ -26,6 +26,7 @@ while read line; do
       echo '{"event":"found","kind":"lg","address":"192.168.1.60","keys":true}'
       echo '{"event":"scanned"}';;
     *'"code":"000000"'*) echo '{"event":"error","code":"code","message":"Il codice non va"}';;
+    *'"code":"999999"'*) ;;
     *'"do":"pair"'*) echo '{"event":"paired"}';;
     *'"off":false'*) echo '{"event":"done","name":"Finta","version":"0.1.0","opened":true}';;
     *'"do":"install"'*) echo '{"event":"done","name":"Finta","version":"0.1.0","opened":true,"off":true}';;
@@ -118,6 +119,52 @@ void main() {
     await tester.tap(find.byKey(const Key('install-go')));
     await until(tester, find.byKey(const Key('install-done')));
     expect(find.textContaining('1000 ore'), findsOneWidget);
+    await leave(tester);
+  });
+
+  testWidgets('a TV that does not answer: Cancel, or Back, which asks', (
+    tester,
+  ) async {
+    Future<void> settle() async {
+      for (var i = 0; i < 6; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    final busy = find.byKey(const Key('install-progress'));
+    final question = find.text('Interrompere l\'installazione?');
+    file('a.apk');
+    await choose(tester, 'androidTv');
+    await until(tester, find.byKey(const Key('install-code')));
+    await tester.enterText(find.byKey(const Key('install-code')), '999999');
+    await tester.tap(find.byKey(const Key('install-go')));
+    await until(tester, busy);
+    await tester.tap(find.byKey(const Key('install-cancel')));
+    await settle();
+    expect(busy, findsNothing);
+
+    // It can be tried again straight away.
+    await until(tester, find.byKey(const Key('install-go')));
+    await tester.tap(find.byKey(const Key('install-go')));
+    await until(tester, busy);
+    await tester.binding.handlePopRoute();
+    await settle();
+    expect(question, findsOneWidget);
+    await tester.tap(find.text('Continua'));
+    await settle();
+    expect(question, findsNothing);
+    expect(busy, findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await settle();
+    await tester.tap(find.text('Interrompi'));
+    await settle();
+    expect(busy, findsNothing);
+    expect(find.byKey(const Key('install-androidTv')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await leave(tester);
   });
 

@@ -480,7 +480,8 @@ class TvInstaller {
       'address': '$address:$port',
       'code': code,
     });
-    if (stage != InstallStage.idle) return false;
+    // Without the component it was cancelled.
+    if (stage != InstallStage.idle || _process == null) return false;
     _paired.add(address);
     return true;
   }
@@ -511,6 +512,18 @@ class TvInstaller {
     problem = problemCode = null;
     result = null;
     _to(InstallStage.idle);
+  }
+
+  /// Gives up the work in progress: the component ends, and with it the
+  /// connection to the TV. The next [open] starts it again.
+  Future<void> cancel() async {
+    final process = _process;
+    if (process == null || !stage.busy) return;
+    stage = InstallStage.idle;
+    _ended(process);
+    process.kill();
+    if (!_closed) notifyListeners();
+    await process.exitCode;
   }
 
   /// Closes the component and throws away its key.

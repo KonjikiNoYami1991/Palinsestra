@@ -233,17 +233,56 @@ class _InstallPageState extends State<InstallPage> {
     var target = t;
     if (t.kind == 'android' && t.port == 0) {
       await _installer.search(host: t.address);
+      // Meanwhile the user may have gone back.
+      if (!mounted || _where == null) return;
       target = _target ?? t;
     }
     if (!mounted) return;
     await _installer.install(target, code: _code.text.trim(), off: _off);
   }
 
+  Future<void> _back() async {
+    if (_installer.stage.busy) {
+      final stop = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            tr('Stop the installation?', 'Interrompere l\'installazione?'),
+          ),
+          content: Text(
+            tr(
+              'Next time it starts again from the beginning. What you turned '
+                  'on on the TV stays on.',
+              'La prossima volta ricomincia da capo. Quello che hai acceso '
+                  'sulla TV resta acceso.',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(tr('Stop', 'Interrompi')),
+            ),
+            FilledButton(
+              autofocus: true,
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(tr('Continue', 'Continua')),
+            ),
+          ],
+        ),
+      );
+      // It may have ended meanwhile: how it went stays on screen.
+      if (stop != true || !mounted || !_installer.stage.busy) return;
+      await _installer.cancel();
+      if (!mounted) return;
+    }
+    _pick(null);
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: _where == null,
     onPopInvokedWithResult: (popped, _) {
-      if (!popped && !_installer.stage.busy) _pick(null);
+      if (!popped) unawaited(_back());
     },
     child: PageScaffold(
       appBar: AppBar(
@@ -579,6 +618,12 @@ class _InstallPageState extends State<InstallPage> {
           Semantics(
             liveRegion: _installer.stage != InstallStage.send,
             child: Text(message, key: const Key('install-progress')),
+          ),
+          TextButton.icon(
+            key: const Key('install-cancel'),
+            onPressed: () => unawaited(_installer.cancel()),
+            icon: const Icon(Icons.close),
+            label: Text(tr('Cancel', 'Annulla')),
           ),
         ],
       ),

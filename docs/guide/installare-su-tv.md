@@ -87,7 +87,8 @@ In PowerShell su Windows scrivi `curl.exe` al posto di `curl`. Per iPhone e iPad
 2. Segui i passi scritti lì. In breve: nelle informazioni della TV premi **OK sette volte** sul numero di build (su Fire TV
    sulla prima voce), poi in **Opzioni sviluppatore** accendi **Debug wireless** (**Debug ADB** su Fire TV).
 3. La TV compare da sola. Con il debug wireless scrivi il codice di sei cifre; altrimenti sulla TV scegli **Consenti**.
-4. Premi **Installa Palinsestra**. Alla fine si apre sulla TV.
+4. Premi **Installa Palinsestra**. Alla fine si apre sulla TV. TV sbagliata, o non risponde? Nell'app premi **Annulla**: il debug
+   allora resta com'è, spegnilo sulla TV.
 
 **Il debug si spegne da solo** a installazione finita, e Palinsestra controlla che la porta sia chiusa davvero. Se non ci
 riesce te lo dice: allora spegnilo tu, in **Opzioni sviluppatore**. Lasciarlo acceso permette a chi è nella tua rete di

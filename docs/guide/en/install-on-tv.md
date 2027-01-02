@@ -87,7 +87,8 @@ In Windows PowerShell write `curl.exe` instead of `curl`. iPhone and iPad have n
 2. Follow the steps written there. In short: in the TV's information press **OK seven times** on the build number (on Fire TV on the
    first entry), then in **Developer options** turn on **Wireless debugging** (**ADB debugging** on Fire TV).
 3. The TV appears by itself. With wireless debugging you type the six-digit code; otherwise choose **Allow** on the TV.
-4. Press **Install Palinsestra**. At the end it opens on the TV.
+4. Press **Install Palinsestra**. At the end it opens on the TV. Wrong TV, or it does not answer? In the app press **Cancel**: debugging
+   then stays as it is, turn it off on the TV.
 
 **Debugging turns itself off** when the installation is over, and Palinsestra checks that the port is really closed. If it cannot do
 it, it tells you: then turn it off yourself, in **Developer options**. Leaving it on lets whoever is on your network try to get into
