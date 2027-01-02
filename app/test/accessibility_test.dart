@@ -346,7 +346,10 @@ void main() {
     await wait(tester, 2);
     expect(engine.opened.last, 'http://flussi.example/due');
     await tester.sendKeyEvent(LogicalKeyboardKey.channelDown);
-    await wait(tester, 2);
+    await wait(
+      tester,
+      4,
+    ); // two quick steps: the second one opens when they end
     expect(engine.opened.last, 'http://flussi.example/uno-hd');
 
     // Reordering without dragging: the arrows of each row.

@@ -13,6 +13,9 @@ class _Device {
   _Device({this.full = true});
 
   final bool full;
+
+  /// How long saving the rules takes.
+  Duration slow = Duration.zero;
   final sent = <(String, _Json)>[];
   _Json settings = {
     'every': 720,
@@ -87,6 +90,7 @@ class _Device {
     }
     if (path != 'state') sent.add((path, data!));
     if (path == 'edit') settings = {...settings, ...data!};
+    if (path == 'rules') await Future<void>.delayed(slow);
     if (path == 'rules') settings = {...settings, 'rules': data!['rules']};
     return {
       'loading': false,
@@ -429,6 +433,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Spenta'), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('rules: those arrived from elsewhere stay, and so do those added '
+      'while the previous one is being saved', (tester) async {
+    final device = _Device()..slow = const Duration(seconds: 8);
+    await open(tester, device);
+    await tester.tap(find.byTooltip('Altre impostazioni'));
+    await tester.pumpAndSettle();
+    await reachRow(tester, find.text('Regole'));
+    await tester.pumpAndSettle();
+    _Json rule(String pattern) => {
+      'action': 'hideGroup',
+      'pattern': pattern,
+      'mode': 'contains',
+    };
+    // Meanwhile, from the phone.
+    device.settings = {
+      ...device.settings,
+      'rules': [rule('dal telefono')],
+    };
+    for (final pattern in ['AAA', 'BBB']) {
+      await tester.tap(find.text('Aggiungi una regola'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.enterText(find.byKey(const Key('rule-pattern')), pattern);
+      await tester.pump();
+      await tester.tap(find.text('Salva'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pump(const Duration(seconds: 8));
+    await tester.pumpAndSettle();
+    expect(device.settings['rules'], [
+      for (final p in ['dal telefono', 'AAA', 'BBB']) rule(p),
+    ]);
+    for (final p in ['dal telefono', 'AAA', 'BBB']) {
+      expect(find.textContaining('"$p"'), findsOneWidget);
+    }
   });
 
   testWidgets('number and switch of a channel', (tester) async {

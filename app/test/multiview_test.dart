@@ -149,7 +149,9 @@ void main() {
       expect(e.hardwareDecoding, isFalse);
       expect(e.qualityLimit, 480);
       expect(e.languages?.$1, contains('it'));
+      e.ready();
     }
+    await tester.pump();
   });
 
   testWidgets('arrows, OK and buttons, with a remote control without digits', (

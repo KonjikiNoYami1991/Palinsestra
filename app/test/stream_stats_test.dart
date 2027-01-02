@@ -4,6 +4,8 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:library_core/library_core.dart';
+import 'package:m3u_core/m3u_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/playback.dart';
@@ -115,6 +117,77 @@ void main() {
     await tester.pump();
     expect(find.byKey(const Key('stream-info')), findsNothing);
     expect(playback.channel, isNotNull);
+    engine.ready();
+    await tester.pump();
+  });
+
+  testWidgets('the video says when it waits for data, and when it is over', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final engine = FakeEngine();
+    final playback = PlaybackController(engine);
+    addTearDown(() async {
+      await tester.runAsync(() async {
+        await t.backend.close();
+        t.dir.deleteSync(recursive: true);
+      });
+    });
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const ColoredBox(color: Color(0xFF000000)),
+        window: FakeWindow(),
+      ),
+    );
+    await tester.runAsync(
+      () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+    );
+    await tester.pump();
+    final film = const LibraryBuilder()
+        .build([
+          LoadedPlaylist(
+            const PlaylistSource(
+              id: 'a',
+              name: 'A',
+              kind: SourceKind.file,
+              location: '',
+            ),
+            M3uDocument.parseString(
+              '#EXTM3U\n#EXTINF:60,Film\nhttp://s/f.mp4\n',
+            ),
+          ),
+        ])
+        .allChannels
+        .first;
+    await playback.play(film);
+    engine.ready();
+    await tester.pump();
+    engine.waiting();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('In attesa della sorgente'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump();
+    expect(find.text('In attesa della sorgente'), findsOneWidget);
+    engine.ready();
+    await tester.pump();
+    expect(find.text('In attesa della sorgente'), findsNothing);
+
+    engine.end();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 10));
+    expect(find.text('Finito'), findsOneWidget);
+    expect(find.byKey(const Key('player-pause')), findsNothing);
+    await tester.tap(find.text('Riguarda'));
+    await tester.pump();
+    expect(engine.opened, hasLength(2));
+    expect(playback.state, PlaybackState.opening);
+    expect(find.text('Finito'), findsNothing);
   });
 
   testWidgets('information bar: disappears, returns with mouse and Info key', (

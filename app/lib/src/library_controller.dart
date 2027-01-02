@@ -15,6 +15,7 @@ import 'package:storage_core/storage_core.dart'
     show NetworkOptions, readDataFile;
 import 'package:storage_core/language.dart';
 
+import 'folders.dart';
 import 'health_run.dart';
 import 'guide_data.dart';
 import 'server_recorder.dart';
@@ -27,6 +28,45 @@ import 'keychain_vault.dart';
 /// state received is kept here, so the getters stay synchronous. A playlist
 /// ready to become a file.
 typedef ExportedList = ({String text, int count, int secrets});
+
+/// Prepares a playlist to export. It runs in the archives' isolate, with its
+/// own copy of the channels: with a huge list it takes more than a second, and
+/// copying the library to another isolate would stop the interface as long.
+ExportedList? Function(AppServices) _export(
+  String id, {
+  required bool credentials,
+  required ({Map<String, List<String>> groupOrder, Map<String, int> numbers})?
+  seen,
+}) => (services) {
+  final loaded = services.refresh.playlists;
+  final M3uDocument? doc;
+  if (seen != null) {
+    final now = {for (final s in services.library.sources()) s.id: s};
+    doc = loaded.isEmpty
+        ? null
+        : documentAsSeen(
+            LibraryBuilder(services.library.loadRules()).build([
+              for (final p in loaded)
+                if (now[p.source.id] case final s?)
+                  LoadedPlaylist(s, p.document),
+            ]),
+            id,
+            groupOrder: seen.groupOrder,
+            numbers: seen.numbers,
+          );
+  } else {
+    doc =
+        services.library.derivedState(id)?.document ??
+        loaded.where((p) => p.source.id == id).firstOrNull?.document;
+  }
+  if (doc == null) return null;
+  final clean = withoutCredentials(doc);
+  return (
+    text: (credentials ? doc : clean.document).toText(),
+    count: doc.entries.length,
+    secrets: clean.secrets,
+  );
+};
 
 class LibraryController extends ChangeNotifier implements ListLibrary {
   LibraryController(this.backend, {DateTime Function()? clock, this._probe})
@@ -168,6 +208,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   ChannelLibrary? get library => _library;
   @override
   List<PlaylistSource> get sources => _sources;
+
+  /// Files the playlists are read from: an export must not replace them.
+  List<String> get ownFiles => [
+    for (final s in _sources)
+      if (s.kind == SourceKind.file) s.location,
+  ];
   @override
   SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
 
@@ -812,12 +858,14 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     required String name,
     required XtreamLogin login,
     bool choose = false,
+    String? id,
   }) async {
     await login.check();
     return addSource(
       name: name.trim().isEmpty ? login.base.host : name,
       location: login.apiUrl,
       choose: choose,
+      id: id,
     );
   }
 
@@ -899,8 +947,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// Deletes a guide added by hand, with its programmes.
   @override
   Future<void> removeGuide(String name) async {
+    final gone = (await backend.guides()).where((g) => g.name == name);
     await backend.removeGuide(name);
     _guideChanged();
+    if (gone.firstOrNull?.feed case final feed?) {
+      await AppFolders.forgetPicked(feed.location);
+    }
   }
 
   // ---------------------------------------- partial import and duplicates
@@ -1021,24 +1073,13 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id, {
     bool seen = true,
     bool credentials = false,
-  }) async {
-    final M3uDocument doc;
-    if (seen) {
-      final all = library;
-      if (all == null) return null;
-      doc = documentAsSeen(all, id, groupOrder: groupOrder, numbers: numbers);
-    } else {
-      final text = await exportDerived(id, withCredentials: true);
-      if (text == null) return null;
-      doc = M3uDocument.parseString(text);
-    }
-    final clean = withoutCredentials(doc);
-    return (
-      text: (credentials ? doc : clean.document).toText(),
-      count: doc.entries.length,
-      secrets: clean.secrets,
-    );
-  }
+  }) => backend.run(
+    _export(
+      id,
+      credentials: credentials,
+      seen: seen ? (groupOrder: groupOrder, numbers: numbers) : null,
+    ),
+  );
 
   /// Version history. `RemoteLists` replaces it to follow order changes on its
   /// own, as it also knows about playlists in LCN order.
@@ -1305,6 +1346,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final fresh = sources.where((s) => s.id == newId).firstOrNull;
     if (old == null || fresh == null) return;
     final c = await backend.credentials.read(newId);
+    final before = await backend.credentials.read(oldId);
     if (c != null) {
       await backend.credentials.write(oldId, c);
     } else if (_keychain?.isUnread(newId) ?? false) {
@@ -1313,14 +1355,23 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       await backend.credentials.delete(oldId);
     }
+    // The new one goes last: stopped half way, its link is still somewhere.
+    try {
+      _sources = await backend.saveSource(
+        old.copyWith(
+          kind: fresh.kind,
+          location: fresh.location,
+          userAgent: fresh.userAgent,
+        ),
+      );
+    } on Object {
+      await (before == null
+          ? backend.credentials.delete(oldId)
+          : backend.credentials.write(oldId, before));
+      rethrow;
+    }
+    await refreshNow(sourceId: oldId);
     await removeSource(newId);
-    await editSource(
-      old.copyWith(
-        kind: fresh.kind,
-        location: fresh.location,
-        userAgent: fresh.userAgent,
-      ),
-    );
   }
 
   /// Hides (or shows again) entries: they stay in the playlist, not in the
@@ -1517,10 +1568,15 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     String id, {
     Map<String, Set<int>> removeFromChildren = const {},
   }) async {
+    final gone = _sources.where((s) => s.id == id).firstOrNull;
     _apply(
       await backend.removeSource(id, removeFromChildren: removeFromChildren),
     );
     await backend.credentials.delete(AppServices.serverCredentialKey(id));
+    // "New version of": another playlist may read the same file.
+    if (gone != null && !_sources.any((s) => s.location == gone.location)) {
+      await AppFolders.forgetPicked(gone.location);
+    }
     await loadFamily();
   }
 

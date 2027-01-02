@@ -7,6 +7,7 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:palinsestra/src/library_controller.dart';
 import 'package:palinsestra/src/ui/family_view.dart';
+import 'package:palinsestra/src/ui/import_dialog.dart';
 import 'package:palinsestra/src/ui/playlist_manager.dart';
 import 'package:palinsestra/src/ui/source_history.dart';
 import 'package:storage_core/language.dart';
@@ -171,6 +172,116 @@ void main() {
     );
     expect(en(MatchMode.contains), 'Hide the groups whose name contains "x"');
     expect(en(MatchMode.equals), 'Hide the groups whose name is "x"');
+  });
+
+  group('settings of a playlist', () {
+    Finder field(String label) =>
+        find.ancestor(of: find.text(label), matching: find.byType(TextField));
+
+    Future<LibraryController> openSettings(
+      WidgetTester tester,
+      String name,
+    ) async {
+      tester.view.physicalSize = const Size(1400, 1400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final lib = await setUpLibrary(tester);
+      await tester.runAsync(
+        () => lib.createDerived(
+          name: 'Mia',
+          parents: [ParentLink(lib.sources.first.id)],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: PlaylistManagerPage(library: lib)),
+      );
+      await settle(tester);
+      await tester.tap(find.text(name).first);
+      await settle(tester);
+      await tester.ensureVisible(find.text('Impostazioni'));
+      await tester.pump();
+      await tester.tap(find.text('Impostazioni'));
+      await tester.pumpAndSettle();
+      return lib;
+    }
+
+    testWidgets('a child can be renamed', (tester) async {
+      final lib = await openSettings(tester, 'Mia');
+      expect(field('Percorso del file'), findsNothing);
+      await tester.enterText(field('Nome'), 'Serate');
+      await tester.tap(find.text('Salva'));
+      await settle(tester);
+      expect(lib.sources.map((s) => s.name), contains('Serate'));
+    });
+
+    testWidgets('what is being typed survives a change made elsewhere', (
+      tester,
+    ) async {
+      final lib = await openSettings(tester, 'A');
+      await tester.enterText(field('Percorso del file'), '/nuova.m3u');
+      await tester.runAsync(
+        () => lib.editSource(
+          lib.sources.first.copyWith(name: 'Da fuori', priority: 1),
+        ),
+      );
+      await settle(tester);
+      expect(find.text('/nuova.m3u'), findsOneWidget);
+      // What nobody is typing follows.
+      expect(
+        tester.widget<TextField>(field('Nome')).controller!.text,
+        'Da fuori',
+      );
+    });
+
+    testWidgets('not saved: it says so and can be tried again', (tester) async {
+      final lib = await openSettings(tester, 'A');
+      await tester.enterText(field('Percorso del file'), '');
+      await tester.tap(find.text('Salva'));
+      await tester.pump();
+      expect(find.text('Scrivi il percorso del file'), findsOneWidget);
+      await tester.enterText(field('Percorso del file'), '/nuova.m3u');
+      await tester.runAsync(lib.backend.close);
+      await tester.tap(find.text('Salva'));
+      await settle(tester);
+      expect(find.text('Non salvato: riprova'), findsOneWidget);
+      expect(find.text('/nuova.m3u'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Salva'))
+            .onPressed,
+        isNotNull,
+      );
+    });
+  });
+
+  testWidgets('Contents: two presses, one window; gone meanwhile, no error', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final lib = await setUpLibrary(tester);
+    Widget page(Widget body) => MaterialApp(home: Scaffold(body: body));
+    await tester.pumpWidget(
+      page(SourceDetail(library: lib, source: lib.sources.first)),
+    );
+    await settle(tester);
+    await tester.tap(find.text('Contenuto'));
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    await settle(tester);
+    final choose = find.text('Scegli gruppi e canali');
+    await tester.tap(choose);
+    await tester.tap(choose);
+    await settle(tester);
+    expect(find.byType(ImportChoiceDialog), findsOneWidget);
+    await tester.pumpWidget(page(const Text('deleted elsewhere')));
+    await tester.pump();
+    await tester.tap(find.text('Annulla'));
+    await tester.pumpAndSettle();
+    await settle(tester);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('turns off and deletes several playlists', (tester) async {

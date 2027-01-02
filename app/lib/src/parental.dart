@@ -10,6 +10,7 @@ import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
 import 'package:storage_core/storage_core.dart';
 
+import 'local_recorder.dart' show isRecording, recordedFrom;
 import 'media_library.dart';
 
 /// Parental control: PIN (saved only as a salted PBKDF2 hash, never in clear),
@@ -149,10 +150,20 @@ class ParentalControl extends ChangeNotifier {
     } else {
       _unlockedUntil = _now().add(duration);
       // When it expires it locks by itself (and listeners know right away).
-      _relock = Timer(duration, lockNow);
+      _waitForEnd();
     }
     _changed(save: false);
     return true;
+  }
+
+  /// In steps, looking at the clock each time: timers stop while the device
+  /// sleeps, and on waking the unlock may have expired hours ago.
+  void _waitForEnd() {
+    final left = _unlockedUntil!.difference(_now());
+    _relock = Timer(
+      left > const Duration(seconds: 30) ? const Duration(seconds: 30) : left,
+      () => unlocked ? _waitForEnd() : lockNow(),
+    );
   }
 
   /// Locks again right away.
@@ -202,15 +213,25 @@ class ParentalControl extends ChangeNotifier {
       active && hideAdult && _rules.isAdult(category);
 
   /// Does the channel require the PIN now? (blocked by itself, by its group or
-  /// by an adult group.)
-  bool requiresPin(ChannelNode c, ChannelLibrary lib) {
+  /// by an adult group.) Without the channels of [lib] only films and
+  /// recordings can.
+  bool requiresPin(ChannelNode c, ChannelLibrary? lib) {
     if (!active) return false;
     if (MediaLibrary.isMedia(c)) {
       // Films and episodes are not in the channel tree.
       return isSourceLocked(c.primary.source.id) ||
           _rules.isAdult(c.primary.entry.group ?? '');
     }
-    return _on(lib).locks(c.key);
+    if (isRecording(c)) {
+      // Blocked live, blocked when recorded too. If its channel is no longer
+      // there, nobody can tell: better to ask.
+      final from = recordedFrom[c];
+      return from == null ||
+          lib == null ||
+          lib.findAll(from).isEmpty ||
+          _on(lib).locks(from);
+    }
+    return lib != null && _on(lib).locks(c.key);
   }
 
   /// Must the channel be hidden now? (adult groups with [hideAdult].)

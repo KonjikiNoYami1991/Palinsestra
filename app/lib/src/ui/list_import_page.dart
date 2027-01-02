@@ -57,6 +57,7 @@ class _ListImportPageState extends State<ListImportPage> {
   bool _channels = false;
   bool _reading = false;
   bool _leaving = false;
+  bool _sending = false;
   int _busy = 0;
   int _ops = 0;
   Future<void> _queue = Future.value();
@@ -222,15 +223,22 @@ class _ListImportPageState extends State<ListImportPage> {
   }
 
   void _close([int? imported]) {
+    if (_leaving) return;
     _leaving = true;
     Navigator.of(context).pop(imported);
   }
 
   Future<void> _save() async {
-    // The last ticks may still be on their way.
-    await _queue;
-    if (!mounted || _now == null || _leaving) return;
-    await _send('choose', {'draft': _now!['draft']}, _n('selected'));
+    if (_sending) return; // A double tap: the bar above says it is under way.
+    _sending = true;
+    try {
+      // The last ticks may still be on their way.
+      await _queue;
+      if (!mounted || _now == null || _leaving) return;
+      await _send('choose', {'draft': _now!['draft']}, _n('selected'));
+    } finally {
+      _sending = false;
+    }
   }
 
   /// Back: first it clears the search, then it asks what to do.

@@ -188,9 +188,16 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     });
   }
 
-  void _watch(ChannelNode channel) {
-    widget.playback.play(channel);
-    Navigator.of(context).maybePop();
+  void _watch(ChannelNode channel) => unawaited(_leave(_playing(channel)));
+
+  VoidCallback _playing(ChannelNode channel) =>
+      () => unawaited(widget.playback.play(channel));
+
+  /// The guide closes first: [watch] may open the PIN question, and that must
+  /// not be what gets closed.
+  Future<void> _leave(VoidCallback watch) async {
+    await Navigator.of(context).maybePop();
+    watch();
   }
 
   String get _title {
@@ -207,7 +214,7 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
 
   /// Searches the whole guide; the result's card is the usual one.
   Future<void> _search() async {
-    final watching = await Navigator.of(context).push<bool>(
+    final watch = await Navigator.of(context).push<VoidCallback>(
       MaterialPageRoute(
         builder: (_) => GuideSearchPage(
           library: lib,
@@ -238,16 +245,13 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
         ),
       ),
     );
-    if (watching == true && mounted) {
-      await Navigator.of(context).maybePop();
-    }
+    if (watch != null && mounted) await _leave(watch);
   }
 
   /// From the grid: watching was chosen, the guide closes.
   Future<void> _openProgramme(ChannelNode channel, EpgProgramme p) async {
-    if (await _showProgramme(channel, p) && mounted) {
-      await Navigator.of(context).maybePop();
-    }
+    final watch = await _showProgramme(channel, p);
+    if (watch != null && mounted) await _leave(watch);
   }
 
   /// ←/→ arrows: with the focus on a grid cell they move to the adjacent
@@ -583,8 +587,12 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
     ];
   }
 
-  /// A programme's card; `true` if watching was chosen.
-  Future<bool> _showProgramme(ChannelNode channel, EpgProgramme p) async {
+  /// A programme's card. If watching was chosen: what to do once the guide is
+  /// closed.
+  Future<VoidCallback?> _showProgramme(
+    ChannelNode channel,
+    EpgProgramme p,
+  ) async {
     final now = widget.clock();
     final stop = p.stop;
     final live = !p.start.isAfter(now) && (stop == null || stop.isAfter(now));
@@ -756,21 +764,21 @@ class _GuidePageState extends State<GuidePage> with TouchRows {
         );
       },
     );
-    if (!mounted) return false;
+    if (!mounted) return null;
     switch (watch) {
       case _GuideChoice.live:
-        unawaited(widget.playback.play(channel));
-        return true;
+        return _playing(channel);
       case _GuideChoice.replay:
-        return widget.playback.playReplay(
+        final on = await widget.playback.playReplay(
           channel,
           title: p.title,
           start: p.start,
           end: stop!,
           now: now,
         );
+        return on ? () {} : null; // already being watched
       case null:
-        return false;
+        return null;
     }
   }
 }

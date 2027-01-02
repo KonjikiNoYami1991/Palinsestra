@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'load_failed.dart';
 import 'playlist_manager.dart' show formatWhen;
 
 import 'page_scaffold.dart';
@@ -47,6 +48,7 @@ class VersionHistoryPage extends StatefulWidget {
 
 class _VersionHistoryPageState extends State<VersionHistoryPage> {
   List<HistoryVersion>? _all;
+  Object? _error;
   int? _selected;
   bool _namedOnly = false;
 
@@ -57,9 +59,16 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
   }
 
   Future<void> _load() async {
-    final all = await widget.library.versions(widget.scope, widget.source?.id);
+    final List<HistoryVersion> all;
+    try {
+      all = await widget.library.versions(widget.scope, widget.source?.id);
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = e);
+      return;
+    }
     if (!mounted) return;
     setState(() {
+      _error = null;
       _all = all;
       if (!all.any((v) => v.id == _selected)) _selected = all.firstOrNull?.id;
     });
@@ -87,10 +96,8 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
       source: widget.source,
       version: v,
       previous: i >= 0 && i + 1 < _all!.length ? _all![i + 1] : null,
-      onChanged: () async {
-        await _load();
-        if (pop && mounted) Navigator.of(context).pop();
-      },
+      pop: pop,
+      onChanged: _load,
     );
   }
 
@@ -176,7 +183,9 @@ class _VersionHistoryPageState extends State<VersionHistoryPage> {
           ],
         ),
         body: all == null
-            ? const Center(child: CircularProgressIndicator())
+            ? _error == null
+                  ? const Center(child: CircularProgressIndicator())
+                  : LoadFailed(_error!, _load)
             : !wide
             ? list
             : Row(
@@ -278,6 +287,7 @@ class _VersionDetail extends StatefulWidget {
     required this.version,
     required this.previous,
     required this.onChanged,
+    required this.pop,
   });
 
   final LibraryController library;
@@ -286,6 +296,9 @@ class _VersionDetail extends StatefulWidget {
   final HistoryVersion version;
   final HistoryVersion? previous;
   final Future<void> Function() onChanged;
+
+  /// On a page of its own, to be closed after a change.
+  final bool pop;
 
   @override
   State<_VersionDetail> createState() => _VersionDetailState();
@@ -338,7 +351,15 @@ class _VersionDetailState extends State<_VersionDetail> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
     if (mounted) setState(() => _busy = false);
-    await widget.onChanged();
+    await _changed();
+  }
+
+  /// Closes only this page, and only if the user has not left it already.
+  Future<void> _changed() {
+    if (widget.pop && mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      Navigator.pop(context);
+    }
+    return widget.onChanged();
   }
 
   Future<void> _name() async {
@@ -347,8 +368,18 @@ class _VersionDetailState extends State<_VersionDetail> {
       builder: (_) => _NameDialog(widget.version.name ?? ''),
     );
     if (name == null) return;
-    await widget.library.backend.nameVersion(widget.version.id, name);
-    await widget.onChanged();
+    try {
+      await widget.library.backend.nameVersion(widget.version.id, name);
+    } on Object catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(tr('Name not saved: $e', 'Nome non salvato: $e')),
+        ),
+      );
+      return;
+    }
+    await _changed();
   }
 
   @override
@@ -360,6 +391,13 @@ class _VersionDetailState extends State<_VersionDetail> {
       builder: (context, snap) {
         final rows = snap.connectionState != ConnectionState.done
             ? const <Widget>[LinearProgressIndicator()]
+            : snap.hasError
+            ? [
+                LoadFailed(
+                  snap.error!,
+                  () => setState(() => _content = _read()),
+                ),
+              ]
             : _rows(snap.data);
         return ListView.builder(
           padding: const EdgeInsets.all(16),

@@ -10,6 +10,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'ask_before_leaving.dart';
+import 'load_failed.dart';
+import 'pick_file.dart' show askReplace, saveTextFile;
 import 'playlist_manager.dart' show formatWhen;
 import 'version_history_page.dart';
 
@@ -53,6 +56,11 @@ IconData ruleIcon(RuleAction a) => switch (a) {
   RuleAction.moveChannel => Icons.drive_file_move_outline,
 };
 
+/// Where [rule], seen at [i], is in [now]: the rules can change meanwhile, from
+/// another device. Negative: it is gone.
+int placeOfRule(List<SourceRule> now, int i, SourceRule rule) =>
+    i < now.length && now[i] == rule ? i : now.indexOf(rule);
+
 /// "Rules" tab: the playlist's automatic rules, in order. Every change is saved
 /// at once (and stays in the history of choices). No dragging: up and down with
 /// the buttons, from the remote control too.
@@ -68,45 +76,98 @@ class RulesEditor extends StatefulWidget {
 
 class _RulesEditorState extends State<RulesEditor> {
   List<SourceRule>? _rules;
+  Object? _error;
 
   @override
   void initState() {
     super.initState();
+    widget.library.addListener(_reload);
     _reload();
   }
 
+  @override
+  void dispose() {
+    widget.library.removeListener(_reload);
+    super.dispose();
+  }
+
   Future<void> _reload() async {
-    final r = await widget.library.sourceRules(widget.sourceId);
-    if (mounted) setState(() => _rules = r);
+    try {
+      final r = await widget.library.sourceRules(widget.sourceId);
+      if (!mounted) return;
+      setState(() {
+        _rules = r;
+        _error = null;
+      });
+    } on Object catch (e) {
+      if (mounted) setState(() => _error = e);
+    }
   }
 
-  Future<void> _save(List<SourceRule> rules) async {
-    setState(() => _rules = rules);
-    await widget.library.setSourceRules(widget.sourceId, rules);
-  }
+  Future<void> _saving = Future.value();
 
-  Future<void> _edit([int? index]) async {
-    final rules = _rules ?? const [];
+  /// Applies [change] to the rules as they are when its turn comes: others may
+  /// have arrived from another device. [change] returns `null` if it can no
+  /// longer be made.
+  Future<void> _save(List<SourceRule>? Function(List<SourceRule> now) change) =>
+      _saving = _saving.then((_) async {
+        String? said;
+        try {
+          final now = await widget.library.sourceRules(widget.sourceId);
+          if (change([...now]) case final rules?) {
+            if (mounted) setState(() => _rules = rules);
+            await widget.library.setSourceRules(widget.sourceId, rules);
+          } else {
+            said = tr(
+              'The rules have changed meanwhile: check and try again',
+              'Le regole nel frattempo sono cambiate: controlla e riprova',
+            );
+          }
+        } on Object catch (e) {
+          said = tr('Rules not saved: $e', 'Regole non salvate: $e');
+        }
+        if (said == null || !mounted) return;
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(said)));
+        await _reload();
+      });
+
+  /// Like [_save], for the rule [rule] that was at [i] on screen.
+  Future<void> _saveRule(
+    int i,
+    SourceRule rule,
+    List<SourceRule>? Function(List<SourceRule> now, int at) change,
+  ) => _save((now) {
+    final at = placeOfRule(now, i, rule);
+    return at < 0 ? null : change(now, at);
+  });
+
+  Future<void> _edit([int? index, SourceRule? rule]) async {
     final result = await showDialog<SourceRule>(
       context: context,
       builder: (_) => RuleDialog(
         groups: widget.library.sourceGroups(widget.sourceId),
-        initial: index == null ? null : rules[index],
+        initial: rule,
       ),
     );
     if (result == null) return;
-    await _save([
-      for (var i = 0; i < rules.length; i++) i == index ? result : rules[i],
-      if (index == null) result,
-    ]);
+    if (index == null || rule == null) {
+      return _save((now) => now..add(result));
+    }
+    await _save((now) {
+      final at = placeOfRule(now, index, rule);
+      // Removed elsewhere meanwhile: what was written here is not lost.
+      if (at < 0) return now..add(result);
+      return now..[at] = result;
+    });
   }
 
-  void _move(int i, int delta) {
-    final rules = [...?_rules];
-    final r = rules.removeAt(i);
-    rules.insert(i + delta, r);
-    _save(rules);
-  }
+  void _move(int i, SourceRule rule, int delta) =>
+      _saveRule(i, rule, (now, at) {
+        final to = at + delta;
+        if (to < 0 || to >= now.length) return now;
+        return now..insert(to, now.removeAt(at));
+      });
 
   Future<void> _copy() async {
     final text = await widget.library.exportChoices(widget.sourceId);
@@ -134,32 +195,23 @@ class _RulesEditorState extends State<RulesEditor> {
 
   /// Saves choices and rules to a JSON file (same text as "Copy").
   Future<void> _saveFile() async {
-    final loc = await getSaveLocation(
-      suggestedName: 'regole.json',
-      acceptedTypeGroups: [_jsonType],
-    );
-    if (loc == null) return;
-    final text = await widget.library.exportChoices(widget.sourceId);
-    final messenger = mounted ? ScaffoldMessenger.of(context) : null;
+    final messenger = ScaffoldMessenger.of(context);
+    String? said;
     try {
-      await File(loc.path).writeAsString(text, flush: true);
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(tr('Saved in ${loc.path}', 'Salvate in ${loc.path}')),
-        ),
+      final text = await widget.library.exportChoices(widget.sourceId);
+      if (!mounted) return;
+      final to = await saveTextFile(
+        tr('rules', 'regole'),
+        'json',
+        text,
+        replace: askReplace(context),
+        own: widget.library.ownFiles,
       );
-    } on FileSystemException catch (e) {
-      messenger?.showSnackBar(
-        SnackBar(
-          content: Text(
-            tr(
-              'Save failed: ${e.message}',
-              'Salvataggio non riuscito: ${e.message}',
-            ),
-          ),
-        ),
-      );
+      if (to != null) said = tr('Saved in $to', 'Salvate in $to');
+    } on Object catch (e) {
+      said = tr('Save failed: $e', 'Salvataggio non riuscito: $e');
     }
+    if (said != null) messenger.showSnackBar(SnackBar(content: Text(said)));
   }
 
   Future<void> _openFile() async {
@@ -240,7 +292,11 @@ class _RulesEditorState extends State<RulesEditor> {
   @override
   Widget build(BuildContext context) {
     final rules = _rules;
-    if (rules == null) return const Center(child: CircularProgressIndicator());
+    if (rules == null) {
+      return _error == null
+          ? const Center(child: CircularProgressIndicator())
+          : LoadFailed(_error!, _reload);
+    }
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -325,30 +381,34 @@ class _RulesEditorState extends State<RulesEditor> {
                         'Testo non valido: la regola non fa nulla',
                       ),
                     ),
-              onTap: () => _edit(i),
+              onTap: () => _edit(i, rules[i]),
               trailing: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Switch(
                     value: rules[i].enabled,
-                    onChanged: (v) => _save([
-                      for (var j = 0; j < rules.length; j++)
-                        j == i ? rules[j].copyWith(enabled: v) : rules[j],
-                    ]),
+                    onChanged: (v) => _saveRule(
+                      i,
+                      rules[i],
+                      (now, at) => now..[at] = now[at].copyWith(enabled: v),
+                    ),
                   ),
                   IconButton(
                     tooltip: tr('Up', 'Su'),
-                    onPressed: i == 0 ? null : () => _move(i, -1),
+                    onPressed: i == 0 ? null : () => _move(i, rules[i], -1),
                     icon: const Icon(Icons.arrow_upward),
                   ),
                   IconButton(
                     tooltip: tr('Down', 'Giù'),
-                    onPressed: i == rules.length - 1 ? null : () => _move(i, 1),
+                    onPressed: i == rules.length - 1
+                        ? null
+                        : () => _move(i, rules[i], 1),
                     icon: const Icon(Icons.arrow_downward),
                   ),
                   IconButton(
                     tooltip: tr('Delete', 'Elimina'),
-                    onPressed: () => _save([...rules]..removeAt(i)),
+                    onPressed: () =>
+                        _saveRule(i, rules[i], (now, at) => now..removeAt(at)),
                     icon: const Icon(Icons.delete_outline),
                   ),
                 ],
@@ -395,7 +455,14 @@ class _RuleDialogState extends State<RuleDialog> {
   );
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AskBeforeLeaving(
+    changed: () =>
+        _pattern.text != (widget.initial?.pattern ?? '') ||
+        _target.text != (widget.initial?.target ?? ''),
+    child: _window(context),
+  );
+
+  Widget _window(BuildContext context) {
     final rule = _rule;
     return AlertDialog(
       title: Text(
@@ -649,6 +716,14 @@ class _SourceHistoryState extends State<SourceHistory> {
         FutureBuilder(
           future: _changes,
           builder: (context, snap) {
+            if (snap.error case final e?) {
+              return LoadFailed(
+                e,
+                () => setState(() {
+                  _reload();
+                }),
+              );
+            }
             final list = snap.data;
             if (list == null) return const LinearProgressIndicator();
             if (list.isEmpty) {

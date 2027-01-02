@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
+
 import 'package:backend_core/backend_core.dart';
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
@@ -8,10 +10,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
 import '../library_controller.dart';
+import 'ask_before_leaving.dart';
 import 'context_menu.dart';
+import 'editor_rows.dart';
 import 'editor_tools.dart';
 import 'export_dialog.dart';
 import 'family_view.dart';
+import 'load_failed.dart';
 import 'page_scaffold.dart';
 import 'version_history_page.dart';
 
@@ -24,29 +29,28 @@ import 'version_history_page.dart';
 // Edits run in the background process: they must be built outside the widget,
 // so the function does not carry along the interface state (which cannot be
 // sent).
-void Function(DerivedState) _move(int i, int to) =>
-    (s) => s.moveEntryTo(i, to);
-void Function(DerivedState) _duplicate(int i) =>
-    (s) => s.duplicateEntry(i);
-void Function(DerivedState) _remove(Set<int> ii) =>
-    (s) => s.removeEntries(ii);
-void Function(DerivedState) _removeDuplicates() =>
-    (s) => s.removeDuplicates();
-void Function(DerivedState) _fixOrder() =>
-    (s) => s.fixDirectiveOrder();
-void Function(DerivedState) _bulkGroup(Set<int> ii, String g) =>
-    (s) => s.setGroupOf(ii, g);
-void Function(DerivedState) _bulkPrefix(Set<int> ii, String rm, String add) =>
-    (s) => s.changePrefix(ii, remove: rm, add: add);
-void Function(DerivedState) _bulkFind(
-  Set<int> ii,
+typedef _RowsEdit = void Function(DerivedState s, Set<int> ii);
+
+void Function(DerivedState) _on(List<EntryId> ids, _RowsEdit op) =>
+    onEntries(ids, (s, at) => op(s, {...at.values}));
+_RowsEdit _move(int by) =>
+    (s, ii) => s.moveEntryTo(ii.single, ii.single + by);
+void _duplicate(DerivedState s, Set<int> ii) => s.duplicateEntry(ii.single);
+void _remove(DerivedState s, Set<int> ii) => s.removeEntries(ii);
+void _removeDuplicates(DerivedState s) => s.removeDuplicates();
+void _fixOrder(DerivedState s) => s.fixDirectiveOrder();
+_RowsEdit _bulkGroup(String g) =>
+    (s, ii) => s.setGroupOf(ii, g);
+_RowsEdit _bulkPrefix(String rm, String add) =>
+    (s, ii) => s.changePrefix(ii, remove: rm, add: add);
+_RowsEdit _bulkFind(
   String field,
   String find,
   String replace, {
   required bool regex,
   required bool caseSensitive,
 }) =>
-    (s) => s.findReplace(
+    (s, ii) => s.findReplace(
       ii,
       field: field,
       find: find,
@@ -54,14 +58,10 @@ void Function(DerivedState) _bulkFind(
       regex: regex,
       caseSensitive: caseSensitive,
     );
-void Function(DerivedState) _bulkHeaders(
-  Set<int> ii,
-  String? ua,
-  String? ref,
-) =>
-    (s) => s.setHttpHeaders(ii, userAgent: ua, referrer: ref);
-void Function(DerivedState) _change(int i, Map<String, String?> changes) =>
-    (s) => s.editEntry(i, changes);
+_RowsEdit _bulkHeaders(String? ua, String? ref) =>
+    (s, ii) => s.setHttpHeaders(ii, userAgent: ua, referrer: ref);
+_RowsEdit _change(Map<String, String?> changes) =>
+    (s, ii) => s.editEntry(ii.single, changes);
 void Function(DerivedState) _addEntry(String title, String url, String? g) =>
     (s) => s.addNewEntry(title: title, url: url, group: g);
 
@@ -90,6 +90,10 @@ class EditorView extends StatefulWidget {
 class _EditorViewState extends State<EditorView> {
   EditorContent? _view;
   bool _loaded = false;
+  Object? _error;
+
+  /// Edits sent and not finished yet.
+  int _working = 0;
   int _seq = 0;
   final _query = TextEditingController();
   final _searchFocus = FocusNode(debugLabel: 'editor-search');
@@ -121,38 +125,75 @@ class _EditorViewState extends State<EditorView> {
   Future<void> _reload() async {
     if (widget.source.kind != SourceKind.derived) return;
     final seq = ++_seq;
-    final v = await _lib.editorView(_id);
+    EditorContent? v;
+    try {
+      v = await _lib.editorView(_id);
+    } on Object catch (e) {
+      if (mounted && seq == _seq) setState(() => _error = e);
+      return;
+    }
     if (!mounted || seq != _seq) return;
     setState(() {
+      // The choice stays on its channels, not on their places.
+      if (_selected.isNotEmpty || _anchor != null) {
+        final at = followRows(_rows, v?.rows ?? const []);
+        final chosen = {for (final i in _selected) ?at(i)};
+        _selected
+          ..clear()
+          ..addAll(chosen);
+        _anchor = _anchor == null ? null : at(_anchor!);
+      }
       _view = v;
       _loaded = true;
+      _error = null;
       _issues = {};
       for (final i in v?.issues ?? const <EditorIssue>[]) {
         if (i.index case final n?) (_issues[n] ??= []).add(i);
       }
-      final total = v?.rows.length ?? 0;
-      _selected.removeWhere((i) => i >= total);
     });
   }
 
-  /// Runs an edit; errors (empty name…) become a notice. Edits that move
-  /// entries clear the selection.
-  Future<void> _edit(
+  List<EditorRow> get _rows => _view?.rows ?? const [];
+
+  /// Runs an edit; errors (empty name…) become a notice.
+  Future<void> _edit(String label, void Function(DerivedState) op) =>
+      _run(() => _lib.editDerived(_id, label, op));
+
+  /// Like [_edit], on the entries that were at [ii] in [rows]: the list as it
+  /// was when they were chosen.
+  Future<void> _editRows(
     String label,
-    void Function(DerivedState) op, {
-    bool keepSelection = false,
-  }) async {
+    List<EditorRow> rows,
+    Set<int> ii,
+    _RowsEdit op,
+  ) {
+    final at = followRows(rows, _rows);
+    final ids = rowIds(_rows);
+    return _edit(
+      label,
+      _on([
+        for (final i in ii)
+          if (at(i) case final now?) ids[now],
+      ], op),
+    );
+  }
+
+  Future<void> _run(Future<bool> Function() edit) async {
+    if (mounted) setState(() => _working++);
     try {
-      final changed = await _lib.editDerived(_id, label, op);
-      if (!changed) {
+      final done = edit();
+      // The archives answer in order: this already finds the edit, without
+      // waiting for the round of downloads that may follow.
+      unawaited(_reload());
+      if (!await done) {
         _say(tr('No channels changed', 'Nessun canale cambiato'));
-      } else if (!keepSelection && mounted) {
-        setState(_selected.clear);
       }
     } on ArgumentError catch (e) {
       _say('${e.message}');
     } catch (e) {
       _say(tr('Edit failed: $e', 'Modifica non riuscita: $e'));
+    } finally {
+      if (mounted) setState(() => _working--);
     }
   }
 
@@ -204,7 +245,11 @@ class _EditorViewState extends State<EditorView> {
   Widget build(BuildContext context) {
     if (widget.source.kind != SourceKind.derived) return _original(context);
     final view = _view;
-    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    if (!_loaded) {
+      return _error == null
+          ? const Center(child: CircularProgressIndicator())
+          : LoadFailed(_error!, _reload);
+    }
     if (view == null) {
       return Center(
         child: Text(
@@ -219,7 +264,7 @@ class _EditorViewState extends State<EditorView> {
     final names = {for (final s in _lib.sources) s.id: s.name};
     // A single scrolling area: on phones the toolbar leaves the scene and makes
     // room for the channels.
-    return Focus(
+    final list = Focus(
       onKeyEvent: (_, e) => _onKey(e, visible),
       child: CustomScrollView(
         slivers: [
@@ -292,7 +337,7 @@ class _EditorViewState extends State<EditorView> {
                     icon: const Icon(Icons.add),
                     label: Text(tr('Add channel', 'Aggiungi canale')),
                   ),
-                  _bulkMenu(context, visible),
+                  _bulkMenu(context, rows, visible),
                   EditorToolsMenu(library: _lib, source: widget.source),
                 ],
               ),
@@ -362,10 +407,23 @@ class _EditorViewState extends State<EditorView> {
             SliverList.builder(
               itemCount: visible.length,
               itemBuilder: (context, i) =>
-                  _row(context, visible[i], rows.length, names, visible),
+                  _row(context, visible[i], rows, names, visible),
             ),
         ],
       ),
+    );
+    return Stack(
+      children: [
+        list,
+        // Above the list: nothing moves under the pointer.
+        if (_working > 0)
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: LinearProgressIndicator(key: Key('editor-working')),
+          ),
+      ],
     );
   }
 
@@ -398,7 +456,7 @@ class _EditorViewState extends State<EditorView> {
       return KeyEventResult.handled;
     }
     if (k == LogicalKeyboardKey.delete && _selected.isNotEmpty) {
-      _bulk(context, {..._selected}, _BulkKind.delete);
+      _bulk(context, _rows, {..._selected}, _BulkKind.delete);
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -406,7 +464,10 @@ class _EditorViewState extends State<EditorView> {
 
   Future<void> _undo({bool redo = false}) async {
     setState(_selected.clear);
-    await _lib.undoEdit(_id, redo: redo);
+    await _run(() async {
+      await _lib.undoEdit(_id, redo: redo);
+      return true;
+    });
   }
 
   int _count(List<EditorRow> rows, _Filter f) => switch (f) {
@@ -420,7 +481,7 @@ class _EditorViewState extends State<EditorView> {
   Widget _row(
     BuildContext context,
     EditorRow r,
-    int total,
+    List<EditorRow> rows,
     Map<String, String> names,
     List<EditorRow> visible,
   ) {
@@ -449,34 +510,28 @@ class _EditorViewState extends State<EditorView> {
       if (r.missing) tr('Gone from the parent', 'Sparito dalla madre'),
       for (final p in _issues[i] ?? const <EditorIssue>[]) p.toString(),
     ];
-    void run(String action) => switch (action) {
-      'edit' => _open(context, r),
-      'dup' => _edit(tr('Duplicate “$t”', 'Duplica «$t»'), _duplicate(i)),
-      'del' => _edit(tr('Delete “$t”', 'Elimina «$t»'), _remove({i})),
-      _ => null,
-    };
-    final actions = [
-      ('edit', tr('Edit', 'Modifica')),
-      ('dup', tr('Duplicate', 'Duplica')),
-      (tr('Del', 'del'), tr('Delete', 'Elimina')),
+    void edit(String label, _RowsEdit op) => _editRows(label, rows, {i}, op);
+    void move(int by) => edit(tr('Move “$t”', 'Sposta «$t»'), _move(by));
+    final actions = <(String, VoidCallback)>[
+      (tr('Edit', 'Modifica'), () => _open(context, rows, r)),
+      (
+        tr('Duplicate', 'Duplica'),
+        () => edit(tr('Duplicate “$t”', 'Duplica «$t»'), _duplicate),
+      ),
+      (
+        tr('Delete', 'Elimina'),
+        () => edit(tr('Delete “$t”', 'Elimina «$t»'), _remove),
+      ),
     ];
     return ContextArea(
       longPress: true,
       items: () => [
-        for (final (action, label) in actions)
-          contextItem(label, () => run(action)),
+        for (final (label, run) in actions) contextItem(label, run),
         const PopupMenuDivider(),
-        contextItem(
-          tr('Move up', 'Sposta su'),
-          i == 0
-              ? null
-              : () => _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i - 1)),
-        ),
+        contextItem(tr('Move up', 'Sposta su'), i == 0 ? null : () => move(-1)),
         contextItem(
           tr('Move down', 'Sposta giù'),
-          i >= total - 1
-              ? null
-              : () => _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i + 1)),
+          i >= rows.length - 1 ? null : () => move(1),
         ),
         contextItem(
           _selected.contains(i)
@@ -511,7 +566,7 @@ class _EditorViewState extends State<EditorView> {
           maxLines: 3,
           overflow: TextOverflow.ellipsis,
         ),
-        onTap: () => _open(context, r),
+        onTap: () => _open(context, rows, r),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -519,27 +574,22 @@ class _EditorViewState extends State<EditorView> {
               key: Key('editor-up-$i'),
               tooltip: tr('Move $t up', 'Sposta su $t'),
               icon: const Icon(Icons.arrow_upward),
-              onPressed: i == 0
-                  ? null
-                  : () =>
-                        _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i - 1)),
+              onPressed: i == 0 ? null : () => move(-1),
             ),
             IconButton(
               key: Key('editor-down-$i'),
               tooltip: tr('Move $t down', 'Sposta giù $t'),
               icon: const Icon(Icons.arrow_downward),
-              onPressed: i >= total - 1
-                  ? null
-                  : () =>
-                        _edit(tr('Move “$t”', 'Sposta «$t»'), _move(i, i + 1)),
+              onPressed: i >= rows.length - 1 ? null : () => move(1),
             ),
-            PopupMenuButton<String>(
+            // The entries remember the channel they were opened on.
+            PopupMenuButton<VoidCallback>(
               key: Key('editor-menu-$i'),
               tooltip: tr('Other actions for $t', 'Altre azioni per $t'),
-              onSelected: run,
+              onSelected: (run) => run(),
               itemBuilder: (_) => [
-                for (final (action, label) in actions)
-                  PopupMenuItem(value: action, child: Text(label)),
+                for (final (label, run) in actions)
+                  PopupMenuItem(value: run, child: Text(label)),
               ],
             ),
           ],
@@ -550,7 +600,11 @@ class _EditorViewState extends State<EditorView> {
 
   /// "In bulk" button: it acts on the chosen channels or, if none is chosen, on
   /// those visible with the current filters.
-  Widget _bulkMenu(BuildContext context, List<EditorRow> visible) {
+  Widget _bulkMenu(
+    BuildContext context,
+    List<EditorRow> rows,
+    List<EditorRow> visible,
+  ) {
     final targets = _targets(visible);
     final n = targets.length;
     final all =
@@ -593,27 +647,27 @@ class _EditorViewState extends State<EditorView> {
           menuChildren: [
             MenuItemButton(
               key: const Key('bulk-group'),
-              onPressed: () => _bulk(context, targets, _BulkKind.group),
+              onPressed: () => _bulk(context, rows, targets, _BulkKind.group),
               child: Text(tr('Change group…', 'Cambia gruppo…')),
             ),
             MenuItemButton(
               key: const Key('bulk-prefix'),
-              onPressed: () => _bulk(context, targets, _BulkKind.prefix),
+              onPressed: () => _bulk(context, rows, targets, _BulkKind.prefix),
               child: Text(tr('Name prefix…', 'Prefisso del nome…')),
             ),
             MenuItemButton(
               key: const Key('bulk-find'),
-              onPressed: () => _bulk(context, targets, _BulkKind.find),
+              onPressed: () => _bulk(context, rows, targets, _BulkKind.find),
               child: Text(tr('Find and replace…', 'Trova e sostituisci…')),
             ),
             MenuItemButton(
               key: const Key('bulk-headers'),
-              onPressed: () => _bulk(context, targets, _BulkKind.headers),
+              onPressed: () => _bulk(context, rows, targets, _BulkKind.headers),
               child: Text(tr('HTTP headers…', 'Header HTTP…')),
             ),
             MenuItemButton(
               key: const Key('bulk-delete'),
-              onPressed: () => _bulk(context, targets, _BulkKind.delete),
+              onPressed: () => _bulk(context, rows, targets, _BulkKind.delete),
               child: Text(tr('Delete…', 'Elimina…')),
             ),
           ],
@@ -622,7 +676,12 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
-  Future<void> _bulk(BuildContext context, Set<int> ii, _BulkKind kind) async {
+  Future<void> _bulk(
+    BuildContext context,
+    List<EditorRow> rows,
+    Set<int> ii,
+    _BulkKind kind,
+  ) async {
     final n = ii.length;
     final on = n == 1
         ? tr('1 channel', '1 canale')
@@ -641,10 +700,11 @@ class _EditorViewState extends State<EditorView> {
           ],
         );
         if (v == null) return;
-        await _edit(
+        await _editRows(
           tr('Group of $on', 'Gruppo di $on'),
-          _bulkGroup(ii, v['group'] as String),
-          keepSelection: true,
+          rows,
+          ii,
+          _bulkGroup(v['group'] as String),
         );
       case _BulkKind.prefix:
         final v = await _FormDialog.show(
@@ -664,10 +724,11 @@ class _EditorViewState extends State<EditorView> {
           ],
         );
         if (v == null) return;
-        await _edit(
+        await _editRows(
           tr('Prefix of $on', 'Prefisso di $on'),
-          _bulkPrefix(ii, v['remove'] as String, v['add'] as String),
-          keepSelection: true,
+          rows,
+          ii,
+          _bulkPrefix(v['remove'] as String, v['add'] as String),
         );
       case _BulkKind.find:
         final v = await _FormDialog.show(
@@ -703,17 +764,17 @@ class _EditorViewState extends State<EditorView> {
           ),
         );
         if (v == null) return;
-        await _edit(
+        await _editRows(
           tr('Find and replace on $on', 'Trova e sostituisci su $on'),
+          rows,
+          ii,
           _bulkFind(
-            ii,
             v['field'] as String,
             v['find'] as String,
             v['replace'] as String,
             regex: v['regex'] as bool,
             caseSensitive: v['case'] as bool,
           ),
-          keepSelection: true,
         );
       case _BulkKind.headers:
         final v = await _FormDialog.show(
@@ -746,10 +807,11 @@ class _EditorViewState extends State<EditorView> {
           final s = (v[k] as String).trim();
           return clear ? '' : (s.isEmpty ? null : s);
         }
-        await _edit(
+        await _editRows(
           tr('HTTP headers of $on', 'Header HTTP di $on'),
-          _bulkHeaders(ii, val('ua'), val('ref')),
-          keepSelection: true,
+          rows,
+          ii,
+          _bulkHeaders(val('ua'), val('ref')),
         );
       case _BulkKind.delete:
         final ok = await showDialog<bool>(
@@ -776,7 +838,8 @@ class _EditorViewState extends State<EditorView> {
           ),
         );
         if (ok ?? false) {
-          await _edit(tr('Delete $on', 'Elimina $on'), _remove(ii));
+          _selected.clear();
+          await _editRows(tr('Delete $on', 'Elimina $on'), rows, ii, _remove);
         }
     }
   }
@@ -836,7 +899,7 @@ class _EditorViewState extends State<EditorView> {
                         key: const Key('fix-duplicates'),
                         onPressed: () => _edit(
                           tr('Remove $dups duplicates', 'Togli $dups doppioni'),
-                          _removeDuplicates(),
+                          _removeDuplicates,
                         ),
                         icon: const Icon(Icons.layers_clear),
                         label: Text(
@@ -854,8 +917,7 @@ class _EditorViewState extends State<EditorView> {
                             'Put the properties in order',
                             'Metti in ordine le proprietà',
                           ),
-                          _fixOrder(),
-                          keepSelection: true,
+                          _fixOrder,
                         ),
                         icon: const Icon(Icons.sort),
                         label: Text(
@@ -874,18 +936,19 @@ class _EditorViewState extends State<EditorView> {
     );
   }
 
-  Future<void> _open(BuildContext context, EditorRow r) async {
+  Future<void> _open(
+    BuildContext context,
+    List<EditorRow> rows,
+    EditorRow r,
+  ) async {
     final changes = await showDialog<Map<String, String?>>(
       context: context,
       builder: (_) => _EntryDialog(row: r),
     );
     if (changes == null || changes.isEmpty) return;
-    final i = r.index;
-    await _edit(
-      tr('Edit “${r.title}”', 'Modifica «${r.title}»'),
-      _change(i, changes),
-      keepSelection: true,
-    );
+    await _editRows(tr('Edit “${r.title}”', 'Modifica «${r.title}»'), rows, {
+      r.index,
+    }, _change(changes));
   }
 
   Future<void> _add(BuildContext context, int total) async {
@@ -1027,8 +1090,15 @@ class _EntryDialogState extends State<_EntryDialog> {
     Navigator.pop(context, out);
   }
 
+  bool get _changed => _fields.entries.any(
+    (f) => f.value.text != (widget.row?.fields[f.key] ?? ''),
+  );
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      AskBeforeLeaving(changed: () => _changed, child: _window(context));
+
+  Widget _window(BuildContext context) {
     final r = widget.row;
     final phone = MediaQuery.sizeOf(context).width < 600;
     final theme = Theme.of(context);
@@ -1108,7 +1178,7 @@ class _EntryDialogState extends State<_EntryDialog> {
             leading: IconButton(
               tooltip: tr('Undo', 'Annulla'),
               icon: const Icon(Icons.close),
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => Navigator.maybePop(context),
             ),
             actions: [save, const SizedBox(width: 8)],
           ),

@@ -86,10 +86,66 @@ class NoPlaceToSave implements Exception {
   const NoPlaceToSave();
 }
 
+/// The chosen file is the one a playlist of this app is read from: it is never
+/// changed.
+class OwnPlaylistFile implements Exception {
+  const OwnPlaylistFile();
+
+  @override
+  String toString() => tr(
+    'Palinsestra reads a playlist from that file and never changes it: '
+        'choose another name',
+    'Palinsestra legge una playlist da quel file e non lo cambia mai: '
+        'scegli un altro nome',
+  );
+}
+
+/// The question of [saveTextFile] before replacing a file.
+Future<bool> Function(String name) askReplace(BuildContext context) =>
+    (name) async =>
+        context.mounted &&
+        (await showDialog<bool>(
+              context: context,
+              builder: (context) => AlertDialog(
+                title: Text(tr('Replace “$name”?', 'Sostituire «$name»?')),
+                content: Text(
+                  tr(
+                    'There is already a file with this name.',
+                    'C\'è già un file con questo nome.',
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(context, false),
+                    child: Text(tr('Cancel', 'Annulla')),
+                  ),
+                  FilledButton(
+                    autofocus: true,
+                    onPressed: () => Navigator.pop(context, true),
+                    child: Text(tr('Replace', 'Sostituisci')),
+                  ),
+                ],
+              ),
+            ) ??
+            false);
+
 /// Saves [text] to a file chosen in the system's window, initially
 /// `<name>.<extension>`. Returns where, or `null` if cancelled.
-Future<String?> saveTextFile(String name, String extension, String text) async {
-  final base = safeFileName(name, fallback: 'playlist');
+///
+/// [replace] is asked before replacing a file the system said nothing about;
+/// [own] are the files of the playlists: writing one throws [OwnPlaylistFile].
+Future<String?> saveTextFile(
+  String name,
+  String extension,
+  String text, {
+  required Future<bool> Function(String name) replace,
+  Iterable<String> own = const [],
+}) async {
+  // A playlist added from a file is often called "list.m3u" already.
+  final base = safeFileName(
+    name.replaceFirst(RegExp(r'\.(m3u8?|json|csv)$', caseSensitive: false), ''),
+    fallback: 'playlist',
+  );
   if (Platform.isAndroid) {
     // The text goes through a temporary file: a list can be huge.
     final dir = await Directory.systemTemp.createTemp('esporta');
@@ -129,9 +185,31 @@ Future<String?> saveTextFile(String name, String extension, String text) async {
   );
   if (to == null) return null;
   // Windows does not add the extension to a name typed without one.
-  final path = to.path.split(RegExp(r'[/\\]')).last.contains('.')
-      ? to.path
-      : '${to.path}.$extension';
-  await File(path).writeAsString(text, flush: true);
+  final whole = to.path.split(RegExp(r'[/\\]')).last.contains('.');
+  final path = whole ? to.path : '${to.path}.$extension';
+  final file = File(path), exists = file.existsSync();
+  if (own.any(
+    (f) =>
+        f == path ||
+        exists &&
+            File(f).existsSync() &&
+            FileSystemEntity.identicalSync(f, path),
+  )) {
+    throw const OwnPlaylistFile();
+  }
+  final title = path.split(RegExp(r'[/\\]')).last;
+  // GTK's window replaces without asking, and nobody knew of the extension.
+  if (exists && (Platform.isLinux || !whole) && !await replace(title)) {
+    return null;
+  }
+  // A full disk must not cost the old file.
+  final part = createFreeFile(file.parent.path, title, 'tmp');
+  try {
+    await part.writeAsString(text, flush: true);
+    await part.rename(path);
+  } on Object {
+    if (part.existsSync()) part.deleteSync();
+    rethrow;
+  }
   return path;
 }

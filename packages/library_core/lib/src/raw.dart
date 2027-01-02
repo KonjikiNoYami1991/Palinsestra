@@ -20,7 +20,11 @@ extension DerivedRaw on DerivedState {
   /// edits of the child and keep following the parent in the other fields. The
   /// other entries become independent. Returns how many entries that came from
   /// the parents can no longer be found (removed, or with a changed stream).
-  int applyRawText(String text) {
+  ///
+  /// [seen] is the text the user started from: what the parents brought later
+  /// is in neither text, so it was not removed by hand and the next
+  /// synchronisation brings it back.
+  int applyRawText(String text, {String? seen}) {
     final doc = M3uDocument.parseString(text);
     final old = document.entries;
     final byText = <String, List<int>>{};
@@ -51,6 +55,31 @@ extension DerivedRaw on DerivedState {
       // Only if the stream is not ambiguous: never attach the wrong entry.
       if (list != null && list.length == 1) {
         if (take(list) case final i?) next[j] = origins[i];
+      }
+    }
+    if (seen != null) {
+      final before = M3uDocument.parseString(seen).entries;
+      final texts = {for (final e in before) entryText(e)};
+      final urls = {for (final e in before) ?streamUrlKey(e.url)};
+      // How many more there are now with the same name.
+      final more = <String, int>{};
+      for (final e in old) {
+        more.update(e.title, (n) => n + 1, ifAbsent: () => 1);
+      }
+      for (final e in before) {
+        more.update(e.title, (n) => n - 1, ifAbsent: () => 0);
+      }
+      for (final (i, e) in old.indexed) {
+        final o = origins[i];
+        if (o == null ||
+            used.contains(i) ||
+            more[e.title]! <= 0 ||
+            texts.contains(entryText(e)) ||
+            urls.contains(streamUrlKey(e.url))) {
+          continue;
+        }
+        // Written as in `syncDerived`.
+        known[o.parentId]?.remove('${o.key.ordinal}\u0000${o.key.title}');
       }
     }
     final lost =

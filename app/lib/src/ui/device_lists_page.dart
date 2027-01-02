@@ -43,6 +43,7 @@ class DeviceListsPage extends StatefulWidget {
     this.name,
     this.entries = const [],
     this.groups,
+    this.own,
     this.list,
     this.parent,
     this.group,
@@ -57,6 +58,9 @@ class DeviceListsPage extends StatefulWidget {
 
   /// Names of all the groups of a playlist, if they can be requested.
   final Future<List<String>> Function(String list)? groups;
+
+  /// Files this device's playlists are read from, see [showListExport].
+  final List<String> Function()? own;
 
   /// Open playlist (`null`: the list of playlists).
   final String? list;
@@ -242,7 +246,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   }
 
   /// One change at a time, then read again.
-  Future<bool> _change(String path, _Json data, {String? done, _Undo? undo}) {
+  Future<bool> _change(
+    String path,
+    _Json data, {
+    String? done,
+    _Undo? undo,
+    void Function(String why)? refused,
+  }) {
     final result = _queue.then((_) async {
       try {
         _state = await _call(path, data);
@@ -250,6 +260,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         return true;
       } on DeviceException catch (e) {
         if (mounted) _say(e.message);
+        refused?.call(e.message);
         return false;
       }
     });
@@ -288,7 +299,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   void _replace(_Row row, bool on) => setState(() {
     _rows = [
       for (final r in _rows)
-        r == row
+        r.key == row.key
             ? _Row(
                 key: r.key,
                 name: r.name,
@@ -316,6 +327,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 call: widget.call,
                 list: id,
                 name: '${list['name']}',
+                own: widget.own,
                 export: _state?['export'] == true && list['enabled'] == true,
                 groups: switch (widget.groups) {
                   final ask? => () => ask(id),
@@ -383,15 +395,19 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
   }
 
   void _move(_Row row, int to) {
-    final from = _rows.indexOf(row);
+    // By key: an update in progress makes the rows again every two seconds.
+    final from = _rows.indexWhere((r) => r.key == row.key);
+    if (from < 0) {
+      return _say(tr('It is no longer in the list', 'Non è più nell\'elenco'));
+    }
     final searching = _search.text.trim().isNotEmpty;
     (String, _Json) send(int n) => _atLists
         ? ('move', {'id': row.key, 'to': n})
         : ('place', _where({'key': row.key, 'to': n}));
     if (!searching && to >= 0) {
       setState(() {
-        final all = [..._rows]..removeAt(from);
-        _rows = all..insert(to, row);
+        final all = [..._rows];
+        _rows = all..insert(to, all.removeAt(from));
       });
     }
     final (path, data) = send(to);
@@ -575,6 +591,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   widget.call,
                   '${list['id']}',
                   '${list['name']}',
+                  own: widget.own,
                 ),
               ),
             MenuCommand(tr('Edit…', 'Modifica…'), () => _edit(list)),
@@ -749,6 +766,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               call: widget.call,
               name: widget.name,
               groups: widget.groups,
+              own: widget.own,
               list: widget.list ?? row.key,
               parent: !_atLists && row.sub ? row.key : null,
               group: !_atLists && !row.sub ? row.key : null,
@@ -779,15 +797,22 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
         .then((_) => mounted ? _load() : null),
   );
 
-  Future<void> _edit([_Json? list]) async {
+  /// [typed]: what had been written, if the device refused it ([why]).
+  Future<void> _edit([_Json? list, _Json? typed, String? why]) async {
     final data = await showDialog<_Json>(
       context: context,
-      builder: (_) => _ListDialog(list: list, guide: _state?['guide'] == true),
+      builder: (_) => _ListDialog(
+        list: list,
+        guide: _state?['guide'] == true,
+        typed: typed,
+        why: why,
+      ),
     );
     if (data == null || !mounted) return;
     _say(tr('Checking the list…', 'Controllo la lista…'));
     final choose = list == null && _chooses;
     final before = {for (final l in _lists) l['id']};
+    String? refused;
     final ok = await _change(
       list == null ? 'add' : 'edit',
       {...data, 'id': ?list?['id'], if (choose) 'choose': true},
@@ -799,8 +824,13 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               'Aggiunta: apri la lista per scegliere i gruppi',
             )
           : tr('Saved', 'Salvato'),
+      refused: (message) => refused = message,
     );
-    if (!ok || !choose || !mounted) return;
+    if (!mounted) return;
+    if (!ok && (ModalRoute.of(context)?.isCurrent ?? false)) {
+      return _edit(list, data, refused);
+    }
+    if (!ok || !choose) return;
     final added = _lists.where((l) => !before.contains(l['id'])).firstOrNull;
     if (added != null) await _import(added);
   }
@@ -1461,12 +1491,16 @@ class _SortFieldState extends State<_SortField> {
 
 /// Adds a playlist to the device, or edits one.
 class _ListDialog extends StatefulWidget {
-  const _ListDialog({this.list, required this.guide});
+  const _ListDialog({this.list, required this.guide, this.typed, this.why});
 
   final _Json? list;
 
   /// The device accepts the link of a guide.
   final bool guide;
+
+  /// What had been written, and why the device refused it.
+  final _Json? typed;
+  final String? why;
 
   @override
   State<_ListDialog> createState() => _ListDialogState();
@@ -1486,6 +1520,12 @@ class _ListDialogState extends State<_ListDialog> {
     if (widget.list case final list?) {
       _new = false;
       _fields['name']!.text = '${list['name']}';
+    }
+    if (widget.typed case final typed?) {
+      _type = typed['type'] as String? ?? _type;
+      for (final MapEntry(key: name, value: field) in _fields.entries) {
+        if (typed[name] case final String text) field.text = text;
+      }
     }
   }
 
@@ -1604,6 +1644,14 @@ class _ListDialogState extends State<_ListDialog> {
               hint: tr(
                 'The list usually says it',
                 'Di solito lo dice la lista',
+              ),
+            ),
+          if (widget.why case final why?)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                why,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
               ),
             ),
         ],

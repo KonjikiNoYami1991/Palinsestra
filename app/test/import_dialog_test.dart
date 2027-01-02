@@ -66,6 +66,39 @@ void main() {
     expect(chosen!.knownGroups, hasLength(4));
   });
 
+  testWidgets('not saved: it says so and can be closed', (tester) async {
+    final playlist = LoadedPlaylist(
+      const PlaylistSource(
+        id: 'a',
+        name: 'A',
+        kind: SourceKind.url,
+        location: 'http://a',
+      ),
+      M3uDocument.parseString(
+        '#EXTM3U\n#EXTINF:-1 group-title="Musica",Radio\nhttp://a/3\n',
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ImportChoiceDialog(
+            preview: ImportPreview.of(
+              playlist,
+              const LibraryBuilder().build(const []),
+            ),
+            isNew: true,
+            onConfirm: (f) async => throw StateError('disk full'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Importa 1'));
+    await tester.pumpAndSettle();
+    expect(find.text('Non salvato: riprova'), findsOneWidget);
+    final cancel = find.widgetWithText(TextButton, 'Non importare');
+    expect(tester.widget<TextButton>(cancel).onPressed, isNotNull);
+  });
+
   testWidgets('huge list: search, only these, range with Shift', (
     tester,
   ) async {
