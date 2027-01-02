@@ -468,7 +468,8 @@ class _HomePageState extends State<HomePage> {
         ),
         accepted: (pin, length) => typed = (pin, length),
       );
-      if (!ok) return false;
+      // Not on the word of the dialog alone: it may have been closed by others.
+      if (!ok || parental.requiresPin(channel, library)) return false;
     }
     final entry = channel.primary.entry;
     return !ServerLocks.shared.closes(entry) ||

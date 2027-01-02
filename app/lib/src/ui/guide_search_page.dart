@@ -26,8 +26,9 @@ class GuideSearchPage extends StatefulWidget {
   final LibraryController library;
   final ChannelIndex Function() index;
 
-  /// Opens the programme's card; `true` if watching was chosen.
-  final Future<bool> Function(FoundProgramme) onProgramme;
+  /// Opens the programme's card. If watching was chosen: what to do once this
+  /// page is closed.
+  final Future<VoidCallback?> Function(FoundProgramme) onProgramme;
   final DateTime Function() clock;
 
   @override
@@ -162,9 +163,9 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
                             '${f.channel.node.name}',
                           ),
                           onTap: () async {
-                            final watching = await widget.onProgramme(f);
-                            if (watching && context.mounted) {
-                              Navigator.of(context).pop(true);
+                            final watch = await widget.onProgramme(f);
+                            if (watch != null && context.mounted) {
+                              Navigator.of(context).pop(watch);
                             }
                           },
                         );
