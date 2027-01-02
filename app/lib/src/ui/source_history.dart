@@ -55,6 +55,11 @@ IconData ruleIcon(RuleAction a) => switch (a) {
   RuleAction.moveChannel => Icons.drive_file_move_outline,
 };
 
+/// Where [rule], seen at [i], is in [now]: the rules can change meanwhile, from
+/// another device. Negative: it is gone.
+int placeOfRule(List<SourceRule> now, int i, SourceRule rule) =>
+    i < now.length && now[i] == rule ? i : now.indexOf(rule);
+
 /// "Rules" tab: the playlist's automatic rules, in order. Every change is saved
 /// at once (and stays in the history of choices). No dragging: up and down with
 /// the buttons, from the remote control too.
@@ -132,12 +137,9 @@ class _RulesEditorState extends State<RulesEditor> {
     SourceRule rule,
     List<SourceRule>? Function(List<SourceRule> now, int at) change,
   ) => _save((now) {
-    final at = _place(now, i, rule);
+    final at = placeOfRule(now, i, rule);
     return at < 0 ? null : change(now, at);
   });
-
-  static int _place(List<SourceRule> now, int i, SourceRule rule) =>
-      i < now.length && now[i] == rule ? i : now.indexOf(rule);
 
   Future<void> _edit([int? index, SourceRule? rule]) async {
     final result = await showDialog<SourceRule>(
@@ -152,7 +154,7 @@ class _RulesEditorState extends State<RulesEditor> {
       return _save((now) => now..add(result));
     }
     await _save((now) {
-      final at = _place(now, index, rule);
+      final at = placeOfRule(now, index, rule);
       // Removed elsewhere meanwhile: what was written here is not lost.
       if (at < 0) return now..add(result);
       return now..[at] = result;
