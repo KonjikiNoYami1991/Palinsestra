@@ -32,6 +32,8 @@ The **+** at the top right adds a playlist. For each one you can:
 - in **Settings**, decide how often to update it. Normally every 12 hours, less often if it never changes;
 - in **Overview**, update right away, correct the **Login…** or delete it.
 
+If the server refuses the link, the window stays open as you filled it in and says why. A playlist left without choosing what to import says **waiting: choose what to import**: press it to choose.
+
 **Many together?** The icon with the ticks at the top, **Select several…**: you tick them, or **Select all**, and then **Turn on**, **Turn off** or **Delete**. Deleting a
 playlist also removes the choices made on groups and channels and its history.
 
@@ -122,7 +124,7 @@ Choose the child and open **Editor**.
 - The **⋮** menu edits, duplicates or deletes a channel; the arrows move it.
 - Tick several channels, or use the button for all the visible ones after a search, to **change group**, **find and replace** or **remove the duplicates** in one go.
 - **Ctrl+Z** undoes, **Ctrl+Y** redoes.
-- In **Tools** you find the view of the M3U text.
+- In **Tools** you find the view of the M3U text. A very long one is saved to a file, changed with another program and applied from there.
 - **History** shows all the versions of the playlist: every change is saved by itself. See [Going back to an earlier version](#going-back-to-an-earlier-version).
 
 If you and the original playlist change the same thing, the channel appears in **Conflicts**: your version applies until you choose **Use the parent's value**.

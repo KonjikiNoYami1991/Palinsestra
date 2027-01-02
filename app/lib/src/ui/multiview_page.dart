@@ -472,7 +472,7 @@ class _Tile extends StatelessWidget {
                         ),
                       ),
                     ),
-                  if (p.state == PlaybackState.opening)
+                  if (p.state == PlaybackState.opening || p.stalled)
                     const Center(child: CircularProgressIndicator()),
                   if (channel != null)
                     Positioned(

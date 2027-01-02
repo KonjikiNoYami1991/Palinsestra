@@ -10,7 +10,7 @@ import 'package:palinsestra/src/playback.dart';
 
 import 'helpers.dart';
 
-ChannelNode _channel() => const LibraryBuilder()
+ChannelNode _channel([String url = 'http://s/x']) => const LibraryBuilder()
     .build([
       LoadedPlaylist(
         const PlaylistSource(
@@ -19,7 +19,7 @@ ChannelNode _channel() => const LibraryBuilder()
           kind: SourceKind.url,
           location: 'http://a',
         ),
-        M3uDocument.parseString('#EXTM3U\n#EXTINF:-1,X\nhttp://s/x\n'),
+        M3uDocument.parseString('#EXTM3U\n#EXTINF:-1,X\n$url\n'),
       ),
     ])
     .root
@@ -51,6 +51,15 @@ void main() {
       expect(window.awake, [true, false, true]);
       awake.multiview = false;
       expect(window.awake, [true, false, true, false]);
+
+      // A film that is over stays on its last frame.
+      p.play(_channel('http://s/film.mp4'));
+      async.flushMicrotasks();
+      engine.ready();
+      expect(window.awake.last, isTrue);
+      engine.end();
+      async.flushMicrotasks();
+      expect(window.awake.last, isFalse);
 
       p.play(_channel());
       async.flushMicrotasks();

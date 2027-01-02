@@ -85,6 +85,9 @@ class FakeEngine implements PlaybackEngine {
   void fail([String message = 'errore']) => _errors.add(message);
   void ready() => _buffering.add(false);
 
+  /// The picture stops: it waits for data.
+  void waiting() => _buffering.add(true);
+
   @override
   Future<void> open(
     String url, {

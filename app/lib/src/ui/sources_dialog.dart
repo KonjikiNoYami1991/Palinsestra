@@ -9,7 +9,9 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
+import 'credentials_dialog.dart' show isCredentialError;
 import 'import_dialog.dart';
 import 'pick_file.dart';
 import 'playlist_manager.dart';
@@ -116,7 +118,9 @@ class _AddServerDialogState extends State<_AddServerDialog> {
       final link = await pairing.collect();
       if (link == null) return;
       _poll?.cancel();
-      await widget.library.addServerLink(name: _name.text, link: link);
+      final library = widget.library;
+      final id = await library.addServerLink(name: _name.text, link: link);
+      if (!mounted) await library.removeSource(id); // Cancelled meanwhile.
       done = true;
     } on ServerLinkException catch (e) {
       // A network hiccup passes by itself: it only stops if the code has
@@ -148,11 +152,13 @@ class _AddServerDialogState extends State<_AddServerDialog> {
     });
     String? error;
     try {
-      await widget.library.addServer(
+      final library = widget.library;
+      final id = await library.addServer(
         name: _name.text,
         address: _address.text,
         token: _token.text,
       );
+      if (!mounted) await library.removeSource(id); // Cancelled meanwhile.
     } on ServerLinkException catch (e) {
       error = e.message;
     } on Object {
@@ -422,7 +428,10 @@ class _WorldLiveDialogState extends State<_WorldLiveDialog> {
     });
     final navigator = Navigator.of(context);
     try {
-      await widget.library.saveWorldLive(_picks, sourceId: widget.sourceId);
+      final library = widget.library, isNew = widget.sourceId == null;
+      final id = await library.saveWorldLive(_picks, sourceId: widget.sourceId);
+      // Cancelled meanwhile.
+      if (!mounted && isNew) await library.removeSource(id);
     } on Object catch (e) {
       if (!mounted) return;
       setState(() {
@@ -662,6 +671,15 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
   bool _choose = true;
   String? _error;
 
+  /// The link wants a user name and password of its own.
+  bool _login = false;
+
+  /// Playlist being added: closing the window means it is not wanted.
+  String? _adding;
+
+  /// Files chosen here and not added (yet).
+  final _picked = <String>{};
+
   /// `null` = still choosing.
   late _SourceType? _type = switch (widget.location) {
     null => null,
@@ -697,11 +715,21 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
 
   @override
   void dispose() {
+    if (_adding case final id?) unawaited(_discard(widget.library, id));
+    _picked.forEach(AppFolders.forgetPicked);
     _name.dispose();
     _location.dispose();
     _user.dispose();
     _password.dispose();
     super.dispose();
+  }
+
+  static Future<void> _discard(LibraryController library, String id) async {
+    try {
+      await library.removeSource(id);
+    } on Object {
+      // It stays in the manager, waiting: it can be deleted from there.
+    }
   }
 
   void _pick(_SourceType? type) {
@@ -724,6 +752,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     setState(() {
       _type = type;
       _error = null;
+      _login = false;
       _preview = null;
       _location.clear();
       _user.clear();
@@ -749,9 +778,9 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
     }
   }
 
-  /// Adds the list and returns its id. If something is missing it throws
+  /// Adds the list as [id]. If something is missing it throws
   /// [XtreamException] or [FormatException] with the reason.
-  Future<String> _save() async {
+  Future<void> _save(String id) async {
     final lib = widget.library;
     final text = _location.text.trim();
     final user = _user.text.trim();
@@ -772,19 +801,23 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             ),
           );
         }
-        return lib.addXtream(
+        await lib.addXtream(
           name: _name.text,
           login: XtreamLogin(server.base, user, _password.text),
           choose: _choose,
+          id: id,
         );
+        return;
       case _SourceType.link || _SourceType.youtube
           when YoutubeChannel.isLink(text):
         final c = await YoutubeChannel.read(text, name: _name.text);
-        return lib.addSource(
+        await lib.addSource(
           name: _name.text.trim().isEmpty ? c.title : _name.text,
           location: c.link,
           choose: _choose,
+          id: id,
         );
+        return;
       case _SourceType.youtube:
         throw FormatException(
           tr(
@@ -814,12 +847,6 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
             ),
           );
         }
-        if (user.isNotEmpty) {
-          final info =
-              '${Uri.encodeComponent(user)}:'
-              '${Uri.encodeComponent(_password.text)}';
-          location = uri.replace(userInfo: info).toString();
-        }
       case _SourceType.file:
         if (!File(text).existsSync()) {
           throw FormatException(
@@ -832,8 +859,42 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       case _SourceType.server || _SourceType.worldLive:
         throw StateError(tr('It has its own window', 'Ha la sua finestra'));
     }
-    return lib.addSource(name: _name.text, location: location, choose: _choose);
+    if (_asksLogin && user.isNotEmpty) {
+      final info =
+          '${Uri.encodeComponent(user)}:'
+          '${Uri.encodeComponent(_password.text)}';
+      location = Uri.parse(text).replace(userInfo: info).toString();
+    }
+    await lib.addSource(
+      name: _name.text,
+      location: location,
+      choose: _choose,
+      id: id,
+    );
   }
+
+  /// The address and its login are in separate fields.
+  bool get _asksLogin =>
+      _type == _SourceType.network || _type == _SourceType.link && _login;
+
+  /// Why the list just added cannot be read, for whoever can correct it.
+  String _unreadable(String why) => !isCredentialError(why)
+      ? tr(
+          'The playlist cannot be read: $why',
+          'Impossibile leggere la playlist: $why',
+        )
+      : _asksLogin || _type == _SourceType.xtream
+      ? tr(
+          'The server refuses access: check the address, user name and password '
+              '($why)',
+          'Il server rifiuta l\'accesso: controlla indirizzo, nome utente e '
+              'password ($why)',
+        )
+      : tr(
+          'The server refuses access: check the login in the link ($why)',
+          'Il server rifiuta l\'accesso: controlla le credenziali nel link '
+              '($why)',
+        );
 
   Future<void> _add() async {
     if (_busy) return;
@@ -841,14 +902,20 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       _busy = true;
       _error = null;
     });
-    final navigator = Navigator.of(context);
-    final String id;
+    final navigator = Navigator.of(context), library = widget.library;
+    final id = _adding = 's${DateTime.now().microsecondsSinceEpoch}';
+    final file = _location.text.trim();
+    String? unreadable;
     try {
-      id = await _save();
+      await _save(id);
+      unreadable = _choose ? library.errors[id] : null;
+      // Nothing to choose from: here the address can still be corrected.
+      if (unreadable != null && mounted) await library.removeSource(id);
     } on Object catch (e) {
-      if (!mounted) return;
+      if (!mounted) return _discard(library, id);
       setState(() {
         _busy = false;
+        _adding = null;
         _error = switch (e) {
           XtreamException(:final message) => message,
           YoutubeException(:final message) => message,
@@ -858,7 +925,22 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
       });
       return;
     }
-    if (!mounted) return;
+    // Cancelled before it was saved: what came after goes away too.
+    if (!mounted) return _discard(library, id);
+    _adding = null;
+    if (unreadable case final why?) {
+      setState(() {
+        _busy = false;
+        _login |= isCredentialError(why) && !(_preview?.secrets ?? false);
+        _error = _unreadable(why);
+        // On phones the copy of a file that is not a list is already gone.
+        if (_type == _SourceType.file && !File(file).existsSync()) {
+          _location.clear();
+        }
+      });
+      return;
+    }
+    _picked.remove(file);
     navigator.pop();
     final context2 = navigator.context;
     if (!context2.mounted) return;
@@ -926,7 +1008,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
 
   Widget _form(BuildContext context, _SourceType type) {
     final theme = Theme.of(context);
-    final login = type == _SourceType.xtream || type == _SourceType.network;
+    final login = type == _SourceType.xtream || _asksLogin;
     final optional = type == _SourceType.network
         ? tr(' (optional)', ' (facoltativo)')
         : '';
@@ -980,7 +1062,10 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
                     key: const Key('add-source-browse'),
                     label: 'Playlist',
                     extensions: ForeignList.extensions,
-                    onPicked: (path) => _location.text = path,
+                    onPicked: (path) {
+                      _picked.add(path);
+                      _location.text = path;
+                    },
                   )
                 : null,
           ),

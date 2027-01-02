@@ -387,7 +387,7 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
 - [~] Automatic rules: preview for channels too (today only for groups), rules shared by all the
       playlists, export to file besides the clipboard
       Done: "Save to file…" and "Open from file…" (JSON `palinsestra-regole`, on desktop) besides the clipboard
-- [ ] Show in the playlist list the sources "waiting for a choice" (today it is cancelled and removed)
+- [x] Show in the playlist list the sources "waiting for a choice": a press opens the choice
 - [ ] Union per source with criteria of choice (only `tvg-id`, only address, groups with the same name too):
       today the union does everything together
 - [x] **README: disclaimer** (user request): Palinsestra is only a player, it provides no
@@ -633,7 +633,7 @@ Design decided with the user: see `docs/ARCHITECTURE.md`, "Derived playlists (lo
       put back), list and series in Settings; `app/lib/src/reminders.dart`, `reminders.json`
 - [~] Discreet notification before the start (configurable advance) with actions: "Watch", "Record", "Ignore".
       Done: notice at the bottom 1/2/5/10/15 minutes before (Settings › Reminders), read by screen readers, with
-      "Watch", "Record" and "Ignore"; system notifications with the app closed are missing
+      "Watch", "Record" and "Ignore", above every page (`ui/reminder_notice.dart`); system notifications with the app closed are missing
 - [x] Option of automatic switch to the channel at the start of the programme (only if chosen by the user: Settings ›
       Reminders; it goes through the parental control PIN if the channel is blocked)
 - [x] Manageable list of reminders (Settings, with "remove"); overlaps between reminders of different channels

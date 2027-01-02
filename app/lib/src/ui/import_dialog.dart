@@ -9,6 +9,9 @@ import 'package:storage_core/language.dart';
 import '../library_controller.dart';
 import 'touch_scope.dart';
 
+/// Playlists whose window is on its way: a huge one takes seconds.
+final _opening = <String>{};
+
 /// Choice of groups and channels to import from an already loaded playlist.
 ///
 /// With [isNew] the playlist has just been added ("pending"): cancelling
@@ -19,9 +22,17 @@ Future<bool> showImportChoice(
   String sourceId, {
   bool isNew = false,
 }) async {
-  final preview = await library.importPreview(sourceId);
-  final current = await library.sourceFilter(sourceId);
+  if (!_opening.add(sourceId)) return false;
+  final ImportPreview? found;
+  final SourceFilter current;
+  try {
+    found = await library.importPreview(sourceId);
+    current = await library.sourceFilter(sourceId);
+  } finally {
+    _opening.remove(sourceId);
+  }
   if (!context.mounted) return false;
+  final preview = found;
   if (preview == null) {
     final error =
         library.errors[sourceId] ??
@@ -79,6 +90,7 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   late final _choice = ImportChoice(widget.preview, widget.initial);
   final _query = TextEditingController();
   bool _busy = false;
+  String? _error;
 
   /// Search channels instead of groups.
   bool _findChannels = false;
@@ -145,8 +157,20 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
   void _skipPresent(bool skip) => setState(() => _choice.skipPresent(skip));
 
   Future<void> _confirm() async {
-    setState(() => _busy = true);
-    await widget.onConfirm(_choice.filter());
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onConfirm(_choice.filter());
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = tr('Not saved: try again', 'Non salvato: riprova');
+      });
+      return;
+    }
     if (mounted) Navigator.of(context).pop(true);
   }
 
@@ -210,6 +234,14 @@ class _ImportChoiceDialogState extends State<ImportChoiceDialog> {
                 ),
                 const Divider(),
                 _newGroupsChoice(),
+                if (_error case final error?)
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      error,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
               ],
             );
           },

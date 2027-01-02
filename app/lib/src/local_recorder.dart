@@ -14,8 +14,18 @@ import 'package:stream_core/stream_core.dart';
 import 'package:storage_core/language.dart';
 
 import 'library_controller.dart';
-import 'server_recorder.dart' show programmeEnd;
+import 'server_recorder.dart' show ServerRecorder, programmeEnd;
 import 'settings.dart';
+
+/// A recording being watched, of this device or of a server: not a channel.
+bool isRecording(ChannelNode c) => const {
+  LocalRecorder.recordingSource,
+  ServerRecorder.recordingSource,
+}.contains(c.primary.source.id);
+
+/// The channel a recording being watched was made from, for the parental
+/// control (none: it is no longer in the playlists).
+final recordedFrom = Expando<ChannelKey>();
 
 /// Records on the computer, without a server: same engine as Palinsestra
 /// Server.
@@ -55,7 +65,7 @@ class LocalRecorder extends ChangeNotifier {
       free,
       directory ?? await defaultDirectory(),
     );
-    out._begin(checkEvery);
+    await out._begin(checkEvery);
     return out;
   }
 
@@ -116,7 +126,16 @@ class LocalRecorder extends ChangeNotifier {
     return '$videos${sep}Palinsestra';
   }
 
-  void _begin(Duration checkEvery) {
+  /// How long the start waits for the folder of the recordings to answer.
+  static const _patience = Duration(seconds: 3);
+
+  Future<void> _begin(Duration checkEvery) async {
+    // A NAS that is off can hold whoever asks for minutes, and the window of
+    // the app with it: then it starts from the usual folder.
+    final answers = await Directory(settings.recordingsDir ?? _defaultDirectory)
+        .create(recursive: true)
+        .then((_) => true, onError: (_) => true)
+        .timeout(_patience, onTimeout: () => false);
     _http.listen((r) => unawaited(_serve(r)), onError: (_) {});
     _recorder = Recorder(
       defaultDirectory: _defaultDirectory,
@@ -154,7 +173,9 @@ class LocalRecorder extends ChangeNotifier {
     _applySettings();
     settings.addListener(_applySettings);
     library.addListener(_onLibrary);
+    if (!answers) _recorder.directory = _defaultDirectory;
     _recorder.start();
+    _applySettings();
     _auto.start();
   }
 
@@ -409,10 +430,15 @@ class LocalRecorder extends ChangeNotifier {
           kind: SourceKind.file,
           location: '',
         ),
-        M3uDocument.parseString('#EXTM3U\n#EXTINF:1,$title\n$path\n'),
+        M3uDocument.parseString(
+          '#EXTM3U\n#EXTINF:1 tvg-id="${ServerRecorder.keyOf(r.id)}",$title\n'
+          '$path\n',
+        ),
       ),
     ]);
-    return library.root.allChannels.first;
+    final node = library.root.allChannels.first;
+    recordedFrom[node] = nodeOf(r)?.key;
+    return node;
   }
 
   Future<String?> _titleFor(String id, DateTime from, DateTime to) async {

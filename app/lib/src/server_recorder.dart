@@ -7,6 +7,8 @@ import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
 import 'package:storage_core/language.dart';
 
+import 'local_recorder.dart' show recordedFrom;
+
 /// App channel that comes from a Palinsestra Server.
 typedef ServerChannel = ({Uri base, String channelId, String sourceId});
 
@@ -80,21 +82,30 @@ final class ServerRecorder {
         : null;
   }
 
-  /// A finished recording, to watch.
-  static ChannelNode asChannel(ServerRecording r) {
+  static const recordingSource = 'registrazioni-server';
+
+  /// So two recordings with the same title are not the same "channel": going
+  /// from one to the other must ask for the PIN again.
+  static String keyOf(String id) =>
+      'recording-${id.replaceAll(RegExp('[^A-Za-z0-9._-]'), '_')}';
+
+  /// A finished recording, to watch; [from] is its channel, if it is in the
+  /// playlists.
+  static ChannelNode asChannel(ServerRecording r, {ChannelNode? from}) {
     final title = r.title.replaceAll(RegExp(r'[\x00-\x1f]+'), ' ');
     final seconds = r.stop.difference(r.start).inSeconds;
-    return const LibraryBuilder(LibraryRules())
+    final node = const LibraryBuilder(LibraryRules())
         .build([
           LoadedPlaylist(
             PlaylistSource(
-              id: 'registrazioni-server',
+              id: recordingSource,
               name: tr('Recordings of the server', 'Registrazioni del server'),
               kind: SourceKind.file,
               location: '',
             ),
             M3uDocument.parseString(
-              '#EXTM3U\n#EXTINF:${seconds < 1 ? 1 : seconds},$title\n'
+              '#EXTM3U\n#EXTINF:${seconds < 1 ? 1 : seconds} '
+              'tvg-id="${keyOf(r.id)}",$title\n'
               '${r.url}\n',
             ),
           ),
@@ -102,6 +113,8 @@ final class ServerRecorder {
         .root
         .allChannels
         .first;
+    recordedFrom[node] = from?.key;
+    return node;
   }
 
   /// Access already authorised (`null`: the token must be asked for).

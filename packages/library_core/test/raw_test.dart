@@ -57,6 +57,40 @@ void main() {
     expect(s.origins[1], isNull);
   });
 
+  test('text started before an update: what arrived meanwhile comes back', () {
+    final s = child();
+    final seen = s.rawText;
+    // By hand: Rai 2 renamed and Sport Uno removed. Meanwhile the parent
+    // renames Rai 1 HD and adds two channels, one with a name already there.
+    final text = seen
+        .replaceFirst(',Rai 2', ',Rai Due')
+        .replaceFirst(
+          '#EXTINF:-1 group-title="Sport",Sport Uno\nhttp://a/3\n',
+          '',
+        );
+    final parents = {
+      'a': M3uDocument.parseString(
+        '${a1.replaceFirst('Rai 1 HD', 'Rai Uno')}'
+        '#EXTINF:-1,Nuovo\nhttp://a/4\n#EXTINF:-1,Rai 2\nhttp://a/5\n',
+      ),
+    };
+    syncDerived(s, parents);
+    expect(s.document.entries, hasLength(5));
+    s.applyRawText(text, seen: seen);
+    expect(
+      [for (final e in s.document.entries) e.title],
+      ['Rai 1 HD', 'Rai Due'],
+    );
+    syncDerived(s, parents);
+    expect(
+      [for (final e in s.document.entries) e.title],
+      [
+        ...['Rai 1 HD', 'Rai Due'],
+        ...['Nuovo', 'Rai 2'],
+      ],
+    );
+  });
+
   test('export without credentials', () {
     final examples = jsonDecode(
       File('test/strip_links.json').readAsStringSync(),

@@ -121,7 +121,15 @@ class _TransportBarState extends State<TransportBar> {
       direct: () => unawaited(p.stop()),
     );
     final buttons = [
-      if (playing)
+      if (playing && p.ended)
+        TextButton.icon(
+          key: const Key('player-again'),
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          onPressed: p.watchAgain,
+          icon: const Icon(Icons.replay),
+          label: Text(tr('Watch again', 'Riguarda')),
+        )
+      else if (playing)
         button(
           'player-pause',
           p.paused
@@ -142,12 +150,16 @@ class _TransportBarState extends State<TransportBar> {
           'player-forward',
           tr('Forward 10 seconds (L)', 'Avanti di 10 secondi (L)'),
           Icons.forward_10,
-          canSeek ? () => p.seekBy(const Duration(seconds: 10)) : null,
+          canSeek && !p.ended
+              ? () => p.seekBy(const Duration(seconds: 10))
+              : null,
         ),
       ],
     ];
     final late = t != null && t.live && (p.paused || !t.atLive);
-    final label = t == null
+    final label = playing && p.ended
+        ? tr('Finished', 'Finito')
+        : t == null
         ? null
         : t.live
         ? (late
@@ -202,7 +214,7 @@ class _TransportBarState extends State<TransportBar> {
               : formatClock(Duration(seconds: v.round())),
           onChanged: (v) => setState(() => _drag = v),
           onChangeEnd: (v) => _do(() async {
-            await p.engine.seekTo(Duration(milliseconds: (v * 1000).round()));
+            await p.seekTo(Duration(milliseconds: (v * 1000).round()));
             _drag = null;
           }),
         ),

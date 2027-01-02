@@ -72,8 +72,9 @@ final class MediaKitEngine implements PlaybackEngine {
     String url, {
     Map<String, String> headers = const {},
   }) async {
-    _opened++;
+    final opened = ++_opened;
     _reported = false;
+    _paused = false;
     _asked = (url, headers);
     NativeWindow.opened(this, url);
     _choices = null;
@@ -87,10 +88,10 @@ final class MediaKitEngine implements PlaybackEngine {
       _reported = true;
       _remote = false;
       await player.stop();
-      if (!_errors.isClosed) _errors.add(why);
+      // While it stopped, another channel was chosen.
+      if (opened == _opened && !_errors.isClosed) _errors.add(why);
       return;
     }
-    final opened = _opened;
     await _applyNetwork(url);
     // The quality chosen by hand holds for the previous channel: in this one
     // that track may not exist.
@@ -121,8 +122,13 @@ final class MediaKitEngine implements PlaybackEngine {
         }
       }
     }
-    return player.open(media);
+    await player.open(media);
+    if (opened == _opened) _loaded = opened;
   }
+
+  /// The last opening handed over to mpv: until then it still has the stream from
+  /// before, perhaps with the same address.
+  int _loaded = -1;
 
   /// What was last asked to be opened, as it was asked.
   (String, Map<String, String>)? _asked;
@@ -215,11 +221,14 @@ final class MediaKitEngine implements PlaybackEngine {
 
   String? _proxy;
   String _agent = NetworkOptions.defaultUserAgent;
-  Duration _timeout = NetworkOptions.defaultTimeout;
+
+  /// `null` = never sent: media_kit starts mpv with a wait of its own, 5 seconds.
+  Duration? _timeout;
 
   @override
   Future<void> stop() {
     _opened++;
+    _reported = true; // nothing more to wait for
     _asked = null;
     _remote = false;
     NativeWindow.opened(this, null);
@@ -241,11 +250,14 @@ final class MediaKitEngine implements PlaybackEngine {
   Future<void> _onBuffering(bool on) async {
     final opened = _opened;
     if (!on) {
-      while (await _prop('path') != _uri || await _prop('time-pos') == null) {
+      while (_loaded != opened ||
+          await _prop('path') != _uri ||
+          await _prop('time-pos') == null) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
         if (opened != _opened || _reported || _buffering.isClosed) return;
         if (player.state.buffering) return; // another "ready" will arrive
       }
+      if (player.state.buffering) return; // it stopped again meanwhile
     }
     if (opened == _opened && !_buffering.isClosed) _buffering.add(on);
   }
@@ -311,8 +323,12 @@ final class MediaKitEngine implements PlaybackEngine {
   Stream<void> get ended => player.stream.completed.where((done) => done);
 
   @override
-  Future<void> setPaused(bool paused) =>
-      paused ? player.pause() : player.play();
+  Future<void> setPaused(bool paused) {
+    _paused = paused;
+    return paused ? player.pause() : player.play();
+  }
+
+  bool _paused = false;
 
   @override
   Future<void> setTimeshift(int megabytes) async {
@@ -332,8 +348,14 @@ final class MediaKitEngine implements PlaybackEngine {
       _command(['seek', '${delta.inMilliseconds / 1000}', 'relative+exact']);
 
   @override
-  Future<void> seekTo(Duration position) =>
-      _command(['seek', '${position.inMilliseconds / 1000}', 'absolute+exact']);
+  Future<void> seekTo(Duration position) => player.state.completed
+      // Otherwise media_kit would start a finished film again from the beginning.
+      ? player.seek(position)
+      : _command([
+          'seek',
+          '${position.inMilliseconds / 1000}',
+          'absolute+exact',
+        ]);
 
   LiveEdge _edge = LiveEdge();
   int _edgeOf = -1;
@@ -376,14 +398,17 @@ final class MediaKitEngine implements PlaybackEngine {
     await _set('hls-bitrate', DataSaver.rate(max));
     if (_uri == null || _asked == null) return;
     if (!_light) return _fitQuality();
-    // The other qualities are not there: a live channel is opened again, a film
-    // would lose its place and changes from the next time.
-    final opened = _opened;
+    // The other qualities are not there: a live channel is opened again. A film,
+    // or a live channel in pause, would lose its place: from the next time.
+    if (_paused) return;
+    final opened = _opened, targets = _targets;
     final film =
         await _prop('seekable') == 'yes' &&
         await _prop('partially-seekable') != 'yes';
     final (url, headers) = _asked!;
-    if (!film && opened == _opened) await open(url, headers: headers);
+    if (film || opened != _opened || _paused) return;
+    // On behalf of the same channel: its VPN is the one it was opened with.
+    await NetworkOptions.via(targets, () => open(url, headers: headers));
   }
 
   /// Once the lines of every quality are known, moves to the right one: the

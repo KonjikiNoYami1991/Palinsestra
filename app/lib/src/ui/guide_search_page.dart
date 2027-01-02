@@ -26,8 +26,9 @@ class GuideSearchPage extends StatefulWidget {
   final LibraryController library;
   final ChannelIndex Function() index;
 
-  /// Opens the programme's card; `true` if watching was chosen.
-  final Future<bool> Function(FoundProgramme) onProgramme;
+  /// Opens the programme's card. If watching was chosen: what to do once this
+  /// page is closed.
+  final Future<VoidCallback?> Function(FoundProgramme) onProgramme;
   final DateTime Function() clock;
 
   @override
@@ -40,6 +41,8 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
   int _seq = 0;
   bool _everywhere = false;
   List<FoundProgramme>? _found;
+  bool _searching = false;
+  bool _failed = false;
 
   @override
   void dispose() {
@@ -57,24 +60,54 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
     final seq = ++_seq;
     final query = ProgrammeQuery(_text.text, everywhere: _everywhere);
     if (_text.text.trim().length < 2 || query.isEmpty) {
-      setState(() => _found = null);
+      setState(() {
+        _found = null;
+        _searching = _failed = false;
+      });
       return;
     }
+    setState(() {
+      _searching = true;
+      _failed = false;
+    });
     final now = widget.clock();
-    final found = await findProgrammes(
-      widget.library.backend,
-      widget.index(),
-      query,
-      from: now,
-      to: now.add(const Duration(days: 7)),
-    );
+    List<FoundProgramme>? found;
+    try {
+      found = await findProgrammes(
+        widget.library.backend,
+        widget.index(),
+        query,
+        from: now,
+        to: now.add(const Duration(days: 7)),
+      );
+    } on Object catch (e) {
+      debugPrint('$e');
+    }
     if (!mounted || seq != _seq) return;
-    setState(
-      () => _found = [
-        for (final f in found)
-          if (!widget.library.isHidden(f.channel.node)) f,
-      ],
-    );
+    setState(() {
+      _searching = false;
+      _failed = found == null;
+      _found = found == null
+          ? null
+          : [
+              for (final f in found)
+                if (!widget.library.isHidden(f.channel.node)) f,
+            ];
+    });
+  }
+
+  String _said() {
+    if (_found != null) {
+      return tr(
+        'No programmes in the next 7 days',
+        'Nessuna trasmissione nei prossimi 7 giorni',
+      );
+    }
+    if (_searching) return tr('Searching…', 'Cerco…');
+    if (_failed) {
+      return tr('Search failed: try again', 'Ricerca non riuscita: riprova');
+    }
+    return tr('Type at least two letters', 'Scrivi almeno due lettere');
   }
 
   @override
@@ -129,20 +162,7 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
             Expanded(
               child: found == null || found.isEmpty
                   ? Center(
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          found == null
-                              ? tr(
-                                  'Type at least two letters',
-                                  'Scrivi almeno due lettere',
-                                )
-                              : tr(
-                                  'No programmes in the next 7 days',
-                                  'Nessuna trasmissione nei prossimi 7 giorni',
-                                ),
-                        ),
-                      ),
+                      child: Semantics(liveRegion: true, child: Text(_said())),
                     )
                   : ListView.builder(
                       itemCount: found.length,
@@ -162,9 +182,9 @@ class _GuideSearchPageState extends State<GuideSearchPage> {
                             '${f.channel.node.name}',
                           ),
                           onTap: () async {
-                            final watching = await widget.onProgramme(f);
-                            if (watching && context.mounted) {
-                              Navigator.of(context).pop(true);
+                            final watch = await widget.onProgramme(f);
+                            if (watch != null && context.mounted) {
+                              Navigator.of(context).pop(watch);
                             }
                           },
                         );

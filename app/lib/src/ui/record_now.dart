@@ -55,7 +55,13 @@ Future<void> toggleRecording(
       if (running != null) {
         // The button cannot know it: perhaps another device started it.
         if (!context.mounted || !await _stopOnServer(context, running)) return;
-        await server!.cancel(running.id);
+        try {
+          await server!.cancel(running.id);
+        } on ServerLinkException catch (e) {
+          // It goes on recording: nothing to ask about this device.
+          say(e.message);
+          return;
+        }
         say(
           tr(
             'Recording stopped on the server: “${running.title}”',

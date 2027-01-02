@@ -72,9 +72,11 @@ class Poster extends StatelessWidget {
   }
 }
 
-/// 100012 → 100.012.
-String _number(int n) =>
-    '$n'.replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.');
+/// 100012 → 100,012 (100.012 in Italian).
+String _number(int n) => '$n'.replaceAllMapped(
+  RegExp(r'(\d)(?=(\d{3})+$)'),
+  (m) => '${m[1]}${tr(',', '.')}',
+);
 
 /// Opens an entry of "Continue watching" or of a card; says why if it cannot.
 Future<void> watchMedia(
@@ -613,7 +615,7 @@ class _MediaPageState extends State<MediaPage> {
           ],
           _heading(
             _b.query.isNotEmpty
-                ? '${_number(total)} ${total == 1 ? 'risultato' : 'risultati'}'
+                ? '${_number(total)} ${total == 1 ? tr('result', 'risultato') : tr('results', 'risultati')}'
                 : mine
                 ? tr('My list', 'La mia lista')
                 : '${_categories.where((c) => c.id == _b.categoryId).firstOrNull?.name ?? tr('All', 'Tutti')} · ${_number(total)}',
@@ -734,8 +736,9 @@ class _MediaPageState extends State<MediaPage> {
   );
 }
 
-/// `7,5`.
-String formatRating(double r) => r.toStringAsFixed(1).replaceAll('.', ',');
+/// `7.5` (`7,5` in Italian).
+String formatRating(double r) =>
+    r.toStringAsFixed(1).replaceAll('.', tr('.', ','));
 
 class _Tile extends StatelessWidget {
   const _Tile({

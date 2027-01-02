@@ -34,6 +34,8 @@ Il **+** in alto a destra aggiunge una playlist. Per ognuna puoi:
 - in **Impostazioni**, decidere ogni quanto aggiornarla. Di norma ogni 12 ore, più di rado se non cambia mai;
 - in **Panoramica**, aggiornare subito, correggere le **Credenziali…** o eliminarla.
 
+Se il server rifiuta il link, la finestra resta aperta come l'hai compilata e dice perché. Una playlist lasciata senza scegliere che cosa importare dice **in attesa: scegli che cosa importare**: premila per scegliere.
+
 **Tante insieme?** L'icona con le spunte in alto, **Scegli più voci…**: le spunti, o **Seleziona tutto**, e poi **Accendi**,
 **Spegni** o **Elimina**. Eliminando una playlist spariscono anche le scelte fatte su gruppi e canali e la sua cronologia.
 
@@ -133,7 +135,7 @@ Scegli la figlia e apri **Editor**.
 - Spunta più canali, oppure usa **Su tutti i visibili** dopo una ricerca, per **cambiare gruppo**, **trovare e
   sostituire** o **togliere i doppioni** in un colpo solo.
 - **Ctrl+Z** annulla, **Ctrl+Y** ripete.
-- In **Strumenti** trovi la vista del testo M3U.
+- In **Strumenti** trovi la vista del testo M3U. Se è molto lungo si salva su un file, si cambia con un altro programma e si applica da lì.
 - **Cronologia** mostra tutte le versioni della playlist: ogni modifica si salva da sola. Vedi
   [Tornare a una versione di prima](#tornare-a-una-versione-di-prima).
 
