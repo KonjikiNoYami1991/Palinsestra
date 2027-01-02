@@ -28,6 +28,7 @@ import 'package:storage_core/language.dart';
 import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
+import 'src/closing.dart';
 import 'src/detached.dart';
 import 'src/device_class.dart';
 import 'src/device_sync.dart';
@@ -413,35 +414,40 @@ Future<void> _start(List<String> args) async {
     );
   }
   // On closing: databases closed in order (clean journal and WAL).
-  AppLifecycleListener(
-    onExitRequested: () async {
-      if (recorder case final r?) {
-        if (r.active && !(await r.confirmExit?.call() ?? true)) {
-          return AppExitResponse.cancel;
-        }
-        await r.close();
-      }
-      updater?.dispose();
-      // From here on, whoever reopens the app really starts it.
-      await instance?.close();
-      await settings.flush();
-      await parental.flush();
-      await reminders.flush();
-      await media.flush();
-      media.dispose();
-      sync.dispose();
-      devices.sync?.dispose();
-      remote.dispose();
-      devices.dispose();
-      await windows?.close();
-      pip.dispose();
-      await engine.dispose();
-      await sidecar?.dispose();
-      await vpn?.close();
-      library.dispose();
-      await backend.close();
-      return AppExitResponse.exit;
+  const brief = Duration(seconds: 2), patient = Duration(seconds: 10);
+  final closing = AppClosing(
+    allowed: () async => switch (recorder) {
+      final r? when r.active => await r.confirmExit?.call() ?? true,
+      _ => true,
     },
+    steps: [
+      // First what the user would lose.
+      ('settings', brief, settings.flush),
+      ('parental', brief, parental.flush),
+      ('reminders', brief, reminders.flush),
+      ('films', brief, media.flush),
+      if (recorder case final r?) ('recordings', patient, r.close),
+      if (updater case final u?) ('updater', brief, u.dispose),
+      // Whoever reopens the app from here on waits for this one to end.
+      if (instance case final i?)
+        ('instance', brief, () => i.close(keepLock: true)),
+      ('media', brief, media.dispose),
+      ('sync', brief, sync.dispose),
+      if (devices.sync case final s?) ('list sync', brief, s.dispose),
+      ('remote', brief, remote.dispose),
+      ('devices', brief, devices.dispose),
+      if (windows case final w?) ('windows', brief, w.close),
+      ('pip', brief, pip.dispose),
+      ('engine', brief, engine.dispose),
+      if (sidecar case final s?) ('sidecar', brief, s.dispose),
+      if (vpn case final v?) ('vpn', brief, v.close),
+      ('library', brief, library.dispose),
+      ('archives', patient, backend.close),
+    ],
+  );
+  AppLifecycleListener(
+    onExitRequested: () async =>
+        await closing() ? AppExitResponse.exit : AppExitResponse.cancel,
   );
 }
 
