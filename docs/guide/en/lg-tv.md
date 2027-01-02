@@ -367,7 +367,8 @@ needed. There is also the **green** key, which shows the group you are in. If th
 
 If a channel you were watching stops, you do not have to do anything. The app tries again right away, then every half a minute for half an hour, and
 at once when the network comes back; meanwhile a notice stays on the screen. It waits by itself too when you switch the TV on and the Wi-Fi or the
-server is not ready yet. To go elsewhere just change channel.
+server is not ready yet. If the site of one list says nothing, the channels of the others appear meanwhile. To go elsewhere just change
+channel.
 
 ### Duplicate channels
 

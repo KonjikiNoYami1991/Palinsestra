@@ -38,8 +38,8 @@ function php(l, file) {
   return l.base + file + '.php?username=' + encodeURIComponent(l.username) + '&password=' + encodeURIComponent(l.password);
 }
 
-async function json(url, { via, headers }) {
-  const body = await readAll(url, { via, headers, max: 150 * 1024 * 1024 });
+async function json(url, way) {
+  const body = await readAll(url, Object.assign({}, way, { max: 150 * 1024 * 1024 }));
   try { return JSON.parse(body.toString('utf8')); } catch (e) { return null; }
 }
 
@@ -69,7 +69,7 @@ async function enter(l, way) {
   return { user, server: account.server_info };
 }
 
-/** `way`: `{ via, headers }`, the VPN and the headers to use. */
+/** `way`: `{ via, headers }`, the VPN and the headers to use (and the other options of `read`). */
 async function load(l, way) {
   const { user, server } = await enter(l, way), offset = offsetOf(server);
   const formats = user.allowed_output_formats;
