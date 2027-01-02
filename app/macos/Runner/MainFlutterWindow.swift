@@ -3,7 +3,7 @@ import Cocoa
 import FlutterMacOS
 import IOKit.pwr_mgt
 
-class MainFlutterWindow: NSWindow {
+class MainFlutterWindow: NSWindow, NSWindowDelegate {
   // "palinsestra/window" channel: mini player always on top.
   private var windowChannel: FlutterMethodChannel?
   private var savedFrame: NSRect?
@@ -13,6 +13,8 @@ class MainFlutterWindow: NSWindow {
   private var titleBarDoubleClick = false
   // Screen on while watching (0 = no active request).
   private var awakeAssertion: IOPMAssertionID = 0
+  // The close button has already asked Dart whether the app can quit.
+  private var exitAsked = false
 
   override func awakeFromNib() {
     let flutterViewController = FlutterViewController()
@@ -49,12 +51,26 @@ class MainFlutterWindow: NSWindow {
     }
     windowChannel = channel
 
+    delegate = self
     keepZoomButton()
     NotificationCenter.default.addObserver(
       self, selector: #selector(didLeaveFullScreen(_:)),
       name: NSWindow.didExitFullScreenNotification, object: self)
 
     super.awakeFromNib()
+  }
+
+  // The red button asks to quit with the window still there: it is where Dart asks for confirmation
+  // while recording. If Dart agrees, the app quits by itself; while it is deciding or closing, a
+  // second click must not quit at once (that is what "terminate now" would do).
+  func windowShouldClose(_ sender: NSWindow) -> Bool {
+    let reply = NSApp.delegate?.applicationShouldTerminate?(NSApp)
+    if reply == .terminateCancel {
+      exitAsked = true
+    } else if !exitAsked {
+      NSApp.terminate(nil)
+    }
+    return false
   }
 
   // The green button enlarges the window and nothing else, without hiding Dock and menu bar: macOS
