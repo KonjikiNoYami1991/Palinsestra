@@ -80,5 +80,7 @@ void main() {
     await tester.tap(find.text('Chiudi'));
     await tester.pump(const Duration(milliseconds: 400));
     expect(tester.takeException(), isNull);
+    engine.ready(); // no wait for the source left behind
+    await tester.pump();
   });
 }

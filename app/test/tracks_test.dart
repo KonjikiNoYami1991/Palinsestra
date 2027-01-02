@@ -105,5 +105,7 @@ void main() {
     expect(playback.aspect.value, VideoAspect.wide);
     expect(find.text('Immagine: 16:9'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
+    engine.ready(); // no wait for the source left behind
+    await tester.pump();
   });
 }

@@ -195,6 +195,8 @@ void main() {
     expect(lib.isEverythingOf(lib.topGroups.first), isTrue);
     await tester.pump(const Duration(seconds: 3)); // the history
     expect(tester.takeException(), isNull);
+    engine.ready(); // no wait for the source left behind
+    await tester.pump();
   });
 
   testWidgets('OK held down and ☰ open the options', (tester) async {
@@ -250,6 +252,8 @@ void main() {
     expect(menu, findsOneWidget);
     await back(tester);
     expect(tester.takeException(), isNull);
+    engine.ready(); // no wait for the source left behind
+    await tester.pump();
   });
 
   testWidgets('the menu leads to everything, and you go back step by step', (
