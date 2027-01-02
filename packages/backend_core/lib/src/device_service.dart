@@ -394,8 +394,15 @@ class DeviceService {
     await _save();
   }
 
-  Future<void> _save() async {
+  Future<void> _saving = Future.value();
+
+  /// One at a time: they go through the same temporary file.
+  Future<void> _save() {
     notifyListeners();
+    return _saving = _saving.then((_) => _write());
+  }
+
+  Future<void> _write() async {
     final f = file;
     if (f == null) return;
     try {

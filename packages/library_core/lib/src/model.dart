@@ -72,7 +72,7 @@ abstract final class RouteTarget {
     final id = group.allChannels.firstOrNull?.primary.source.id;
     if (id == null) return null;
     if (group.unit != null) return source(id);
-    return _group(id, _ownPath(group.pathKey));
+    return _group(id, GroupNode.ownPath(group.pathKey));
   }
 
   /// Like [ChannelVariant.route], for a whole group.
@@ -87,17 +87,9 @@ abstract final class RouteTarget {
 
   static String _group(String source, String path) => 'g:$source/$path';
 
-  /// Without the playlist's segment, which is only there if there is more than
-  /// one.
-  static String _ownPath(String pathKey) {
-    if (!pathKey.startsWith(GroupNode.unitKeyPrefix)) return pathKey;
-    final i = pathKey.indexOf(GroupNode.pathKeySeparator);
-    return i < 0 ? '' : pathKey.substring(i + 1);
-  }
-
   /// From group [pathKey] upwards, up to the playlist.
   static List<String> chain(String source, String pathKey) {
-    var path = _ownPath(pathKey);
+    var path = GroupNode.ownPath(pathKey);
     final out = <String>[];
     while (path.isNotEmpty) {
       out.add(_group(source, path));
@@ -342,6 +334,27 @@ class GroupNode {
 
   bool get isRoot => path.isEmpty;
 
+  /// A [pathKey] without the playlist's segment, which is only there if there
+  /// is more than one.
+  static String ownPath(String pathKey) {
+    if (!pathKey.startsWith(unitKeyPrefix)) return pathKey;
+    final i = pathKey.indexOf(pathKeySeparator);
+    return i < 0 ? '' : pathKey.substring(i + 1);
+  }
+
+  /// The opposite: [own] inside playlist [unit], which has its own folder.
+  static String inUnit(String unit, String own) => own.isEmpty
+      ? '$unitKeyPrefix$unit'
+      : '$unitKeyPrefix$unit$pathKeySeparator$own';
+
+  /// All the groups below this one.
+  Iterable<GroupNode> get allGroups sync* {
+    for (final g in groups) {
+      yield g;
+      yield* g.allGroups;
+    }
+  }
+
   /// All the channels of this group and its subgroups, in order.
   Iterable<ChannelNode> get allChannels sync* {
     yield* channels;
@@ -356,10 +369,18 @@ class GroupNode {
 
 /// The finished library: tree of groups with the channels.
 class ChannelLibrary {
-  ChannelLibrary(this.root, [this.normalizer = const NameNormalizer()]);
+  ChannelLibrary(
+    this.root, [
+    this.normalizer = const NameNormalizer(),
+    this.only,
+  ]);
 
   final GroupNode root;
   final NameNormalizer normalizer;
+
+  /// Id of the playlist when there is a single one: its groups are right under
+  /// the root. `null` = none, or several (see [GroupNode.unit]).
+  final String? only;
 
   Iterable<ChannelNode> get allChannels => root.allChannels;
 

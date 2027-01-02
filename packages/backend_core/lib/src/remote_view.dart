@@ -73,8 +73,8 @@ class RemoteView {
   /// Version history; `null` if there is none here.
   ListHistory? history;
 
-  /// Playlists in LCN order: identifier → order and groups (`pathKey`) later
-  /// reordered by hand.
+  /// Playlists in LCN order: identifier → order and groups (`pathKey` inside the
+  /// playlist) later reordered by hand.
   final lists = <String, ({String sort, Set<String> manual})>{};
 
   static const _sep = GroupNode.pathKeySeparator;
@@ -124,7 +124,10 @@ class RemoteView {
       if (value
           case {'sort': final String sort, 'manual': final List<Object?> manual}
           when Lcn.isLcn(sort)) {
-        lists[key] = (sort: sort, manual: {...manual.whereType<String>()});
+        lists[key] = (
+          sort: sort,
+          manual: {...manual.whereType<String>().map(GroupNode.ownPath)},
+        );
       }
     }
   }
@@ -461,7 +464,7 @@ class RemoteView {
 
     final custom = library.groupOrder.keys.any(
       (k) =>
-          base.isRoot ||
+          base.isRoot && !k.startsWith(GroupNode.unitKeyPrefix) ||
           k == base.pathKey ||
           k.startsWith('${base.pathKey}$_sep'),
     );
@@ -539,9 +542,10 @@ class RemoteView {
       }
       library.setGroupOrder({
         for (final MapEntry(:key, :value) in library.groupOrder.entries)
-          if (!base.isRoot &&
-              key != base.pathKey &&
-              !key.startsWith('${base.pathKey}$_sep'))
+          // The others, even if switched off.
+          if (base.isRoot
+              ? key.startsWith(GroupNode.unitKeyPrefix)
+              : key != base.pathKey && !key.startsWith('${base.pathKey}$_sep'))
             key: value,
         ...slots,
       });
@@ -562,8 +566,8 @@ class RemoteView {
           _ => const <ChannelNode>{},
         };
         final wanted = ordered(natural, [...first]);
-        final manual = lists[id]?.manual;
-        first.isEmpty ? manual?.remove(g.pathKey) : manual?.add(g.pathKey);
+        final manual = lists[id]?.manual, own = GroupNode.ownPath(g.pathKey);
+        first.isEmpty ? manual?.remove(own) : manual?.add(own);
         var same = true;
         for (final (i, c) in wanted.indexed) {
           same = same && identical(c, g.channels[i]);
@@ -678,7 +682,7 @@ class RemoteView {
       final list = lists[id];
       if (reset) {
         final table = lcn.table(list?.sort);
-        list?.manual.remove(node.pathKey);
+        list?.manual.remove(GroupNode.ownPath(node.pathKey));
         await library.setChannelOrders({node.pathKey: const []});
         if (table != null) {
           await library.setChannelOrders({
@@ -696,7 +700,7 @@ class RemoteView {
       }
       final moved = now.removeAt(from);
       now.insert(to < 0 ? now.length : min(to, now.length), moved);
-      list?.manual.add(node.pathKey);
+      list?.manual.add(GroupNode.ownPath(node.pathKey));
       await library.setChannelOrders({node.pathKey: now});
       return;
     }
@@ -794,7 +798,7 @@ class RemoteView {
         ];
         if (fresh.isEmpty) continue;
         _number(fresh, table, numbers);
-        if (!list.manual.contains(g.pathKey)) {
+        if (!list.manual.contains(GroupNode.ownPath(g.pathKey))) {
           orders[g.pathKey] = _byNumber(g, table);
         }
       }

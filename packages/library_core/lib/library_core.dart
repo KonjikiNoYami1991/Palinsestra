@@ -21,6 +21,7 @@ export 'src/epg_match.dart';
 export 'src/duplicates.dart';
 export 'src/filter.dart';
 export 'src/foreign_list.dart';
+export 'src/group_keys.dart';
 export 'src/health.dart';
 export 'src/history.dart';
 export 'src/import_choice.dart';

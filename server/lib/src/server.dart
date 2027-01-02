@@ -365,12 +365,16 @@ final class PalinsestraServer {
   /// The library, the order of the groups or the numbers have changed.
   void _reindex({bool fresh = true}) {
     if (lists.library case final library? when fresh) {
-      _index = ChannelIndex.of(
+      final index = ChannelIndex.of(
         library,
         groupOrder: lists.groupOrder,
         numbers: ChannelNumbers(lists.numbers),
       );
+      // First: nobody must see, even for a moment, what is hidden from them.
+      users.follow(index.groups);
+      _index = index;
       _tree = library.root;
+      auto.followGroups();
       if (hub.resolver case final WltvCatalog component) {
         unawaited(
           ProtectionMemory.current

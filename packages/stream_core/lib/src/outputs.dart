@@ -112,7 +112,7 @@ final class ServedChannel {
 /// Channels of a library, in tree order, with identifiers that are stable from
 /// one update to the next.
 final class ChannelIndex {
-  ChannelIndex._(this.channels, this.numbers)
+  ChannelIndex._(this._library, this.channels, this.numbers)
     : _byId = {for (final c in channels) c.id: c};
 
   /// [groupOrder]: parent group (`pathKey`) → keys of the children to bring to
@@ -149,8 +149,13 @@ final class ChannelIndex {
       }
     }
 
-    return ChannelIndex._(inOrder(library.root).toList(), numbers);
+    return ChannelIndex._(library, inOrder(library.root).toList(), numbers);
   }
+
+  final ChannelLibrary _library;
+
+  /// To find again the groups chosen in rules and permissions.
+  late final GroupDirectory groups = GroupDirectory(_library);
 
   /// Where to record [c] from, best first: itself and the **same** channel in
   /// other playlists and groups (see [sameChannel]), those without protection
@@ -260,9 +265,13 @@ final class ChannelIndex {
 
   /// Only the channels [test] accepts, with the same identifiers.
   ChannelIndex where(bool Function(ServedChannel c) test) =>
-      ChannelIndex._(channels.where(test).toList(), numbers);
+      ChannelIndex._(_library, channels.where(test).toList(), numbers);
 
-  static final empty = ChannelIndex._(const [], const ChannelNumbers());
+  static final empty = ChannelIndex._(
+    ChannelLibrary(GroupNode('', '', const [], '')),
+    const [],
+    const ChannelNumbers(),
+  );
 
   final List<ServedChannel> channels;
 

@@ -84,12 +84,12 @@ fetch() {
   installed="$(installed_date "$kind")"
   # An older version could not read the archives of a newer one.
   if [ -n "$installed" ] && older "$(json date <"$NEW/release.json")" "$installed"; then return 4; fi
-  # With sudo the files with Docker stay of whoever ran it.
-  if [ "$kind" = docker ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID:-}" ]; then
-    chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$NEW" || true
-  fi
   # Only the parts of the package are replaced: with Docker the data are in server/.
   mkdir -p "$dir/server" || full "$dir"
+  # With sudo the files with Docker stay of whoever ran it, folders included: the next update may come without sudo.
+  if [ "$kind" = docker ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID:-}" ]; then
+    chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$NEW" && chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$dir" "$dir/server" || true
+  fi
   for part in "$NEW"/server/* "$NEW"/server/.[!.]* "$NEW"/*; do
     part="${part#"$NEW/"}"
     case "$part" in server | 'server/.[!.]*') continue ;; server/*) ;; *) rm -rf "${dir:?}/$part" ;; esac
@@ -103,6 +103,10 @@ fetch() {
 
 # full [FOLDER]: there is no room, or it cannot be written. Called before anything in use is touched.
 full() {
+  if [ -d "${1:-}" ] && [ ! -w "$1" ]; then
+    die "$1 belongs to another user: run the same command with sudo. Nothing was changed." \
+      "$1 è di un altro utente: rilancia lo stesso comando con sudo. Non ho cambiato nulla."
+  fi
   die "There is not enough space${1:+ for $1}, or it cannot be written to: make room and run the same command again. Nothing was changed." \
     "Non c'è abbastanza spazio${1:+ per $1}, oppure non ci si può scrivere: libera un po' di posto e rilancia lo stesso comando. Non ho cambiato nulla."
 }

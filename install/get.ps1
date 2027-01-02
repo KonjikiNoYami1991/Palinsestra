@@ -32,8 +32,28 @@ function Select-Text($En, $It) { if ($Italian) { $It } else { $En } }
 function Say($En, $It) { Write-Host "  $(Select-Text $En $It)" }
 function Stop-Here($En, $It) { throw (Select-Text $En $It) }
 
+$New = "$Dest.new"
+$Old = "$Dest.old"
+# One single move, tried for a few seconds: if a file is in use (Windows keeps them busy a little after closing) the
+# folder stays whole. Deleting it instead would leave half of it, which no longer looks like the app.
+function Move-App($From, $To) {
+    for ($Try = 1; ; $Try++) {
+        try { Move-Item $From $To; return } catch { if ($Try -ge 10) { throw } }
+        Start-Sleep -Seconds 1
+    }
+}
+# From the release, three times: a connection may drop.
+function Save-File($Name, $To) {
+    for ($Try = 1; ; $Try++) {
+        try { Invoke-WebRequest -UseBasicParsing "$Base/$Name" -OutFile $To; return } catch { if ($Try -ge 3) { throw } }
+        Start-Sleep -Seconds 2
+    }
+}
+
 $Temp = Join-Path ([IO.Path]::GetTempPath()) "palinsestra-$([Guid]::NewGuid().ToString('N'))"
 try {
+    # Interrupted right between the two versions (a power cut): the previous one goes back to its place.
+    if (-not (Test-Path $Dest) -and (Test-Path (Join-Path $Old 'palinsestra.exe'))) { Move-Item $Old $Dest }
     # A folder is replaced or removed only if it really contains the app.
     if ((Test-Path $Dest) -and -not (Test-Path $Exe)) {
         Stop-Here "$Dest exists but does not look like Palinsestra: leaving it alone." "$Dest esiste ma non sembra Palinsestra: non la tocco."
@@ -43,7 +63,13 @@ try {
     }
     if ($Uninstall) {
         if (-not (Test-Path $Dest)) { Stop-Here "Palinsestra is not installed in $Dest." "Palinsestra non risulta installata in $Dest." }
-        Remove-Item -Recurse -Force $Dest
+        if (Test-Path $Old) { Remove-Item -Recurse -Force $Old }
+        try { Move-App $Dest $Old }
+        catch {
+            Stop-Here "Some files of Palinsestra are in use: restart Windows and run the command again. Nothing was changed. ($($_.Exception.Message))" `
+                "Alcuni file di Palinsestra sono in uso: riavvia Windows e rilancia il comando. Non ho cambiato nulla. ($($_.Exception.Message))"
+        }
+        Remove-Item -Recurse -Force $Old
         Remove-Item -Force $Shortcut -ErrorAction SilentlyContinue
         Say "OK, removed. Playlists and settings are still in: $(Join-Path $env:APPDATA 'Palinsestra')" `
             "OK, tolta. Playlist e impostazioni sono rimaste in: $(Join-Path $env:APPDATA 'Palinsestra')"
@@ -60,8 +86,8 @@ try {
     $Zip = Join-Path $Temp $File
     Say 'Downloading Palinsestra (about 75 MB)...' 'Scarico Palinsestra (circa 75 MB)...'
     try {
-        Invoke-WebRequest -UseBasicParsing "$Base/SHA256SUMS.txt" -OutFile (Join-Path $Temp 'sums')
-        Invoke-WebRequest -UseBasicParsing "$Base/$File" -OutFile $Zip
+        Save-File 'SHA256SUMS.txt' (Join-Path $Temp 'sums')
+        Save-File $File $Zip
     }
     catch {
         Stop-Here "The download did not succeed: check the connection and try again. The files are here: $Repo/releases/latest ($($_.Exception.Message))" `
@@ -89,17 +115,21 @@ try {
     }
 
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    [IO.Compression.ZipFile]::ExtractToDirectory($Zip, (Join-Path $Temp 'app'))
-    $New = "$Dest.new"
-    $Old = "$Dest.old"
-    foreach ($Path in $New, $Old) { if (Test-Path $Path) { Remove-Item -Recurse -Force $Path } }
-    New-Item -ItemType Directory -Force (Split-Path $Dest) | Out-Null
-    # Copied, not moved: the temporary folder may be on another disk.
-    Copy-Item -Recurse (Join-Path $Temp 'app\Palinsestra') $New
+    try {
+        [IO.Compression.ZipFile]::ExtractToDirectory($Zip, (Join-Path $Temp 'app'))
+        foreach ($Path in $New, $Old) { if (Test-Path $Path) { Remove-Item -Recurse -Force $Path } }
+        New-Item -ItemType Directory -Force (Split-Path $Dest) | Out-Null
+        # Copied, not moved: the temporary folder may be on another disk.
+        Copy-Item -Recurse (Join-Path $Temp 'app\Palinsestra') $New
+    }
+    catch {
+        Stop-Here "The new version could not be copied. Nothing was changed. The reason: $($_.Exception.Message)" `
+            "Non riesco a copiare la versione nuova. Non ho cambiato nulla. Il motivo: $($_.Exception.Message)"
+    }
     # The previous version is thrown away only when the new one is in place.
     try {
-        if (Test-Path $Dest) { Move-Item $Dest $Old }
-        Move-Item $New $Dest
+        if (Test-Path $Dest) { Move-App $Dest $Old }
+        Move-App $New $Dest
     }
     catch {
         if ((Test-Path $Old) -and -not (Test-Path $Dest)) { Move-Item $Old $Dest }
@@ -121,5 +151,5 @@ catch {
     exit 1
 }
 finally {
-    if (Test-Path $Temp) { Remove-Item -Recurse -Force $Temp -ErrorAction SilentlyContinue }
+    foreach ($Path in $Temp, $New) { if (Test-Path $Path) { Remove-Item -Recurse -Force $Path -ErrorAction SilentlyContinue } }
 }
