@@ -38,6 +38,7 @@ class ListSettingsPage extends StatefulWidget {
     required this.list,
     required this.name,
     this.groups,
+    this.own,
     this.export = false,
   });
 
@@ -47,6 +48,9 @@ class ListSettingsPage extends StatefulWidget {
 
   /// Group names, for the preview of the rules.
   final Future<List<String>> Function()? groups;
+
+  /// See [showListExport].
+  final List<String> Function()? own;
 
   /// It can be exported to a file (older devices do not know how).
   final bool export;
@@ -410,8 +414,13 @@ class _ListSettingsPageState extends State<ListSettingsPage> {
               'Con le tue modifiche: ordine, gruppi, numeri e canali visibili',
             ),
           ),
-          onTap: () =>
-              showListExport(context, widget.call, widget.list, widget.name),
+          onTap: () => showListExport(
+            context,
+            widget.call,
+            widget.list,
+            widget.name,
+            own: widget.own,
+          ),
         ),
     ];
   }

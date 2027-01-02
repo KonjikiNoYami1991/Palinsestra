@@ -1765,6 +1765,7 @@ class _HomePageState extends State<HomePage> {
           builder: (context) => DeviceListsPage(
             call: r.call,
             groups: lib.sourceGroups,
+            own: () => lib.ownFiles,
             entries: [
               if (widget.tools?.vpn != null)
                 (icon: Icons.shield_outlined, label: 'VPN', open: _openVpn),

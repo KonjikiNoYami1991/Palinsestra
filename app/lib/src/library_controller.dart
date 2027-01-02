@@ -169,6 +169,12 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   ChannelLibrary? get library => _library;
   @override
   List<PlaylistSource> get sources => _sources;
+
+  /// Files the playlists are read from: an export must not replace them.
+  List<String> get ownFiles => [
+    for (final s in _sources)
+      if (s.kind == SourceKind.file) s.location,
+  ];
   @override
   SourceStatus? statusOf(String sourceId) => _statuses[sourceId];
 

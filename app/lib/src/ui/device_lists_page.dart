@@ -42,6 +42,7 @@ class DeviceListsPage extends StatefulWidget {
     this.name,
     this.entries = const [],
     this.groups,
+    this.own,
     this.list,
     this.parent,
     this.group,
@@ -56,6 +57,9 @@ class DeviceListsPage extends StatefulWidget {
 
   /// Names of all the groups of a playlist, if they can be requested.
   final Future<List<String>> Function(String list)? groups;
+
+  /// Files this device's playlists are read from, see [showListExport].
+  final List<String> Function()? own;
 
   /// Open playlist (`null`: the list of playlists).
   final String? list;
@@ -315,6 +319,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                 call: widget.call,
                 list: id,
                 name: '${list['name']}',
+                own: widget.own,
                 export: _state?['export'] == true && list['enabled'] == true,
                 groups: switch (widget.groups) {
                   final ask? => () => ask(id),
@@ -574,6 +579,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
                   widget.call,
                   '${list['id']}',
                   '${list['name']}',
+                  own: widget.own,
                 ),
               ),
             MenuCommand(tr('Edit…', 'Modifica…'), () => _edit(list)),
@@ -748,6 +754,7 @@ class _DeviceListsPageState extends State<DeviceListsPage> {
               call: widget.call,
               name: widget.name,
               groups: widget.groups,
+              own: widget.own,
               list: widget.list ?? row.key,
               parent: !_atLists && row.sub ? row.key : null,
               group: !_atLists && !row.sub ? row.key : null,
