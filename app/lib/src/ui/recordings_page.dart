@@ -3,6 +3,7 @@
 
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
@@ -16,6 +17,7 @@ import '../playback.dart';
 import 'alert_tile.dart';
 import 'context_menu.dart';
 import 'guide_page.dart' show formatDay, formatSpan, formatTime, shortDays;
+import 'pick_file.dart' show NoPlaceToSave, saveTextFile;
 import 'recording_health_view.dart';
 import 'rule_dialog.dart';
 import 'server_recordings.dart';
@@ -63,11 +65,11 @@ class _RecordingsPageState extends State<RecordingsPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_readFree());
+    _onChange();
     _recorder.addListener(_onChange);
     // Sizes and space change while recording.
     _tick = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (_recorder.active) unawaited(_readFree());
+      if (_recorder.active) _onChange();
     });
   }
 
@@ -78,7 +80,62 @@ class _RecordingsPageState extends State<RecordingsPage> {
     super.dispose();
   }
 
-  void _onChange() => unawaited(_readFree());
+  void _onChange() {
+    unawaited(_readFree());
+    unawaited(_readSizes());
+  }
+
+  /// Size of each recorded file: [_gone] if it is no longer there, `null` if
+  /// its folder does not answer. Read in the background: a NAS that is off can
+  /// hold whoever asks for minutes, and the window with it.
+  final _sizes = <String, int?>{};
+  static const _gone = -1;
+  int _sizeOf(Recording r) => max(_sizes[r.id] ?? 0, 0);
+  bool _reading = false;
+  bool _readAgain = false;
+
+  Future<void> _readSizes() async {
+    if (_reading) {
+      _readAgain = true;
+      return;
+    }
+    _reading = true;
+    do {
+      _readAgain = false;
+      String? silent;
+      Future<void>? waiting;
+      for (final r in [..._recorder.all]) {
+        final file = _recorder.fileOf(r);
+        if (file == null) continue;
+        final folder = file.parent.path;
+        if (folder == silent) {
+          _sizes[r.id] = null;
+          continue;
+        }
+        final asked = file.stat();
+        final stat = await asked
+            .then<FileStat?>((s) => s)
+            .timeout(const Duration(seconds: 5), onTimeout: () => null);
+        if (!mounted) return;
+        if (stat == null) {
+          silent = folder;
+          waiting = asked;
+        }
+        _sizes[r.id] = stat?.type == FileSystemEntityType.notFound
+            ? _gone
+            : stat?.size;
+      }
+      setState(() {});
+      if (waiting != null) {
+        // One question at a time: those without an answer take up the threads
+        // that read every other file.
+        await waiting;
+        if (!mounted) return;
+        _readAgain = true;
+      }
+    } while (_readAgain);
+    _reading = false;
+  }
 
   List<Alert> _alerts = const [];
 
@@ -186,7 +243,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
                 RecordingState.done => r.channel,
               },
               formatDay(r.start),
-              if (_recorder.sizeOf(r) case final n when n > 0) formatSize(n),
+              if (_sizeOf(r) case final n when n > 0) formatSize(n),
             ].join(' · '),
             easy: ended.contains(r.state),
           ),
@@ -197,7 +254,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
         running: (id) => isIn(id, const [RecordingState.recording]),
         waiting: (id) => isIn(id, const [RecordingState.scheduled]),
         size: (ids) =>
-            formatSize(ids.fold(0, (n, id) => n + _recorder.sizeOf(byId[id]!))),
+            formatSize(ids.fold(0, (n, id) => n + _sizeOf(byId[id]!))),
       ),
     );
     if (chosen == null) return;
@@ -222,7 +279,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
   Future<void> _openFolder() async {
     final dir = _recorder.directory;
     try {
-      Directory(dir).createSync(recursive: true);
+      await Directory(dir).create(recursive: true);
       await Process.start(
         Platform.isWindows
             ? 'explorer.exe'
@@ -241,9 +298,9 @@ class _RecordingsPageState extends State<RecordingsPage> {
 
   Widget _tile(Recording r) {
     final scheme = Theme.of(context).colorScheme;
-    final file = _recorder.fileOf(r);
-    final size = _recorder.sizeOf(r);
-    final exists = file != null && file.existsSync();
+    final read = _recorder.fileOf(r) != null && _sizes.containsKey(r.id);
+    final answer = _sizes[r.id];
+    final size = _sizeOf(r);
     final running = r.state == RecordingState.recording;
     final from = r.playlist == null
         ? ''
@@ -251,8 +308,7 @@ class _RecordingsPageState extends State<RecordingsPage> {
     return ContextArea(
       longPress: true,
       items: () => [
-        if (exists && size > 0)
-          contextItem(tr('Watch', 'Guarda'), () => _watch(r)),
+        if (size > 0) contextItem(tr('Watch', 'Guarda'), () => _watch(r)),
         if (running) ...[
           contextItem(
             r.paused ? tr('Resume', 'Riprendi') : tr('Pause', 'Pausa'),
@@ -311,10 +367,16 @@ class _RecordingsPageState extends State<RecordingsPage> {
                         ),
                       if (size > 0) formatSize(size),
                       if (r.rule != null) tr('from a rule', 'da una regola'),
-                      if (r.state == RecordingState.done && !exists)
+                      if (r.state == RecordingState.done &&
+                          (answer == _gone || _recorder.fileOf(r) == null))
                         tr(
                           'the file is no longer there',
                           'il file non c\'è più',
+                        ),
+                      if (read && answer == null)
+                        tr(
+                          'its folder does not answer',
+                          'la sua cartella non risponde',
                         ),
                     ].join(' · '),
                   ),
@@ -331,11 +393,11 @@ class _RecordingsPageState extends State<RecordingsPage> {
           ],
         ),
         isThreeLine: r.health.bytes > 0,
-        onTap: exists && size > 0 ? () => _watch(r) : null,
+        onTap: size > 0 ? () => _watch(r) : null,
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (exists && size > 0)
+            if (size > 0)
               IconButton(
                 tooltip: tr('Watch ${r.title}', 'Guarda ${r.title}'),
                 onPressed: () => _watch(r),
@@ -369,36 +431,42 @@ class _RecordingsPageState extends State<RecordingsPage> {
     );
   }
 
-  static const _jsonType = XTypeGroup(label: 'JSON', extensions: ['json']);
-
   void _tell(String text) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
   Future<void> _exportRules() async {
-    final loc = await getSaveLocation(
-      suggestedName: 'palinsestra-rules.json',
-      acceptedTypeGroups: const [_jsonType],
-    );
-    if (loc == null) return;
     try {
-      await File(loc.path).writeAsString(_recorder.exportRules(), flush: true);
-      _tell(tr('Rules saved in ${loc.path}', 'Regole salvate in ${loc.path}'));
-    } on FileSystemException catch (e) {
+      final to = await saveTextFile(
+        'palinsestra-rules',
+        'json',
+        _recorder.exportRules(),
+      );
+      if (to == null) return;
+      _tell(tr('Rules saved in $to', 'Regole salvate in $to'));
+    } on NoPlaceToSave {
       _tell(
         tr(
-          'Save failed: ${e.message}',
-          'Salvataggio non riuscito: ${e.message}',
+          'There is no app here to choose where to save.',
+          'Qui non c\'è un\'app per scegliere dove salvare.',
         ),
       );
+    } on Object catch (e) {
+      _tell(tr('Save failed: $e', 'Salvataggio non riuscito: $e'));
     }
   }
 
   Future<void> _importRules() async {
-    final file = await openFile(acceptedTypeGroups: const [_jsonType]);
-    if (file == null) return;
     try {
+      final file = await openFile(
+        acceptedTypeGroups: [
+          // Phones filter by type and not by extension: everything is shown.
+          if (!AppFolders.mobile)
+            const XTypeGroup(label: 'JSON', extensions: ['json']),
+        ],
+      );
+      if (file == null) return;
       final n = await _recorder.importRules(await file.readAsString());
       _tell(
         n == 1
