@@ -3,7 +3,7 @@
 
 import 'dart:async';
 import 'dart:io' show Platform;
-import 'dart:math' show max;
+import 'dart:math' show max, min;
 
 import 'package:flutter/gestures.dart' show GestureBinding;
 import 'package:flutter/services.dart';
@@ -1496,7 +1496,7 @@ class _HomePageState extends State<HomePage> {
                   onLink: _showLink,
                   menu: tv ? null : _videoMenu,
                   coverLeft: _edgeOpen && _edgeEnabled(aside)
-                      ? _edgeWidth(context) - _paneLeft
+                      ? _edgeWidth(context) + _edgeNotch - _paneLeft
                       : 0,
                   statsBelow:
                       !_fullscreen &&
@@ -1523,7 +1523,7 @@ class _HomePageState extends State<HomePage> {
                     child: pane,
                   );
                 } else if (lib.isEmpty) {
-                  return Column(
+                  final page = Column(
                     children: [
                       if (widget.tools?.updater case final updater?)
                         UpdateNotice(updater: updater),
@@ -1537,20 +1537,24 @@ class _HomePageState extends State<HomePage> {
                       ),
                     ],
                   );
+                  return _clear(page);
                 } else {
                   body = _mainLayout(pane, aside);
                 }
                 // Always the same Stack: the video is not recreated while a
                 // number is typed.
-                return Stack(
+                final page = Stack(
                   children: [
                     Positioned.fill(
                       child: EdgePanel(
                         key: _edge,
                         enabled: _edgeEnabled(aside),
-                        width: _edgeWidth(context),
+                        width: _edgeWidth(context) + _edgeNotch,
                         onOpen: (on) => setState(() => _edgeOpen = on),
-                        panel: _edgeContent,
+                        panel: (context) => SafeArea(
+                          right: false,
+                          child: _edgeContent(context),
+                        ),
                         child: body,
                       ),
                     ),
@@ -1587,6 +1591,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                   ],
                 );
+                return _clear(
+                  page,
+                  videoAbove: MediaQuery.sizeOf(context).width < 700,
+                );
               },
             ),
           ),
@@ -1594,6 +1602,35 @@ class _HomePageState extends State<HomePage> {
       ),
     ),
   );
+
+  /// [page] clear of the system bars and of the notch, which phones draw over
+  /// it; only the full-screen video goes underneath. With [videoAbove] the strip
+  /// under the clock is black, like the video. Always the same shape: the video
+  /// is not recreated.
+  Widget _clear(Widget page, {bool videoAbove = false}) {
+    final inset = !_fullscreen && !_mini && !_tv;
+    final top = MediaQuery.paddingOf(context).top;
+    final black = inset && videoAbove && top > 0;
+    final light = black || Theme.of(context).brightness == Brightness.dark;
+    return AnnotatedRegion(
+      value: SystemUiOverlayStyle(
+        statusBarIconBrightness: light ? Brightness.light : Brightness.dark,
+        statusBarBrightness: light ? Brightness.dark : Brightness.light,
+      ),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border(top: black ? BorderSide(width: top) : BorderSide.none),
+        ),
+        child: SafeArea(
+          left: inset,
+          top: inset,
+          right: inset,
+          bottom: inset,
+          child: page,
+        ),
+      ),
+    );
+  }
 
   /// Title bar and menus around the page.
   Widget _chrome(Widget page) {
@@ -2701,6 +2738,9 @@ class _HomePageState extends State<HomePage> {
     return width >= _edgeBoth ? 571 : (width - 60).clamp(200, 340);
   }
 
+  /// In full screen the list from the edge starts beside the notch.
+  double get _edgeNotch => _fullscreen ? MediaQuery.paddingOf(context).left : 0;
+
   /// Where the video begins: in full screen at the edge, otherwise after the
   /// strip of the hidden columns.
   double get _paneLeft => _fullscreen ? 0 : 49;
@@ -2881,11 +2921,13 @@ class _HomePageState extends State<HomePage> {
 
   /// [aside]: space taken by the settings in place of the columns.
   Widget _mainLayout(Widget pane, double? aside) {
-    final width = MediaQuery.sizeOf(context).width;
+    final window = MediaQuery.sizeOf(context);
+    final width = window.width, bars = MediaQuery.paddingOf(context);
     // Phone: video above (16:9) and channels below. Medium window: channels and
     // video side by side, the groups in the drawer. Wide: three columns.
     // Columns can be hidden: a thin strip remains to get them back.
     final phone = width < 700, wide = _wide(context);
+    final picture = (width - bars.horizontal) * 9 / 16;
     final settings = widget.settings;
     final groups = wide && settings.showGroups;
     final channels = _channelPanel(
@@ -2899,9 +2941,8 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
             height: switch (player.official) {
               final v? =>
-                officialStripHeight +
-                    max(v.service.smallest.$2, width * 9 / 16),
-              _ => width * 9 / 16,
+                officialStripHeight + max(v.service.smallest.$2, picture),
+              _ => min(picture, window.height - bars.vertical - 1),
             },
             child: pane,
           ),
@@ -2938,7 +2979,7 @@ class _HomePageState extends State<HomePage> {
     return Row(
       children: [
         if (aside != null)
-          SizedBox(width: aside)
+          SizedBox(width: aside - bars.left)
         else if (groups) ...[
           SizedBox(
             width: 230,

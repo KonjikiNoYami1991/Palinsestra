@@ -72,7 +72,8 @@ class OfficialPane extends StatelessWidget {
                         TvScope.margin.right,
                         0,
                       )
-                    : EdgeInsets.zero,
+                    // In full screen the strip stays clear of the notch.
+                    : MediaQuery.paddingOf(context).copyWith(bottom: 0),
                 child: SizedBox(
                   height: officialStripHeight,
                   child: Focus(

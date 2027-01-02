@@ -468,10 +468,17 @@ class _PlayerPaneState extends State<PlayerPane> {
     final pip = widget.pip;
     final tiles = pip?.tiles.length ?? 0;
     final corner = pip?.settings.pipCorner ?? PipCorner.topRight;
-    final top = visible ? 60.0 : pipGap;
-    final bottom = visible && p.channel != null
-        ? min(_barHeight, size.height / 2) + pipGap
-        : pipGap;
+    // In full screen the video goes under the notch, the controls do not (on TV
+    // the bar already has its margins).
+    final notch = TvScope.of(context)
+        ? EdgeInsets.zero
+        : MediaQuery.paddingOf(context);
+    final top = notch.top + (visible ? 60.0 : pipGap);
+    final bottom =
+        notch.bottom +
+        (visible && p.channel != null
+            ? min(_barHeight, size.height / 2) + pipGap
+            : pipGap);
     final tile = tiles == 0
         ? Size.zero
         : pipTileSize(
@@ -564,8 +571,8 @@ class _PlayerPaneState extends State<PlayerPane> {
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 200),
-                  left: corner.left ? pipGap : null,
-                  right: corner.left ? null : pipGap,
+                  left: corner.left ? notch.left + pipGap : null,
+                  right: corner.left ? null : notch.right + pipGap,
                   top: corner.top ? top : null,
                   bottom: corner.top ? null : bottom,
                   child: PipView(session: pip, tile: tile, area: size),
@@ -573,13 +580,13 @@ class _PlayerPaneState extends State<PlayerPane> {
               if (stats)
                 Positioned(
                   key: const ValueKey('stats'),
-                  top: tv ? TvScope.margin.top : 12,
-                  bottom: 12,
+                  top: tv ? TvScope.margin.top : notch.top + 12,
+                  bottom: notch.bottom + 12,
                   left: tiles > 0 && corner.left
-                      ? tile.width + pipGap * 2
+                      ? notch.left + tile.width + pipGap * 2
                       : tv
                       ? TvScope.margin.left
-                      : 12,
+                      : notch.left + 12,
                   child: Align(
                     alignment: Alignment.topLeft,
                     widthFactor: 1,
@@ -600,9 +607,9 @@ class _PlayerPaneState extends State<PlayerPane> {
                   children: [
                     if (p.channel != null)
                       Positioned(
-                        left: cover,
-                        right: 0,
-                        bottom: 0,
+                        left: cover > 0 ? cover : notch.left,
+                        right: notch.right,
+                        bottom: notch.bottom,
                         // The mouse only counts with the bar visible: when
                         // hidden, passing over it must not make it appear.
                         child: _overlay(
@@ -642,14 +649,14 @@ class _PlayerPaneState extends State<PlayerPane> {
                     // On TV there is no window: no buttons.
                     if (!TvScope.of(context))
                       Positioned(
-                        top: 6,
-                        right: 6,
+                        top: notch.top + 6,
+                        right: notch.right + 6,
                         child: _overlay(_corner(context, p, tiny)),
                       ),
                     if (_locked)
                       Positioned(
-                        top: 4,
-                        right: 4,
+                        top: notch.top + 4,
+                        right: notch.right + 4,
                         child: _overlay(
                           unlock: true,
                           FilledButton.icon(
