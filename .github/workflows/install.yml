@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Tries the one-line commands that install the ready-made packages (install/get.sh and get.ps1) on
+# GitHub's Linux, Windows and macOS. With the number of a run of app.yml it uses its packages, served
+# from here as if they were a release; without, the real latest release.
+name: install
+
+on:
+  workflow_dispatch:
+    inputs:
+      linux_windows_run:
+        description: Run of app.yml with the Linux and Windows packages (empty = the real release)
+      macos_run:
+        description: Run of app.yml with the macOS package (empty = the real release)
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, target: linux, file: palinsestra-linux-x64.tar.gz }
+          - { os: macos-latest, target: macos, file: palinsestra-macos.zip }
+          - { os: macos-15-intel, target: macos, file: palinsestra-macos.zip }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      RUN: ${{ matrix.target == 'macos' && inputs.macos_run || inputs.linux_windows_run }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Packages served from here
+        if: env.RUN != ''
+        run: |
+          gh run download "$RUN" -n "palinsestra-${{ matrix.target }}" -D dist
+          cp install/get.sh dist/
+          cd dist && shasum -a 256 palinsestra-* | tee SHA256SUMS.txt
+          nohup python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 2
+          echo PALINSESTRA_RELEASE_URL=http://127.0.0.1:8123 >> "$GITHUB_ENV"
+          echo FROM=http://127.0.0.1:8123/get.sh >> "$GITHUB_ENV"
+      - name: The published script
+        if: env.RUN == ''
+        run: echo "FROM=https://raw.githubusercontent.com/${{ github.repository }}/main/install/get.sh" >> "$GITHUB_ENV"
+      - name: Install, update, uninstall
+        run: |
+          case "${{ matrix.target }}" in
+            linux) app="$HOME/.local/opt/palinsestra"; exe="$app/palinsestra" ;;
+            macos) app="$HOME/Applications/Palinsestra.app"; exe="$app/Contents/MacOS/Palinsestra" ;;
+          esac
+          curl -fsSL "$FROM" | bash
+          test -x "$exe"
+          if [ "${{ matrix.target }}" = macos ]; then
+            codesign --verify --deep --strict "$app"
+            if xattr -r "$app" | grep quarantine; then exit 1; fi
+          else
+            sudo apt-get install -y -qq xvfb >/dev/null
+            PALINSESTRA_DATA_DIR="$RUNNER_TEMP/data" xvfb-run -a "$exe" & pid=$!
+            sleep 15; kill -0 "$pid"; pkill -x palinsestra; wait "$pid" || true
+          fi
+          touch "$app/left-over"
+          curl -fsSL "$FROM" | bash -s -- --lang it
+          test -x "$exe"; test ! -e "$app/left-over"
+          curl -fsSL "$FROM" | bash -s -- --uninstall
+          test ! -e "$app"
+      - name: A damaged file is refused and the installed app stays
+        if: env.RUN != ''
+        run: |
+          curl -fsSL "$FROM" | bash
+          echo damaged >> "dist/${{ matrix.file }}"
+          if curl -fsSL "$FROM" | bash; then echo "it was accepted"; exit 1; fi
+          curl -fsSL "$FROM" | bash -s -- --uninstall
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      RUN: ${{ inputs.linux_windows_run }}
+      GH_TOKEN: ${{ github.token }}
+      FROM: https://raw.githubusercontent.com/${{ github.repository }}/main/install/get.ps1
+    steps:
+      - uses: actions/checkout@v7
+      - name: Package served from here
+        if: env.RUN != ''
+        shell: pwsh
+        run: |
+          gh run download $env:RUN -n palinsestra-windows -D dist
+          $hash = (Get-FileHash dist/palinsestra-windows-x64.zip).Hash.ToLower()
+          "$hash  palinsestra-windows-x64.zip`n" | Set-Content -NoNewline dist/SHA256SUMS.txt
+          Get-Content dist/SHA256SUMS.txt
+          # The first answers file requests all along this job.
+          Start-Process python -ArgumentList '-m', 'http.server', '8123', '--bind', '127.0.0.1', '--directory', 'dist' -WindowStyle Hidden
+          Start-Sleep 3
+          "PALINSESTRA_RELEASE_URL=http://127.0.0.1:8123" >> $env:GITHUB_ENV
+      # The script comes from the network as for everyone: it must already be on main.
+      - name: Install from the Command Prompt
+        shell: cmd
+        run: powershell -NoProfile -ExecutionPolicy Bypass -Command "irm %FROM% | iex"
+      - name: The app starts
+        shell: pwsh
+        run: |
+          $env:PALINSESTRA_DATA_DIR = "$env:RUNNER_TEMP\data"
+          $app = Start-Process "$env:LOCALAPPDATA\Programs\Palinsestra\palinsestra.exe" -PassThru
+          Start-Sleep 15
+          if ($app.HasExited) { throw 'the app closed by itself' }
+          Stop-Process $app; Start-Sleep 2
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Programs'))\Palinsestra.lnk")) { throw 'no Start menu entry' }
+      - name: Update from Windows PowerShell
+        shell: powershell
+        run: |
+          $left = "$env:LOCALAPPDATA\Programs\Palinsestra\left-over"
+          New-Item $left | Out-Null
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm $env:FROM | iex"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path $left) { throw 'not replaced' }
+      - name: A damaged file is refused and the installed app stays
+        if: env.RUN != ''
+        shell: powershell
+        run: |
+          Add-Content dist\palinsestra-windows-x64.zip 'damaged'
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "irm $env:FROM | iex"
+          if ($LASTEXITCODE -ne 1) { throw 'it was accepted' }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Programs\Palinsestra\palinsestra.exe")) { throw 'the app is gone' }
+          $global:LASTEXITCODE = 0
+      - name: Uninstall from the Command Prompt
+        shell: cmd
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -Command "& ([scriptblock]::Create((irm %FROM%))) -Uninstall" || exit /b 1
+          if exist "%LOCALAPPDATA%\Programs\Palinsestra" exit /b 1
