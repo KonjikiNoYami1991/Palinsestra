@@ -45,6 +45,8 @@ WorldLiveTV/Kodi compatibility through a sidecar. Reply to the user in **Italian
   `tools/check.sh vpn`.
 - `sidecar/wltv_resolver/`: Python, resolves `plugin://plugin.video.wltvhelper/...` (the WorldLiveTV
   playlists have no direct URLs). Separate process.
+- `install/`: scripts that install, update and remove app and server; what is on `main` is what everybody runs. Verify with
+  `tools/check.sh install` (fake system: full disk, interruptions, no network), for Windows too if PowerShell 7 is there.
 - `site/index.html`: the page that composes the server commands (GitHub Pages, published only by hand). Every option matches a
   parameter of the scripts in `install/`, with the same rules: changing one means changing the other.
   `site/tv/` is the small page to open on the TV to download the app. Verify: `node tools/test_site.js`.

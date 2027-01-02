@@ -116,6 +116,12 @@ check_dest() {
   fi
 }
 
+NEW="$DEST.new" OLD="$DEST.old"
+# Interrupted right between the two versions (a power cut): the previous one goes back to its place.
+if [ "$DRY" = 0 ] && [ ! -e "$DEST" ] && [ -f "$OLD${MARKER#"$DEST"}" ]; then mv "$OLD" "$DEST"; fi
+# The names used until 2/1/2027 and until 30/12/2026.
+drop_leftovers() { for d in "$NEW" "$DEST.nuova" "$DEST.vecchia"; do [ ! -e "$d" ] || run rm -rf "$d"; done; }
+
 # ---------------------------------------------------------------- uninstall
 if [ "$REMOVE" = 1 ]; then
   check_dest
@@ -138,9 +144,14 @@ if [ "$REMOVE" = 1 ]; then
   else
     data="$HOME/Library/Application Support/Palinsestra"
   fi
-  [ -d "$TOOLS/flutter-$FLUTTER_VERSION" ] && run rm -rf "$TOOLS/flutter-$FLUTTER_VERSION"
-  for d in "go-$GO_VERSION" go-modules go-moduli go-cache; do
-    [ -d "$TOOLS/$d" ] && run rm -rf "${TOOLS:?}/$d"
+  [ ! -e "$OLD" ] || run rm -rf "$OLD"
+  drop_leftovers
+  # Only what this script puts there, of every version, downloads cut halfway included.
+  for d in "$TOOLS"/flutter-[0-9]* "$TOOLS"/go-[0-9]* "$TOOLS"/go-modules "$TOOLS"/go-moduli "$TOOLS"/go-cache "$TOOLS"/download "$TOOLS"/download-go; do
+    [ -d "$d" ] || continue
+    # Go's modules are read-only.
+    run chmod -R u+w "$d"
+    run rm -rf "$d"
   done
   [ -f "$TOOLS/install.log" ] && run rm -f "$TOOLS/install.log"
   [ -d "$TOOLS" ] && { rmdir "$TOOLS" 2>/dev/null || true; }
@@ -176,7 +187,8 @@ wltv_python() {
       break
     fi
   done
-  if [ -z "$py" ] && need_brew "Python" && work "Installo Python" "Installing Python" brew install python; then
+  # In a shell of its own: without Homebrew only these channels are missing, the rest goes on.
+  if [ -z "$py" ] && (need_brew "Python") && use_brew && work "Installo Python" "Installing Python" brew install python; then
     py="$(brew --prefix)/bin/python3"
   fi
   if [ -n "$py" ] && work "Creo l'ambiente di Python" "Creating the Python environment" "$py" -m venv "$dest" &&
@@ -185,8 +197,8 @@ wltv_python() {
       "✓ Python is ready: WorldLiveTV channels work with no further steps."
   else
     rm -rf "$dest"
-    info "! Python per WorldLiveTV non si è preparato: il resto dell'app funziona. Vedi la guida, «Sul Mac»." \
-      "! Python for WorldLiveTV could not be set up: the rest of the app works. See the guide, \"Sul Mac\"."
+    info "! Python per WorldLiveTV non si è preparato: il resto dell'app funziona. Vedi docs/guide/worldlivetv.md" \
+      "! Python for WorldLiveTV could not be set up: the rest of the app works. See docs/guide/en/worldlivetv.md"
     details
   fi
 }
@@ -209,7 +221,9 @@ need_brew() {
     "Installing it with its official installer, using your administrator password."
   info "Mentre la scrivi non si vede nulla: è normale." "Nothing is shown while you type it: that is normal."
   local installer="${TMPDIR:-/tmp}/palinsestra-homebrew.sh"
-  run curl -fsSL -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh
+  run curl -fsSL --retry 3 -o "$installer" https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh ||
+    die "Homebrew non si è scaricato: controlla la connessione e rilancia." \
+      "Homebrew could not be downloaded: check the connection and run this again."
   run sudo -v || die "Senza password di amministratore Homebrew non si installa." \
     "Homebrew cannot be installed without the administrator password."
   # With no questions, Homebrew cannot ask for the password: keep it valid while it works.
@@ -419,7 +433,9 @@ else
     run rm -rf "$tmp"
     run mkdir -p "$tmp"
     if [ -n "$url" ]; then
-      run curl -fL --retry 3 --progress-bar -o "$tmp/${url##*/}" "$url"
+      run curl -fL --retry 3 --progress-bar -o "$tmp/${url##*/}" "$url" ||
+        die "Flutter non si è scaricato: controlla la connessione, e che in $TOOLS ci sia posto (3 GB). Poi rilancia." \
+          "Flutter could not be downloaded: check the connection, and that there is room in $TOOLS (3 GB). Then run this again."
       if [ "$DRY" = 0 ]; then
         [ "$(sha256 "$tmp/${url##*/}")" = "$hash" ] ||
           { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." \
@@ -477,8 +493,14 @@ if [ -z "$STATE" ] && [ "$PLATFORM" = linux ] && [ "$DRY" = 0 ] && pgrep -u "$(i
   info "Palinsestra è aperta: la versione nuova parte dalla prossima apertura." \
     "Palinsestra is open: the new version starts the next time you open it."
 fi
-new="$DEST.nuova"
-run rm -rf "$new"
+new="$NEW"
+drop_leftovers
+# no_room: the copy beside the installed version did not fit. That one has not been touched.
+no_room() {
+  rm -rf "$new"
+  die "Non riesco a copiare l'app in $new: se il disco è pieno, libera un po' di posto e rilancia. La versione installata, se c'era, è rimasta com'era." \
+    "The app cannot be copied to $new: if there is no space left on the disk, make room and run this again. The installed version, if any, is untouched."
+}
 # write_origin FILE: where this copy comes from, to notice new versions.
 write_origin() {
   local commit date
@@ -490,18 +512,18 @@ write_origin() {
 }
 run mkdir -p "$(dirname "$DEST")"
 if [ "$PLATFORM" = linux ]; then
-  run cp -R "$BUILT" "$new"
-  run cp "$ROOT/app/linux/palinsestra.png" "$new/"
+  run cp -R "$BUILT" "$new" || no_room
+  run cp "$ROOT/app/linux/palinsestra.png" "$new/" || no_room
   # The WorldLiveTV component: the app looks for it next to its executable.
   run mkdir -p "$new/sidecar/wltv_resolver"
-  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/"
+  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$new/sidecar/wltv_resolver/" || no_room
   build_vpn "$new/palinsestra-vpn"
   write_origin "$new/install.json"
 else
-  run cp -R "$BUILT/Palinsestra.app" "$new"
+  run cp -R "$BUILT/Palinsestra.app" "$new" || no_room
   res="$new/Contents/Resources/sidecar"
   run mkdir -p "$res/wltv_resolver"
-  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/"
+  run cp -R "$ROOT/sidecar/wltv_resolver/wltv_resolver" "$res/wltv_resolver/" || no_room
   wltv_python "$res/python"
   helper="$new/Contents/MacOS/palinsestra-vpn"
   build_vpn "$helper"
@@ -528,8 +550,7 @@ if ! run mv "$new" "$DEST"; then
   die "Non riesco a mettere al suo posto la versione nuova: resta quella di prima." \
     "Could not put the new version in place: the previous one stays."
 fi
-# .vecchia is the name used until 30/12/2026.
-run rm -rf "$old_app" "$DEST.vecchia"
+run rm -rf "$old_app"
 
 if [ "$PLATFORM" = linux ]; then
   run mkdir -p "$(dirname "$LINK")" "$(dirname "$MENU")"

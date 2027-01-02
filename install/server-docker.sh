@@ -455,6 +455,34 @@ LIST
   done
 }
 moved="" old=""
+# put_back: the version that worked and its archives. Between the moment it is switched off and the one the new version
+# answers, whatever stops this script (full disk, Ctrl+C) ends here too.
+stopped=0 started=""
+put_back() {
+  stopped=0
+  docker compose stop palinsestra >/dev/null 2>&1 || true
+  restore_archives data
+  docker tag "$IMAGE:previous" "$IMAGE" || true
+  docker compose ${PROFILE[@]+"${PROFILE[@]}"} up -d >/dev/null 2>&1 || true
+}
+finish() {
+  local code=$?
+  trap '' INT TERM HUP
+  if [ "$stopped" = 1 ] && [ -n "$started" ] && [ -d data/db ] && [ ! -d data/db.before-update ]; then
+    # It may already have upgraded the archives, and there was no room for a copy: the previous one could not read them.
+    say "Non ho aspettato che la versione nuova rispondesse: è accesa e sta ancora lavorando." \
+      "Stopped waiting for the new version to answer: it is on and still working." >&2 || true
+  elif [ "$stopped" = 1 ]; then
+    put_back || true
+    say "L'installazione si è interrotta: il server è di nuovo acceso con la versione di prima e i suoi dati." \
+      "The installation was interrupted: the server is running again with the previous version and its data." >&2 || true
+  fi
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # ---------------------------------------------------------------------- start
 if [ "$PACKAGE" = 1 ] || [ "$FROM" != "$ROOT" ]; then
@@ -463,7 +491,8 @@ else
   say "2/3 · Compilo e avvio (la prima volta possono volerci diversi minuti)" \
     "2/3 · Building and starting (the first time this can take several minutes)"
 fi
-if [ "$WLTV" = 1 ]; then set -- --profile wltv; else set --; fi
+PROFILE=()
+[ "$WLTV" = 0 ] || PROFILE=(--profile wltv)
 # --pull: the base images (Dart, Debian) are the up-to-date ones too.
 # Which version it is and how to update it: the administration page shows it (see server/Dockerfile).
 PALINSESTRA_INSTALL="$(server_origin "${FROM:-$ROOT}" docker "$ROOT/install/server-docker.sh --update")"
@@ -475,17 +504,27 @@ if [ "$DRY" = 0 ] && docker image inspect "$IMAGE" >/dev/null 2>&1 && [ -n "$(do
   docker tag "$IMAGE" "$IMAGE:previous" && previous=1
 fi
 if [ -n "$FROM" ]; then
-  work "Preparo l'immagine" "Preparing the image" docker compose "$@" build --pull ||
+  work "Preparo l'immagine" "Preparing the image" docker compose ${PROFILE[@]+"${PROFILE[@]}"} build --pull ||
     fail "L'immagine non si è preparata." "The image could not be prepared."
 fi
 import_volumes
 if [ "$previous" = 1 ]; then
+  # From here to the end even if the connection drops: halfway the server would be off.
+  trap '' HUP
+  stopped=1
   work "Metto da parte gli archivi" "Setting the archives aside" docker compose stop palinsestra || true
   save_archives data
 fi
 started="$(date +%s)" # only the lines of the new version are shown, if it does not answer
-work "Avvio il server" "Starting the server" docker compose "$@" up -d || [ "$previous" = 1 ] ||
-  fail "Il server non si avvia." "The server does not start."
+on=1
+work "Avvio il server" "Starting the server" docker compose ${PROFILE[@]+"${PROFILE[@]}"} up -d || on=0
+if [ "$on" = 0 ] && [ "$(docker inspect -f '{{.State.Running}}' "$(docker compose ps -aq palinsestra 2>/dev/null)" 2>/dev/null)" = true ]; then
+  # Only the other component: the server goes on without it.
+  on=1
+  info "! Il componente WorldLiveTV non è partito. Il resto funziona." "! The WorldLiveTV component did not start. The rest works."
+  details
+fi
+[ "$on$previous" != 00 ] || fail "Il server non si avvia." "The server does not start."
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
@@ -493,6 +532,7 @@ say "3/3 · Controllo che risponda" "3/3 · Checking that it responds"
 # answers: waits for the server, up to ten minutes as long as it is working: upgrading the archives on a
 # slow disk can take a while. It gives up early if the server keeps falling. $why says what went wrong.
 why=""
+why_not() { [ -z "$LOG" ] || tail -c "+$WORK_FROM" "$LOG" | tr '\r' '\n' | grep -i 'error' | tail -n 1 | cut -c 1-300; }
 answers() {
   local n=0 id begin=$SECONDS told=0 minutes
   while [ $((SECONDS - begin)) -lt 600 ]; do
@@ -516,15 +556,16 @@ answers() {
     "the server stayed on for 10 minutes without answering: the last line above says how far it got")"
   return 1
 }
-if ! answers; then
+# Docker may have refused to start it (a port already taken, a folder that is gone): then there is nothing to wait for.
+if [ "$on" = 0 ]; then
+  why="$(txt "Docker non lo avvia. $(why_not)" "Docker does not start it. $(why_not)")"
+fi
+if [ "$on" = 0 ] || ! answers; then
   docker compose logs --since "$started" --tail 40 palinsestra >&2 || true
   say "Motivo: $why" "Reason: $why"
   if [ "$previous" = 1 ]; then
     say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
-    docker compose stop palinsestra >/dev/null 2>&1 || true
-    restore_archives data
-    docker tag "$IMAGE:previous" "$IMAGE"
-    docker compose "$@" up -d >/dev/null 2>&1 || true
+    put_back
     if answers; then
       docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
       die "Aggiornamento non riuscito, qui sopra c'è il motivo. Il server è di nuovo acceso con la versione di prima e i suoi dati." \
@@ -535,6 +576,7 @@ if ! answers; then
     "The server is not responding: its last lines are shown above. See docs/guide/en/troubleshooting.md"
 fi
 
+stopped=0
 [ "$previous" = 0 ] || docker rmi "$IMAGE:previous" >/dev/null 2>&1 || true
 drop_archives data
 ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"

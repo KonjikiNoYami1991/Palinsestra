@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Format + analysis + tests with minimal output: on success it prints one
 # line per package, on error only the useful details.
-# Usage: tools/check.sh [package_name ... | app | server | sidecar | vpn | tv]
-#      (default: all the packages; app, server, sidecar, vpn and tv only if named)
+# Usage: tools/check.sh [package_name ... | app | server | sidecar | vpn | tv | install]
+#      (default: all the packages; app, server, sidecar, vpn, tv and install only if named)
 # The Flutter app (app/) uses flutter analyze/test: it needs Flutter (tools/bootstrap.sh --flutter).
 # The Python sidecar (sidecar/wltv_resolver) uses ruff (if installed) and unittest.
 # The TV app (tv/, JavaScript) uses Node: syntax check and tests of the internal service. The VPN
@@ -21,7 +21,7 @@ if [ $# -gt 0 ]; then pkgs=("$@"); else
 fi
 # Dart is only needed if there is at least one Dart package or the app.
 for name in "${pkgs[@]}"; do
-  if [ "$name" != sidecar ] && [ "$name" != vpn ] && [ "$name" != tv ]; then
+  if [ "$name" != sidecar ] && [ "$name" != vpn ] && [ "$name" != tv ] && [ "$name" != install ]; then
     command -v dart >/dev/null 2>&1 || "$ROOT/tools/bootstrap.sh" >/dev/null
     break
   fi
@@ -72,6 +72,18 @@ for name in "${pkgs[@]}"; do
       echo "• tv: Playwright is missing, skipping the tests of the interface (npm install -g playwright)"
     fi
     echo "✓ tv: $(echo "$out" | tail -1)"
+    continue
+  fi
+  if [ "$name" = install ]; then
+    bad=0
+    for f in "$ROOT"/install/*.sh; do
+      if ! out="$(bash -n "$f" 2>&1)"; then echo "✗ install: ${f##*/}"; echo "$out" | head -5; bad=1; fi
+    done
+    # Read from the network by Windows PowerShell 5.1, which would spoil anything else.
+    if LC_ALL=C grep -nP '[^\x00-\x7F]' "$ROOT/install/get.ps1"; then echo "✗ install: get.ps1 must be ASCII only"; bad=1; fi
+    [ $bad = 0 ] || { fail=1; continue; }
+    if ! out="$("$ROOT/tools/test_install.sh" 2>&1)"; then echo "✗ install: test"; echo "$out" | head -80; fail=1; continue; fi
+    echo "✓ install: $(echo "$out" | tail -1)"
     continue
   fi
   if [ "$name" = app ]; then
