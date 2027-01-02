@@ -305,8 +305,8 @@ class _SourceList extends StatelessWidget {
         final derived = s.kind == SourceKind.derived;
         final pending = library.family[s.id]?.pending.length ?? 0;
         final parts = [
-          if (derived) 'derivata',
-          if (!s.enabled) 'disattivata',
+          if (derived) tr('derived', 'derivata'),
+          if (!s.enabled) tr('off', 'disattivata'),
           if (st?.entries case final n?) tr('$n entries', '$n voci'),
           if (pending > 0)
             tr('$pending to be approved', '$pending da approvare'),
@@ -380,8 +380,8 @@ class _SourceList extends StatelessWidget {
                     : derived
                     ? tr('derived playlist', 'playlist derivata')
                     : s.enabled
-                    ? 'attiva'
-                    : 'disattivata',
+                    ? tr('on', 'attiva')
+                    : tr('off', 'disattivata'),
               ),
               title: Text(s.name, maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(

@@ -123,7 +123,7 @@ class _DeviceHistoryPageState extends State<DeviceHistoryPage> {
     if (v['author'] case final String who when who.isNotEmpty)
       who
     else if (v['auto'] == true)
-      'automatica',
+      tr('automatic', 'automatica'),
     if (v['name'] != null) '${v['title']}',
     if (v['labels'] case final List<Object?> all)
       ...all.skip(1).map((l) => '$l'),

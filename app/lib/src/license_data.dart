@@ -227,7 +227,7 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('ICU4X', 'Unicode-3.0', _win, ['icu4x.LICENSE']),
   const NativeComponent('quick-xml', 'MIT', _win, ['quick-xml.LICENSE']),
   const NativeComponent(
-    'Libreria standard di Rust, hashbrown, once_cell, unicode-bidi, windows-rs',
+    'Rust standard library, hashbrown, once_cell, unicode-bidi, windows-rs',
     'Apache-2.0 (Apache-2.0/MIT)',
     _win,
     ['Apache-2.0'],
@@ -382,7 +382,12 @@ String buildNotices({
     out
       ..writeln()
       ..writeln(_rule)
-      ..writeln('Librerie Dart e Flutter (elenco preparato da Flutter)')
+      ..writeln(
+        tr(
+          'Dart and Flutter libraries (list prepared by Flutter)',
+          'Librerie Dart e Flutter (elenco preparato da Flutter)',
+        ),
+      )
       ..writeln(_rule)
       ..writeln()
       ..writeln(dartNotices.trimRight());
