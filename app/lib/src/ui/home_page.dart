@@ -103,6 +103,7 @@ class HomePage extends StatefulWidget {
     required this.playback,
     required this.video,
     this.window = const NoWindow(),
+    this.notices = const [],
     this.pip,
     this.multiview,
     this.recorder,
@@ -122,6 +123,7 @@ class HomePage extends StatefulWidget {
   final PlaybackController playback;
   final WidgetBuilder video;
   final WindowControl window;
+  final List<String> notices;
   final PipSession? pip;
   final MultiviewSupport? multiview;
   final LocalRecorder? recorder;
@@ -153,20 +155,20 @@ class _HomePageState extends State<HomePage> {
 
   ParentalControl get parental => widget.parental;
 
-  /// An archive that was damaged and has been replaced at the opening.
+  /// Archives and files that were damaged and have been replaced at the opening.
   Future<void> _tellNotices() async {
-    final List<String> notices;
+    final notices = [...widget.notices];
     try {
-      notices = await lib.backend.notices();
+      notices.addAll(await lib.backend.notices());
     } on Object {
-      return;
+      // Only those of the files.
     }
     if (notices.isEmpty || !mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(
-          tr('An archive was repaired', 'Un archivio è stato riparato'),
+          tr('Problems with the saved data', 'Problemi con i dati salvati'),
         ),
         content: SelectableText(notices.join('\n\n')),
         actions: [

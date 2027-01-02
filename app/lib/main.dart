@@ -179,7 +179,12 @@ Future<void> _start(List<String> args) async {
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Interface preferences in the data folder (the same as the backend's).
   final root = '$dataRoot${Platform.pathSeparator}';
-  final settings = await AppSettings.load(File('${root}settings.json'));
+  // Files found damaged, to tell the user.
+  final notices = <String>[];
+  final settings = await AppSettings.load(
+    File('${root}settings.json'),
+    log: notices.add,
+  );
   drm.preferOutside = () =>
       settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
   library.worldLiveFile = File('${root}worldlive.json');
@@ -228,8 +233,14 @@ Future<void> _start(List<String> args) async {
     video: plainVideo,
     settings: settings,
   );
-  final parental = await ParentalControl.load(File('${root}parental.json'));
-  final reminders = await Reminders.load(File('${root}reminders.json'));
+  final parental = await ParentalControl.load(
+    File('${root}parental.json'),
+    log: notices.add,
+  );
+  final reminders = await Reminders.load(
+    File('${root}reminders.json'),
+    log: notices.add,
+  );
   final sync = DeviceSync(
     library: library,
     reminders: reminders,
@@ -273,6 +284,7 @@ Future<void> _start(List<String> args) async {
     playback: playback,
     settings: settings,
     shared: () => sync.enabled,
+    log: notices.add,
   );
   // If the local network does not allow it, watching still works, without
   // recording.
@@ -323,6 +335,7 @@ Future<void> _start(List<String> args) async {
       playback: playback,
       video: (_) => _surface(playback, clear, drm),
       window: const NativeWindow(),
+      notices: notices,
       multiview: MultiviewSupport(
         createEngine: MediaKitEngine.new,
         pluginResolver: wltv,

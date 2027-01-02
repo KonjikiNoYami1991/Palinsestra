@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart' show mapEquals, setEquals;
+import 'package:flutter/foundation.dart' show debugPrint, mapEquals, setEquals;
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
@@ -120,18 +120,26 @@ class AppSettings extends ChangeNotifier {
        };
 
   /// Reads [file]; if it is missing or unreadable it starts from the defaults
-  /// (a broken file must never prevent startup).
-  static Future<AppSettings> load(File file) async {
-    Map<String, Object?> data = const {};
-    try {
-      if (await file.exists()) {
-        final decoded = jsonDecode(await file.readAsString());
-        if (decoded is Map<String, Object?>) data = decoded;
-      }
-    } on Object {
-      // Defaults.
-    }
-    return AppSettings._parse(data, file).._loadUsers(data);
+  /// (a broken file must never prevent startup). See [readDataFile], also for
+  /// [log].
+  static Future<AppSettings> load(
+    File file, {
+    void Function(String message)? log,
+  }) async {
+    final read = await readDataFile(
+      file,
+      (json) {
+        final data = json! as Map<String, Object?>;
+        return AppSettings._parse(data, file).._loadUsers(data);
+      },
+      name: tr('Settings', 'Impostazioni'),
+      redo: tr(
+        'Choose them again, or restore a backup',
+        'Sceglile di nuovo, o ripristina un backup',
+      ),
+      log: log ?? debugPrint,
+    );
+    return read.data ?? AppSettings._parse(const {}, read.file);
   }
 
   static AppSettings _parse(Map<String, Object?> data, File? file) {
@@ -155,8 +163,9 @@ class AppSettings extends ChangeNotifier {
       audioLanguage: _language(data['audioLanguage']),
       deinterlace: data['deinterlace'] == true,
       wheelZaps: data['wheelZaps'] == true,
-      officialPlayers: {
-        for (final s in data['officialPlayers'] as List? ?? const []) '$s',
+      officialPlayers: switch (data['officialPlayers']) {
+        final List<Object?> l => {for (final s in l) '$s'},
+        _ => const {},
       },
       showGroups: data['showGroups'] != false,
       showChannels: data['showChannels'] != false,

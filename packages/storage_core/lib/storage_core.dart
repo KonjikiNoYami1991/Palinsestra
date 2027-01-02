@@ -6,6 +6,7 @@ library;
 
 export 'src/backoff.dart';
 export 'src/data_dir.dart';
+export 'src/data_file.dart';
 export 'src/database.dart';
 export 'src/file_name.dart';
 export 'src/ftp.dart';

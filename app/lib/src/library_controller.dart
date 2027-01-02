@@ -11,7 +11,8 @@ import 'package:epg_core/epg_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart' show M3uDocument;
-import 'package:storage_core/storage_core.dart' show NetworkOptions;
+import 'package:storage_core/storage_core.dart'
+    show NetworkOptions, readDataFile;
 import 'package:storage_core/language.dart';
 
 import 'health_run.dart';
@@ -53,16 +54,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
   /// are kept, so they can be reopened and changed. It contains no addresses.
   File? worldLiveFile;
 
+  static Map<String, Map<String, Set<String>>> _picksFrom(Object? json) => {
+    for (final MapEntry(:key, :value) in (json! as Map).entries)
+      '$key': {
+        for (final e in (value as Map).entries)
+          '${e.key}': {for (final g in e.value as List) '$g'},
+      },
+  };
+
   Map<String, Map<String, Set<String>>> _worldLivePicks() {
     try {
-      final data = jsonDecode(worldLiveFile!.readAsStringSync()) as Map;
-      return {
-        for (final MapEntry(:key, :value) in data.entries)
-          '$key': {
-            for (final e in (value as Map).entries)
-              '${e.key}': {for (final g in e.value as List) '$g'},
-          },
-      };
+      return _picksFrom(jsonDecode(worldLiveFile!.readAsStringSync()));
     } on Object {
       return {}; // no file, or unreadable: start from scratch
     }
@@ -91,8 +93,17 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       id = await addSource(name: 'WorldLiveTV', location: url);
     }
-    if (worldLiveFile case final file?) {
-      final all = _worldLivePicks()
+    final read = worldLiveFile == null
+        ? null
+        : await readDataFile(
+            worldLiveFile!,
+            _picksFrom,
+            name: tr('WorldLiveTV lists', 'Liste WorldLiveTV'),
+            redo: tr('Choose them again', 'Sceglile di nuovo'),
+            log: debugPrint,
+          );
+    if (read?.file case final file?) {
+      final all = {...?read?.data}
         ..removeWhere((k, _) => !_sources.any((s) => s.id == k))
         ..[id] = picks;
       // Never half a file.

@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:storage_core/language.dart';
+import 'package:storage_core/storage_core.dart';
 
 /// A reminder for a programme in the guide.
 @immutable
@@ -107,47 +109,64 @@ class ReminderSeries {
 class Reminders extends ChangeNotifier {
   Reminders({
     this.file,
+    this.lost = false,
     this._lead = const Duration(minutes: 2),
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now {
     _schedule();
   }
 
-  /// Reads [file]; if it is missing or broken it starts without reminders.
-  static Future<Reminders> load(File file) async {
-    final r = Reminders(file: file);
-    try {
-      if (await file.exists()) {
-        final data = jsonDecode(await file.readAsString());
+  /// Reads [file]; if it is missing or broken it starts without reminders. See
+  /// [readDataFile], also for [log].
+  static Future<Reminders> load(
+    File file, {
+    void Function(String message)? log,
+  }) async {
+    final read = await readDataFile(
+      file,
+      (data) {
         // First version: only the list of reminders.
         final items = switch (data) {
           final List<Object?> l => l,
           {'reminders': final List<Object?> l} => l,
-          _ => const <Object?>[],
+          _ => throw const FormatException(),
         };
-        for (final item in items) {
-          if (Reminder.fromJson(item) case final x?) r._items[x.id] = x;
-        }
-        if (data case {'series': final List<Object?> l}) {
-          for (final item in l) {
-            if (ReminderSeries.fromJson(item) case final x?) {
-              r._series[x.id] = x;
-            }
-          }
-        }
-        if (data case {'skipped': final List<Object?> l}) {
-          r._skipped.addAll(l.whereType<String>());
-        }
-      }
-    } on Object {
-      // No reminders.
+        return (
+          items: [for (final item in items) ?Reminder.fromJson(item)],
+          series: [
+            if (data case {'series': final List<Object?> l})
+              for (final item in l) ?ReminderSeries.fromJson(item),
+          ],
+          skipped: [
+            if (data case {'skipped': final List<Object?> l})
+              ...l.whereType<String>(),
+          ],
+        );
+      },
+      name: tr('Reminders', 'Promemoria'),
+      redo: tr(
+        'Add them again, or restore a backup',
+        'Aggiungili di nuovo, o ripristina un backup',
+      ),
+      log: log ?? debugPrint,
+    );
+    final r = Reminders(file: read.file, lost: read.lost);
+    if (read.data case final data?) {
+      r._items.addAll({for (final x in data.items) x.id: x});
+      r._series.addAll({for (final x in data.series) x.id: x});
+      r._skipped.addAll(data.skipped);
     }
     r._prune();
     r._schedule();
     return r;
   }
 
+  /// Where they are saved (`null`: in memory only).
   final File? file;
+
+  /// The file was there but could not be read: what is missing here has not
+  /// been removed by the user.
+  final bool lost;
 
   /// Advance of the notice (Settings › Reminders).
   Duration get lead => _lead;
