@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:library_core/library_core.dart';
 import 'package:storage_core/language.dart';
@@ -193,7 +194,8 @@ final class DrmRelay {
       _merge([
         s.headers,
         manifest ? s.drm.manifestHeaders : s.drm.streamHeaders,
-        {HttpHeaders.rangeHeader: ?range},
+        // A rewritten playlist has a length of its own: the piece is cut here.
+        {HttpHeaders.rangeHeader: ?(link == null ? range : null)},
       ]),
     );
     final plain =
@@ -229,9 +231,23 @@ final class DrmRelay {
             (to) => link(to, playlist: main),
           ),
         );
+        final piece = _piece(range, out.length);
+        if (piece case (final from, final to)) {
+          res
+            ..statusCode = HttpStatus.partialContent
+            ..headers.set(
+              HttpHeaders.contentRangeHeader,
+              'bytes $from-${to - 1}/${out.length}',
+            );
+        }
+        res.headers.set(HttpHeaders.acceptRangesHeader, 'bytes');
+        final body = switch (piece) {
+          (final from, final to) => out.sublist(from, to),
+          _ => out,
+        };
         res
-          ..contentLength = out.length
-          ..add(out);
+          ..contentLength = body.length
+          ..add(body);
         return;
       }
       res.add(bytes);
@@ -239,6 +255,16 @@ final class DrmRelay {
     }
     if (plain && up.contentLength >= 0) res.contentLength = up.contentLength;
     await res.addStream(up);
+  }
+
+  /// `bytes=0-1` within [length]: from and to (excluded); `null` = everything.
+  /// Apple's player asks for the first two bytes to see if ranges are honoured.
+  static (int, int)? _piece(String? range, int length) {
+    final m = RegExp(r'^bytes=(\d+)-(\d*)$').firstMatch(range ?? '');
+    if (m == null) return null;
+    final from = int.parse(m[1]!);
+    final to = m[2]!.isEmpty ? length : min(int.parse(m[2]!) + 1, length);
+    return from < to ? (from, to) : null;
   }
 
   /// Delivers the DRM module's request to the licence server. [about]: session,

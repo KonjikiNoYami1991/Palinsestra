@@ -21,7 +21,12 @@ import 'drm_relay.dart';
 /// sites.
 final class DrmGateway {
   DrmGateway._(this._http, this._assets, this._client) {
-    _http.listen((r) => unawaited(_handle(r)));
+    // On a Mac a connection closed before it is accepted is an error of the
+    // server's own stream: it concerns nobody.
+    runZonedGuarded(
+      () => _http.listen((r) => unawaited(_handle(r))),
+      (_, _) {},
+    );
   }
 
   /// [assets] provides the page's files (`player.html`, `player.js`, …).

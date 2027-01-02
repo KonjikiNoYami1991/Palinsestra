@@ -180,6 +180,13 @@ void main() {
         for (final l in text.split('\n'))
           if (l.startsWith('http')) Uri.parse(l),
       ];
+      // Apple's player starts with the first two bytes.
+      final first = await http.getUrl(ask(''));
+      first.headers.set('range', 'bytes=0-1');
+      final two = await first.close();
+      expect((two.statusCode, await utf8.decodeStream(two)), (206, '#E'));
+      final whole = (await get(ask(''))).length;
+      expect(two.headers.value('content-range'), 'bytes 0-1/$whole');
       final both = addresses(await get(ask('')));
       expect(both, hasLength(2));
       expect('${both.first}', startsWith('${gateway.address}get?id=1&t=hls&'));
