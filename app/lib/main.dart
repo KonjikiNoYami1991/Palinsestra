@@ -56,12 +56,44 @@ import 'src/tv_install.dart';
 import 'src/ui/app.dart';
 import 'src/ui/detached_page.dart';
 import 'src/ui/drm_surface.dart';
+import 'src/ui/start_problem.dart';
 import 'src/updater.dart';
 import 'src/vpn.dart';
 import 'src/window.dart';
 
 Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await _start(args);
+  } on Object catch (e, stack) {
+    // Without a page the window would stay empty, or never open.
+    stderr.writeln('$e\n$stack');
+    await _instance?.close();
+    runApp(
+      StartProblem(
+        error: e,
+        folder: _folder,
+        onRetry: AppFolders.mobile
+            ? null
+            : () async {
+                await Process.start(
+                  Platform.resolvedExecutable,
+                  args,
+                  mode: ProcessStartMode.detached,
+                );
+                exit(0);
+              },
+        onClose: AppFolders.mobile ? null : () => exit(1),
+      ),
+    );
+  }
+}
+
+/// For whoever has to say that the start failed.
+String? _folder;
+SingleInstance? _instance;
+
+Future<void> _start(List<String> args) async {
   MediaKit.ensureInitialized();
   if (Platform.isLinux) unawaited(NativeWindow.watchSystemDark());
   // A detached window opens no databases: the main one is enough for it.
@@ -70,6 +102,7 @@ Future<void> main(List<String> args) async {
   }
   final folders = await AppFolders.find();
   final data = folders.data;
+  _folder = data.root;
   // One copy only: if it is already open, it is handed the playlist and that is
   // it.
   final toOpen = ValueNotifier<String?>(SingleInstance.playlistIn(args));
@@ -78,6 +111,7 @@ Future<void> main(List<String> args) async {
     try {
       instance = await SingleInstance.claim(data.root, playlist: toOpen.value);
       if (instance == null) exit(0);
+      _instance = instance;
       instance.onOpen = (playlist) {
         unawaited(const NativeWindow().present());
         if (playlist != null) toOpen.value = playlist;

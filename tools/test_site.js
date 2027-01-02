@@ -242,9 +242,23 @@ const composeValues = { worldlivetv: true, recordings: '/mnt/nas/tv', backups: '
     await open('tv', { device: 'fire', via: 'server' });
     await page.fill('#tv-address', typed);
     const href = await page.locator('#tv-result a.main').count() ? await page.getAttribute('#tv-result a.main', 'href') : null;
-    check(`address «${typed}»`, href === (want && want + '/#h-install'), href);
+    check(`address «${typed}»`, href === (want && want + '/admin#installa'), href);
     check(`address «${typed}» reported`, !!(await page.textContent('#tv-address-e')) === !want);
   }
+  check('the section of the server page the link opens', /<section id="installa"/.test(inside('server/web/admin.html')));
+  // The buttons named in the steps are called so in the server's pages and in the app, in both languages.
+  const pages = inside('server/web/admin.js') + inside('server/web/app.js') + fs.readdirSync(path.join(root, 'app/lib/src/ui')).filter((f) => f.endsWith('.dart')).map((f) => inside('app/lib/src/ui/' + f)).join('\n');
+  const labels = [['Collega una TV', 'Link a TV'], ['Amministrazione', 'Administration'], ['Installa su TV e telefoni', 'Install on TVs and phones'], ['Cerca le TV pronte', 'Search for ready TVs'], ['Installa', 'Install'],
+    ['TV e altri dispositivi…', 'TVs and other devices…'], ['Installa su una TV o un telefono…', 'Install on a TV or a phone…'], ['Telefono o tablet Android', 'Android phone or tablet']];
+  for (const [it, en] of labels) check(`«${it}» exists`, new RegExp(`'${it}': '${en}'|'${en}',\\s*'${it}'`).test(pages));
+  const used = [new Set(), new Set()];
+  for (const lang of ['it', 'en']) for (const device of ['fire', 'lg', 'phone', 'other']) for (const via of ['server', 'app', 'browser']) {
+    await open('tv', { device, via, address: '192.168.7.9' }, { lang });
+    const bold = await page.locator('#tv-result b').allInnerTexts();
+    for (const [it, en] of labels) { if (bold.includes(lang === 'it' ? it : en)) used[lang === 'it' ? 0 : 1].add(it); }
+    if (lang === 'en') check(`tv ${device} ${via}: no Italian names in English`, !bold.some((b) => labels.some(([it]) => it === b)), bold.join(' | '));
+  }
+  check('the same names in both languages', used.every((u) => u.size === labels.length), used.map((u) => [...u].join()).join(' / '));
   // The buttons really change the choices, and going back to the server the command is still there.
   await open('tv');
   await page.click('#tv-device-lg'); await page.click('#tv-version-webos22'); await page.click('#tv-via-app');

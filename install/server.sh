@@ -21,14 +21,14 @@ REPO=https://github.com/KonjikiNoYami1991/Palinsestra
 # Another address is only for the tests.
 BASE="${PALINSESTRA_RELEASE_URL:-$REPO/releases/latest/download}"
 LINUX_DIR=/opt/palinsestra-server
-TMP=""
+TMP="" NEW=""
 UI_LANG=en
 
 txt() { if [ "$UI_LANG" = it ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { printf '  %s\n' "$(txt "$@")"; }
 die() { printf '\n✗ %s\n' "$(txt "$@")" >&2; exit 1; }
 # shellcheck disable=SC2317
-clean() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+clean() { [ -z "$TMP" ] || rm -rf "$TMP"; [ -z "$NEW" ] || rm -rf "$NEW"; }
 
 choose_lang() {
   local wanted="${PALINSESTRA_LANG:-}"
@@ -52,7 +52,7 @@ installed_date() {
 
 # fetch KIND FOLDER: the package of the latest release in FOLDER. What the server wrote there stays.
 fetch() {
-  local kind="$1" dir="$2" arch file expected got installed
+  local kind="$1" dir="$2" arch file expected got installed part
   case "$(uname -s)-$(uname -m)" in
     Linux-x86_64 | Linux-amd64) arch=x64 ;;
     Linux-aarch64 | Linux-arm64) arch=arm64 ;;
@@ -62,36 +62,59 @@ fetch() {
     *) return 3 ;;
   esac
   file="palinsestra-server-linux-$arch.tar.gz"
-  TMP="$(mktemp -d)"
+  TMP="$(mktemp -d)" || full
   trap clean EXIT
-  curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS.txt" ||
+  download "$TMP/sums" SHA256SUMS.txt ||
     die "The latest release cannot be read: check the connection and try again. The files are here: $REPO/releases/latest" \
       "Non riesco a leggere l'ultima release: controlla la connessione e riprova. I file sono qui: $REPO/releases/latest"
   expected="$(tr -d '\r' <"$TMP/sums" | sed -n "s/^\([0-9a-f]\{64\}\) [ *]*$file\$/\1/p")"
   [ -n "$expected" ] || return 3
   say "Downloading Palinsestra Server…" "Scarico Palinsestra Server…"
-  curl -fsSL --retry 3 -o "$TMP/$file" "$BASE/$file" ||
-    die "The download did not succeed: check the connection and try again." \
-      "Lo scaricamento non è riuscito: controlla la connessione e riprova."
+  download "$TMP/$file" "$file" ||
+    die "The download did not succeed: check the connection and try again. Nothing was changed." \
+      "Lo scaricamento non è riuscito: controlla la connessione e riprova. Non ho cambiato nulla."
   if command -v sha256sum >/dev/null 2>&1; then got="$(sha256sum "$TMP/$file")"; else got="$(shasum -a 256 "$TMP/$file")"; fi
   [ "${got%% *}" = "$expected" ] ||
     die "The downloaded file is not the expected one (different sha256): thrown away. Nothing was changed." \
       "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Non ho cambiato nulla."
-  mkdir "$TMP/palinsestra-server"
-  tar -xzf "$TMP/$file" -C "$TMP/palinsestra-server" --no-same-owner
+  # Beside the version in use, which is touched only when the new one is complete: a full disk or an interruption
+  # leaves a server that works. Every step has its `||`, because the caller's own switches off `set -e` in here.
+  NEW="$dir/.new"
+  mkdir -p "$dir" && rm -rf "$NEW" && mkdir "$NEW" && tar -xzf "$TMP/$file" -C "$NEW" --no-same-owner || full "$dir"
   installed="$(installed_date "$kind")"
   # An older version could not read the archives of a newer one.
-  if [ -n "$installed" ] && older "$(json date <"$TMP/palinsestra-server/release.json")" "$installed"; then return 4; fi
+  if [ -n "$installed" ] && older "$(json date <"$NEW/release.json")" "$installed"; then return 4; fi
   # Only the parts of the package are replaced: with Docker the data are in server/.
-  mkdir -p "$dir"
-  rm -rf "$dir/bundle" "$dir/install" "$dir/sidecar"
-  # With sudo the files with Docker stay of whoever ran it.
+  mkdir -p "$dir/server" || full "$dir"
+  # With sudo the files with Docker stay of whoever ran it, folders included: the next update may come without sudo.
   if [ "$kind" = docker ] && [ "$(id -u)" = 0 ] && [ -n "${SUDO_UID:-}" ]; then
-    chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$TMP/palinsestra-server"
+    chown -R "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$NEW" && chown "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$dir" "$dir/server" || true
   fi
-  cp -Rp "$TMP/palinsestra-server/." "$dir/"
+  for part in "$NEW"/server/* "$NEW"/server/.[!.]* "$NEW"/*; do
+    part="${part#"$NEW/"}"
+    case "$part" in server | 'server/.[!.]*') continue ;; server/*) ;; *) rm -rf "${dir:?}/$part" ;; esac
+    mv -f "$NEW/$part" "$dir/$part" || die "Could not write in $dir: run the same command again." \
+      "Non riesco a scrivere in $dir: rilancia lo stesso comando."
+  done
+  rm -rf "$NEW"
   say "✓ Version $(json version <"$dir/release.json"), downloaded and verified" \
     "✓ Versione $(json version <"$dir/release.json"), scaricata e verificata"
+}
+
+# full [FOLDER]: there is no room, or it cannot be written. Called before anything in use is touched.
+full() {
+  if [ -d "${1:-}" ] && [ ! -w "$1" ]; then
+    die "$1 belongs to another user: run the same command with sudo. Nothing was changed." \
+      "$1 è di un altro utente: rilancia lo stesso comando con sudo. Non ho cambiato nulla."
+  fi
+  die "There is not enough space${1:+ for $1}, or it cannot be written to: make room and run the same command again. Nothing was changed." \
+    "Non c'è abbastanza spazio${1:+ per $1}, oppure non ci si può scrivere: libera un po' di posto e rilancia lo stesso comando. Non ho cambiato nulla."
+}
+download() { # FILE NAME: from the release
+  local code=0
+  curl -fsSL --retry 3 -o "$1" "$BASE/$2" || code=$?
+  [ "$code" != 23 ] || full "${TMPDIR:-/tmp}" # curl could not write
+  return "$code"
 }
 
 older() { # DATE DATE: the first is before the second. Without GNU date they count as not older.

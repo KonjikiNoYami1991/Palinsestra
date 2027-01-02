@@ -121,6 +121,12 @@ class NameNormalizer {
 
   String _fold(String s) {
     final lower = s.toLowerCase();
+    // Nothing to simplify in most names, and huge lists have many.
+    var plain = true;
+    for (var i = 0; plain && i < lower.length; i++) {
+      plain = lower.codeUnitAt(i) < 0x80;
+    }
+    if (plain) return lower;
     final out = StringBuffer();
     for (final rune in lower.runes) {
       // Accents written as separate signs.

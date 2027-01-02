@@ -17,14 +17,26 @@ set -euo pipefail
 REPO=https://github.com/KonjikiNoYami1991/Palinsestra
 # Another address is only for the tests (.github/workflows/install.yml).
 BASE="${PALINSESTRA_RELEASE_URL:-$REPO/releases/latest/download}"
-TMP=""
+TMP="" NEW=""
 UI_LANG=en
 
 txt() { if [ "$UI_LANG" = it ]; then printf '%s' "$2"; else printf '%s' "$1"; fi; }
 say() { printf '  %s\n' "$(txt "$@")"; }
 die() { printf '\n✗ %s\n' "$(txt "$@")" >&2; exit 1; }
 # shellcheck disable=SC2317
-clean() { [ -z "$TMP" ] || rm -rf "$TMP"; }
+clean() { [ -z "$TMP" ] || rm -rf "$TMP"; [ -z "$NEW" ] || rm -rf "$NEW"; }
+# full FOLDER: there is no room, or it cannot be written. Called before the installed app is touched.
+full() {
+  die "There is not enough space for $1, or it cannot be written to: make room and run the same command again. Nothing was changed." \
+    "Non c'è abbastanza spazio per $1, oppure non ci si può scrivere: libera un po' di posto e rilancia lo stesso comando. Non ho cambiato nulla."
+}
+# download FILE NAME [OPTION]: from the release. Without a connection it returns an error; a full disk is not that.
+download() {
+  local code=0
+  curl -fL --retry 3 "${3:--sS}" -o "$1" "$BASE/$2" || code=$?
+  [ "$code" != 23 ] || full "${TMPDIR:-/tmp}"
+  return "$code"
+}
 
 choose_lang() {
   local wanted="${1:-${PALINSESTRA_LANG:-}}"
@@ -73,8 +85,9 @@ linux_libs() {
     for l in $libs; do capabilities="$capabilities $l()(64bit)"; done
     # shellcheck disable=SC2086
     if command -v apt-get >/dev/null 2>&1; then
-      $sudo apt-get update -qq </dev/null &&
-        $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libmpv2 libgtk-3-0 libsecret-1-0 libgles2 </dev/null >/dev/null || true
+      # If only one repository does not answer, the list already there is enough.
+      $sudo apt-get update -qq </dev/null || true
+      $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq libmpv2 libgtk-3-0 libsecret-1-0 libgles2 </dev/null >/dev/null || true
     elif command -v dnf >/dev/null 2>&1; then $sudo dnf install -y -q --setopt=install_weak_deps=False $capabilities </dev/null || true
     elif command -v zypper >/dev/null 2>&1; then $sudo zypper --non-interactive --quiet install --no-recommends $capabilities </dev/null || true
     elif command -v pacman >/dev/null 2>&1; then $sudo pacman -S --needed --noconfirm gtk3 mpv libsecret libglvnd </dev/null || true
@@ -91,7 +104,7 @@ linux_libs() {
 }
 
 main() {
-  local remove=0 lang="" os file marker origin data new old expected
+  local remove=0 lang="" os file marker origin data old expected
   while [ $# -gt 0 ]; do
     case "$1" in
       --uninstall) remove=1 ;;
@@ -120,6 +133,9 @@ main() {
       data="$HOME/Library/Application Support/Palinsestra" ;;
     *) die "This command is for Linux and macOS." "Questo comando è per Linux e macOS." ;;
   esac
+  old="$DEST.old"
+  # Interrupted right between the two versions (a power cut): the previous one goes back to its place.
+  if [ ! -e "$DEST" ] && [ -f "$old${marker#"$DEST"}" ]; then mv "$old" "$DEST"; fi
   # A folder is replaced or removed only if it really contains the app.
   if [ -e "$DEST" ] && [ ! -f "$marker" ]; then
     die "$DEST exists but does not look like Palinsestra: leaving it alone." \
@@ -132,7 +148,7 @@ main() {
 
   if [ "$remove" = 1 ]; then
     [ -e "$DEST" ] || die "Palinsestra is not installed in $DEST." "Palinsestra non è installata in $DEST."
-    rm -rf "$DEST"
+    rm -rf "$DEST" "$old" "$DEST.new"
     if [ "$os" = Linux ]; then
       [ "$(readlink "$LINK" 2>/dev/null || true)" != "$marker" ] || rm -f "$LINK"
       rm -f "$MENU"
@@ -157,10 +173,10 @@ main() {
     die "macOS 12 or later is needed." "Serve macOS 12 o successivo."
   fi
 
-  TMP="$(mktemp -d)"
+  TMP="$(mktemp -d)" || full "${TMPDIR:-/tmp}"
   trap clean EXIT
   say "Downloading Palinsestra…" "Scarico Palinsestra…"
-  if ! curl -fsSL --retry 3 -o "$TMP/sums" "$BASE/SHA256SUMS.txt" || ! curl -fL --retry 3 --progress-bar -o "$TMP/$file" "$BASE/$file"; then
+  if ! download "$TMP/sums" SHA256SUMS.txt || ! download "$TMP/$file" "$file" --progress-bar; then
     die "The download did not succeed: check the connection and try again. The files are here: $REPO/releases/latest" \
       "Lo scaricamento non è riuscito: controlla la connessione e riprova. I file sono qui: $REPO/releases/latest"
   fi
@@ -170,26 +186,28 @@ main() {
       "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Non ho cambiato nulla."
   say "✓ Downloaded and verified" "✓ Scaricato e verificato"
 
-  mkdir -p "$TMP/app" "$(dirname "$DEST")"
-  new="$DEST.new" old="$DEST.old"
-  rm -rf "$new" "$old"
+  mkdir -p "$TMP/app" "$(dirname "$DEST")" || full "$(dirname "$DEST")"
+  NEW="$DEST.new"
+  rm -rf "$NEW" "$old"
   if [ "$os" = Linux ]; then
-    tar -xzf "$TMP/$file" -C "$TMP/app"
+    tar -xzf "$TMP/$file" -C "$TMP/app" || full "${TMPDIR:-/tmp}"
     linux_libs "$TMP/app/Palinsestra"
-    cp -R "$TMP/app/Palinsestra" "$new"
+    cp -R "$TMP/app/Palinsestra" "$NEW" || full "$DEST"
   else
-    ditto -x -k "$TMP/$file" "$TMP/app"
+    ditto -x -k "$TMP/$file" "$TMP/app" || full "${TMPDIR:-/tmp}"
     codesign --verify --deep --strict "$TMP/app/Palinsestra/Palinsestra.app" ||
       die "The app is damaged. Nothing was changed." "L'app è danneggiata. Non ho cambiato nulla."
-    ditto "$TMP/app/Palinsestra/Palinsestra.app" "$new"
+    ditto "$TMP/app/Palinsestra/Palinsestra.app" "$NEW" || full "$DEST"
   fi
-  # The previous version is thrown away only when the new one is in place.
+  # The previous version is thrown away only when the new one is in place. Ctrl+C waits these two moves.
+  trap '' INT TERM HUP
   [ ! -e "$DEST" ] || mv "$DEST" "$old"
-  if ! mv "$new" "$DEST"; then
+  if ! mv "$NEW" "$DEST"; then
     [ ! -e "$old" ] || mv "$old" "$DEST"
     die "Could not put the new version in place: the previous one stays." \
       "Non riesco a mettere al suo posto la versione nuova: resta quella di prima."
   fi
+  trap - INT TERM HUP
   rm -rf "$old"
 
   if [ "$os" = Linux ]; then

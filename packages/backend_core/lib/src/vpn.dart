@@ -211,8 +211,9 @@ class VpnService {
   final _known = <String, _VpnSecret>{};
   final _runners = <String, _Runner>{};
 
-  /// Configurations being tested, even if nothing goes through them.
-  final _testing = <String>{};
+  /// Configurations being tested, even if nothing goes through them, and how
+  /// many tests are running on each: the last one that ends turns it off.
+  final _testing = <String, int>{};
   bool _closed = false;
   Future<void> _saving = Future.value();
   Future<void> _applying = Future.value();
@@ -616,12 +617,15 @@ class VpnService {
     String id,
     FutureOr<T> Function(String? problem) body,
   ) async {
-    _testing.add(id);
+    _testing.update(id, (n) => n + 1, ifAbsent: () => 1);
     try {
       final problem = await _connect(id);
       return await NetworkOptions.via([_only(id)], () async => body(problem));
     } finally {
-      _testing.remove(id);
+      // Removed meanwhile: nothing left to count.
+      if (_testing[id] case final n?) {
+        n > 1 ? _testing[id] = n - 1 : _testing.remove(id);
+      }
       await _sync();
     }
   }
@@ -664,7 +668,7 @@ class VpnService {
     if (_closed) return;
     bool wanted(String id) =>
         profile(id) != null &&
-        (_testing.contains(id) || (_enabled && inUse(id)));
+        (_testing.containsKey(id) || (_enabled && inUse(id)));
     for (final id in _runners.keys.toList()) {
       if (!wanted(id)) _runners.remove(id)?.stop();
     }
@@ -687,7 +691,7 @@ class VpnService {
         : NetworkRoutes(
             tunnels: {
               for (final p in _profiles)
-                if (_testing.contains(p.id) || _enabled && inUse(p.id))
+                if (_testing.containsKey(p.id) || _enabled && inUse(p.id))
                   p.id: NetworkTunnel(
                     proxy: _runners[p.id]?.proxy,
                     private: _runners[p.id]?.private ?? const [],
@@ -697,7 +701,7 @@ class VpnService {
             rules: {
               if (_enabled)
                 for (final r in _rules.values) r.target: r.vpn,
-              for (final id in _testing) _only(id): id,
+              for (final id in _testing.keys) _only(id): id,
             },
             everything: _enabled ? _everything : null,
           );

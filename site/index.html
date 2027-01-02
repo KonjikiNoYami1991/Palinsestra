@@ -983,9 +983,9 @@ const PREPARE = {
     ['Riapri <b>Developer Mode</b>, accendi <b>Key Server</b> e lascia l\'app aperta: ti serve la <b>Passphrase</b> scritta lì.', 'Open <b>Developer Mode</b> again, turn on <b>Key Server</b> and leave the app open: you need the <b>Passphrase</b> shown there.']],
 };
 const FINISH = {
-  fire: [['Scegli la tua TV, premi <b>Installa</b> e sulla TV rispondi <b>Consenti</b>.', 'Choose your TV, press <b>Installa</b> and answer <b>Allow</b> on the TV.'], ['Alla fine controlla che <b>Debug ADB</b> sia di nuovo spento.', 'At the end check that <b>ADB debugging</b> is off again.']],
-  android: [['Scegli la tua TV, scrivi il codice di sei cifre che mostra e premi <b>Installa</b>.', 'Choose your TV, type the six-digit code it shows and press <b>Installa</b>.'], ['Alla fine controlla che il debug sia di nuovo spento.', 'At the end check that debugging is off again.']],
-  lg: [['Scegli la tua TV, scrivi la <b>Passphrase</b> (maiuscole comprese) e premi <b>Installa</b>.', 'Choose your TV, type the <b>Passphrase</b> (capital letters matter) and press <b>Installa</b>.'],
+  fire: [['Scegli la tua TV, premi <b>Installa</b> e sulla TV rispondi <b>Consenti</b>.', 'Choose your TV, press <b>Install</b> and answer <b>Allow</b> on the TV.'], ['Alla fine controlla che <b>Debug ADB</b> sia di nuovo spento.', 'At the end check that <b>ADB debugging</b> is off again.']],
+  android: [['Scegli la tua TV, scrivi il codice di sei cifre che mostra e premi <b>Installa</b>.', 'Choose your TV, type the six-digit code it shows and press <b>Install</b>.'], ['Alla fine controlla che il debug sia di nuovo spento.', 'At the end check that debugging is off again.']],
+  lg: [['Scegli la tua TV, scrivi la <b>Passphrase</b> (maiuscole comprese) e premi <b>Installa</b>.', 'Choose your TV, type the <b>Passphrase</b> (capital letters matter) and press <b>Install</b>.'],
     ['Spegni <b>Key Server</b> ma lascia acceso <b>Dev Mode Status</b>. Ogni mese premi <b>EXTEND</b> lì dentro: dopo 1000 ore LG toglie le app installate così.', 'Turn off <b>Key Server</b> but leave <b>Dev Mode Status</b> on. Press <b>EXTEND</b> there every month: after 1000 hours LG removes apps installed this way.']],
 };
 const PASTE = {
@@ -1034,7 +1034,7 @@ function tvSteps(x, noWay) {
       + (x.no ? `<p>${L(x.no)}</p>` : '') + typed(u) + (real ? `<div class="actions">${copyButton(u)}</div>` : '')
       + list([['Sulla TV apri il <b>browser</b> e scrivi l\'indirizzo qui sopra. Non si installa niente.', 'On the TV open the <b>browser</b> and type the address above. Nothing gets installed.'],
         ['Compare un <b>codice di sei cifre</b>.', 'A <b>six-digit code</b> appears.'],
-        ['Dal telefono o dal computer apri la pagina del server, vai in <b>Collega una TV</b> e scrivi il codice.', 'From your phone or computer open the server page, go to <b>Collega una TV</b> and type the code.']])
+        ['Dal telefono o dal computer apri la pagina del server, vai in <b>Amministrazione</b> › <b>Collega una TV</b> e scrivi il codice.', 'From your phone or computer open the server page, go to <b>Administration</b> › <b>Link a TV</b> and type the code.']])
       + `<p>${L(['Non tutti i browser delle TV riescono a mostrare ogni canale: provalo, non lascia tracce.', 'Not every TV browser can play every channel: try it, it leaves nothing behind.'])}</p>` + foot;
   }
   const names = x.file ? [FILES[x.file]] : x.d === 'lg' ? [FILES.ipk] : [FILES.standard, FILES.legacy];
@@ -1056,15 +1056,15 @@ function tvSteps(x, noWay) {
   }
   const files = !ready ? missing : `<p>${L(['La prima volta gli servono i file. Scaricali su questo dispositivo e scegli lì: ', 'The first time it needs the files. Download them on this device and choose them there: '])}${names.map(link).join(', ')}.</p>`;
   if (x.via === 'server') {
-    const u = home + '/installa', open = real ? `<a class="main" href="${esc(home)}/#h-install">${L(['Apri il tuo server', 'Open your server'])}</a>` : notice(L(x.home === null ? ['Controlla l\'indirizzo del server.', 'Check the server address.'] : ['Scrivi l\'indirizzo del tuo server: qui compariranno i pulsanti giusti.', 'Type the address of your server: the right buttons will appear here.']));
+    const u = home + '/installa', open = real ? `<a class="main" href="${esc(home)}/admin#installa">${L(['Apri il tuo server', 'Open your server'])}</a>` : notice(L(x.home === null ? ['Controlla l\'indirizzo del server.', 'Check the server address.'] : ['Scrivi l\'indirizzo del tuo server: qui compariranno i pulsanti giusti.', 'Type the address of your server: the right buttons will appear here.']));
     if (x.d === 'phone') return title(['Inquadra e installa', 'Scan and install']) + (real ? qrBox(u, [`Il telefono dev'essere nella rete di casa. Oppure scrivi ${code(bare(u))}`, `The phone must be on the home network. Or type ${code(bare(u))}`]) : open) + files + foot;
     return title(['Il server la manda alla TV', 'The server sends it to the TV']) + open + files
-      + list([...PREPARE[x.d], ['Nella pagina del server vai a <b>Installa su TV e telefoni</b>, scegli il tipo di TV e premi <b>Cerca le TV pronte</b>.', 'In the server page go to <b>Installa Palinsestra su TV e telefoni</b>, choose the kind of TV and press <b>Cerca le TV pronte</b>.'], ...FINISH[x.d]])
+      + list([...PREPARE[x.d], ['Nella pagina del server vai a <b>Installa su TV e telefoni</b>, scegli il tipo di TV e premi <b>Cerca le TV pronte</b>.', 'In the server page go to <b>Install on TVs and phones</b>, choose the kind of TV and press <b>Search for ready TVs</b>.'], ...FINISH[x.d]])
       + (x.d === 'lg' ? '' : `<p>${L([`<b>Senza accendere il debug:</b> scrivi ${code(bare(u))} nell'app Downloader della TV.`, `<b>Without turning on debugging:</b> type ${code(bare(u))} in the Downloader app on the TV.`])}</p>`) + foot;
   }
-  const open = ['Dove Palinsestra c\'è già, apri <b>TV e altri dispositivi…</b> › <b>Installa su una TV o un telefono…</b>', 'Where Palinsestra already is, open <b>TV e altri dispositivi…</b> › <b>Installa su una TV o un telefono…</b>'];
+  const open = ['Dove Palinsestra c\'è già, apri <b>TV e altri dispositivi…</b> › <b>Installa su una TV o un telefono…</b>', 'Where Palinsestra already is, open <b>TVs and other devices…</b> › <b>Install on a TV or a phone…</b>'];
   return title(['Lo manda l\'altro Palinsestra', 'The other Palinsestra sends it']) + files
-    + list(x.d === 'phone' ? [open, ['Scegli <b>Telefono o tablet Android</b> e inquadra il codice QR, restando nella stessa rete.', 'Choose <b>Telefono o tablet Android</b> and scan the QR code, staying on the same network.']]
+    + list(x.d === 'phone' ? [open, ['Scegli <b>Telefono o tablet Android</b> e inquadra il codice QR, restando nella stessa rete.', 'Choose <b>Android phone or tablet</b> and scan the QR code, staying on the same network.']]
       : [...PREPARE[x.d], [open[0] + ' e scegli il tipo di TV.', open[1] + ' and choose the kind of TV.'], ...FINISH[x.d]]) + foot;
 }
 

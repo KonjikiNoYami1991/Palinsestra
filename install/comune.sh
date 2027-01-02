@@ -154,7 +154,10 @@ save_archives() {
 }
 restore_archives() {
   [ -d "$1/db.before-update" ] || return 0
-  rm -rf "$1/db" && mv "$1/db.before-update" "$1/db"
+  # Never a moment without archives: the server would make new, empty ones.
+  rm -rf "$1/db.failed"
+  { [ ! -d "$1/db" ] || mv "$1/db" "$1/db.failed"; } && mv "$1/db.before-update" "$1/db"
+  rm -rf "$1/db.failed"
 }
 drop_archives() { rm -rf "$1/db.before-update"; }
 

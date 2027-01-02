@@ -98,7 +98,28 @@ EOF
 # reported.
 STATUS="${PALINSESTRA_UPDATE_STATUS:-}"
 step() { [ -z "$STATUS" ] || printf '%s' "$1" >"$STATUS/state"; }
-[ -z "$STATUS" ] || trap 'if [ $? = 0 ]; then step "done"; else step failed; fi' EXIT
+# Between the moment the previous version is switched off and the one the new version answers, whatever stops this
+# script (full disk, Ctrl+C) ends here, and the previous version goes back on.
+swapped=0 started=""
+finish() {
+  local code=$?
+  trap '' INT TERM HUP
+  if [ "$swapped" = 1 ] && [ -n "$started" ] && [ -d "$DATA/db" ] && [ ! -d "$DATA/db.before-update" ]; then
+    # It may already have upgraded the archives, and there was no room for a copy: the previous one could not read them.
+    say "Non ho aspettato che la versione nuova rispondesse: è accesa e sta ancora lavorando." \
+      "Stopped waiting for the new version to answer: it is on and still working." >&2 || true
+  elif [ "$swapped" = 1 ]; then
+    put_back || true
+    say "L'installazione si è interrotta: il server è di nuovo acceso con la versione di prima e i suoi dati." \
+      "The installation was interrupted: the server is running again with the previous version and its data." >&2 || true
+  fi
+  if [ "$code" = 0 ]; then step "done"; else step failed; fi
+  exit "$code"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 REMOVE=0 UPDATE=0 WLTV=0 PORT="" RECORDINGS="" BACKUPS="" PLAYLISTS="" WIZARD=0 BUILD=0
 # set_option OPTION VALUE: checks the value and keeps it. It applies to the options on the command
@@ -146,6 +167,23 @@ done
 [ -d /run/systemd/system ] || [ "$DRY" = 1 ] ||
   die "Qui non c'è systemd in funzione. Con Docker usa invece install/server-docker.sh" \
     "systemd is not running here. With Docker, use install/server-docker.sh instead"
+PREVIOUS="$DEST.previous" NEW="$DEST.new"
+# put_back: the version that worked, from beside back to its place, with its archives.
+put_back() {
+  systemctl stop palinsestra || true
+  if [ -d "$PREVIOUS" ]; then
+    rm -rf "$DEST"
+    mv "$PREVIOUS" "$DEST"
+  fi
+  restore_archives "$DATA"
+  systemctl reset-failed palinsestra 2>/dev/null || true
+  systemctl start palinsestra || true
+}
+# An update cut halfway (a power cut) may have left only that one.
+if [ "$DRY" = 0 ] && [ ! -f "$DEST/bin/palinsestra_server" ] && [ -f "$PREVIOUS/bin/palinsestra_server" ]; then
+  rm -rf "$DEST"
+  mv "$PREVIOUS" "$DEST"
+fi
 if [ -e "$DEST" ] && [ ! -f "$DEST/bin/palinsestra_server" ]; then
   die "$DEST esiste ma non sembra Palinsestra Server: non la tocco." \
     "$DEST exists but does not look like Palinsestra Server: leaving it alone."
@@ -239,11 +277,11 @@ if [ "$REMOVE" = 1 ]; then
   fi
   if [ -f "$UPDATE_PATH" ]; then run systemctl disable --now palinsestra-update.path; fi
   run rm -rf "$UPDATE_PATH" "$UPDATE_UNIT" "$UPDATE_DIR" "$REQUEST"
-  run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-backups.conf" "$DROPIN/10-playlists.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
+  run rm -f "$DROPIN/10-port.conf" "$DROPIN/10-recordings.conf" "$DROPIN/10-backups.conf" "$DROPIN/10-playlists.conf" "$DROPIN/10-worldlivetv.conf" "$DROPIN/10-language.conf" "$DROPIN/10-porta.conf" "$DROPIN/10-registrazioni.conf"
   # Only if empty: whoever used `systemctl edit` finds their choices again.
   [ "$DRY" = 1 ] || rmdir "$DROPIN" "$(dirname "$WLTV_ENV")" 2>/dev/null || true
   run systemctl daemon-reload
-  run rm -rf "$DEST" "$TOOLS" "$PACKAGE_DIR" /var/log/palinsestra-install.log
+  run rm -rf "$DEST" "$PREVIOUS" "$NEW" "$TOOLS" "$PACKAGE_DIR" /var/log/palinsestra-install.log
   say "✓ Fatto. I tuoi dati sono ancora in $DATA" "✓ Done. Your data is still in $DATA"
   exit 0
 fi
@@ -370,15 +408,14 @@ steps=4
 say "1/$steps · Pacchetti" "1/$steps · Packages"
 step packages
 work "Aggiorno l'elenco dei pacchetti" "Refreshing the package list" apt-get update -q ||
-  fail "L'elenco dei pacchetti non si aggiorna: controlla la connessione." \
-    "The package list could not be refreshed: check the connection."
+  info "! Proseguo con l'elenco che c'è già." "! Going on with the list already there."
 set -- ca-certificates curl
 [ "$PACKAGE" = 1 ] || set -- "$@" unzip clang lld llvm libc6-dev
 [ "$WLTV" = 0 ] || set -- "$@" python3 python3-requests
 # No questions: they would stay hidden in the log. Your configuration files remain yours.
 work "Installo i programmi che servono" "Installing the required programs" env DEBIAN_FRONTEND=noninteractive \
   apt-get install -y -q --no-install-recommends -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold "$@" ||
-  fail "I programmi che servono non si sono installati." "The required programs could not be installed."
+  fail "I programmi che servono non si sono installati: controlla la connessione." "The required programs could not be installed: check the connection."
 # To watch from the browser the formats it does not know. Without it, everything else works all the
 # same.
 work "Installo ffmpeg" "Installing ffmpeg" env DEBIAN_FRONTEND=noninteractive \
@@ -449,7 +486,9 @@ else
   run rm -rf "$tmp"
   run mkdir -p "$tmp"
   run curl -fL --retry 3 --progress-bar -o "$tmp/dart.zip" \
-    "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-$arch-release.zip"
+    "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-$arch-release.zip" ||
+    die "Dart non si è scaricato: controlla la connessione, e che in $TOOLS ci sia posto (1 GB). Poi rilancia." \
+      "Dart could not be downloaded: check the connection, and that there is room in $TOOLS (1 GB). Then run this again."
   if [ "$DRY" = 0 ]; then
     echo "$hash  $tmp/dart.zip" | sha256sum -c --quiet - ||
       { rm -rf "$tmp"; die "Il file scaricato non è quello atteso (sha256 diverso): l'ho buttato. Riprova." \
@@ -488,19 +527,29 @@ fi
 
 say "$steps/$steps · Installo e avvio" "$steps/$steps · Installing and starting"
 step install
-PREVIOUS="$DEST.previous"
-if [ -f "$UNIT" ]; then run systemctl stop palinsestra; fi
+# First beside the version in use, which stays on: if there is no room, nothing has happened yet. The package keeps its
+# own copy, to change the options without downloading again. install.json says which version it is and how to update
+# it: the administration page shows it.
+run rm -rf "$NEW" "$PREVIOUS"
+{ if [ "$PACKAGE" = 1 ]; then run cp -R "$out/bundle" "$NEW"; else run mv "$out/bundle" "$NEW"; fi &&
+  run cp "$ROOT/LICENSE" "$NEW/" &&
+  { [ "$DRY" = 1 ] || server_origin "$ROOT" linux "sudo $ROOT/install/server-linux.sh --update" >"$NEW/install.json"; }; } || {
+  rm -rf "$NEW"
+  die "Non riesco a scrivere in $NEW: se il disco è pieno, libera un po' di posto e rilancia. Non ho cambiato nulla." \
+    "Cannot write to $NEW: if there is no space left on the disk, make room and run this again. Nothing was changed."
+}
+if [ -f "$UNIT" ]; then
+  # From here to the end even if the connection drops: halfway the server would be off.
+  trap '' HUP
+  [ "$DRY" = 1 ] || [ ! -d "$DEST" ] || swapped=1
+  run systemctl stop palinsestra
+fi
 # The version that works stays at hand until the new one answers.
 if [ -d "$DEST" ]; then
-  run rm -rf "$PREVIOUS"
   run mv "$DEST" "$PREVIOUS"
   [ "$DRY" = 1 ] || save_archives "$DATA"
 fi
-# The package keeps its own copy, to change the options without downloading again.
-if [ "$PACKAGE" = 1 ]; then run cp -R "$out/bundle" "$DEST"; else run mv "$out/bundle" "$DEST"; fi
-run cp "$ROOT/LICENSE" "$DEST/"
-# Which version it is and how to update it: the administration page shows it.
-if [ "$DRY" = 0 ]; then server_origin "$ROOT" linux "sudo $ROOT/install/server-linux.sh --update" >"$DEST/install.json"; fi
+run mv "$NEW" "$DEST"
 # "Update now" from the page: only from a clone or the ready-made package, and only if the path can be written as it is in systemd.
 case "$ROOT" in
   *[!A-Za-z0-9._/-]*) page_update=0 ;;
@@ -604,8 +653,7 @@ EnvironmentFile=$WLTV_ENV
 EOF
 fi
 run systemctl daemon-reload
-[ "$WLTV" = 0 ] || work "Avvio il componente WorldLiveTV" "Starting the WorldLiveTV component" systemctl enable --now palinsestra-wltv ||
-  fail "Il componente WorldLiveTV non si avvia." "The WorldLiveTV component does not start."
+[ "$WLTV" = 0 ] || work "Avvio il componente WorldLiveTV" "Starting the WorldLiveTV component" systemctl enable --now palinsestra-wltv || true # said at the end
 started="$(date +%s)" # only the lines of the new version are shown, if it does not answer
 work "Avvio il server" "Starting the server" systemctl enable --now palinsestra || true # checked below
 # A request left there from before must not start another update right away.
@@ -648,12 +696,8 @@ if ! answers; then
   say "Motivo: $why" "Reason: $why"
   if [ -d "$PREVIOUS" ]; then
     say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
-    run systemctl stop palinsestra
-    run rm -rf "$DEST"
-    run mv "$PREVIOUS" "$DEST"
-    restore_archives "$DATA"
-    systemctl reset-failed palinsestra 2>/dev/null || true
-    run systemctl start palinsestra || true
+    swapped=0
+    put_back
     if answers; then
       die "Aggiornamento non riuscito, qui sopra c'è il motivo. Il server è di nuovo acceso con la versione di prima e i suoi dati." \
         "Update failed, the reason is shown above. The server is running again with the previous version and its data."
@@ -662,6 +706,7 @@ if ! answers; then
   die "Il server non risponde: qui sopra ci sono le sue ultime righe. Vedi docs/guide/problemi.md" \
     "The server is not responding: its last lines are shown above. See docs/guide/en/troubleshooting.md"
 fi
+swapped=0
 rm -rf "$PREVIOUS"
 drop_archives "$DATA"
 # The ready-made server needs no build tools: those of a past build took more than a GB.

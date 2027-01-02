@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Palinsestra contributors
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -266,6 +267,25 @@ void main() {
       {null},
     );
   });
+
+  test(
+    'two tests of the same VPN together do not turn it off for each other',
+    () async {
+      final vpn = await load();
+      final p = await vpn.add('Casa', 'BUONA');
+      final release = Completer<void>();
+      final longer = vpn.through(p.id, (problem) async {
+        await release.future;
+        return problem ?? NetworkOptions.routes.tunnels[p.id]?.proxy;
+      });
+      expect(await vpn.test(p.id), isNull);
+      expect(vpn.stateOf(p.id), VpnState.up);
+      release.complete();
+      expect(await longer, '127.0.0.1:4321');
+      expect(vpn.stateOf(p.id), VpnState.off);
+      expect(applied.last, const NetworkRoutes());
+    },
+  );
 
   test('while retrying, if it goes without VPN it says so', () async {
     File(helper).writeAsStringSync(r'''#!/bin/sh

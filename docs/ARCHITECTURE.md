@@ -382,6 +382,12 @@ scripts fetch the package too; `--build` compiles the folder's code instead and 
 compiled. The package says its version in `release.json`, and an installed server newer than the release is left alone: an older program could not
 read its archives. `tools/try_server.sh` tries all this for real, only on throwaway computers.
 
+**When something goes wrong.** Every script prepares the new version beside the one in use (`.new`), and touches the latter only when the former is
+whole: a full disk changes nothing. From the moment the server is switched off until the new one answers, whatever stops the script (an error,
+Ctrl+C) puts the previous program and its archives back and switches it on; a connection that drops does not stop it. An update cut by a power cut is
+found at the next run (`.previous`, `.old`). `tools/test_install.sh` (`tools/check.sh install`) tries these cases with a fake system in a separate
+namespace: nothing of the computer changes.
+
 Ready-made servers look for a newer release that has the package; those built with `--build` for what is new on `main`.
 The scripts write `install.json` next to the program (commit, date, `linux` or `docker`, command to update by hand; with
 Docker it goes through the build argument `PALINSESTRA_INSTALL`). `server/lib/src/updates.dart` asks GitHub's public API for the
