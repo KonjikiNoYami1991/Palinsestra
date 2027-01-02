@@ -217,6 +217,9 @@ func (t *ovpnTunnel) Status(now time.Time) Status {
 		}
 	default:
 		s.State, s.Problem = "failed", ovpnProblem(err)
+		s.refused = errors.Is(err, openvpn.ErrAuthenticationFailed)
+		s.ended = errors.Is(err, openvpn.ErrServerHalt) || errors.Is(err, openvpn.ErrPingExitTimeout) ||
+			errors.Is(err, openvpn.ErrInactiveTimeout) || errors.Is(err, openvpn.ErrSessionTimeout)
 	}
 	if err == nil {
 		t.last = nil
@@ -242,7 +245,7 @@ func ovpnProblem(err error) string {
 	case errors.Is(err, openvpn.ErrCompressionPushRejected):
 		return tr("the server demands compression, which is not secure", "il server pretende la compressione, che non è sicura")
 	case errors.Is(err, openvpn.ErrHandshakeTimeout):
-		return tr("the server does not answer", "il server non risponde")
+		return errSilent.Error()
 	}
 	return tr("connection to the server failed", "collegamento al server non riuscito")
 }

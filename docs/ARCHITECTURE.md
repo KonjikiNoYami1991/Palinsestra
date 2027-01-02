@@ -287,7 +287,11 @@ port of 127.0.0.1.
   arguments or in a file, and reads the state in JSON from stdout. Once stdin is closed, the process exits: it does not outlive the app.
 - **On request** (`vpn/link.go`): the process waits idle; the first request to the proxy connects the tunnel, 30 seconds without
   connections (or 10 minutes with connections that carry nothing) close it. Whoever asks waits up to 12 s; then, without blocking, the proxy opens from the normal network, with blocking
-  it answers 504. So fallback and return do not touch the rest of the app.
+  it answers 504. So fallback and return do not touch the rest of the app. What went out from the normal network for want of the
+  VPN is counted: until it ends the process says `direct` and goes on retrying, and when the VPN is back it is closed, so that the
+  player and the recorder start again inside. `{"connect": true}` leaves alone a VPN that is already connected.
+- **Retries:** every 15 s if the server does not answer; 30 s after the server ends the session; 5 minutes after it refuses user name
+  and password, then 10, so as not to lock the account; never for faults of the configuration (certificates, ciphers).
 - **Rules:** `NetworkOptions.routes` (`NetworkRoutes`), equal in every isolate and in the detached windows. `NetworkOptions.via`
   runs a job on behalf of `ChannelVariant.route` (channel, groups, playlist) with a Dart zone: HTTP client, FTP and
   sidecar look there for which rule applies, and the first wins. Whoever opens something for a channel or a playlist **must** use it.

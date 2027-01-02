@@ -14,7 +14,8 @@
 //	{"config": "[Interface]…", "check": true}  only checks
 //	{"config": "client…", "username": "…", "password": "…", "block": true}
 //
-// After the first line: {"connect": true} connects right away, {"connect": false} disconnects.
+// After the first line: {"connect": true} connects right away (one already connected stays as it is),
+// {"connect": false} disconnects.
 package main
 
 import (
@@ -113,9 +114,10 @@ func run(in io.Reader, out io.Writer) int {
 			if json.Unmarshal(line, &c) != nil || c.Connect == nil {
 				continue
 			}
-			link.sleep()
 			if *c.Connect {
-				link.wake()
+				link.connect()
+			} else {
+				link.sleep()
 			}
 		}
 	}()

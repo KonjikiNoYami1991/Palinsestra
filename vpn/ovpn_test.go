@@ -73,6 +73,34 @@ func TestOpenVPNWrongPassword(t *testing.T) {
 	}
 }
 
+// A time limit on the session: the server closes it, and takes a new one right away.
+func TestOpenVPNSessionEnded(t *testing.T) {
+	old := endedAfter
+	endedAfter = time.Second
+	defer func() { endedAfter = old }()
+	s, err := fake.StartOpenVPNWith("session-timeout 1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	link := newLink(mustPlan(t, login(s)), true)
+	defer link.close()
+	link.wake()
+	connect(t, link)
+	for _, want := range []string{"failed", "up"} {
+		limit := time.Now().Add(15 * time.Second)
+		for state := ""; state != want; time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(limit) {
+				t.Fatalf("it stays %q instead of %q", state, want)
+			}
+			link.wake() // the channel goes on asking
+			link.tick(time.Now())
+			now, _ := link.current()
+			state = now.State
+		}
+	}
+}
+
 func TestOpenVPNGone(t *testing.T) {
 	t.Parallel()
 	s := openvpnServer(t)
