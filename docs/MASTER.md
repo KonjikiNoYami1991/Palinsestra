@@ -194,7 +194,8 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
    "Updates" do not. Manual tests on Windows/macOS/Linux (and TV with the remote control) of manager, import, duplicates, guide,
    full screen and favourites. The manager must be planned **for mobile and TV too**.
 2. Fix what emerges from the user's tests on Windows and with real channels ("Tests only the user can do" in
-   `TODO.md`). No releases (user's choice): the app is compiled on the PC with `install/app.ps1`.
+   `TODO.md`). First public release: 0.10.1 (beta), 02/01/2027, tag on b4160dc; `install/get.sh` and `get.ps1`
+   install its packages, `install/app.sh` and `app.ps1` compile the latest code. Releases are published by the user from the site.
 3. Then: Android TV on an environment that can reach the Android tools, profiles.
 
 ## 8. Map of the documents

@@ -106,6 +106,8 @@ are studied, never their implementation.
       network drops, a server update that does not start goes back by itself with its data. ARM64 image never built
 - [x] All guides and READMEs in English (main version) and Italian, command page and scripts that link the guide in the chosen
       language (user request of 01/01/2027); links checked by `tools/check_links.py`. Screenshots in English in `docs/guide/en/images/`
+- [x] First public release, 0.10.1 beta (02/01/2027), with terminal commands for the ready-made packages (`install/get.sh`, `get.ps1`). After every
+      release run the `install` workflow by hand, without numbers: it tries the commands on the published files
 - [ ] After 0.10.1: last Italian words in the English app ("derivata", "disattivata" in the playlist manager, "automatica" and "mai" in the
       history, DRM messages, two lines of the licence notices); the correction is ready and tested
 - [x] Texts of the English interface that had stayed in Italian: dates of the guide, languages of the tracks, Xtream Codes window, main user,
