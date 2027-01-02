@@ -1221,8 +1221,22 @@ Future<bool> offerSisters(
   if (!context.mounted) return false;
   switch (choice) {
     case 'replace':
-      await library.replaceSource(c.b.id, newId);
-      return true;
+      try {
+        await library.replaceSource(c.b.id, newId);
+        return true;
+      } on Object {
+        if (!context.mounted) return false;
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            content: Text(
+              tr(
+                'Not done: both playlists are still there',
+                'Non riuscito: le due playlist ci sono ancora',
+              ),
+            ),
+          ),
+        );
+      }
     case 'merge':
       await showCreateChildDialog(context, library, parents: {c.b.id, newId});
     case 'compare':

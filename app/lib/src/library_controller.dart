@@ -1265,6 +1265,7 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     final fresh = sources.where((s) => s.id == newId).firstOrNull;
     if (old == null || fresh == null) return;
     final c = await backend.credentials.read(newId);
+    final before = await backend.credentials.read(oldId);
     if (c != null) {
       await backend.credentials.write(oldId, c);
     } else if (_keychain?.isUnread(newId) ?? false) {
@@ -1273,14 +1274,23 @@ class LibraryController extends ChangeNotifier implements ListLibrary {
     } else {
       await backend.credentials.delete(oldId);
     }
+    // The new one goes last: stopped half way, its link is still somewhere.
+    try {
+      _sources = await backend.saveSource(
+        old.copyWith(
+          kind: fresh.kind,
+          location: fresh.location,
+          userAgent: fresh.userAgent,
+        ),
+      );
+    } on Object {
+      await (before == null
+          ? backend.credentials.delete(oldId)
+          : backend.credentials.write(oldId, before));
+      rethrow;
+    }
+    await refreshNow(sourceId: oldId);
     await removeSource(newId);
-    await editSource(
-      old.copyWith(
-        kind: fresh.kind,
-        location: fresh.location,
-        userAgent: fresh.userAgent,
-      ),
-    );
   }
 
   /// Hides (or shows again) entries: they stay in the playlist, not in the
