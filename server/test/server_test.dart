@@ -3163,9 +3163,14 @@ $b/page
     ) as Map;
     expect(refused['message'], contains('DRM'));
     expect(await preview({'text': 'Partita'}), isEmpty);
-    await server.auto.run();
+    // The playlist was added again: its guide arrives a moment later.
+    for (var i = 0; i < 100; i++) {
+      await server.auto.run();
+      rules = await api('GET', 'rules') as List;
+      if ((rules[1] as Map)['blocked'] != null) break;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
     expect(server.recorder.all.map((r) => r.channel).toSet(), {'Alfa'});
-    rules = await api('GET', 'rules') as List;
     final blocked = (rules[1] as Map)['blocked'] as List;
     expect((blocked.single as Map)['channel'], 'Beta');
     expect((blocked.single as Map)['reason'], contains('DRM'));
