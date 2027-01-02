@@ -549,10 +549,10 @@ On Android TV, Google TV, Fire TV and boxes the app switches by itself to the **
 | macOS | `~/Library/Application Support/Palinsestra` |
 | Linux | `~/.local/share/palinsestra` |
 
-**To make a safety copy**: **Settings › Backup and checks › Save a backup…** and choose a folder. To go back, or move to another computer: **Restore…**, then close and reopen the app. The data from before ends up in the `before-restore` subfolder, so you can change your mind. User names and passwords of
-the playlists stay in the system's keychain and on another computer have to be typed again; the recorded videos are not part of the backup.
+**To make a safety copy**: **Settings › Backup and checks › Save a backup…** and choose a folder. To go back, or move to another computer: **Restore…**, then close and reopen the app. The data from before ends up in the `before-restore` subfolder, so you can change your mind: restore that folder. If something goes wrong nothing changes, and the app tells you when it opens. User names and passwords of
+the playlists stay in the system's keychain and on another computer have to be typed again; the recorded videos are not part of the backup. The TV guide is downloaded again.
 
-The keys of the [VPN](#️-vpn) have to be imported again too: import the same files, and what you had chosen for them stays.
+The [VPNs](#️-vpn) are not in the backup, nor is what goes through them: on another computer import their files again and choose again. If only the keys are lost (a new keychain on the same computer), import the same files: what you had chosen for them stays. If you keep the playlists the same on several devices, the restored ones go to the others too.
 
 The app sends no statistics or usage data. It connects only to the addresses of your playlists, guides and logos.
 

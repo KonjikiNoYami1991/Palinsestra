@@ -538,12 +538,13 @@ List<SettingEntry> settingsEntries(SettingsScope scope) {
           for (final mb in AppSettings.timeshiftChoices)
             DropdownMenuEntry(
               value: mb,
-              // At 8 Mbit/s, an HD channel: 1 MB per second.
+              // At 8 Mbit/s, an HD channel: 1 MB per second. Half of the memory is
+              // for what has been seen, half for what arrives while paused.
               label: tr(
-                '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} (about ${mb ~/ 60} '
+                '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} (about ${mb ~/ 120} '
                     'min in HD)',
                 '${mb < 1024 ? '$mb MB' : '${mb ~/ 1024} GB'} '
-                    '(circa ${mb ~/ 60} min in HD)',
+                    '(circa ${mb ~/ 120} min in HD)',
               ),
             ),
         ],

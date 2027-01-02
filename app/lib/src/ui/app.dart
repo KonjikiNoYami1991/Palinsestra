@@ -44,6 +44,7 @@ class PalinsestraApp extends StatelessWidget {
     this.devices,
     this.windows,
     this.toOpen,
+    this.restored,
     AppSettings? settings,
     ParentalControl? parental,
     Reminders? reminders,
@@ -91,6 +92,9 @@ class PalinsestraApp extends StatelessWidget {
 
   /// Playlist to add, requested from outside (file opened with the app).
   final ValueNotifier<String?>? toOpen;
+
+  /// How the restore done at this start went, to tell the user.
+  final String? restored;
 
   /// Preferences (light theme, dark by default or the system's…). Without them,
   /// in memory only with the [themeMode] theme.
@@ -140,6 +144,7 @@ class PalinsestraApp extends StatelessWidget {
       devices: devices,
       windows: windows,
       toOpen: toOpen,
+      restored: restored,
       settings: settings,
       parental: parental,
       reminders: reminders,

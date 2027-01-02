@@ -127,11 +127,7 @@ Future<void> _start(List<String> args) async {
     }
   }
   // A restore chosen last time must happen while the databases are closed.
-  try {
-    AppBackup.applyPending(data);
-  } on Object catch (e) {
-    debugPrint(tr('Restore failed: $e', 'Ripristino non riuscito: $e'));
-  }
+  final restored = AppBackup.restoreAtStart(data);
   // Databases and schedulers in their own isolate; the keychain stays here.
   final SecretStore secrets = Platform.isMacOS
       ? SingleEntryStore(SystemSecretStore())
@@ -227,7 +223,7 @@ Future<void> _start(List<String> args) async {
   Widget plainVideo(BuildContext _, PlaybackEngine engine) => Video(
     controller: (engine as MediaKitEngine).controller,
     controls: null,
-    wakelock: _videoWakelock,
+    wakelock: false,
   );
   final pip = PipSession(
     main: playback,
@@ -355,6 +351,7 @@ Future<void> _start(List<String> args) async {
       devices: devices,
       windows: windows,
       toOpen: toOpen,
+      restored: restored,
       // On phones and TVs the chosen folders are not writable as files.
       tools: AppFolders.mobile
           ? (vpn == null && wltv == null
@@ -418,9 +415,14 @@ Future<void> _start(List<String> args) async {
   // On closing: databases closed in order (clean journal and WAL).
   const brief = Duration(seconds: 2), patient = Duration(seconds: 10);
   final closing = AppClosing(
-    allowed: () async => switch (recorder) {
-      final r? when r.active => await r.confirmExit?.call() ?? true,
-      _ => true,
+    allowed: () async {
+      if (recorder case final r? when r.active) {
+        if (!(await r.confirmExit?.call() ?? true)) {
+          updater?.stay();
+          return false;
+        }
+      }
+      return true;
     },
     steps: [
       // First what the user would lose.
@@ -453,12 +455,9 @@ Future<void> _start(List<String> args) async {
   );
 }
 
-/// Screen kept on by the player too. Not on Linux: it repeats the request and
-/// only cancels the last one, so the screen would stay on even with the video
-/// stopped. `KeepAwake` already takes care of it.
-final _videoWakelock = !Platform.isLinux;
-
-/// The player's video, with the chosen fit. The controls are ours.
+/// The player's video, with the chosen fit. The controls are ours, and only
+/// `KeepAwake` keeps the screen on: when the video stops, the player's own
+/// wakelock would cancel its request too, even while recording.
 ///
 /// The clear video is removed while a protected one is being watched.
 Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
@@ -476,7 +475,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                   key: ObjectKey(engine),
                   controller: engine.controller,
                   controls: null,
-                  wakelock: _videoWakelock,
+                  wakelock: false,
                   fit: switch (aspect) {
                     VideoAspect.fill => BoxFit.cover,
                     VideoAspect.stretch => BoxFit.fill,

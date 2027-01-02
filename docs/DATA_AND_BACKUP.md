@@ -80,7 +80,10 @@ copy into "normal" backups (or encrypt that backup) and, if you can, on an encry
 
 ## Backup
 - **App:** Settings › Save a backup (`app/lib/src/backup.dart`). The restore is prepared in `<data>/ripristino` and
-  applied at start, before opening the databases; the replaced files go to `<data>/before-restore`.
+  applied at start, before opening the databases; the replaced files go to `<data>/before-restore`. All or nothing: everything is
+  copied beside its place first, then swapped by renaming; an error puts back what was there, and the file `half-done` in `before-restore`
+  says that a swap was cut short and must be finished. The person is told how it went in a dialog. `lists.json` is the `lists` part of
+  `remote.json` (TV-number order), never its linked devices; `epg.db` is emptied, because the guides to follow are in `library.db`.
 - **Hot, consistent:** `store.backup(destination)` (`LibraryStore`, `EpgStore`) uses
   SQLite's `VACUUM INTO` and produces a single compact file, without `-wal`/`-shm`, while the
   program is running ([documentation](https://www.sqlite.org/lang_vacuum.html#vacuuminto)).

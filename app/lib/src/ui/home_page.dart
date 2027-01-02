@@ -114,6 +114,7 @@ class HomePage extends StatefulWidget {
     this.devices,
     this.windows,
     this.toOpen,
+    this.restored,
     required this.settings,
     required this.parental,
     required this.reminders,
@@ -134,6 +135,7 @@ class HomePage extends StatefulWidget {
   final DeviceManager? devices;
   final DetachedWindows? windows;
   final ValueNotifier<String?>? toOpen;
+  final String? restored;
   final AppSettings settings;
   final ParentalControl parental;
   final Reminders reminders;
@@ -155,22 +157,32 @@ class _HomePageState extends State<HomePage> {
 
   ParentalControl get parental => widget.parental;
 
-  /// Archives and files that were damaged and have been replaced at the opening.
+  /// What happened at the opening: a restore, or archives and files that were
+  /// damaged and have been replaced.
   Future<void> _tellNotices() async {
-    final notices = [...widget.notices];
+    final repaired = [...widget.notices];
     try {
-      notices.addAll(await lib.backend.notices());
+      repaired.addAll(await lib.backend.notices());
     } on Object {
       // Only those of the files.
     }
-    if (notices.isEmpty || !mounted) return;
+    if (widget.restored case final text?) {
+      await _tell(tr('Backup restore', 'Ripristino del backup'), text);
+    }
+    if (repaired.isEmpty) return;
+    await _tell(
+      tr('Problems with the saved data', 'Problemi con i dati salvati'),
+      repaired.join('\n\n'),
+    );
+  }
+
+  Future<void> _tell(String title, String text) async {
+    if (!mounted) return;
     await showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(
-          tr('Problems with the saved data', 'Problemi con i dati salvati'),
-        ),
-        content: SelectableText(notices.join('\n\n')),
+        title: Text(title),
+        content: SelectableText(text),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

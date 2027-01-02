@@ -173,6 +173,31 @@ void main() {
     expect(tester.takeException(), isNull);
   }, variant: linux);
 
+  testWidgets('memory for pausing: minutes of pause, not of pause and rewind', (
+    tester,
+  ) async {
+    await start(tester, const Size(1400, 900));
+    await ctrl(tester, LogicalKeyboardKey.comma);
+    await tester.enterText(search, 'timeshift');
+    await tester.pump();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester);
+    final menu = tester.widget<DropdownMenu<int>>(
+      find.byKey(const Key('settings-timeshift')),
+    );
+    // Half of the memory is for what has already been seen.
+    expect(
+      [for (final e in menu.dropdownMenuEntries) e.label],
+      [
+        '128 MB (circa 1 min in HD)',
+        '512 MB (circa 4 min in HD)',
+        '1 GB (circa 8 min in HD)',
+        '2 GB (circa 17 min in HD)',
+        '4 GB (circa 34 min in HD)',
+      ],
+    );
+  }, variant: linux);
+
   testWidgets('Esc also works from a drop-down menu', (tester) async {
     await start(tester, const Size(1400, 900));
     await ctrl(tester, LogicalKeyboardKey.comma);

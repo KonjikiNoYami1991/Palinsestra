@@ -28,6 +28,7 @@ struct _MyApplication {
   gboolean mini;
   gint saved_width;
   gint saved_height;
+  gboolean saved_maximized;
   gboolean on_top;
   // Dark theme chosen in the desktop, before the app imposes its own.
   gboolean prefers_dark;
@@ -40,11 +41,26 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
-// Mini player: small 16:9 window above the others, then back to the previous size.
+// Size of the window the first time it opens.
+constexpr gint kWidth = 1280;
+constexpr gint kHeight = 720;
+
+// Mini player: small 16:9 window above the others, then back to the previous size. Maximised or
+// full screen, the size at that moment is the screen's: on return the starting one is used.
 static void set_mini_player(MyApplication* self, gboolean on) {
   GtkWindow* window = self->window;
   if (on && !self->mini) {
-    gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+    GdkWindow* gdk_window = gtk_widget_get_window(GTK_WIDGET(window));
+    const gboolean fullscreen =
+        gdk_window != nullptr &&
+        (gdk_window_get_state(gdk_window) & GDK_WINDOW_STATE_FULLSCREEN) != 0;
+    self->saved_maximized = gtk_window_is_maximized(window);
+    if (self->saved_maximized || fullscreen) {
+      self->saved_width = kWidth;
+      self->saved_height = kHeight;
+    } else {
+      gtk_window_get_size(window, &self->saved_width, &self->saved_height);
+    }
     gtk_window_unmaximize(window);
     gtk_window_resize(window, 480, 270);
     gtk_window_set_keep_above(window, TRUE);
@@ -52,6 +68,10 @@ static void set_mini_player(MyApplication* self, gboolean on) {
   } else if (!on && self->mini) {
     gtk_window_set_keep_above(window, self->on_top);
     gtk_window_resize(window, self->saved_width, self->saved_height);
+    // Asked now: after maximising (or full screen) it would no longer be heeded, and leaving them
+    // the window would be as small as the mini player.
+    gtk_container_check_resize(GTK_CONTAINER(window));
+    if (self->saved_maximized) gtk_window_maximize(window);
     self->mini = FALSE;
   }
 }
@@ -234,7 +254,7 @@ static void my_application_activate(GApplication* application) {
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, kWidth, kHeight);
 
   if (wants_header_bar()) {
     self->header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
