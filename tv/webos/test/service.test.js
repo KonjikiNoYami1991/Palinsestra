@@ -946,8 +946,11 @@ require('readline').createInterface({ input: process.stdin }).on('line', (l) => 
       const u = new URL(req.url);
       http.get({ host: '127.0.0.1', port: PORT_HERE, path: u.pathname, headers: Object.assign({}, req.headers, { 'x-vpn': 'si' }) }, (up) => { res.writeHead(up.statusCode, up.headers); up.pipe(res); });
     });
-    p.listen(0, '127.0.0.1', () => { say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] }); if (m.config.includes('FERMA')) say({ event: 'status', state: 'down', problem: 'ferma' }); });
-  } else if (m.connect) say({ event: 'status', state: 'up' });
+    p.listen(0, '127.0.0.1', () => { say({ event: 'ready', port: p.address().port, private: ['127.0.0.0/8'] });
+      // Refused, as by a server that still counts the previous session: asked again, it takes a moment and goes.
+      if (m.config.includes('RIFIUTATA')) { say({ event: 'status', state: 'failed', problem: 'rifiutata' }); global.slow = true; }
+      if (m.config.includes('FERMA')) say({ event: 'status', state: 'down', problem: 'ferma' }); });
+  } else if (m.connect) setTimeout(() => say({ event: 'status', state: 'up' }), global.slow ? 200 : 0);
 }).on('close', () => process.exit());
 `;
 
@@ -1047,6 +1050,13 @@ test('VPN: choices, blocking, file from the phone and channels blocked by countr
     await s.changeVpn({ do: 'set', vpn: broken, block: true });
     assert.ok((await tv('GET', base)).message.includes('Rotta'));
     await refused({ do: 'test', vpn: broken }, 'rotta');
+    // One refused before is really tried again: the answer is not the one of before.
+    await s.changeVpn({ do: 'add', name: 'Seconda', config: 'BUONA RIFIUTATA' });
+    const second = s.vpn.data.profiles[2].id;
+    await s.changeVpn({ do: 'rule', of: 'channel', id, group: 'G', key: rsi.id, vpn: second });
+    while ((s.vpn.runners.get(second) || {}).state !== 'failed') await wait(20);
+    await s.changeVpn({ do: 'test', vpn: second });
+    await s.changeVpn({ do: 'remove', vpn: second });
     // With the VPN removed its choices disappear.
     await s.changeVpn({ do: 'remove', vpn: broken });
     assert.strictEqual(s.vpn.data.rules.length, 1);
