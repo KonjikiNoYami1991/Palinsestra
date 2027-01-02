@@ -215,7 +215,7 @@ Future<void> _start(List<String> args) async {
   Widget plainVideo(BuildContext _, PlaybackEngine engine) => Video(
     controller: (engine as MediaKitEngine).controller,
     controls: null,
-    wakelock: _videoWakelock,
+    wakelock: false,
   );
   final pip = PipSession(
     main: playback,
@@ -422,12 +422,9 @@ Future<void> _start(List<String> args) async {
   );
 }
 
-/// Screen kept on by the player too. Not on Linux: it repeats the request and
-/// only cancels the last one, so the screen would stay on even with the video
-/// stopped. `KeepAwake` already takes care of it.
-final _videoWakelock = !Platform.isLinux;
-
-/// The player's video, with the chosen fit. The controls are ours.
+/// The player's video, with the chosen fit. The controls are ours, and only
+/// `KeepAwake` keeps the screen on: when the video stops, the player's own
+/// wakelock would cancel its request too, even while recording.
 ///
 /// The clear video is removed while a protected one is being watched.
 Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
@@ -445,7 +442,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                   key: ObjectKey(engine),
                   controller: engine.controller,
                   controls: null,
-                  wakelock: _videoWakelock,
+                  wakelock: false,
                   fit: switch (aspect) {
                     VideoAspect.fill => BoxFit.cover,
                     VideoAspect.stretch => BoxFit.fill,
