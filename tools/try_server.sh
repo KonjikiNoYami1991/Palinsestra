@@ -109,5 +109,23 @@ else
   health 8763
   [ "$("${SUDO[@]}" cat "$home/server/data/server-token")" = "$before" ] || bad "the data changed"
   (cd "$home/server" && docker compose down)
+
+  step "A compose file of one's own, with the address of the package"
+  mkdir -p /tmp/own/data
+  chmod 777 /tmp/own/data
+  file="$(cd "$release" && ls palinsestra-server-*.tar.gz)"
+  cat >/tmp/own/docker-compose.yml <<YAML
+services:
+  palinsestra:
+    build: { context: "$PALINSESTRA_RELEASE_URL/$file", dockerfile: server/Dockerfile }
+    ports: ["8764:8750"]
+    volumes: ["/tmp/own/data:/data"]
+  wltv:
+    build: { context: "$PALINSESTRA_RELEASE_URL/$file", dockerfile: server/Dockerfile.wltv }
+    environment: { PALINSESTRA_WLTV_TOKEN: trial-trial-trial-trial-trial-trial }
+YAML
+  (cd /tmp/own && docker compose up -d --build --wait --wait-timeout 60 palinsestra && docker compose build wltv)
+  health 8764
+  (cd /tmp/own && docker compose down)
 fi
 step "OK: $kind"
