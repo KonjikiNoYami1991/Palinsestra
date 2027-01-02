@@ -120,6 +120,13 @@ trial_docker_installs_updates_and_goes_away() {
   server --docker --uninstall; ok
   [ ! -e "$FAKE/docker/container" ] && [ -f "$DATA/server/data/db/trial.txt" ] || bad "not removed, or the data are gone"
 }
+trial_docker_with_sudo_the_first_time_only() {
+  [ "$(wc -l </proc/self/uid_map) $(awk '{ print $3 }' /proc/self/uid_map)" != "1 1" ] || { echo "only root can try it"; exit 0; }
+  export SUDO_UID=1000 SUDO_GID=1000; docker_first; unset SUDO_UID SUDO_GID
+  chmod -R a+rwX "$FAKE" "$TMPDIR" "$HOME"
+  release 2026-02-02; run setpriv --reuid 1000 --regid 1000 --clear-groups bash "$DATA/install/server-docker.sh" --update
+  ok; docker_on 2026-02-02; [ "$(stat -c %u "$DATA" "$DATA/server" "$DATA/install" | sort -u)" = 1000 ] || bad "some folders are of root"
+}
 trial_docker_full_disk_while_downloading() {
   disk /opt 3000; docker_first
   release 2026-02-02; fill /opt 300; server --docker
@@ -255,6 +262,7 @@ work="$(mktemp -d)"
 trap 'cd /; umount -l "$work" 2>/dev/null; rmdir "$work" 2>/dev/null' EXIT
 mount --make-rprivate / 2>/dev/null
 mount -t tmpfs tmpfs "$work"
+chmod 755 "$work"
 WIN="$work/home with spaces/Programs/Palinsestra"
 export HOME="$work/home with spaces" FAKE="$work/fake" TMPDIR="$work/tmp"
 RELEASE="$work/release"
@@ -466,7 +474,13 @@ case "$1" in
     esac ;;
 esac
 SH
-for f in chown journalctl sudo; do fake "$f" <<'SH'
+fake chown <<'SH'
+#!/usr/bin/env bash
+# The user of the server does not exist here.
+case " $* " in *" palinsestra: "*) exit ;; esac
+self="$(dirname "$0")"; PATH="${PATH//$self:/}" exec chown "$@"
+SH
+for f in journalctl sudo; do fake "$f" <<'SH'
 #!/usr/bin/env bash
 [ "${0##*/}" != sudo ] || { while :; do case "$1" in -*) shift ;; *) break ;; esac; done; exec "$@"; }
 SH
