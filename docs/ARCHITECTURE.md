@@ -364,11 +364,12 @@ other program to distribute. The LG TV's ipk leaves it out (`-tags noinstaller`)
 - Stores and public download: [DISTRIBUTION.md](DISTRIBUTION.md).
 
 ## Updates of the app
-No ready-made packages: the repository has no releases. The install scripts write `install.json` (clone,
+The ready-made packages of the releases do not update themselves: the Updates window says so, with the version. When the app is built, the install scripts write `install.json` (clone,
 commit, date) inside the app; `app/lib/src/updater.dart` runs `git fetch` in that clone and looks at whether anything that ends up
 in the app changes between that commit and the remote branch. To install, it runs the same script with `PALINSESTRA_UPDATE_DIR` (state and
-messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close,
-swaps the folders (with rollback) and, if it finds the `restart` file, reopens it. The credentials stay those of Git or
+messages) and `PALINSESTRA_UPDATE_PID`: the script compiles at low priority, writes `ready`, waits for the app to close (a copy opened again
+meanwhile too), swaps the folders (with rollback) and, if it finds the `restart` file, reopens it. `script.pid` in the same folder says which script
+is at work: an app closed and reopened during the build follows that one instead of starting another. The credentials stay those of Git or
 of `gh`: the check never opens windows that ask for them. If the published history has been rewritten and the installed
 commit is no longer an ancestor of the remote branch, what is new is counted from the installation date; the script then
 realigns by itself (`install/aggiorna.sh`). In the interface: `UpdateButton` in the bar (always visible on the computer),

@@ -563,6 +563,9 @@ Invoke-Step (Select-Text "Metto tutto in $Dest" "Moving everything to $Dest") {
         Set-State 'ready'
         Write-Info 'Pronta: la sostituisco quando chiudi Palinsestra.' 'Ready: it is swapped in when you close Palinsestra.'
         Wait-Process -Id $env:PALINSESTRA_UPDATE_PID -ErrorAction SilentlyContinue
+        # Also for a copy opened again meanwhile (another user's does not count).
+        $Session = (Get-Process -Id $PID).SessionId
+        while (Get-Process -Name palinsestra -ErrorAction SilentlyContinue | Where-Object { $_.SessionId -eq $Session }) { Start-Sleep -Seconds 1 }
     }
     # The previous version is thrown away only when the new one is in place. Windows may keep the
     # files busy for a few more seconds after closing.
