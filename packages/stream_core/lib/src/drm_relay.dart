@@ -212,7 +212,7 @@ final class DrmRelay {
           ..contentLength = body.length
           ..add(body);
       }
-      final res = await req.close();
+      final res = await req.answer(const Duration(seconds: 30));
       try {
         final jar = _cookies.putIfAbsent(_site(uri), () => {});
         for (final c in res.cookies) {

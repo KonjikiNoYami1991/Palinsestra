@@ -140,6 +140,7 @@ final class PlaylistLoader {
     required this.cacheDir,
     HttpClient? client,
     this.idleTimeout = const Duration(seconds: 60),
+    this.maxTime = const Duration(minutes: 10),
     this.maxBytes = 256 * 1024 * 1024,
     this.userAgent,
     this.decorate,
@@ -155,6 +156,9 @@ final class PlaylistLoader {
 
   /// Maximum time without receiving bytes before giving up the download.
   final Duration idleTimeout;
+
+  /// Maximum time for a whole download.
+  final Duration maxTime;
 
   /// Maximum size accepted for a playlist.
   final int maxBytes;
@@ -198,6 +202,7 @@ final class PlaylistLoader {
         SourceKind.derived => throw StateError('derivata'),
       };
     } catch (e) {
+      if (_aborted) throw SourceLoadException(source.id, '$e');
       return _fallback(source, e, creds);
     }
   }
@@ -236,18 +241,25 @@ final class PlaylistLoader {
   /// - file: modification date or size different from the last read;
   /// - URL: never checked, or the update interval has passed (without an
   ///   interval: only on request).
-  bool hasChanged(PlaylistSource source) {
+  Future<bool> hasChanged(PlaylistSource source) async {
+    if (source.kind != SourceKind.file) return mayHaveChanged(source);
+    // Without blocking: a folder on a NAS that is off can take minutes.
+    final stat = await File(source.location).stat().timeout(idleTimeout);
     final st = store.sourceStatus(source.id);
+    if (stat.type == FileSystemEntityType.notFound) return st?.fileSize != null;
+    return st == null ||
+        st.fileSize != stat.size ||
+        st.fileModified?.millisecondsSinceEpoch !=
+            stat.modified.toUtc().millisecondsSinceEpoch;
+  }
+
+  /// [hasChanged] without touching the disk: of a file it is always `true`.
+  bool mayHaveChanged(PlaylistSource source) {
     switch (source.kind) {
       case SourceKind.file:
-        final f = File(source.location);
-        if (!f.existsSync()) return st?.fileSize != null;
-        final stat = f.statSync();
-        return st == null ||
-            st.fileSize != stat.size ||
-            st.fileModified?.millisecondsSinceEpoch !=
-                stat.modified.toUtc().millisecondsSinceEpoch;
+        return true;
       case SourceKind.url:
+        final st = store.sourceStatus(source.id);
         final checked = st?.checkedAt;
         if (checked == null || st?.fetchedUrl != source.location) return true;
         final every = currentInterval(source);
@@ -312,6 +324,15 @@ final class PlaylistLoader {
     if (f.existsSync()) f.deleteSync();
   }
 
+  /// Gives up the downloads in progress, which fail without leaving an error in
+  /// the sources' state: for closing. Nothing can be downloaded afterwards.
+  void abort() {
+    _aborted = true;
+    if (_ownsClient) _client.close(force: true);
+  }
+
+  bool _aborted = false;
+
   /// Closes the HTTP client, if created by this object.
   void close() {
     if (_ownsClient) _client.close();
@@ -372,7 +393,7 @@ final class PlaylistLoader {
       throw PlaylistHttpException(status, safe);
     }
 
-    final (:doc, :data) = _validate(await _read(body), url);
+    final (:doc, :data) = await _validate(await _read(body), url);
     // Same bytes as before (server without ETag/Last-Modified, or "Update
     // now"): it is not a change, neither for the date nor for the adaptive
     // update.
@@ -402,7 +423,10 @@ final class PlaylistLoader {
 
   Future<Uint8List> _read(Stream<List<int>> body) async {
     final bytes = BytesBuilder(copy: false);
+    final since = Stopwatch()..start();
     await for (final chunk in body.timeout(idleTimeout)) {
+      // A few bytes now and then never trigger [idleTimeout].
+      if (since.elapsed > maxTime) throw TimeoutException(null, maxTime);
       bytes.add(chunk);
       if (bytes.length > maxBytes) {
         throw InvalidPlaylistException(
@@ -484,16 +508,16 @@ final class PlaylistLoader {
     }
     c.headersFor(source.location).forEach(request.headers.set);
     await decorate?.call(source, request);
-    final response = await request.close();
+    final response = await request.answer(idleTimeout);
     return (
       status: response.statusCode,
-      etag: response.headers.value(HttpHeaders.etagHeader),
-      lastModified: response.headers.value(HttpHeaders.lastModifiedHeader),
+      etag: response.headers.first(HttpHeaders.etagHeader),
+      lastModified: response.headers.first(HttpHeaders.lastModifiedHeader),
       body: response,
       fresh: serverFreshness(
-        cacheControl: response.headers.value(HttpHeaders.cacheControlHeader),
-        expires: response.headers.value(HttpHeaders.expiresHeader),
-        date: response.headers.value(HttpHeaders.dateHeader),
+        cacheControl: response.headers.joined(HttpHeaders.cacheControlHeader),
+        expires: response.headers.first(HttpHeaders.expiresHeader),
+        date: response.headers.first(HttpHeaders.dateHeader),
         now: now,
       ),
     );
@@ -523,7 +547,7 @@ final class PlaylistLoader {
 
   Future<SourceLoad> _loadFile(PlaylistSource source) async {
     final file = File(source.location);
-    final stat = await file.stat();
+    final stat = await file.stat().timeout(idleTimeout);
     if (stat.type == FileSystemEntityType.notFound) {
       throw FileSystemException(
         tr('File not found', 'File non trovato'),
@@ -535,8 +559,8 @@ final class PlaylistLoader {
         tr('larger than $maxBytes bytes', 'più grande di $maxBytes byte'),
       );
     }
-    final (:doc, :data) = _validate(
-      await file.readAsBytes(),
+    final (:doc, :data) = await _validate(
+      await file.readAsBytes().timeout(maxTime),
       file.absolute.uri,
     );
     final prev = store.sourceStatus(source.id);
@@ -565,10 +589,17 @@ final class PlaylistLoader {
 
   // ---------------------------------------------------------------- shared
 
-  /// A playlist is valid if it has at least one entry: an empty response or an
-  /// HTML page must never take the place of the good copy. JSON and XML lists
+  /// A playlist is valid if it has at least one entry: an empty response, an
+  /// HTML page or a sentence such as `Account expired` must never take the place
+  /// of the good copy. Compressed lists (`.m3u.gz`) are opened, JSON and XML ones
   /// become M3U ([ForeignList]); [data] are the bytes to keep.
-  ({M3uDocument doc, List<int> data}) _validate(List<int> data, Uri base) {
+  Future<({M3uDocument doc, List<int> data})> _validate(
+    List<int> data,
+    Uri base,
+  ) async {
+    if (data.length > 2 && data[0] == 0x1f && data[1] == 0x8b) {
+      data = await _read(Stream.value(data).transform(gzip.decoder));
+    }
     if (data.isEmpty) {
       throw InvalidPlaylistException(tr('empty content', 'contenuto vuoto'));
     }
@@ -582,11 +613,22 @@ final class PlaylistLoader {
     }
     final bytes = converted == null ? data : utf8.encode(converted);
     final doc = M3uDocument.parse(bytes);
-    if (doc.entries.isEmpty) {
+    if (!doc.entries.any(_looksReal)) {
       throw InvalidPlaylistException(tr('no channels', 'nessun canale'));
     }
     return (doc: doc, data: bytes);
   }
+
+  /// A channel has its `#EXTINF`, or at least an address: to the parser any line
+  /// of text is one.
+  static bool _looksReal(M3uEntry e) =>
+      e.extinfLine != null || _address.hasMatch(e.url.trim());
+
+  /// `http://…`, `udp://@…`, or the path of a file with its extension.
+  static final _address = RegExp(
+    r'^[a-z][a-z0-9+.-]*://\S|^[^<>]*[^\s<>]\.[a-z0-9]{2,4}$',
+    caseSensitive: false,
+  );
 
   SourceLoad _fallback(
     PlaylistSource source,
@@ -619,6 +661,10 @@ final class PlaylistLoader {
       YoutubeException() ||
       InvalidPlaylistException() ||
       MissingCredentialsException() => e.toString(),
+      TimeoutException(:final duration) when duration == maxTime => tr(
+        'Not downloaded within ${maxTime.inMinutes} minutes',
+        'Non scaricata entro ${maxTime.inMinutes} minuti',
+      ),
       TimeoutException() => tr(
         'No data for ${idleTimeout.inSeconds} s',
         'Nessun dato per ${idleTimeout.inSeconds} s',

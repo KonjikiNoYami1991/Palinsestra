@@ -368,7 +368,7 @@ function showUpdate(u) {
   $('update-how').textContent = u.kind === 'docker'
     ? T('With Docker the server cannot update itself: a container cannot rebuild itself. On the computer that hosts it open the terminal and run this command. Playlists, settings and recordings stay.', 'Con Docker il server non può aggiornarsi da solo: un container non può ricostruire se stesso. Sul computer che lo ospita apri il terminale e lancia questo comando. Playlist, impostazioni e registrazioni restano.')
     : u.command ? T('On the server\'s computer open the terminal and run this command. Playlists, settings and recordings stay.', 'Sul computer del server apri il terminale e lancia questo comando. Playlist, impostazioni e registrazioni restano.')
-    : T('Run again the command you installed the server with: the same one updates it. You find it in the guide “Installare il server”, chapter “Aggiornare”. Playlists, settings and recordings stay.', 'Rilancia il comando con cui hai installato il server: è lo stesso che lo aggiorna. Lo trovi nella guida «Installare il server», al capitolo «Aggiornare». Playlist, impostazioni e registrazioni restano.');
+    : T('Run again the command you installed the server with: the same one updates it. You find it in the guide “Installing the server”, chapter “Updating”. Playlists, settings and recordings stay.', 'Rilancia il comando con cui hai installato il server: è lo stesso che lo aggiorna. Lo trovi nella guida «Installare il server», al capitolo «Aggiornare». Playlist, impostazioni e registrazioni restano.');
   $('update-command-row').hidden = !u.command;
   $('update-command').value = u.command || '';
   const link = $('menu').querySelector('a[href="#aggiornamenti"]');

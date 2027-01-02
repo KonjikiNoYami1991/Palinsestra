@@ -1137,6 +1137,7 @@ final class _BackendWorker {
   late final List<StreamSubscription<Object?>> _subs;
 
   RefreshEvent? _lastEvent;
+  var _lastRound = 0;
   var _seq = 0;
   ChannelLibrary? _library;
 
@@ -1153,11 +1154,10 @@ final class _BackendWorker {
   }
 
   Future<int> start() async {
-    // Playlists visible at once: the round below waits for the slowest source.
+    // Playlists visible at once, and the guide does not wait for them.
     _publish(services.refresh.showCopies());
-    final seq = _publish(await services.refresh.start());
     unawaited(services.epgScheduler.start());
-    return seq;
+    return _publish(await services.refresh.start());
   }
 
   /// Normal round of the scheduler: loads playlists just turned on (from the
@@ -1240,7 +1240,10 @@ final class _BackendWorker {
   /// Sends the interface the state after a round (once per round) and returns
   /// its number.
   int _publish(RefreshEvent e) {
-    if (identical(e, _lastEvent)) return _seq;
+    if (e.number case final n?) {
+      if (n <= _lastRound) return _seq;
+      _lastRound = n;
+    }
     _lastEvent = e;
     _seq++;
     _recordChanges(e);
@@ -1365,11 +1368,14 @@ final class _BackendWorker {
         final name = 'playlist:${p.source.id}${i == 0 ? '' : ':$i'}';
         i++;
         final extracted = extractCredentials(url);
+        final key = AppServices.epgCredentialKey(name);
         if (extracted.credentials case final c?) {
-          await services.credentials.write(
-            AppServices.epgCredentialKey(name),
-            c,
-          );
+          await services.credentials.write(key, c);
+        } else if (known[name]?.location case final before?
+            when before != extracted.template &&
+                !SourceCredentials.placeholder.hasMatch(extracted.template)) {
+          // They were for another guide, maybe of another provider.
+          await services.credentials.delete(key);
         }
         final location = streamUrlKey(extracted.template) ?? '';
         if (locations[location] case final other? when other != name) {
@@ -1390,6 +1396,14 @@ final class _BackendWorker {
           epg.saveFeed(feed);
           added = true;
         }
+      }
+      // It declares fewer than before: the others are no longer its guides.
+      final others = 'playlist:${p.source.id}:';
+      for (final name in known.keys) {
+        if (i == 0 || !name.startsWith(others)) continue;
+        if ((int.tryParse(name.substring(others.length)) ?? 0) < i) continue;
+        epg.removeSource(name);
+        await services.credentials.delete(AppServices.epgCredentialKey(name));
       }
     }
     if (added) await services.epgScheduler.refresh();

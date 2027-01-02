@@ -211,7 +211,7 @@ final class EpgScheduler {
               (before.kind != feed.kind || before.location != feed.location));
       final wait = _retryAt[feed.name];
       if (!fresh && wait != null && now.isBefore(wait)) continue;
-      if (!fresh && !_due(feed, now)) continue;
+      if (!fresh && !await _due(feed, now)) continue;
 
       EpgRequest? request;
       try {
@@ -304,12 +304,16 @@ final class EpgScheduler {
     }
   }
 
-  bool _due(EpgFeed feed, DateTime now) {
+  Future<bool> _due(EpgFeed feed, DateTime now) async {
     final info = store.sourceInfo(feed.name);
     switch (feed.kind) {
       case EpgFeedKind.file:
         // `null`: file gone; try anyway so the error is recorded.
-        return updater.fileChanged(feed.name, feed.location) ?? true;
+        try {
+          return await updater.fileChanged(feed.name, feed.location) ?? true;
+        } on TimeoutException {
+          return true;
+        }
       case EpgFeedKind.url:
         final checked = info?.checkedAt;
         if (checked == null ||
