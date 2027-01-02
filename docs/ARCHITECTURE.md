@@ -20,6 +20,14 @@ guide, stream relay (one connection per channel), WorldLiveTV sidecar, recording
 synchronisation between devices. It runs on Proxmox (LXC/VM)
 or on a NAS with Docker. The clients work without a server too.
 
+**TV guide archive** (`epg_core/store.dart`, `epg.db`, which can exceed 1 GB): a single connection in the isolate of `Backend` answers everybody, so
+nothing may keep it busy for more than a few hundredths of a second. Long work goes in pieces (`Pace`: imports, searches, cleanings, now/next of
+thousands of channels), each transaction is short and never waits for anything. A new copy of a source is written beside the one in use, under its
+own key (`source.data`), and takes its place in one go when whole: meanwhile, and if it fails, everybody sees the previous one. So the file holds up to
+twice the guide. Copies no longer used are in `removed` and are deleted without hurry (`purge`). The checkpoint of the journal is made by another connection.
+Queries go through the index, channel by channel, and never read a channel's past: a programme that began more than a day before is found only if no other
+has begun since.
+
 `packages/stream_core` contains the stream relay (`StreamHub`), recorder (`Recorder`) and rules (`AutoRecorder`),
 used by server and app. In the app they are started by `LocalRecorder` (`app/lib/src/local_recorder.dart`) behind a
 `127.0.0.1` address with a random key: if the channel being watched is also being recorded, the player goes through it and the source sees

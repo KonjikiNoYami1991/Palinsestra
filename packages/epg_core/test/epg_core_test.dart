@@ -251,13 +251,16 @@ void main() {
         ),
         hasLength(3),
       );
-      expect(store.guideEnds()['rai1.it'], isNotNull);
+      expect((await store.guideEnds())['rai1.it'], isNotNull);
       await load('b', sample.replaceAll('rai1.it', 'Rai2.It'));
       expect(
         store.nowNext('rai2.it', utc(2026, 12, 17, 19, 10)).now,
         isNotNull,
       );
-      expect(store.guideEnds().keys, containsAll(['rai1.it', 'rai2.it']));
+      expect(
+        (await store.guideEnds()).keys,
+        containsAll(['rai1.it', 'rai2.it']),
+      );
     });
 
     test('now / next and intervals', () async {
@@ -276,6 +279,41 @@ void main() {
         to: utc(2026, 12, 17, 21, 31),
       );
       expect(mid.map((p) => p.title), ['Film', 'Ultimo']);
+    });
+
+    test('a programme that lasts for hours or days, over others', () async {
+      EpgProgramme p(String title, int from, int to) => EpgProgramme(
+        channelId: 'c',
+        start: utc(2026, 12, 17, from),
+        stop: utc(2026, 12, 17, to),
+        titles: [EpgText(title)],
+      );
+      await store.import(
+        'a',
+        Stream.fromIterable([p('Lungo', 0, 20), p('Breve', 1, 2)]),
+      );
+      await store.import(
+        'b',
+        Stream.value(
+          EpgProgramme(
+            channelId: 'giorni',
+            start: utc(2026, 12, 1),
+            stop: utc(2026, 12, 31),
+            titles: const [EpgText('Giorni')],
+          ),
+        ),
+      );
+      for (final (id, title) in [('c', 'Lungo'), ('giorni', 'Giorni')]) {
+        final at = utc(2026, 12, 17, 12);
+        expect(store.nowNext(id, at).now?.title, title);
+        expect(
+          store
+              .programmes(id, from: at, to: utc(2026, 12, 17, 13))
+              .single
+              .title,
+          title,
+        );
+      }
     });
 
     test('tvg-shift', () async {
@@ -336,6 +374,33 @@ void main() {
       }
     });
 
+    test('during an import everyone still has the previous guide', () async {
+      await load('a', sample);
+      final items = StreamController<XmltvItem>();
+      final done = store.import('a', items.stream);
+      for (var i = 0; i < 500; i++) {
+        items.add(
+          EpgProgramme(
+            channelId: 'rai1.it',
+            start: utc(2026, 12, 17).add(Duration(minutes: i)),
+            titles: const [EpgText('Nuovo')],
+          ),
+        );
+      }
+      await pumpEventQueue();
+      List<EpgProgramme> now() =>
+          store.programmes('rai1.it', from: utc(2026), to: utc(2027));
+      expect(now().map((p) => p.title), ['Tg1 & Meteo', 'Film', 'Ultimo']);
+      expect(store.channels(), hasLength(2));
+      // The cleaning does not touch the copy being written.
+      await store.purge();
+      await items.close();
+      expect((await done).programmes, 500);
+      expect(now(), hasLength(500));
+      expect(now().first.stop, utc(2026, 12, 17, 0, 1));
+      expect(store.channels(), isEmpty);
+    });
+
     test('failed import: the previous version stays', () async {
       await load('a', sample);
       final broken = sample.replaceAll('rai1.it', 'x').substring(0, 900);
@@ -358,7 +423,7 @@ void main() {
           ..removeSource('a')
           ..removeSource('b');
         expect(found(), isEmpty);
-        expect(store.guideEnds(), isEmpty);
+        expect(await store.guideEnds(), isEmpty);
         expect(store.channels(), isEmpty);
         // Added again before the cleaning: the new programmes stay.
         await load('a', sample);
@@ -382,6 +447,40 @@ void main() {
       );
     });
 
+    test('searches: one channel at a time, the others do not wait', () async {
+      var turns = 0;
+      final xml = StringBuffer('<tv>');
+      for (var c = 0; c < 400; c++) {
+        for (var i = 0; i < 40; i++) {
+          final h = pad2(i % 24), d = pad2(17 + i ~/ 24);
+          xml.write(
+            '<programme start="202612$d${h}0000 +0000" channel="c$c">'
+            '<title>${i == 30 ? 'Perché no' : 'Programma'} $c</title>'
+            '</programme>',
+          );
+        }
+      }
+      await load('a', '$xml</tv>');
+      final counting = Timer.periodic(Duration.zero, (_) => turns++);
+      Future<List<EpgProgramme>> search(String text, {Set<String>? channels}) =>
+          store.search(
+            text,
+            from: utc(2026, 12, 17),
+            to: utc(2026, 12, 20),
+            test: (p) => p.title.contains(text),
+            limit: 100,
+            channels: channels,
+          );
+      expect(await search('Perché'), hasLength(100));
+      counting.cancel();
+      expect(turns, greaterThan(1));
+      expect((await search('Perché', channels: {'C7'})).single.channelId, 'C7');
+      // A word found everywhere: the nearest ones.
+      final wide = await search('Programma');
+      expect(wide, hasLength(100));
+      expect(wide.last.start, utc(2026, 12, 17));
+    });
+
     test('on file: reopening and schema version', () async {
       final dir = Directory.systemTemp.createTempSync('epg');
       addTearDown(() => dir.deleteSync(recursive: true));
@@ -395,6 +494,37 @@ void main() {
       final again = EpgStore.open(path);
       expect(again.channels().length, 2);
       again.close();
+    });
+
+    test('on file: an import left half-way, and the journal chosen', () async {
+      final dir = Directory.systemTemp.createTempSync('epg');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final path = '${dir.path}/epg.sqlite';
+      const classic = DatabaseOptions(journal: JournalPreference.delete);
+      final s = EpgStore.open(path, options: classic);
+      await s.import(
+        'a',
+        const XmltvReader().read(Stream.value(utf8.encode(sample))),
+      );
+      // Like a program killed while it was writing the next copy.
+      final other = sqlite3.open(path);
+      addTearDown(other.close);
+      expect(journalModeOf(other), 'delete');
+      other.execute("""
+        INSERT INTO removed VALUES ('#9');
+        INSERT INTO channel(source, id, data)
+          VALUES ('#9', 'meta.it', '{"id":"meta.it"}');
+        INSERT INTO guide_id(data, channel_id) VALUES ('#9', 'rai1.it');
+        INSERT INTO programme(source, channel_id, start, title, data)
+          VALUES ('#9', 'rai1.it', 1, 'Mezza', '{}');
+      """);
+      expect(s.channels().length, 2);
+      expect(s.programmes('rai1.it', from: utc(1970), to: utc(1971)), isEmpty);
+      await s.purge();
+      int count(String table) =>
+          other.select('SELECT count(*) FROM $table').first.columnAt(0) as int;
+      expect([for (final t in _tables) count(t)], [3, 2, 1, 0]);
+      s.close();
     });
 
     test('data folder (bind mount) and hot backup', () async {
@@ -530,6 +660,57 @@ void main() {
     expect(store.channels().single.id, 'c1');
   });
 
+  test('schema migration v8 → v9: data, ids and sources removed', () async {
+    final dir = Directory.systemTemp.createTempSync('epg');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final path = '${dir.path}/v8.sqlite';
+    final db = sqlite3.open(path);
+    db.execute("""
+      CREATE TABLE channel(ord INTEGER PRIMARY KEY, source TEXT NOT NULL,
+        id TEXT NOT NULL, data TEXT NOT NULL, UNIQUE (source, id));
+      CREATE TABLE programme(id INTEGER PRIMARY KEY, source TEXT NOT NULL,
+        channel_id TEXT NOT NULL, start INTEGER NOT NULL, stop INTEGER,
+        title TEXT NOT NULL, data TEXT NOT NULL);
+      CREATE UNIQUE INDEX programme_channel_start
+        ON programme(channel_id, start, source);
+      CREATE TABLE source(name TEXT PRIMARY KEY, priority INTEGER NOT NULL,
+        url TEXT, etag TEXT, last_modified TEXT, checked_at INTEGER,
+        imported_at INTEGER, kind TEXT, location TEXT, refresh_secs INTEGER,
+        error TEXT, error_at INTEGER, file_size INTEGER, file_modified INTEGER,
+        mirrors TEXT);
+      CREATE TABLE removed(name TEXT PRIMARY KEY);
+      INSERT INTO source(name, priority, kind, location) VALUES
+        ('a', 0, 'url', 'http://h/a'), ('tornata', 1, 'url', 'http://h/b');
+      INSERT INTO removed VALUES ('tolta'), ('tornata');
+      INSERT INTO channel(source, id, data)
+        VALUES ('a', 'Rai1.it', '{"id":"Rai1.it"}');
+      INSERT INTO programme(source, channel_id, start, stop, title, data) VALUES
+        ('a', 'rai1.it', 100, 160, 'A', '{"t":[{"v":"A"}]}'),
+        ('tolta', 'rai1.it', 200, 260, 'B', '{}'),
+        ('tornata', 'rai1.it', 300, 360, 'C', '{}');
+      PRAGMA user_version = 8;
+    """);
+    final store = EpgStore.open(path);
+    addTearDown(store.close);
+    List<DateTime> starts() => [
+      for (final p in store.programmes('RAI 1', from: utc(1970), to: utc(1971)))
+        p.start,
+    ];
+    expect(starts(), [utc(1970, 1, 1, 0, 1, 40)]);
+    expect((await store.guideEnds()).keys, ['rai1.it']);
+    await store.purge();
+    expect([for (final f in store.feeds()) f.name], ['a', 'tornata']);
+    expect(starts(), hasLength(1));
+    expect(
+      [
+        for (final t in _tables)
+          db.select('SELECT count(*) FROM $t').first.columnAt(0),
+      ],
+      [1, 1, 1, 0],
+    );
+    db.close();
+  });
+
   group('download (EpgUpdater)', () {
     late HttpServer server;
     late EpgStore store;
@@ -650,6 +831,8 @@ void main() {
     timeout: const Timeout(Duration(minutes: 10)),
   );
 }
+
+const _tables = ['programme', 'channel', 'guide_id', 'removed'];
 
 /// Generates on the fly a synthetic XMLTV (200 channels × [perChannel]
 /// programmes) in 64 KB chunks, like a read from file or network, and imports

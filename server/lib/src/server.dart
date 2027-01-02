@@ -2274,7 +2274,10 @@ final class PalinsestraServer {
       case ('GET', ['status']):
         return _json(res, await _status(req));
       case ('GET', ['channels']):
-        return _json(res, await _channels());
+        return _json(
+          res,
+          await _channels(guide: req.uri.queryParameters['guide'] != '0'),
+        );
       case ('GET', ['sources']):
         return _json(res, await _sources());
       case ('POST', ['sources']):
@@ -3162,9 +3165,14 @@ final class PalinsestraServer {
     };
   }
 
-  Future<List<Object?>> _channels() async {
+  /// Without [guide] what is on air is missing: for all the channels together it
+  /// takes long.
+  Future<List<Object?>> _channels({bool guide = true}) async {
     final index = _library;
-    final keys = {for (final c in index.channels) ?_guideKey(c)};
+    final keys = {
+      if (guide)
+        for (final c in index.channels) ?_guideKey(c),
+    };
     final now = await backend.nowNext(keys, DateTime.now());
     final logos = await backend.channelLogos();
     return [

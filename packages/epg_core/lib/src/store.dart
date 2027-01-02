@@ -149,13 +149,21 @@ typedef NowNext = ({EpgProgramme? now, EpgProgramme? next});
 
 /// SQLite database of the guide. Times are saved in Unix UTC seconds.
 ///
-/// Each EPG source has a name ([import] replaces it entirely in a single
-/// transaction: if reading fails the previous version stays) and a priority.
+/// Each EPG source has a name and a priority. [import] replaces it entirely: the
+/// new copy is written beside the one in use, under a key of its own
+/// (`source.data`), and takes its place only once whole. Until then, and if
+/// reading fails, everyone sees the previous one.
+///
+/// There is a single connection, used by everybody: whatever can take long works
+/// in short pieces (see [Pace]), and never holds a transaction while it waits.
+///
 /// Queries without `source` **merge** the sources: for each channel the
 /// programmes of the source with the best priority win, and those of the others
 /// only fill the gaps (time slots without programmes).
 final class EpgStore {
   EpgStore._(this._db, [this._path]) {
+    // Hardly ever by itself, only if [_settle] does not manage.
+    if (_path != null) _db.execute('PRAGMA wal_autocheckpoint = 50000');
     _migrate();
   }
 
@@ -182,10 +190,7 @@ final class EpgStore {
   /// In-memory database (tests, previews).
   factory EpgStore.inMemory() => EpgStore._(sqlite3.openInMemory());
 
-  static const schemaVersion = 8;
-
-  /// Priority of orphan rows (source without a row in `source`).
-  static const _lastPriority = 1 << 30;
+  static const schemaVersion = 9;
 
   /// Presumed duration of a programme without a known end (last of the
   /// channel).
@@ -229,6 +234,7 @@ final class EpgStore {
       if (version < 6) _migrateToV6();
       if (version < 7) _migrateToV7();
       if (version < 8) _migrateToV8();
+      if (version < 9) _migrateToV9();
       _db.execute('PRAGMA user_version = $schemaVersion');
     });
   }
@@ -326,12 +332,34 @@ final class EpgStore {
     _db.execute('CREATE TABLE removed(name TEXT PRIMARY KEY)');
   }
 
-  static const _notRemoved = 'source NOT IN (SELECT name FROM removed)';
+  /// v9: programmes and channels are saved under `source.data`, no longer under
+  /// the name of the source: a new copy is written beside the one in use. In
+  /// `guide_id` the ids with programmes of each copy, which otherwise only a
+  /// reading of the whole index can tell; for the copies already here it is
+  /// done once, when they are needed (`listed`).
+  ///
+  /// From now on `removed` holds every copy to be deleted.
+  void _migrateToV9() {
+    _db.execute('''
+      ALTER TABLE source ADD COLUMN data TEXT;
+      ALTER TABLE source ADD COLUMN listed INTEGER NOT NULL DEFAULT 0;
+      UPDATE source SET data = name
+        WHERE name NOT IN (SELECT name FROM removed);
+      CREATE UNIQUE INDEX source_data ON source(data);
+      CREATE TABLE guide_id(
+        ord INTEGER PRIMARY KEY,
+        data TEXT NOT NULL,
+        channel_id TEXT NOT NULL,
+        UNIQUE (data, channel_id)
+      );
+    ''');
+  }
 
   /// Lookup key of the programmes: channel id in lower case.
   static String _key(String channelId) => channelId.toLowerCase();
 
-  /// Ids with programmes, by source (`null` = to be read again).
+  /// Ids with programmes, by copy (`source.data`), the best source first (`null` =
+  /// to be read again).
   Map<String, GuideIds>? _ids;
 
   /// Logos of the guides' channels, by source priority (`null` = as above).
@@ -341,17 +369,18 @@ final class EpgStore {
 
   Map<String, GuideIds> _guideIds() {
     if (_ids case final ids?) return ids;
+    _listOld();
     final ids = <String, GuideIds>{};
-    // In the order of the file: see [GuideIds.add].
+    // The ids in the order of the file: see [GuideIds.add].
     for (final r in _db.select(
-      'SELECT source, channel_id FROM programme WHERE $_notRemoved '
-      'GROUP BY source, channel_id ORDER BY MIN(id)',
+      'SELECT g.data, g.channel_id FROM guide_id g '
+      'JOIN source s ON s.data = g.data ORDER BY s.priority, s.name, g.ord',
     )) {
-      (ids[r['source'] as String] ??= GuideIds()).add(
-        r['channel_id'] as String,
-      );
+      (ids[r['data'] as String] ??= GuideIds()).add(r['channel_id'] as String);
     }
-    for (final r in _db.select('SELECT source, data FROM channel')) {
+    for (final r in _db.select(
+      'SELECT c.source, c.data FROM channel c JOIN source s ON s.data = c.source',
+    )) {
       final of = ids[r['source']];
       final c = _channelFromJson(r['data'] as String);
       if (of == null || !of.contains(c.id)) continue;
@@ -362,12 +391,38 @@ final class EpgStore {
     return _ids = ids;
   }
 
-  /// Which channel of each source (source → id) has the programmes of
-  /// [channelId], the `tvg-id` of a playlist: see [GuideIds].
-  Map<String, String> _idsFor(String channelId, {String? source}) => {
-    for (final MapEntry(key: name, value: ids) in _guideIds().entries)
-      if (source == null || source == name) name: ?ids.find(channelId),
-  };
+  /// The ids of the copies written before v9.
+  void _listOld() {
+    const old = 'SELECT data FROM source WHERE listed = 0 AND data IS NOT NULL';
+    if (_db.select('$old LIMIT 1').isEmpty) return;
+    _transaction(() {
+      _db
+        ..execute(
+          'INSERT OR IGNORE INTO guide_id(data, channel_id) '
+          'SELECT source, channel_id FROM programme WHERE source IN ($old) '
+          'GROUP BY source, channel_id ORDER BY MIN(id)',
+        )
+        ..execute('UPDATE source SET listed = 1');
+    });
+  }
+
+  /// The copy in use of source [name], or `null`.
+  String? _copyOf(String name) =>
+      _db
+              .select('SELECT data FROM source WHERE name = ?', [name])
+              .firstOrNull
+              ?.columnAt(0)
+          as String?;
+
+  /// Which channel of each copy has the programmes of [channelId], the `tvg-id`
+  /// of a playlist: see [GuideIds]. With [source] only of that one.
+  Map<String, String> _idsFor(String channelId, {String? source}) {
+    final only = source == null ? null : _copyOf(source);
+    return {
+      for (final MapEntry(key: copy, value: ids) in _guideIds().entries)
+        if (source == null || copy == only) copy: ?ids.find(channelId),
+    };
+  }
 
   /// Logos the guides give for the channels [channelIds] (`tvg-id` as written
   /// in the playlists → address), for the entries without their own.
@@ -389,8 +444,8 @@ final class EpgStore {
     final out = <String, ({GuideIds ids, Map<String, String> icons})>{};
     for (final r in _db.select('''
         SELECT c.source, c.data FROM channel c
-        LEFT JOIN source s ON s.name = c.source WHERE c.data LIKE '%"i":[%'
-        ORDER BY IFNULL(s.priority, $_lastPriority), c.source, c.ord''')) {
+        JOIN source s ON s.data = c.source WHERE c.data LIKE '%"i":[%'
+        ORDER BY s.priority, s.name, c.ord''')) {
       final c = _channelFromJson(r['data'] as String);
       final icon = c.icons
           .where((i) => i.startsWith(RegExp('https?://', caseSensitive: false)))
@@ -406,11 +461,11 @@ final class EpgStore {
     return out.values.toList();
   }
 
-  /// Replaces the data of source [source] with that of [items].
+  /// Replaces the data of source [source] with that of [items]: see [EpgStore].
   ///
   /// A new source goes to the end of the priority order. [url], [etag] and
-  /// [lastModified] (usually passed by `EpgUpdater`) are saved in the same
-  /// transaction as the data; without them, the HTTP validators are cleared.
+  /// [lastModified] (usually passed by `EpgUpdater`) are saved together with the
+  /// data; without them, the HTTP validators are cleared.
   Future<EpgImportStats> import(
     String source,
     Stream<XmltvItem> items, {
@@ -420,136 +475,105 @@ final class EpgStore {
     int? fileSize,
     DateTime? fileModified,
   }) async {
-    var channels = 0, programmes = 0, duplicates = 0;
-    // Some guides repeat a channel with ids that differ only in case, and times
-    // that differ by seconds: together they would be two of every programme.
-    // The first one with programmes stays.
-    final declared = <String>{};
-    final chosen = <String, String>{};
     if (_stopImports) throw const EpgImportStopped();
-    // See [_settle].
-    _db.execute('PRAGMA wal_autocheckpoint = 0');
-    _db.execute('BEGIN IMMEDIATE');
-    final changes = _duringImport = [];
-    final insertChannel = _db.prepare(
-      'INSERT OR REPLACE INTO channel(source, id, data) VALUES (?, ?, ?)',
-    );
-    final insertProgramme = _db.prepare(
-      'INSERT OR IGNORE INTO programme(source, channel_id, start, stop, title, '
-      'data) VALUES (?, ?, ?, ?, ?, ?)',
-    );
+    final copy = _NewCopy(this);
+    _writing.add(copy);
+    final pace = Pace();
     try {
-      await _deleteProgrammes(source);
-      _db.execute('DELETE FROM channel WHERE source = ?', [source]);
-      // The new programmes come after all the others.
-      final last =
-          _db
-                  .select('SELECT IFNULL(MAX(id), 0) FROM programme')
-                  .first
-                  .columnAt(0)
-              as int;
+      // Together, so as not to pay for a transaction at every programme.
+      var some = <XmltvItem>[];
       await for (final item in items) {
+        some.add(item);
+        if (some.length < 200) continue;
         if (_stopImports) throw const EpgImportStopped();
-        switch (item) {
-          case EpgChannel():
-            insertChannel.execute([source, item.id, _channelJson(item)]);
-            channels++;
-            declared.add(item.id);
-          case EpgProgramme():
-            if (isPlaceholderTitle(item.title)) continue;
-            if (declared.contains(item.channelId) &&
-                chosen.putIfAbsent(
-                      _key(item.channelId),
-                      () => item.channelId,
-                    ) !=
-                    item.channelId) {
-              duplicates++;
-              continue;
-            }
-            insertProgramme.execute([
-              source,
-              _key(item.channelId),
-              _secs(item.start),
-              item.stop == null ? null : _secs(item.stop!),
-              item.title,
-              _programmeJson(item),
-            ]);
-            if (_db.updatedRows == 0) {
-              duplicates++;
-            } else {
-              programmes++;
-            }
-        }
+        copy.write(some);
+        some = [];
+        await _written(200);
+        await pace.rest();
       }
-      _db.execute(
-        '''
-        UPDATE programme SET stop = (
-          SELECT MIN(p.start) FROM programme p
-          WHERE p.channel_id = programme.channel_id
-            AND p.source = programme.source AND p.start > programme.start)
-        WHERE id > ? AND source = ? AND stop IS NULL''',
-        [last, source],
-      );
-      final inferred = _db.select('SELECT changes() AS n').first['n'] as int;
-      _db.execute(
-        '''
+      copy.write(some);
+      await copy.inferStops(pace);
+      if (_stopImports) throw const EpgImportStopped();
+      // Removed in the meantime: its programmes must not come back.
+      if (!copy.unwanted.contains(source)) {
+        _transaction(() {
+          final old = _copyOf(source);
+          _db
+            ..execute(
+              '''
         INSERT INTO source(name, priority, url, etag, last_modified,
-                           checked_at, imported_at, file_size, file_modified)
+                           checked_at, imported_at, file_size, file_modified,
+                           data, listed)
         VALUES (?1, (SELECT IFNULL(MAX(priority) + 1, 0) FROM source),
-                ?2, ?3, ?4, ?5, ?5, ?6, ?7)
+                ?2, ?3, ?4, ?5, ?5, ?6, ?7, ?8, 1)
         ON CONFLICT(name) DO UPDATE SET url = IFNULL(?2, url), etag = ?3,
           last_modified = ?4, checked_at = ?5, imported_at = ?5,
-          file_size = ?6, file_modified = ?7, error = NULL, error_at = NULL''',
-        [
-          source,
-          url,
-          etag,
-          lastModified,
-          _secs(clock()),
-          fileSize,
-          fileModified?.millisecondsSinceEpoch,
-        ],
-      );
-      _db.execute('COMMIT');
-      return EpgImportStats(
-        channels: channels,
-        programmes: programmes,
-        duplicates: duplicates,
-        inferredStops: inferred,
-      );
-    } catch (_) {
-      _db.execute('ROLLBACK');
-      rethrow;
-    } finally {
-      insertChannel.close();
-      insertProgramme.close();
-      _duringImport = null;
-      _forgetIds();
-      for (final change in changes) {
-        change();
+          file_size = ?6, file_modified = ?7, error = NULL, error_at = NULL,
+          data = ?8, listed = 1''',
+              [
+                source,
+                url,
+                etag,
+                lastModified,
+                _secs(clock()),
+                fileSize,
+                fileModified?.millisecondsSinceEpoch,
+                copy.key,
+              ],
+            )
+            ..execute('DELETE FROM removed WHERE name = ?', [copy.key]);
+          if (old != null) _discard(old);
+        });
+        _forgetIds();
       }
+      return copy.stats;
+    } finally {
+      _writing.remove(copy);
+      copy.close();
       await _settle();
     }
   }
 
-  /// Moves a large import from the journal (WAL) to the database file. SQLite would
-  /// do it inside the COMMIT: hundreds of MB, many seconds on a slow disk with
+  /// The copies being written by [import].
+  final _writing = <_NewCopy>{};
+
+  /// A copy nobody uses any more: its programmes, which can take long, are deleted
+  /// by [purge].
+  void _discard(String copy) => _db
+    ..execute('INSERT OR IGNORE INTO removed(name) VALUES (?)', [copy])
+    ..execute('DELETE FROM guide_id WHERE data = ?', [copy])
+    ..execute('DELETE FROM channel WHERE source = ?', [copy]);
+
+  /// Rows written or deleted since the last [_settle].
+  int _unsettled = 0;
+
+  Future<void> _written(int rows) async {
+    _unsettled += rows;
+    if (_unsettled >= 20000) await _settle();
+  }
+
+  /// Moves what was written from the journal (WAL) to the database file. SQLite
+  /// would do it inside a COMMIT, every so often: seconds on a slow disk, with
   /// every other request waiting. Another connection does it without stopping
   /// this one.
   /// Source: https://www.sqlite.org/wal.html#ckpt
   Future<void> _settle() async {
+    _unsettled = 0;
+    final path = _path;
+    if (path == null || !_wal || _stopImports) return;
     try {
-      if (_path case final path? when !_stopImports) await _checkpoint(path);
+      await _checkpoint(path);
     } on Object {
-      // The next writing does it.
-    } finally {
-      _db.execute('PRAGMA wal_autocheckpoint = 1000');
+      // Next time, or when closing.
     }
   }
 
-  /// Outside the object, which cannot go to another isolate.
+  late final _wal = journalModeOf(_db) == 'wal';
+
+  /// Outside the object, which cannot go to another isolate. The journal stays the
+  /// one chosen by [openDatabase].
   static Future<void> _checkpoint(String path) => Isolate.run(() {
-    final db = openDatabase(path);
+    final db = sqlite3.open(path);
     try {
       db.execute('PRAGMA wal_checkpoint(PASSIVE)');
     } finally {
@@ -557,47 +581,26 @@ final class EpgStore {
     }
   });
 
-  /// The programmes of [source], for an import that replaces them.
-  Future<void> _deleteProgrammes(String source) async {
-    await _deleteRows(_rowsOf(source));
-    _db.execute('DELETE FROM removed WHERE name = ?', [source]);
-  }
-
-  /// From the index, which also has the source: reading the table instead means
-  /// the whole guide, often more than 1 GB.
-  List<int> _rowsOf(String source) => [
-    for (final r in _db.select(
-      'SELECT id FROM programme INDEXED BY programme_channel_start '
-      'WHERE source = ?',
-      [source],
-    ))
-      r.columnAt(0) as int,
-  ];
-
-  /// A piece at a time: on a slow disk a large guide takes minutes, and meanwhile
-  /// the other requests, and the closing, must not wait.
-  Future<void> _deleteRows(List<int> ids) async {
-    ids.sort();
-    for (var at = 0; at < ids.length; at += 1000) {
-      if (_stopImports) throw const EpgImportStopped();
-      _transaction(() {
-        final delete = _db.prepare('DELETE FROM programme WHERE id = ?');
-        try {
-          for (final id in ids.skip(at).take(1000)) {
-            delete.execute([id]);
-          }
-        } finally {
-          delete.close();
+  /// Deletes some programmes, as long as [pace] allows.
+  void _deleteRows(List<int> ids) {
+    if (ids.isEmpty) return;
+    _transaction(() {
+      final delete = _db.prepare('DELETE FROM programme WHERE id = ?');
+      try {
+        for (final id in ids) {
+          delete.execute([id]);
         }
-      });
-      await Future<void>.delayed(Duration.zero);
-    }
+      } finally {
+        delete.close();
+      }
+    });
   }
 
   bool _stopImports = false;
 
   /// The program is closing: the import in progress, if any, and the next ones
-  /// fail with [EpgImportStopped] and the data of before stays.
+  /// fail with [EpgImportStopped] and the data of before stays. Cleanings and
+  /// searches stop where they are.
   void stopImport() => _stopImports = true;
 
   /// Names of the sources, in order of priority.
@@ -619,10 +622,7 @@ final class EpgStore {
 
   /// Reorders the priorities: the sources in [order] come first, in that order;
   /// the others follow keeping their current order. Unknown names are ignored.
-  void setPriorities(List<String> order) =>
-      _change(() => _setPriorities(order));
-
-  void _setPriorities(List<String> order) {
+  void setPriorities(List<String> order) {
     _forgetIds();
     final current = sources();
     final listed = [
@@ -655,9 +655,7 @@ final class EpgStore {
 
   /// Saves the configuration of a source to schedule. A new source goes to the
   /// end of the priority order (the data arrives later).
-  void saveFeed(EpgFeed feed) => _change(() => _saveFeed(feed));
-
-  void _saveFeed(EpgFeed feed) {
+  void saveFeed(EpgFeed feed) {
     _db.execute(
       '''
       INSERT INTO source(name, priority, kind, location, refresh_secs,
@@ -691,36 +689,27 @@ final class EpgStore {
 
   /// Deletes a source. It disappears at once; its programmes, which can take long,
   /// are deleted by [purge].
-  void removeSource(String source) => _change(() => _removeSource(source));
-
-  void _removeSource(String source) => _transaction(() {
-    _forgetIds();
-    _db.execute('INSERT OR IGNORE INTO removed(name) VALUES (?)', [source]);
-    _db.execute('DELETE FROM channel WHERE source = ?', [source]);
-    _db.execute('DELETE FROM source WHERE name = ?', [source]);
-  });
-
-  /// Changes that arrived while [import] has an open transaction (`null` = no
-  /// import in progress).
-  List<void Function()>? _duringImport;
-
-  /// Runs [body] at once; it must be repeatable. During an import it is also
-  /// repeated at the end: this way it holds both if the import is rolled back
-  /// and if it has meanwhile rewritten the same source.
-  void _change(void Function() body) {
-    body();
-    _duringImport?.add(body);
+  void removeSource(String source) {
+    for (final copy in _writing) {
+      copy.unwanted.add(source);
+    }
+    final old = _copyOf(source);
+    _transaction(() {
+      if (old != null) _discard(old);
+      _db.execute('DELETE FROM source WHERE name = ?', [source]);
+    });
+    _ids?.remove(old);
+    _icons = null;
   }
 
+  /// Without waiting inside: see [EpgStore].
   void _transaction(void Function() body) {
-    final nested = _duringImport != null;
-    _db.execute(nested ? 'SAVEPOINT change' : 'BEGIN IMMEDIATE');
+    _db.execute('BEGIN IMMEDIATE');
     try {
       body();
-      _db.execute(nested ? 'RELEASE change' : 'COMMIT');
+      _db.execute('COMMIT');
     } catch (_) {
-      _db.execute(nested ? 'ROLLBACK TO change' : 'ROLLBACK');
-      if (nested) _db.execute('RELEASE change');
+      _db.execute('ROLLBACK');
       rethrow;
     }
   }
@@ -733,14 +722,14 @@ final class EpgStore {
   List<EpgChannel> channels({String? source}) {
     final rows = source != null
         ? _db.select('SELECT data FROM channel WHERE source = ? ORDER BY ord', [
-            source,
+            _copyOf(source),
           ])
         : _db.select('''
             SELECT data FROM (
-              SELECT c.data, c.ord, IFNULL(s.priority, $_lastPriority) AS prio,
+              SELECT c.data, c.ord, s.priority AS prio,
                 ROW_NUMBER() OVER (PARTITION BY c.id
-                  ORDER BY IFNULL(s.priority, $_lastPriority), c.source) AS rn
-              FROM channel c LEFT JOIN source s ON s.name = c.source)
+                  ORDER BY s.priority, s.name) AS rn
+              FROM channel c JOIN source s ON s.data = c.source)
             WHERE rn = 1 ORDER BY prio, ord''');
     return [for (final r in rows) _channelFromJson(r['data'] as String)];
   }
@@ -772,7 +761,10 @@ final class EpgStore {
   /// decides. The usual merge of the sources applies: a programme covered by a
   /// better guide is not found. With [channels] (the playlists' `tvg-id`s) only
   /// those are searched, and the programmes carry the ids given.
-  List<EpgProgramme> search(
+  ///
+  /// One channel at a time, through the index: the others' programmes, and the past,
+  /// are not read, and whoever asks for something else does not wait.
+  Future<List<EpgProgramme>> search(
     String text, {
     required DateTime from,
     required DateTime to,
@@ -780,49 +772,85 @@ final class EpgStore {
     bool everywhere = false,
     int limit = 500,
     Set<String>? channels,
-  }) {
+  }) async {
     final loose = text.trim().toLowerCase().replaceAll(
       RegExp('[^bdfghjklmpqrtvwxz0-9]+'),
       '%',
     );
-    final rows = _db.select(
-      'SELECT DISTINCT channel_id FROM programme '
-      'WHERE start < ? AND IFNULL(stop, start + ?) > ? '
-      "AND ${everywhere ? 'data' : 'title'} LIKE ?",
-      [_secs(to), fallbackDuration.inSeconds, _secs(from), '%$loose%'],
-    );
-    final hits = {for (final r in rows) r['channel_id'] as String};
-    final found = [
-      for (final c in channels ?? hits)
-        if (channels == null || _idsFor(c).values.any(hits.contains))
-          for (final p in programmes(c, from: from, to: to))
-            if (test(p)) p,
-    ]..sort((a, b) => a.start.compareTo(b.start));
-    return found.length > limit ? found.sublist(0, limit) : found;
+    final lo = _secs(from), hi = _secs(to);
+    final pace = Pace();
+    var found = <EpgProgramme>[];
+    void cut() {
+      found.sort((a, b) => a.start.compareTo(b.start));
+      if (found.length > limit) found = found.sublist(0, limit);
+    }
+
+    for (final c in channels ?? {for (final (_, id) in _listed()) id}) {
+      if (_stopImports) break;
+      final hit = _idsFor(c).entries.any(
+        (e) =>
+            _statement(
+              'SELECT 1 FROM programme WHERE channel_id = ?1 AND source = ?2 '
+              'AND start < ?4 AND start >= $_begun '
+              'AND IFNULL(stop, start + ?5) > ?3 '
+              "AND ${everywhere ? 'data' : 'title'} LIKE ?6 LIMIT 1",
+            ).select([
+              e.value,
+              e.key,
+              lo,
+              hi,
+              fallbackDuration.inSeconds,
+              '%$loose%',
+            ]).isNotEmpty,
+      );
+      if (hit) {
+        found.addAll(programmes(c, from: from, to: to).where(test));
+        // A word found everywhere: not the whole guide in memory.
+        if (found.length > 4 * limit) cut();
+      }
+      await pace.rest();
+    }
+    cut();
+    return found;
   }
 
-  /// Programmes that overlap [[lo], [hi]) (seconds), sorted by source priority
-  /// and then by start.
-  List<Row> _rows(String channelId, int lo, int hi, {String? source}) {
-    final ids = _idsFor(channelId, source: source);
-    if (ids.isEmpty) return const [];
-    final some = ids.values.toSet();
+  /// The channels with programmes, each with its copy, in the order of the files.
+  List<(String copy, String id)> _listed() {
+    _listOld();
     return [
       for (final r in _db.select(
-        'SELECT p.source, p.channel_id, p.start, p.stop, p.data, '
-        'IFNULL(s.priority, $_lastPriority) AS prio '
-        'FROM programme p LEFT JOIN source s ON s.name = p.source '
-        'WHERE p.channel_id IN (${_marks(some)}) AND p.start < ? '
-        'AND IFNULL(p.stop, p.start + ?) > ? '
-        'ORDER BY prio, p.source, p.start',
-        [...some, hi, fallbackDuration.inSeconds, lo],
+        'SELECT g.data, g.channel_id FROM guide_id g '
+        'JOIN source s ON s.data = g.data ORDER BY g.ord',
       ))
-        if (ids[r['source']] == r['channel_id']) r,
+        (r.columnAt(0) as String, r.columnAt(1) as String),
     ];
   }
 
-  static String _marks(Iterable<Object?> values) =>
-      values.map((_) => '?').join(', ');
+  /// Programmes that overlap [[lo], [hi]) (seconds), sorted by source priority
+  /// and then by start. One that began more than a day before [lo] is there only if
+  /// no other has begun since: looking at the end of them all would mean reading
+  /// the whole past of the channel.
+  List<Row> _rows(String channelId, int lo, int hi, {String? source}) => [
+    for (final MapEntry(key: copy, value: id) in _idsFor(
+      channelId,
+      source: source,
+    ).entries)
+      ..._statement(
+        'SELECT source, start, stop, data FROM programme '
+        'WHERE channel_id = ?1 AND source = ?2 AND start < ?4 '
+        'AND start >= $_begun AND IFNULL(stop, start + ?5) > ?3 ORDER BY start',
+      ).select([id, copy, lo, hi, fallbackDuration.inSeconds]),
+  ];
+
+  /// Where to begin looking for what is on air at ?3.
+  static const _begun = '''
+      MIN(?3 - 86400, IFNULL((SELECT start FROM programme
+        WHERE channel_id = ?1 AND source = ?2 AND start <= ?3
+        ORDER BY start DESC LIMIT 1), ?3))''';
+
+  final _statements = <String, PreparedStatement>{};
+  PreparedStatement _statement(String sql) =>
+      _statements[sql] ??= _db.prepare(sql, persistent: true);
 
   static int _stopOf(Row r) =>
       (r['stop'] as int?) ?? (r['start'] as int) + fallbackDuration.inSeconds;
@@ -879,20 +907,20 @@ final class EpgStore {
     String? source,
   }) {
     final t = _secs(at.subtract(shift));
-    if (source == null) return _mergedNowNext(channelId, t, shift);
-    final id = _idsFor(channelId, source: source)[source];
-    if (id == null) return (now: null, next: null);
-    final now = _db.select(
-      'SELECT start, stop, data FROM programme WHERE channel_id = ? '
-      'AND start <= ? AND IFNULL(stop, start + ?) > ? AND source = ? '
+    final ids = _idsFor(channelId, source: source);
+    if (ids.length > 1) return _mergedNowNext(channelId, ids, t, shift);
+    if (ids.isEmpty) return (now: null, next: null);
+    final MapEntry(key: copy, value: id) = ids.entries.first;
+    final now = _statement(
+      'SELECT start, stop, data FROM programme '
+      'WHERE channel_id = ?1 AND source = ?2 AND start <= ?3 '
+      'AND start >= $_begun AND IFNULL(stop, start + ?4) > ?3 '
       'ORDER BY start DESC LIMIT 1',
-      [id, t, fallbackDuration.inSeconds, t, source],
-    );
-    final next = _db.select(
+    ).select([id, copy, t, fallbackDuration.inSeconds]);
+    final next = _statement(
       'SELECT start, stop, data FROM programme WHERE channel_id = ? '
       'AND start > ? AND source = ? ORDER BY start LIMIT 1',
-      [id, t, source],
-    );
+    ).select([id, t, copy]);
     return (
       now: now.isEmpty ? null : _programmeFromRow(channelId, now.first, shift),
       next: next.isEmpty
@@ -904,25 +932,25 @@ final class EpgStore {
   static int _byStart(Row a, Row b) =>
       (a['start'] as int).compareTo(b['start'] as int);
 
-  NowNext _mergedNowNext(String channelId, int t, Duration shift) {
+  NowNext _mergedNowNext(
+    String channelId,
+    Map<String, String> ids,
+    int t,
+    Duration shift,
+  ) {
     // The merged "next" starts at the latest when the best source's "next"
     // starts: it is enough to merge up to the farthest among those of all
     // sources.
-    final ids = _idsFor(channelId).values.toSet();
-    if (ids.isEmpty) return (now: null, next: null);
-    final last =
-        _db
-                .select(
-                  'SELECT MAX(s) FROM (SELECT MIN(start) AS s FROM programme '
-                  'WHERE channel_id IN (${_marks(ids)}) AND start > ? '
-                  'GROUP BY source, channel_id)',
-                  [...ids, t],
-                )
-                .first
-                .columnAt(0)
-            as int?;
+    var last = t;
+    for (final MapEntry(key: copy, value: id) in ids.entries) {
+      final next = _statement(
+        'SELECT start FROM programme WHERE channel_id = ? AND start > ? '
+        'AND source = ? ORDER BY start LIMIT 1',
+      ).select([id, t, copy]).firstOrNull;
+      if (next != null) last = max(last, next.columnAt(0) as int);
+    }
     Row? now, next;
-    for (final r in _merged(channelId, t, (last ?? t) + 1)) {
+    for (final r in _merged(channelId, t, last + 1)) {
       final start = r['start'] as int;
       if (start <= t) {
         now = r; // sorted by start: the one that started later wins
@@ -939,75 +967,147 @@ final class EpgStore {
   /// How far the guide reaches for each channel: lower-case id → end of the
   /// last programme (all sources). Used for EPG coverage. The ids in [wanted]
   /// (playlists' `tvg-id`s) are there too, however the guide spells them.
-  Map<String, DateTime> guideEnds({Iterable<String> wanted = const []}) {
-    final ends = _guideEnds();
+  Future<Map<String, DateTime>> guideEnds({
+    Iterable<String> wanted = const [],
+  }) async {
+    final ends = <String, DateTime>{};
+    void add(String id, DateTime? end) {
+      final best = ends[id];
+      if (end != null && (best == null || end.isAfter(best))) ends[id] = end;
+    }
+
+    final pace = Pace();
+    for (final (copy, id) in _listed()) {
+      final last = _db.select(
+        'SELECT IFNULL(stop, start + ?) FROM programme '
+        'WHERE channel_id = ? AND source = ? ORDER BY start DESC LIMIT 1',
+        [fallbackDuration.inSeconds, id, copy],
+      ).firstOrNull;
+      add(id, _timeOrNull(last?.columnAt(0)));
+      await pace.rest();
+    }
     final out = {...ends};
     for (final id in wanted) {
       for (final found in _idsFor(id).values) {
-        final end = ends[found]!, best = out[_key(id)];
-        if (best == null || end.isAfter(best)) out[_key(id)] = end;
+        final end = ends[found], best = out[_key(id)];
+        if (end != null && (best == null || end.isAfter(best))) {
+          out[_key(id)] = end;
+        }
       }
+      await pace.rest();
     }
     return out;
   }
 
-  /// The last programme of each channel is found in the index: reading the end of
-  /// them all means reading the whole guide.
-  Map<String, DateTime> _guideEnds() => {
-    for (final r in _db.select(
-      '''
-      SELECT p.channel_id, MAX(IFNULL(p.stop, p.start + ?)) AS e FROM (
-        SELECT channel_id, source, MAX(start) AS start
-        FROM programme INDEXED BY programme_channel_start
-        WHERE $_notRemoved GROUP BY channel_id, source) last
-      CROSS JOIN programme p ON p.channel_id = last.channel_id
-        AND p.start = last.start AND p.source = last.source
-      GROUP BY p.channel_id''',
-      [fallbackDuration.inSeconds],
-    ))
-      r['channel_id'] as String: DateTime.fromMillisecondsSinceEpoch(
-        (r['e'] as int) * 1000,
-        isUtc: true,
-      ),
-  };
-
   /// Deletes the programmes that ended before [time] (days to keep). Returns
   /// how many it deleted.
-  ///
-  /// Not to be called during an [import].
   Future<int> pruneBefore(DateTime time) async {
-    final ids = [
-      for (final r in _db.select(
-        'SELECT id FROM programme INDEXED BY programme_channel_start '
-        // Who ended also began: only those are read from the table.
-        'WHERE start <= ?2 AND IFNULL(stop, start + ?1) <= ?2',
-        [fallbackDuration.inSeconds, _secs(time)],
-      ))
-        r.columnAt(0) as int,
-    ];
-    try {
-      await _deleteRows(ids);
-    } on EpgImportStopped {
-      return 0;
-    } finally {
-      if (ids.isNotEmpty) _forgetIds();
+    final cut = _secs(time);
+    final pace = Pace(share: 2);
+    var deleted = 0;
+    for (final (copy, id) in _listed()) {
+      if (_stopImports) break;
+      final old = [
+        for (final r in _db.select(
+          'SELECT id FROM programme INDEXED BY programme_channel_start '
+          // Who ended also began: only those are read from the table.
+          'WHERE channel_id = ?2 AND start <= ?4 AND source = ?3 '
+          'AND IFNULL(stop, start + ?1) <= ?4',
+          [fallbackDuration.inSeconds, id, copy, cut],
+        ))
+          r.columnAt(0) as int,
+      ];
+      for (var at = 0; at < old.length && !_stopImports; at += _piece) {
+        final some = old.skip(at).take(_piece).toList();
+        _deleteRows(some);
+        deleted += some.length;
+        await _written(some.length);
+        await pace.rest();
+      }
+      if (old.isNotEmpty && !_has(copy, id)) {
+        _db.execute('DELETE FROM guide_id WHERE data = ? AND channel_id = ?', [
+          copy,
+          id,
+        ]);
+        _ids = null;
+      }
+      await pace.rest();
     }
-    return ids.length;
+    if (deleted > 0) await _settle();
+    return deleted;
   }
 
-  /// Deletes the programmes of the sources already removed ([removeSource]). If
+  /// Programmes deleted in one go.
+  static const _piece = 50;
+
+  /// A key no copy has, not even one still to be deleted.
+  String _newKey() {
+    final last =
+        _db
+                .select(
+                  'SELECT MAX(CAST(SUBSTR(k, 2) AS INTEGER)) FROM ('
+                  'SELECT data AS k FROM source UNION ALL '
+                  "SELECT name FROM removed) WHERE k LIKE '#%'",
+                )
+                .first
+                .columnAt(0)
+            as int?;
+    return '#${(last ?? 0) + 1}';
+  }
+
+  bool _has(String copy, String channelId) => _db.select(
+    'SELECT 1 FROM programme WHERE channel_id = ? AND source = ? LIMIT 1',
+    [channelId, copy],
+  ).isNotEmpty;
+
+  /// Deletes the programmes nobody sees any more: of the sources removed
+  /// ([removeSource]), of the copies replaced and of the imports left half-way. If
   /// the program closes meanwhile, it goes on the next time.
-  ///
-  /// Not to be called during an [import].
   Future<void> purge() async {
-    try {
-      while (true) {
-        final next = _db.select('SELECT name FROM removed LIMIT 1').firstOrNull;
-        if (next == null) return;
-        await _deleteProgrammes(next['name'] as String);
+    final pace = Pace(share: 2);
+    while (!_stopImports) {
+      final next = [
+        for (final r in _db.select('SELECT name FROM removed'))
+          if (!_writing.any((w) => w.key == r.columnAt(0)))
+            r.columnAt(0) as String,
+      ].firstOrNull;
+      if (next == null) break;
+      // From one channel to the next one through the index: reading the table
+      // means the whole guide, often more than 1 GB.
+      String? id = '';
+      while (id != null && !_stopImports) {
+        final rows = [
+          for (final r in _db.select(
+            'SELECT id FROM programme INDEXED BY programme_channel_start '
+            'WHERE channel_id = ? AND source = ? LIMIT $_piece',
+            [id, next],
+          ))
+            r.columnAt(0) as int,
+        ];
+        _deleteRows(rows);
+        await _written(rows.length);
+        if (rows.length < _piece) {
+          id =
+              _db
+                      .select(
+                        'SELECT MIN(channel_id) FROM programme '
+                        'WHERE channel_id > ?',
+                        [id],
+                      )
+                      .first
+                      .columnAt(0)
+                  as String?;
+        }
+        await pace.rest();
       }
-    } on EpgImportStopped {
-      // Next time.
+      if (_stopImports) break;
+      _transaction(
+        () => _db
+          ..execute('DELETE FROM channel WHERE source = ?', [next])
+          ..execute('DELETE FROM guide_id WHERE data = ?', [next])
+          ..execute('DELETE FROM removed WHERE name = ?', [next]),
+      );
+      await _settle();
     }
   }
 
@@ -1015,7 +1115,12 @@ final class EpgStore {
   /// without `-wal`/`-shm`; it must not exist).
   void backup(String destination) => backupDatabase(_db, destination);
 
-  void close() => _db.close();
+  void close() {
+    for (final s in _statements.values) {
+      s.close();
+    }
+    _db.close();
+  }
 
   // --- Serialisation -----------------------------------------------------
 
@@ -1121,5 +1226,113 @@ final class EpgStore {
       ratings: _fromTexts(j['r']),
       extra: _strings(j['x']),
     );
+  }
+}
+
+/// A copy of a source being written by [EpgStore.import], under a key of its own. It
+/// is in `removed` until it is used: a program closed half-way leaves nothing behind.
+final class _NewCopy {
+  _NewCopy(this._store) : key = _store._newKey() {
+    _db.execute('INSERT INTO removed(name) VALUES (?)', [key]);
+  }
+
+  final EpgStore _store;
+  Database get _db => _store._db;
+  final String key;
+
+  /// Sources removed in the meantime.
+  final unwanted = <String>{};
+
+  var _channels = 0, _programmes = 0, _duplicates = 0, _inferred = 0;
+  EpgImportStats get stats => EpgImportStats(
+    channels: _channels,
+    programmes: _programmes,
+    duplicates: _duplicates,
+    inferredStops: _inferred,
+  );
+
+  // Some guides repeat a channel with ids that differ only in case, and times
+  // that differ by seconds: together they would be two of every programme.
+  // The first one with programmes stays.
+  final _declared = <String>{};
+  final _chosen = <String, String>{};
+  final _listed = <String>{};
+
+  /// Channels with programmes without an end.
+  final _open = <String>{};
+
+  late final _insertChannel = _db.prepare(
+    'INSERT OR REPLACE INTO channel(source, id, data) VALUES (?, ?, ?)',
+  );
+  late final _insertProgramme = _db.prepare(
+    'INSERT OR IGNORE INTO programme(source, channel_id, start, stop, title, '
+    'data) VALUES (?, ?, ?, ?, ?, ?)',
+  );
+
+  void close() {
+    _insertChannel.close();
+    _insertProgramme.close();
+  }
+
+  void write(List<XmltvItem> items) => _store._transaction(() {
+    for (final item in items) {
+      switch (item) {
+        case EpgChannel():
+          _insertChannel.execute([key, item.id, EpgStore._channelJson(item)]);
+          _channels++;
+          _declared.add(item.id);
+        case EpgProgramme():
+          _write(item);
+      }
+    }
+  });
+
+  void _write(EpgProgramme p) {
+    if (isPlaceholderTitle(p.title)) return;
+    final id = EpgStore._key(p.channelId);
+    if (_declared.contains(p.channelId) &&
+        _chosen.putIfAbsent(id, () => p.channelId) != p.channelId) {
+      _duplicates++;
+      return;
+    }
+    _insertProgramme.execute([
+      key,
+      id,
+      EpgStore._secs(p.start),
+      p.stop == null ? null : EpgStore._secs(p.stop!),
+      p.title,
+      EpgStore._programmeJson(p),
+    ]);
+    if (_db.updatedRows == 0) {
+      _duplicates++;
+      return;
+    }
+    _programmes++;
+    if (p.stop == null) _open.add(id);
+    if (_listed.add(id)) {
+      _db.execute('INSERT INTO guide_id(data, channel_id) VALUES (?, ?)', [
+        key,
+        id,
+      ]);
+    }
+  }
+
+  /// A programme without an end ends when the next one starts.
+  Future<void> inferStops(Pace pace) async {
+    for (final id in _open) {
+      if (_store._stopImports) return;
+      _db.execute(
+        '''
+        UPDATE programme SET stop = (
+          SELECT MIN(p.start) FROM programme p
+          WHERE p.channel_id = programme.channel_id
+            AND p.source = programme.source AND p.start > programme.start)
+        WHERE channel_id = ? AND source = ? AND stop IS NULL''',
+        [id, key],
+      );
+      _inferred += _db.updatedRows;
+      await _store._written(_db.updatedRows);
+      await pace.rest();
+    }
   }
 }

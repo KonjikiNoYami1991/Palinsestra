@@ -369,24 +369,27 @@ final class Backend {
       _call((w) => w.services.library.changeHistory(sourceId));
 
   /// EPG guide coverage for the visible entries of [sourceId].
-  Future<EpgCoverage> epgCoverage(String sourceId, DateTime now) => _call((w) {
-    final epg = w.services.epg;
-    final variants = [
-      for (final c in w.library.allChannels)
-        for (final v in c.variants)
-          if (v.source.id == sourceId) v,
-    ];
-    return computeEpgCoverage(
-      variants: variants,
-      guideEnds: epg.guideEnds(wanted: {for (final v in variants) ?v.epgId}),
-      guideChannels: [
-        for (final c in epg.channels())
-          (id: c.id, names: [for (final n in c.displayNames) n.value]),
-      ],
-      now: now.toUtc(),
-      normalizer: w.services.library.loadRules().normalizer,
-    );
-  });
+  Future<EpgCoverage> epgCoverage(String sourceId, DateTime now) =>
+      _call((w) async {
+        final epg = w.services.epg;
+        final variants = [
+          for (final c in w.library.allChannels)
+            for (final v in c.variants)
+              if (v.source.id == sourceId) v,
+        ];
+        return computeEpgCoverage(
+          variants: variants,
+          guideEnds: await epg.guideEnds(
+            wanted: {for (final v in variants) ?v.epgId},
+          ),
+          guideChannels: [
+            for (final c in epg.channels())
+              (id: c.id, names: [for (final n in c.displayNames) n.value]),
+          ],
+          now: now.toUtc(),
+          normalizer: w.services.library.loadRules().normalizer,
+        );
+      });
 
   /// Where else the channels' logos may be, by `ChannelVariant.logoKey`: in the
   /// guides, then in the [LogoCollection]. The playlist's own comes before; the
@@ -856,10 +859,10 @@ final class Backend {
   ) {
     final list = keys.toList();
     return _call(
-      (w) => {
-        for (final k in list)
-          k: w.services.epg.nowNext(k.tvgId, at.toUtc(), shift: k.shift),
-      },
+      (w) => _each(
+        list,
+        (k) => w.services.epg.nowNext(k.tvgId, at.toUtc(), shift: k.shift),
+      ),
     );
   }
 
@@ -873,16 +876,30 @@ final class Backend {
     final list = keys.toList();
     final lo = from.toUtc(), hi = to.toUtc();
     return _call(
-      (w) => {
-        for (final k in list)
-          k: w.services.epg.programmes(
-            k.tvgId,
-            from: lo,
-            to: hi,
-            shift: k.shift,
-          ),
-      },
+      (w) => _each(
+        list,
+        (k) => w.services.epg.programmes(
+          k.tvgId,
+          from: lo,
+          to: hi,
+          shift: k.shift,
+        ),
+      ),
     );
+  }
+
+  /// A playlist can have tens of thousands of channels: meanwhile the other
+  /// requests go through.
+  static Future<Map<K, V>> _each<K, V>(
+    List<K> keys,
+    V Function(K key) read,
+  ) async {
+    final pace = Pace(), out = <K, V>{};
+    for (final k in keys) {
+      out[k] = read(k);
+      await pace.rest();
+    }
+    return out;
   }
 
   /// Searches the guide, nearest programme first. Times are the guide's,

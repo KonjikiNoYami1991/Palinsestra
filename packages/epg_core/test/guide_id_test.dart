@@ -99,7 +99,7 @@ void main() {
       expect(store.nowNext('first', at).now?.title, 'News');
       expect(store.nowNext('rai1', at).next?.title, 'Film');
       expect(store.nowNext('rai1', at, source: 'b').now?.title, 'Other');
-      final found = store.search(
+      final found = await store.search(
         'news',
         from: from,
         to: to,
@@ -111,7 +111,7 @@ void main() {
         'rai1': 'https://logo.example/1.png',
       });
       expect(
-        store.guideEnds(wanted: ['rai1'])['rai1'],
+        (await store.guideEnds(wanted: ['rai1']))['rai1'],
         DateTime.utc(2026, 12, 31, 22),
       );
       store.removeSource('a');

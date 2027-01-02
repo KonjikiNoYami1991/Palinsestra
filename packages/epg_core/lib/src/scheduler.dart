@@ -68,9 +68,8 @@ final class EpgRefreshEvent {
 ///
 /// If an address does not answer the other ones of the same guide are tried
 /// ([EpgFeed.mirrors]). A source that fails keeps its previous data and is retried with a growing
-/// wait ([backoff]). Imports are one at a time (there is a single SQLite
-/// connection) and rounds do not overlap. After the updates, programmes that
-/// ended more than [keepPast] ago are deleted.
+/// wait ([backoff]). Imports are one at a time and rounds do not overlap. After the
+/// updates, programmes that ended more than [keepPast] ago are deleted.
 final class EpgScheduler {
   EpgScheduler({
     required this.store,
@@ -110,6 +109,7 @@ final class EpgScheduler {
   Timer? _timer;
   bool _disposed = false;
   Future<EpgRefreshEvent>? _running;
+  Future<void>? _cleaning;
 
   static EpgRequest _plain(EpgFeed f) => EpgRequest(Uri.parse(f.location));
 
@@ -141,8 +141,9 @@ final class EpgScheduler {
   Future<void> dispose() async {
     stop();
     _disposed = true;
-    if (_running != null) updater.abort();
+    if (_running != null || _cleaning != null) updater.abort();
     await _running;
+    await _cleaning;
     await _events.close();
   }
 
@@ -167,7 +168,18 @@ final class EpgScheduler {
       return await run;
     } finally {
       _running = null;
+      _clean();
     }
+  }
+
+  /// Deletes what nobody sees any more, on its own: it can take minutes, and
+  /// whoever presses "Update now" must not wait for it.
+  void _clean() {
+    if (_disposed || _cleaning != null) return;
+    _cleaning = store
+        .purge()
+        .onError((e, _) => onError?.call(e!))
+        .whenComplete(() => _cleaning = null);
   }
 
   Future<EpgRefreshEvent> _doRun({
@@ -184,9 +196,6 @@ final class EpgScheduler {
       _failures.remove(gone);
       _retryAt.remove(gone);
     }
-
-    // Before the imports: a guide added again must not meet its old programmes.
-    await store.purge();
 
     for (final feed in feeds) {
       if (_disposed) break;
