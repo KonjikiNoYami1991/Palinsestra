@@ -8,12 +8,15 @@ import 'package:library_core/library_core.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:storage_core/language.dart';
 
+import '../folders.dart';
 import '../library_controller.dart';
 import '../multiview.dart';
+import '../out_of_view.dart';
 import '../playback.dart';
 import '../settings.dart';
 import 'context_menu.dart';
 import 'drm_badge.dart';
+import 'player_pane.dart' show StopNotices;
 import 'source_badge.dart';
 import 'zap_delay.dart';
 
@@ -46,13 +49,33 @@ Future<void> showMultiview(
   );
   final all = library.library?.root.allChannels ?? const <ChannelNode>[];
   final saved = settings?.multiviewChannels ?? const <String?>[];
+  final navigator = Navigator.of(context);
+  final page = MaterialPageRoute<void>(
+    builder: (_) =>
+        MultiviewPage(library: library, session: session, player: playback),
+  );
+  List<String?> watched() => [
+    for (final t in session.tiles) t.channel?.key.value,
+  ];
+  // While the page is open, whatever stops playback by itself (sleep timer, "Are
+  // you still watching?") stops the tiles too, and closes it.
+  List<String?>? stopped;
+  final others = playback.stopOthers;
+  playback
+    ..stopOthers = () async {
+      stopped ??= watched();
+      await others?.call();
+      await Future.wait([for (final t in session.tiles) t.stop()]);
+      if (!page.isActive) return;
+      navigator
+        ..popUntil((r) => r == page)
+        ..pop();
+    }
+    ..idleCheck.elsewhere = () => session.tiles.any((t) => t.channel != null);
+  final away = AppFolders.mobile ? OutOfView(() => session.tiles) : null;
   final ChannelNode? back;
   try {
-    final closed = Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => MultiviewPage(library: library, session: session),
-      ),
-    );
+    final closed = navigator.push(page);
     onSession?.call(session);
     // After the page, which so appears at once: a channel may take seconds to
     // open, and the request for a PIN goes on top of it.
@@ -65,11 +88,13 @@ Future<void> showMultiview(
       if (channel != null) unawaited(session.play(i, channel));
     }
     await closed;
-    back = session.audioChannel;
-    settings?.saveMultiview(session.layout.name, [
-      for (final t in session.tiles) t.channel?.key.value,
-    ]);
+    back = stopped == null ? session.audioChannel : null;
+    settings?.saveMultiview(session.layout.name, stopped ?? watched());
   } finally {
+    away?.dispose();
+    playback
+      ..stopOthers = others
+      ..idleCheck.elsewhere = null;
     onSession?.call(null);
     session.dispose();
   }
@@ -85,10 +110,15 @@ class MultiviewPage extends StatefulWidget {
     super.key,
     required this.library,
     required this.session,
+    this.player,
   });
 
   final LibraryController library;
   final MultiviewSession session;
+
+  /// The main player, whose sleep timer and "Are you still watching?" hold here
+  /// too.
+  final PlaybackController? player;
 
   @override
   State<MultiviewPage> createState() => _MultiviewPageState();
@@ -252,7 +282,12 @@ class _MultiviewPageState extends State<MultiviewPage> {
             const SizedBox(width: 8),
           ],
         ),
-        body: _grid(context),
+        body: Column(
+          children: [
+            Expanded(child: _grid(context)),
+            if (widget.player case final p?) StopNotices(playback: p),
+          ],
+        ),
       ),
     ),
   );

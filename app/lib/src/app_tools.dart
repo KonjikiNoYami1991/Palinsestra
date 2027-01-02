@@ -18,12 +18,12 @@ final class AppTools {
     this.addon,
   }) : computer = true;
 
-  /// On phones and TVs there is only the VPN: no folders, exit or updates.
-  const AppTools.mobile({required this.vpn, this.addon})
+  /// On phones and TVs there are only the VPN and the exit: no folders or
+  /// updates.
+  const AppTools.mobile({required this.vpn, required this.quit, this.addon})
     : computer = false,
       backup = _none,
       restore = _none,
-      quit = _nothing,
       checkWorldLive = _nothing,
       updater = null;
 

@@ -812,6 +812,21 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _applyMini(bool on) async {
     if (await widget.window.setMiniPlayer(on) || !on || !mounted) return;
+    if (Platform.isAndroid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            tr(
+              'Picture-in-picture is not available or is turned off: Android '
+                  'settings › Apps › Palinsestra › Picture-in-picture',
+              'Il picture-in-picture non c\'è o è spento: Impostazioni di '
+                  'Android › App › Palinsestra › Picture-in-picture',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
     showOnTopHelp(context);
   }
 
@@ -1053,11 +1068,14 @@ class _HomePageState extends State<HomePage> {
         );
       return;
     }
+    // As with Home, nothing is closed (`MainActivity.popSystemNavigator`):
+    // that takes "Exit Palinsestra", in the menu.
+    if (Platform.isAndroid) return SystemNavigator.pop();
     await _leaveApp();
   }
 
   Future<void> _leaveApp() async {
-    if (!Platform.isAndroid && widget.tools != null) {
+    if (widget.tools != null) {
       _quit(); // already asks by itself whether a recording is in progress
       return;
     }
@@ -2502,13 +2520,14 @@ class _HomePageState extends State<HomePage> {
             () => askSleepMinutes(context, timer),
           ),
           line,
-          flag(
-            tr('At the end close the app', "Alla fine chiudi l'app"),
-            timer.action == SleepAction.closeApp,
-            (v) => timer.action = v
-                ? SleepAction.closeApp
-                : SleepAction.stopPlayback,
-          ),
+          if (SleepTimer.canCloseApp)
+            flag(
+              tr('At the end close the app', "Alla fine chiudi l'app"),
+              timer.action == SleepAction.closeApp,
+              (v) => timer.action = v
+                  ? SleepAction.closeApp
+                  : SleepAction.stopPlayback,
+            ),
           MenuCommand(
             tr('Cancel the timer', 'Annulla il timer'),
             timer.active ? timer.cancel : null,

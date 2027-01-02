@@ -243,6 +243,30 @@ void main() {
     p2.dispose();
   });
 
+  test('on a TV, YouTube is not opened again at every start', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n#EXTINF:-1,Uno\nhttps://youtu.be/M7lc1UVf-VE\n',
+    );
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'L', location: t.playlistFile.path);
+    final last = lib.visibleChannels.single.key.value;
+    for (final (tv, name) in [(TvUi.always, null), (TvUi.never, 'Uno')]) {
+      final s = AppSettings(lastChannel: last)
+        ..resumeLastChannel = true
+        ..tvUi = tv;
+      final p = PlaybackController(FakeEngine());
+      final unbind = s.bind(lib, p);
+      expect(p.channel?.name, name);
+      unbind();
+      p.dispose();
+    }
+  });
+
   testWidgets('Settings: the theme changes right away', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
     tester.view.devicePixelRatio = 1;

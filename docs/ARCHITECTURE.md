@@ -190,6 +190,10 @@ Request of the user (28 December 2026): "Google Drive style, across the whole su
   automatic mode filling the speakers is needed only with WASAPI, because on Linux PulseAudio and PipeWire do it. On Windows and macOS the
   libmpv used is the full one (`third_party/README.md`); phones and TVs have the reduced one, without `pan`, `dynaudnorm`
   and passthrough: there the controls are not shown (`fullAudio`).
+- **Phones and TVs, out of view:** `OutOfView` stops every player (main, tiles, multiview) with `suspend` and picks them up with
+  `resume`, same programme and same point. On Android Back on the first page is like Home (`popSystemNavigator`), the real exit is
+  `leave()` in `main.dart`; the process may survive it, the embedded Python with it (`wltvToken`). `AudioFocus` takes the sound from
+  the other apps only while the main player plays.
 - **Single copy:** `single_instance.dart`; the first holds a lock of the system for as long as its process lives, the second waits if it is
   still starting or closing, hands it the playlist and closes.
 - **Start and closing:** the window and the saved playlists first, then the keychain and the VPNs, and only then the downloads

@@ -17,6 +17,7 @@ import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
 import 'package:palinsestra/src/ui/app_menu.dart';
 import 'package:palinsestra/src/ui/home_page.dart' show UnlessTyping;
+import 'package:palinsestra/src/ui/multiview_page.dart';
 
 import 'helpers.dart';
 
@@ -446,5 +447,103 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 500));
     expect(tester.takeException(), isNull);
+  });
+
+  group('what stops playback by itself stops the tiles too', () {
+    late PlaybackController playback;
+    late AppSettings settings;
+    late List<FakeEngine> tiles;
+
+    // Not pumpAndSettle: a tile that is opening turns its wheel for ever.
+    Future<void> settle(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> open(WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final t = (await tester.runAsync(testBackend))!;
+      final lib = LibraryController(t.backend);
+      addTearDown(() async {
+        await tester.runAsync(() async {
+          await t.backend.close();
+          t.dir.deleteSync(recursive: true);
+        });
+      });
+      await tester.runAsync(
+        () => lib.addSource(name: 'Prova', location: t.playlistFile.path),
+      );
+      playback = PlaybackController(FakeEngine());
+      addTearDown(playback.dispose);
+      settings = AppSettings();
+      tiles = [];
+      late BuildContext home;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) {
+              home = context;
+              return const Text('Casa');
+            },
+          ),
+        ),
+      );
+      await playback.play(
+        lib.visibleChannels.firstWhere((c) => c.name == 'Due'),
+      );
+      showMultiview(
+        home,
+        library: lib,
+        playback: playback,
+        settings: settings,
+        support: MultiviewSupport(
+          createEngine: () {
+            tiles.add(FakeEngine());
+            return tiles.last;
+          },
+          video: (_, _) => const SizedBox(),
+        ),
+      ).ignore();
+      await settle(tester);
+      expect(find.text('Multiview'), findsOneWidget);
+      expect(tiles.first.opened.single, 'http://flussi.example/due');
+      // A window on top of the page does not stay behind.
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await settle(tester);
+      expect(find.byKey(const Key('multiview-search')), findsOneWidget);
+    }
+
+    Future<void> stopped(WidgetTester tester) async {
+      await settle(tester);
+      expect(find.text('Multiview'), findsNothing);
+      expect(find.text('Casa'), findsOneWidget);
+      expect(tiles.first.stops, greaterThan(0));
+      expect(playback.channel, isNull, reason: 'nothing starts again');
+      // The next time it starts from the same channels.
+      expect(settings.multiviewChannels.first, isNotNull);
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('sleep timer', (tester) async {
+      await open(tester);
+      playback.sleepTimer.start(const Duration(seconds: 50));
+      await tester.pump();
+      expect(find.byIcon(Icons.bedtime), findsOneWidget);
+      playback.sleepTimer.start(Duration.zero);
+      await stopped(tester);
+    });
+
+    testWidgets('"Are you still watching?"', (tester) async {
+      await open(tester);
+      playback.idleCheck.after = const Duration(milliseconds: 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('still-watching')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 61));
+      await stopped(tester);
+    });
   });
 }

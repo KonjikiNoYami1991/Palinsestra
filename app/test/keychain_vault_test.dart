@@ -3,6 +3,8 @@
 
 import 'dart:async';
 
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
@@ -104,6 +106,9 @@ void main() {
   test(
     'refused permission: nothing is written over what was not read',
     () async {
+      // On Android there is no permission to give: see below.
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
       final store = FakeSecretStore();
       await KeychainVault(store).write('s1', creds);
       final saved = {...store.data};
@@ -202,6 +207,85 @@ void main() {
       await expectLater(s.write('b', '2'), throwsA(isA<PlatformException>()));
       expect(store.reads, hasLength(1));
       expect(store.data, saved);
+    });
+  });
+
+  group('Android', () {
+    setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
+    tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+    /// What reaches the plugin: the method and its `resetOnError`.
+    List<String> calls(Object? Function(int call, bool reset) answer) {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      const channel = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
+      );
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      final made = <String>[];
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        final reset =
+            ((call.arguments as Map)['options'] as Map)['resetOnError'];
+        made.add('${call.method} $reset');
+        return answer(made.length, reset == 'true');
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      return made;
+    }
+
+    PlatformException lost() => PlatformException(
+      code: 'Exception encountered',
+      message: 'Migration failed after algorithm change (…)',
+    );
+
+    test('an error of the Keystore does not delete the passwords', () async {
+      final made = calls((_, _) => throw lost());
+      final v = KeychainVault(SystemSecretStore());
+      expect(await v.read('s1'), isNull);
+      expect(made, ['read false']);
+      expect(v.problem.value, contains('scrivile di nuovo'));
+    });
+
+    test('typed again, a password that no longer opens is saved', () async {
+      final store = FakeSecretStore();
+      final v = KeychainVault(store);
+      store.broken = true;
+      expect(await v.read('s1'), isNull);
+      store.broken = false;
+      await v.write('s1', creds);
+      expect((await KeychainVault(store).read('s1'))?.password, 'segreta');
+      expect((v.isUnread('s1'), v.problem.value), (false, null));
+    });
+
+    test('a hitch while saving: a second attempt, nothing deleted', () {
+      fakeAsync((async) {
+        final made = calls((n, _) => n == 1 ? throw lost() : null);
+        var saved = false;
+        SystemSecretStore().write('a', '1').then((_) => saved = true);
+        async.elapse(const Duration(seconds: 3));
+        expect(saved, isTrue);
+        expect(made, ['write false', 'write false']);
+      });
+    });
+
+    test('key lost for good: saving starts the archive over', () {
+      fakeAsync((async) {
+        final made = calls((_, reset) => reset ? null : throw lost());
+        var saved = false;
+        SystemSecretStore().write('a', '1').then((_) => saved = true);
+        async.elapse(const Duration(seconds: 3));
+        expect(saved, isTrue);
+        expect(made, ['write false', 'write false', 'write true']);
+      });
+    });
+
+    test('any other error deletes nothing', () async {
+      final made = calls((_, _) => throw PlatformException(code: 'x'));
+      await expectLater(
+        SystemSecretStore().write('a', '1'),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(made, ['write false']);
     });
   });
 }
