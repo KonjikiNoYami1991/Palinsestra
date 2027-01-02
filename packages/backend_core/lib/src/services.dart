@@ -63,17 +63,24 @@ final class AppServices {
       ],
       log: notices.add,
     );
-    final epg = openOrRepair(data.databasePath(EpgStore.fileName), () {
-      final epg = EpgStore.openIn(data);
-      try {
-        // Needed right away: if not even these can be read it starts again.
-        epg.sourceInfos();
-        return epg;
-      } on Object {
-        epg.close();
-        rethrow;
-      }
-    }, log: notices.add);
+    final epg = openOrRepair(
+      data.databasePath(EpgStore.fileName),
+      () {
+        final epg = EpgStore.openIn(data);
+        try {
+          // Needed right away: if not even these can be read it starts again.
+          epg.sourceInfos();
+          return epg;
+        } on Object {
+          epg.close();
+          rethrow;
+        }
+        // Not checked: it can be very large, and everyone waits for the opening.
+        // Damage deeper inside is found by whoever reads it: see [heal].
+      },
+      check: false,
+      log: notices.add,
+    );
     final services = AppServices.create(
       library: library,
       epg: epg,
@@ -184,7 +191,8 @@ final class AppServices {
         : Directory('${dataDir.cache}/guides');
     if (downloads != null) _removeLeftovers(downloads);
     final updater = EpgUpdater(epg, tempDir: downloads);
-    return AppServices(
+    late final AppServices services;
+    return services = AppServices(
       library: library,
       epg: epg,
       loader: loader,
@@ -196,6 +204,7 @@ final class AppServices {
         tick: tick,
         resolve: (feed) => resolveEpgRequest(vault, feed),
         route: guideRoute,
+        onError: (e) => services.heal(e),
       ),
       credentials: vault,
       media: XtreamMedia(vault, path: catalogPath),
@@ -248,8 +257,8 @@ final class AppServices {
 
   Future<void> close() async {
     _copying?.cancel();
-    await refresh.dispose();
-    await epgScheduler.dispose();
+    // Together: a playlist that does not answer must not keep the guide open.
+    await Future.wait([refresh.dispose(), epgScheduler.dispose()]);
     loader.close();
     media.close();
     epgUpdater.close();

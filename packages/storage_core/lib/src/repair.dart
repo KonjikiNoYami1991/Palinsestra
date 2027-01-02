@@ -23,11 +23,15 @@ bool isDamaged(Object e) =>
 /// program from starting. [log] gets what happened, in words for the user.
 ///
 /// The content is checked only after an abrupt stop, or if [suspect] was called
-/// for it: on a large database the check takes time.
+/// for it: on a large database the check takes time. With [check] false it is
+/// never done, and only a file that does not even open is replaced: for archives
+/// of many hundred MB, where reading it all on a slow disk takes minutes (an
+/// abrupt stop does not damage them anyway: SQLite undoes what was halfway).
 T openOrRepair<T>(
   String path,
   T Function() open, {
   Iterable<String> Function()? copies,
+  bool check = true,
   required void Function(String message) log,
 }) {
   final doubt = File('$path.check');
@@ -37,7 +41,7 @@ T openOrRepair<T>(
     return f.existsSync() && f.lengthSync() > 0;
   });
   if (File(path).existsSync() &&
-      (!abrupt && !doubt.existsSync() || databaseIsSound(path))) {
+      (!check || !abrupt && !doubt.existsSync() || databaseIsSound(path))) {
     try {
       final db = open();
       if (doubt.existsSync()) doubt.deleteSync();

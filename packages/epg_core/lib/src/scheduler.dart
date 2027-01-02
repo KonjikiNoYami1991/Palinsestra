@@ -80,6 +80,7 @@ final class EpgScheduler {
     this.keepPast = const Duration(days: 8),
     EpgRequestResolver? resolve,
     this.route,
+    this.onError,
     DateTime Function()? clock,
   }) : _resolve = resolve ?? _plain,
        _now = clock ?? (() => DateTime.now().toUtc());
@@ -96,6 +97,9 @@ final class EpgScheduler {
   /// On whose behalf a source is downloaded (see `NetworkOptions.via`).
   final List<String> Function(String feedName)? route;
 
+  /// Every error of an update, as it is (a damaged archive, for example).
+  final void Function(Object error)? onError;
+
   final EpgRequestResolver _resolve;
   final DateTime Function() _now;
   final _events = StreamController<EpgRefreshEvent>.broadcast();
@@ -104,6 +108,7 @@ final class EpgScheduler {
   final _retryAt = <String, DateTime>{};
   DateTime? _lastPrune;
   Timer? _timer;
+  bool _disposed = false;
   Future<EpgRefreshEvent>? _running;
 
   static EpgRequest _plain(EpgFeed f) => EpgRequest(Uri.parse(f.location));
@@ -131,9 +136,12 @@ final class EpgScheduler {
     _timer = null;
   }
 
-  /// Stops the scheduler and closes [events].
+  /// Stops the scheduler and closes [events]. The update in progress is given up:
+  /// the guide keeps the data of before, and is read again next time.
   Future<void> dispose() async {
     stop();
+    _disposed = true;
+    if (_running != null) updater.abort();
     await _running;
     await _events.close();
   }
@@ -178,6 +186,7 @@ final class EpgScheduler {
     }
 
     for (final feed in feeds) {
+      if (_disposed) break;
       if (only != null && feed.name != only) continue;
       // Removed while the previous ones were being downloaded.
       if (_isGone(feed)) continue;
@@ -215,6 +224,9 @@ final class EpgScheduler {
         }
         if (result.status == EpgUpdateStatus.updated) updated.add(feed.name);
       } catch (e) {
+        // Not an error of the guide.
+        if (_disposed) break;
+        onError?.call(e);
         if (_isGone(feed)) continue;
         final message = _describe(e, feed, request);
         store.markFailed(feed.name, message);
@@ -226,7 +238,7 @@ final class EpgScheduler {
     }
 
     var pruned = 0;
-    if (keepPast case final keep?) {
+    if (keepPast case final keep? when !_disposed) {
       final last = _lastPrune;
       if (updated.isNotEmpty ||
           last == null ||
@@ -269,6 +281,7 @@ final class EpgScheduler {
       return await from(main, feed.location);
     } on Object {
       for (final other in feed.mirrors) {
+        if (_disposed) break;
         try {
           return await from(EpgRequest(Uri.parse(other)), other);
         } on Object {

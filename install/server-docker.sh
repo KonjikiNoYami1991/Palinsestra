@@ -414,26 +414,42 @@ if [ "$previous" = 1 ]; then
   work "Metto da parte gli archivi" "Setting the archives aside" docker compose stop palinsestra || true
   save_archives data
 fi
+started="$(date +%s)" # only the lines of the new version are shown, if it does not answer
 work "Avvio il server" "Starting the server" docker compose "$@" up -d || [ "$previous" = 1 ] ||
   fail "Il server non si avvia." "The server does not start."
 [ "$DRY" = 0 ] || { say "Era solo una prova: non ho cambiato nulla." \
   "This was only a dry run: nothing was changed."; exit 0; }
 
 say "3/3 · Controllo che risponda" "3/3 · Checking that it responds"
-# answers: waits for the server. Upgrading the archives can take a while: it gives up early only if the
-# server keeps falling.
+# answers: waits for the server, up to ten minutes as long as it is working: upgrading the archives on a
+# slow disk can take a while. It gives up early if the server keeps falling. $why says what went wrong.
+why=""
 answers() {
-  local n id
-  for n in $(seq 1 90); do
+  local n=0 id begin=$SECONDS told=0 minutes
+  while [ $((SECONDS - begin)) -lt 600 ]; do
+    n=$((n + 1))
     if docker compose exec -T palinsestra /opt/palinsestra/bin/palinsestra_server healthcheck >/dev/null 2>&1; then return 0; fi
     id="$(docker compose ps -aq palinsestra 2>/dev/null)"
-    if [ "$n" -ge 15 ] && { [ -z "$id" ] || [ "$(docker inspect -f '{{.RestartCount}}' "$id")" -ge 3 ]; }; then return 1; fi
+    if [ "$n" -ge 15 ] && { [ -z "$id" ] || [ "$(docker inspect -f '{{.RestartCount}}' "$id")" -ge 3 ]; }; then
+      why="$(txt "il server si è chiuso da solo più volte: il perché è nelle righe qui sopra" \
+        "the server closed by itself several times: the lines above say why")"
+      return 1
+    fi
+    minutes=$(((SECONDS - begin) / 60))
+    if [ "$minutes" -gt "$told" ]; then
+      told=$minutes
+      info "… il server è acceso ma non risponde ancora: aspetto (minuto $minutes di 10)" \
+        "… the server is on but does not answer yet: waiting (minute $minutes of 10)"
+    fi
     sleep 2
   done
+  why="$(txt "il server è rimasto acceso 10 minuti senza rispondere: l'ultima riga qui sopra dice a che punto era" \
+    "the server stayed on for 10 minutes without answering: the last line above says how far it got")"
   return 1
 }
 if ! answers; then
-  docker compose logs --tail 20 palinsestra >&2 || true
+  docker compose logs --since "$started" --tail 40 palinsestra >&2 || true
+  say "Motivo: $why" "Reason: $why"
   if [ "$previous" = 1 ]; then
     say "La versione nuova non parte: rimetto quella di prima" "The new version does not start: putting the previous one back"
     docker compose stop palinsestra >/dev/null 2>&1 || true
