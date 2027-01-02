@@ -204,6 +204,31 @@ trial_built_app_goes_away_with_its_tools() {
   [ -z "$(ls -A "$HOME/.local/opt")" ] || bad "left behind: $(names "$HOME/.local/opt")"
 }
 
+# On Windows, with PowerShell 7 if there is (`pwsh`, or its path in PWSH). "in-use" in the folder of the app stands for a
+# program Windows does not let go of.
+trial_windows_installs_updates_and_goes_away() {
+  windows; release_app 2026-01-01; get_ps1; ok; app_is "$WIN" 2026-01-01
+  release_app 2026-02-02; get_ps1 -Lang it; ok; app_is "$WIN" 2026-02-02
+  get_ps1 -Uninstall; ok; left="$(find "$HOME" -name 'Palinsestra*')"; [ -z "$left" ] || bad "left behind: $left"
+}
+trial_windows_full_disk() {
+  windows; disk "$HOME" 9000; release_app 2026-01-01; get_ps1; ok
+  release_app 2026-02-02; fill "$HOME" 300; get_ps1
+  failed; says "space"; says "nothing was changed"; app_is "$WIN" 2026-01-01; [ "$(names "$HOME/Programs")" = Palinsestra ] || bad "left: $(names "$HOME/Programs")"
+}
+trial_windows_recovers_an_update_cut_halfway() {
+  windows; release_app 2026-01-01; get_ps1; ok
+  mv "$WIN" "$WIN.old"; rm "$RELEASE"/*; get_ps1
+  failed; app_is "$WIN" 2026-01-01
+}
+trial_windows_files_in_use() {
+  windows; release_app 2026-01-01; get_ps1; ok; touch "$WIN/in-use"
+  get_ps1 -Uninstall; failed; says "in use"; app_is "$WIN" 2026-01-01
+  release_app 2026-02-02; get_ps1; failed; app_is "$WIN" 2026-01-01
+  mkdir -p "$HOME/palinsestra-build/go-1.27.5"; app_ps1 -Uninstall -Yes; failed; says "in use"; app_is "$WIN" 2026-01-01
+  rm "$WIN/in-use"; mkdir "$WIN.nuova"; app_ps1 -Uninstall -Yes; ok; [ -z "$(names "$HOME/Programs")" ] || bad "left: $(names "$HOME/Programs")"
+}
+
 # ----------------------------------------------------------- the fake computer
 if [ "${1:-}" != --inside ]; then
   own=(); [ "$(id -u)" = 0 ] || own=(-r)
@@ -230,6 +255,7 @@ work="$(mktemp -d)"
 trap 'cd /; umount -l "$work" 2>/dev/null; rmdir "$work" 2>/dev/null' EXIT
 mount --make-rprivate / 2>/dev/null
 mount -t tmpfs tmpfs "$work"
+WIN="$work/home with spaces/Programs/Palinsestra"
 export HOME="$work/home with spaces" FAKE="$work/fake" TMPDIR="$work/tmp"
 RELEASE="$work/release"
 mkdir -p "$HOME" "$FAKE/bin" "$RELEASE" "$TMPDIR" "$work/etc" "$work/etc-work"
@@ -270,13 +296,15 @@ release() {
 # release_app DATE: the same for the app. A true program, because its libraries are looked for.
 release_app() {
   local p="$work/package"
-  rm -rf "$p" "$RELEASE"/palinsestra-{linux,macos}*; mkdir -p "$p/Palinsestra/lib" "$p/mac/Palinsestra/Palinsestra.app/Contents/MacOS"
+  rm -rf "$p" "$RELEASE"/palinsestra-{linux,macos,windows}*; mkdir -p "$p/Palinsestra/lib" "$p/mac/Palinsestra/Palinsestra.app/Contents/MacOS"
   cp /bin/true "$p/Palinsestra/palinsestra"; echo "$1" >"$p/Palinsestra/version"
   head -c 512000 /dev/urandom >"$p/Palinsestra/lib/ballast"; cp "$(ldd /bin/true | sed -n 's/.*=> \(.*libc.so[^ ]*\).*/\1/p')" "$p/Palinsestra/lib/libc.so"
   cp "$p/Palinsestra/palinsestra" "$p/mac/Palinsestra/Palinsestra.app/Contents/MacOS/Palinsestra"
   cp "$p/Palinsestra/version" "$p/Palinsestra/lib/ballast" "$p/mac/Palinsestra/Palinsestra.app/Contents/MacOS/"
   tar -czf "$RELEASE/palinsestra-linux-x64.tar.gz" -C "$p" Palinsestra
   tar -czf "$RELEASE/palinsestra-macos.zip" -C "$p/mac" Palinsestra # the fake ditto knows
+  cp "$p/Palinsestra/palinsestra" "$p/Palinsestra/palinsestra.exe"
+  (cd "$p" && python3 -m zipfile -c "$RELEASE/palinsestra-windows-x64.zip" Palinsestra)
   (cd "$RELEASE" && sha256sum palinsestra-* >"$work/sums"; cp "$work/sums" SHA256SUMS.txt)
 }
 # mac: from here on this computer says that it is a Mac.
@@ -296,6 +324,40 @@ if [ "$1" = -x ]; then mkdir -p "$4"; exec tar -xzf "$3" -C "$4"; fi
 exec cp -R "$1" "$2"
 SH
 }
+
+# windows: what the scripts need of it, for PowerShell on Linux.
+windows() {
+  PWSH="${PWSH:-$(command -v pwsh)}" || { echo "PowerShell 7 is missing: not tried"; exit 0; }
+  export LOCALAPPDATA="$HOME" APPDATA="$HOME/Roaming" windir="$work/windows" DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 POWERSHELL_TELEMETRY_OPTOUT=1
+  mkdir -p "$windir/System32" "$work/clone/install"; touch "$windir/System32/"{msvcp140,vcruntime140,vcruntime140_1}.dll
+  cat >"$work/windows.ps1" <<'PS'
+function Start-Sleep {}
+function Invoke-WebRequest { param([switch]$UseBasicParsing, $Uri, $OutFile) Copy-Item ($Uri -replace '^file://', '') $OutFile }
+function New-Object {
+    if ($args -notcontains 'WScript.Shell') { return Microsoft.PowerShell.Utility\New-Object @args }
+    $Shell = [pscustomobject]@{}
+    $Shell | Add-Member ScriptMethod CreateShortcut { param($Path)
+        $Link = [pscustomobject]@{ Path = $Path; TargetPath = ''; WorkingDirectory = ''; Description = '' }
+        $Link | Add-Member ScriptMethod Save { [IO.File]::WriteAllText($this.Path, $this.TargetPath) } -PassThru }
+    $Shell
+}
+$Busy = 'The process cannot access the file because it is being used by another process.'
+function Move-Item { if (Test-Path (Join-Path $args[0] 'in-use')) { throw $Busy }; Microsoft.PowerShell.Management\Move-Item @args }
+function Remove-Item {
+    foreach ($Path in @($args | ForEach-Object { $_ }) -notlike '-*') {
+        if (($Path -is [string]) -and (Test-Path (Join-Path $Path 'in-use'))) {
+            Get-ChildItem $Path -Exclude 'in-use' | Microsoft.PowerShell.Management\Remove-Item -Recurse -Force
+            throw $Busy
+        }
+    }
+    Microsoft.PowerShell.Management\Remove-Item @args
+}
+PS
+  for f in get app; do sed "s/\[Environment\]::GetFolderPath('Programs')/\$env:LOCALAPPDATA/" "$ROOT/install/$f.ps1" >"$work/clone/install/$f.ps1"; done
+}
+# Read from the network and run at once, as in the guides.
+get_ps1() { run "$PWSH" -NoProfile -Command ". '$work/windows.ps1'; & ([scriptblock]::Create((Get-Content -Raw '$work/clone/install/get.ps1'))) $*"; }
+app_ps1() { run "$PWSH" -NoProfile -Command ". '$work/windows.ps1'; & '$work/clone/install/app.ps1' $*; exit \$LASTEXITCODE"; }
 
 # The commands of the system, as far as the scripts use them. fail-NAME makes one fail, signal-NAME sends a signal to
 # the script that called it.
