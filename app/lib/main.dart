@@ -20,7 +20,8 @@ import 'package:library_core/library_core.dart'
         WltvAddon,
         WltvCatalog,
         WltvSidecar,
-        WltvSidecarConfig;
+        WltvSidecarConfig,
+        wltvLinks;
 import 'package:storage_core/storage_core.dart' show DataDir;
 import 'package:storage_core/language.dart';
 
@@ -137,6 +138,10 @@ Future<void> main(List<String> args) async {
   final worldLive = wltv as WltvCatalog?;
   library.worldLive = worldLive;
   final playback = PlaybackController(engine, pluginResolver: wltv);
+  playback.ownLink = (v) => switch (library.library) {
+    final lib? => wltvLinks(lib)[v.nameKey],
+    _ => null,
+  };
   playback.aspect.addListener(() => drm.setAspect(playback.aspect.value));
   // Interface preferences in the data folder (the same as the backend's).
   final root = '$dataRoot${Platform.pathSeparator}';

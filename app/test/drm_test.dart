@@ -143,9 +143,10 @@ void main() {
     clear = FakeEngine();
     drm = DrmEngine(host: host);
     p = PlaybackController(HybridEngine(clear, drm), pluginResolver: resolver);
+    final (engine, player) = (drm, p);
     addTearDown(() async {
-      p.dispose();
-      await drm.dispose();
+      player.dispose();
+      await engine.dispose();
       await host.page?.close();
     });
   }
@@ -293,6 +294,35 @@ void main() {
       host.say('error', {'code': 6007, 'status': 401});
       await _until(() => p.retryAt != null);
       expect(host.windows, isEmpty);
+    });
+
+    test('from a server, which refuses it: opened with its link', () async {
+      const url = 'http://192.0.2.1:8750/stream/0123456789abcdef0123?token=t';
+      for (final mark in ['', ' x-palinsestra-drm="yes"']) {
+        host = _Host(DrmPlace.browser)
+          ..window = true
+          ..forApple = own;
+        start(host, _Widevine());
+        final asked = <String>[];
+        p
+          ..ownLink = ((v) => 'plugin://plugin.video.wltvhelper/play/la7/La7')
+          ..askServer = (url) async {
+            asked.add(url);
+            return const ServerRefusal(message: 'DRM', protected: true);
+          };
+        await p.play(_node('#EXTM3U\n#EXTINF:-1$mark,La7\n$url\n'));
+        if (mark.isEmpty) clear.fail();
+        await _until(() => drm.place.value == DrmPlace.embedded);
+        // Already known to be protected: the server is not even asked.
+        expect(asked, mark.isEmpty ? [url] : isEmpty);
+        await host.view(drm.address!);
+        await _until(() => host.commands.isNotEmpty);
+        expect(host.commands.single['url'], own.url);
+        host.say('error', {'code': 3016});
+        await _until(() => host.windows.length == 1);
+        await _until(() => host.commands.last['cmd'] == 'open');
+        expect(host.commands.last['systems'], ['com.widevine.alpha']);
+      }
     });
 
     test('it does not start: the window with the browser remains', () async {

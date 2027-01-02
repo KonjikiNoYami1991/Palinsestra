@@ -25,6 +25,7 @@ final class StreamUnavailable implements Exception {
     this.message, {
     this.official,
     this.protected = false,
+    this.link,
   });
 
   /// The channel is there, but it can only be watched with the service's
@@ -33,6 +34,10 @@ final class StreamUnavailable implements Exception {
 
   /// Protected by DRM: trying again is no use.
   final bool protected;
+
+  /// WorldLiveTV link of a protected channel: public, and whoever asks may have
+  /// the official module that is missing here.
+  final String? link;
 
   final String message;
 
@@ -462,6 +467,7 @@ final class StreamHub {
           throw StreamUnavailable(
             tr('Channel protected by DRM', 'Canale protetto da DRM'),
             protected: true,
+            link: isWltvUrl(url) ? url : null,
           );
         }
         if (OfficialVideo.of(r.url) case final o?) {
