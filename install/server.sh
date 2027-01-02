@@ -141,9 +141,16 @@ main() {
     [ -z "$here" ] || dir="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.project.working_dir"}}' "$here")"
     dir="${dir%/server}"
     [ -n "$dir" ] && [ -f "$dir/install/server-docker.sh" ] || dir="${PALINSESTRA_SERVER_DIR:-$(eval "printf '%s' ~${SUDO_USER:-}")/palinsestra-server}"
+    if [ "$remove" = 1 ]; then
+      [ -f "$dir/server/docker-compose.yml" ] || die "There is no server in $dir." "In $dir non c'è un server."
+      (cd "$dir/server" && docker compose --profile wltv down)
+      say "Removed. Your data is still in $dir/server: if you no longer need it, delete the folder." \
+        "Rimosso. I tuoi dati restano in $dir/server: se non ti servono più, elimina la cartella."
+      return
+    fi
     if [ -e "$dir/.git" ]; then
       # Cloned with git: its own script goes on from there, with the data where they are.
-      [ "$remove" = 1 ] || options+=(--update)
+      options+=(--update)
       start "$dir/install/server-docker.sh" ${options[@]+"${options[@]}"}
     fi
   fi

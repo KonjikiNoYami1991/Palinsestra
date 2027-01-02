@@ -108,24 +108,42 @@ else
   ready --docker
   health 8763
   [ "$("${SUDO[@]}" cat "$home/server/data/server-token")" = "$before" ] || bad "the data changed"
-  (cd "$home/server" && docker compose down)
+  ready --docker --uninstall
+  [ -z "$(docker ps -aq --filter ancestor=palinsestra-server)" ] && [ -e "$home/server/data/server-token" ] || bad "not removed, or the data are gone"
 
-  step "A compose file of one's own, with the address of the package"
+  step "A compose file of one's own, from the command page"
   mkdir -p /tmp/own/data
   chmod 777 /tmp/own/data
   file="$(cd "$release" && ls palinsestra-server-*.tar.gz)"
   cat >/tmp/own/docker-compose.yml <<YAML
 services:
   palinsestra:
-    build: { context: "$PALINSESTRA_RELEASE_URL/$file", dockerfile: server/Dockerfile }
+    build:
+      dockerfile_inline: | # as in site/index.html
+        FROM debian:stable-slim
+        RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ffmpeg
+        ADD $PALINSESTRA_RELEASE_URL/$file /tmp/server.tar.gz
+        RUN tar -xzf /tmp/server.tar.gz -C /tmp bundle docker.json && mv /tmp/bundle /opt/palinsestra && mv /tmp/docker.json /opt/palinsestra/install.json && rm /tmp/server.tar.gz
+        ENV PALINSESTRA_DATA_DIR=/data
+        HEALTHCHECK --interval=30s --timeout=8s --start-period=20s CMD ["/opt/palinsestra/bin/palinsestra_server", "healthcheck"]
+        ENTRYPOINT ["/opt/palinsestra/bin/palinsestra_server"]
     ports: ["8764:8750"]
     volumes: ["/tmp/own/data:/data"]
   wltv:
-    build: { context: "$PALINSESTRA_RELEASE_URL/$file", dockerfile: server/Dockerfile.wltv }
+    build:
+      dockerfile_inline: |
+        FROM python:3-slim
+        RUN pip install --no-cache-dir "requests>=2.25"
+        ADD $PALINSESTRA_RELEASE_URL/$file /tmp/server.tar.gz
+        RUN tar -xzf /tmp/server.tar.gz -C /tmp sidecar && mv /tmp/sidecar/wltv_resolver /app && rm /tmp/server.tar.gz
+        WORKDIR /app
+        ENV PALINSESTRA_DATA_DIR=/data PYTHONUNBUFFERED=1
+        ENTRYPOINT ["python", "-m", "wltv_resolver", "serve", "--host", "0.0.0.0", "--port", "8765"]
     environment: { PALINSESTRA_WLTV_TOKEN: trial-trial-trial-trial-trial-trial }
 YAML
-  (cd /tmp/own && docker compose up -d --build --wait --wait-timeout 60 palinsestra && docker compose build wltv)
+  (cd /tmp/own && docker compose up -d --build --wait --wait-timeout 60)
   health 8764
+  docker run --rm --entrypoint cat own-palinsestra /opt/palinsestra/install.json | grep -q '"version"' || bad "it does not know its version"
   (cd /tmp/own && docker compose down)
 fi
 step "OK: $kind"
