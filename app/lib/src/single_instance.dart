@@ -14,18 +14,21 @@ import 'package:storage_core/language.dart';
 /// Only one Palinsestra per data folder: two together would do recordings and
 /// updates twice.
 ///
-/// The first one writes a local port and a random key in [fileName]; whoever
+/// The first one holds [lockName], which the system frees when the process ends
+/// (even badly), and writes a local port and a random key in [fileName]; whoever
 /// starts later hands it the playlist to open and closes.
 final class SingleInstance {
-  SingleInstance._(this._server, this._file, this._key) {
+  SingleInstance._(this._server, this._file, this._key, this._lock) {
     _server.listen(_accept);
   }
 
   static const fileName = 'istanza.json';
+  static const lockName = 'istanza.lock';
 
   final ServerSocket _server;
   final File _file;
   final String _key;
+  final RandomAccessFile _lock;
 
   /// Called when another copy of the app started and closed: with the playlist
   /// to open, or `null` if the app was simply launched again.
@@ -36,30 +39,85 @@ final class SingleInstance {
     for (final a in args) {
       if (isRemoteUrl(a)) return a;
       if (ForeignList.extensions.contains(a.split('.').last.toLowerCase())) {
-        final f = a.startsWith('file://')
-            ? File.fromUri(Uri.parse(a))
-            : File(a);
-        if (f.existsSync()) return f.absolute.path;
+        final f = a.startsWith('file://') ? _fileAt(a) : File(a);
+        if (f != null && f.existsSync()) return f.absolute.path;
       }
     }
     return null;
   }
 
+  /// `null` if [address] cannot be a path: a name in an old encoding (not
+  /// UTF-8), or another computer's.
+  static File? _fileAt(String address) {
+    try {
+      final uri = Uri.parse(address);
+      return File.fromUri(
+        uri.host == 'localhost' ? uri.replace(host: '') : uri,
+      );
+    } on Object {
+      return null;
+    }
+  }
+
   /// `null` if another copy is already open, which was given [playlist].
-  static Future<SingleInstance?> claim(String root, {String? playlist}) async {
+  ///
+  /// The other one may be still starting, or closing: it is waited for
+  /// [patience]. Throws a [StateError], to show to the user, if it is open and
+  /// does not answer: opening the same data twice would ruin them.
+  static Future<SingleInstance?> claim(
+    String root, {
+    String? playlist,
+    Duration patience = const Duration(seconds: 20),
+  }) async {
     final file = File('$root${Platform.pathSeparator}$fileName');
-    if (await _handOver(file, playlist)) return null;
-    final random = Random.secure();
-    final key = base64Url.encode([
-      for (var i = 0; i < 24; i++) random.nextInt(256),
-    ]);
-    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     await file.parent.create(recursive: true);
-    await file.writeAsString(
-      jsonEncode({'port': server.port, 'key': key}),
-      flush: true,
-    );
-    return SingleInstance._(server, file, key);
+    final lock = await File('$root${Platform.pathSeparator}$lockName')
+        .open(mode: FileMode.append);
+    SingleInstance? out;
+    try {
+      final waited = Stopwatch()..start();
+      while (!_tryLock(lock)) {
+        if (await _handOver(file, playlist)) return null;
+        if (waited.elapsed > patience) {
+          throw StateError(
+            tr(
+              'Palinsestra is already open but does not answer. Close it (or '
+                  'end it from the list of running programs) and try again',
+              'Palinsestra è già aperto ma non risponde. Chiudilo (o '
+                  'terminalo dall\'elenco dei programmi in esecuzione) e '
+                  'riprova',
+            ),
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+      // Versions without the lock.
+      if (await _handOver(file, playlist)) return null;
+      final random = Random.secure();
+      final key = base64Url.encode([
+        for (var i = 0; i < 24; i++) random.nextInt(256),
+      ]);
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      await file.writeAsString(
+        jsonEncode({'port': server.port, 'key': key}),
+        flush: true,
+      );
+      return out = SingleInstance._(server, file, key, lock);
+    } finally {
+      if (out == null) await lock.close();
+    }
+  }
+
+  /// `false` if another copy holds it. Where there are no locks (some network
+  /// disks) the port alone decides.
+  static bool _tryLock(RandomAccessFile lock) {
+    try {
+      lock.lockSync();
+      return true;
+    } on FileSystemException catch (e) {
+      // EAGAIN (35 on macOS) and EACCES, ERROR_LOCK_VIOLATION on Windows.
+      return !const {11, 35, 13, 33}.contains(e.osError?.errorCode);
+    }
   }
 
   static Future<bool> _handOver(File file, String? playlist) async {
@@ -120,12 +178,16 @@ final class SingleInstance {
     }());
   }
 
-  Future<void> close() async {
+  /// It no longer answers. With [keepLock] whoever opens the app again still
+  /// waits for this process to end: its data are not closed yet.
+  Future<void> close({bool keepLock = false}) async {
     await _server.close();
     try {
-      await _file.delete();
+      // Not the one another copy may have written.
+      if ((await _file.readAsString()).contains(_key)) await _file.delete();
     } on FileSystemException {
       // Already removed.
     }
+    if (!keepLock) await _lock.close();
   }
 }
