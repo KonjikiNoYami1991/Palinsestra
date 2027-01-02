@@ -338,7 +338,7 @@ class _Tile extends StatelessWidget {
                       label: Text(tr('Choose a channel', 'Scegli un canale')),
                     ),
                   ),
-                if (p.state == PlaybackState.opening)
+                if (p.state == PlaybackState.opening || p.stalled)
                   const Center(child: CircularProgressIndicator()),
                 if (channel != null)
                   Positioned(

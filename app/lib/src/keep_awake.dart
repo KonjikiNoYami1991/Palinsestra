@@ -52,7 +52,7 @@ class KeepAwake {
         _pip ||
         _recording ||
         playback.state == PlaybackState.opening ||
-        playback.state == PlaybackState.playing;
+        playback.state == PlaybackState.playing && !playback.ended;
     if (want == _on) return;
     _on = want;
     unawaited(window.setKeepAwake(want));

@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:library_core/library_core.dart';
 import 'package:m3u_core/m3u_core.dart';
 import 'package:palinsestra/src/playback.dart';
+import 'package:storage_core/storage_core.dart' show NetworkOptions;
 
 import 'helpers.dart';
 
@@ -28,6 +29,9 @@ ChannelNode _channel(String text, {String? userAgent}) => const LibraryBuilder()
     .root
     .allChannels
     .first;
+
+DateTime Function() _clock(FakeAsync async) =>
+    async.getClock(DateTime(2027)).now;
 
 const _two =
     '#EXTM3U\n'
@@ -62,7 +66,7 @@ void main() {
   test('all variants go down: stays on the channel and retries', () {
     fakeAsync((async) {
       final engine = FakeEngine();
-      final p = PlaybackController(engine);
+      final p = PlaybackController(engine, now: _clock(async));
       p.play(_channel(_two));
       async.flushMicrotasks();
       engine.fail();
@@ -91,8 +95,8 @@ void main() {
       expect(p.retryAt, isNull);
       engine.ready();
       expect(p.state, PlaybackState.playing);
-      expect(p.failures, 0);
       async.elapse(const Duration(minutes: 5));
+      expect(p.failures, 0);
       expect(engine.opened, hasLength(5));
 
       // If it drops after having worked, the other variant is tried again too.
@@ -108,6 +112,305 @@ void main() {
       async.elapse(const Duration(minutes: 5));
       expect(engine.opened, hasLength(6));
       p.dispose();
+    });
+  });
+
+  test('a source that starts and closes at once is not hammered', () {
+    fakeAsync((async) {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine, now: _clock(async));
+      p.play(_channel(_two));
+      async.flushMicrotasks();
+      // "Too many connections": a notice of two seconds, then the end.
+      final waits = <int>[];
+      for (var i = 0; i < 12; i++) {
+        engine.ready();
+        async.elapse(const Duration(seconds: 2));
+        engine.end();
+        async.flushMicrotasks();
+        if (p.state != PlaybackState.failed) continue;
+        waits.add(p.retryAt!.difference(DateTime.now()).inSeconds + 1);
+        async.elapse(const Duration(minutes: 2));
+      }
+      expect(waits, [5, 10, 20, 40, 80, 120]);
+      p.dispose();
+    });
+  });
+
+  test('live stream closed by the source: reopened at once if it played', () {
+    fakeAsync((async) {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine, now: _clock(async));
+      p.play(_channel(_two));
+      async.flushMicrotasks();
+      engine.ready();
+      async.elapse(const Duration(seconds: 21));
+      engine.end();
+      async.flushMicrotasks();
+      expect(engine.opened, ['http://s/hd', 'http://s/hd']);
+      expect(p.state, PlaybackState.opening);
+      p.dispose();
+    });
+  });
+
+  group('the picture stands still', () {
+    Timeline upTo(int seconds) => Timeline(
+      position: const Duration(seconds: 50),
+      start: Duration.zero,
+      end: Duration(seconds: seconds),
+      live: true,
+    );
+
+    test('it says so, and a live channel is opened again', () {
+      fakeAsync((async) {
+        final engine = FakeEngine()..line = upTo(50);
+        final p = PlaybackController(engine, now: _clock(async));
+        p.play(_channel('#EXTM3U\n#EXTINF:-1,X\nhttp://s/x\n'));
+        async.flushMicrotasks();
+        engine.ready();
+        async.elapse(const Duration(minutes: 1));
+        // A moment, as when moving along the stream: nothing.
+        engine.waiting();
+        async.elapse(const Duration(seconds: 1));
+        engine.ready();
+        async.elapse(const Duration(seconds: 1));
+        expect(p.stalled, isFalse);
+
+        engine.waiting();
+        async.elapse(const Duration(seconds: 2));
+        expect(p.stalled, isTrue);
+        engine.ready();
+        expect(p.stalled, isFalse);
+
+        // It had been playing well: at once, from the same variant.
+        engine.waiting();
+        async.elapse(const Duration(milliseconds: 11900));
+        expect(engine.opened, hasLength(1));
+        async.elapse(const Duration(milliseconds: 200));
+        expect(engine.opened, hasLength(2));
+        expect((p.state, p.stalled), (PlaybackState.opening, false));
+
+        // The second time in a row it waits as after an error, more and more.
+        for (final wait in [5, 10, 20]) {
+          engine.ready();
+          async.elapse(const Duration(seconds: 6));
+          engine.waiting();
+          async.elapse(const Duration(seconds: 13));
+          expect(p.state, PlaybackState.failed);
+          expect(p.message, contains('ha smesso di mandare il canale'));
+          expect(p.message, contains('tra $wait s'));
+          async.elapse(Duration(seconds: wait));
+          expect(p.state, PlaybackState.opening);
+        }
+        p.dispose();
+      });
+    });
+
+    test('not while something arrives, in pause, or in a film', () {
+      fakeAsync((async) {
+        final engine = FakeEngine()..line = upTo(50);
+        final p = PlaybackController(engine, now: _clock(async));
+        p.play(_channel('#EXTM3U\n#EXTINF:-1,X\nhttp://s/x\n'));
+        async.flushMicrotasks();
+        engine.ready();
+        // A reserve of 30 seconds fills up as the channel goes on.
+        engine.waiting();
+        for (var i = 1; i <= 30; i++) {
+          async.elapse(const Duration(seconds: 1));
+          engine.line = upTo(50 + i);
+        }
+        expect(p.stalled, isTrue);
+        expect(engine.opened, hasLength(1));
+        p.setPaused(true);
+        async.elapse(const Duration(minutes: 5));
+        expect(p.stalled, isFalse);
+        expect(engine.opened, hasLength(1));
+        // On resuming, nothing has arrived yet.
+        p.setPaused(false);
+        async.elapse(const Duration(seconds: 2));
+        expect(p.stalled, isTrue);
+
+        p.play(_channel('#EXTM3U\n#EXTINF:-1,X\nhttp://s/x.mp4\n'));
+        async.flushMicrotasks();
+        engine.ready();
+        engine.waiting();
+        async.elapse(const Duration(minutes: 1));
+        expect(p.stalled, isTrue);
+        expect(engine.opened, hasLength(2));
+        p.stop();
+        async.flushMicrotasks();
+        expect(p.stalled, isFalse);
+        p.dispose();
+      });
+    });
+
+    test('a shorter wait chosen by the user counts', () {
+      fakeAsync((async) {
+        final before = NetworkOptions.current;
+        NetworkOptions.current = const NetworkOptions(
+          timeout: Duration(seconds: 10),
+        );
+        final engine = FakeEngine();
+        final p = PlaybackController(engine, now: _clock(async));
+        p.play(_channel(_two));
+        async.flushMicrotasks();
+        engine.ready();
+        engine.waiting();
+        async.elapse(const Duration(milliseconds: 10100));
+        // It had only just started: the other variant.
+        expect(engine.opened.last, 'http://s/sd');
+        p.dispose();
+        NetworkOptions.current = before;
+      });
+    });
+  });
+
+  group('films', () {
+    const film = '#EXTM3U\n#EXTINF:5400,Film\nhttp://s/film.mp4\n';
+    Timeline at(int seconds) => Timeline(
+      position: Duration(seconds: seconds),
+      start: Duration.zero,
+      end: const Duration(seconds: 5400),
+      live: false,
+    );
+
+    test('the connection drops: it resumes from there, then it says so', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine)..play(_channel(film));
+        async.flushMicrotasks();
+        engine
+          ..ready()
+          ..line = at(4200)
+          ..end();
+        async.flushMicrotasks();
+        expect(engine.opened, hasLength(2));
+        expect(p.state, PlaybackState.opening);
+        // The source is not back yet: the place is not forgotten.
+        engine.fail();
+        async.elapse(const Duration(seconds: 5));
+        expect(engine.opened, hasLength(3));
+        expect(engine.seeks, isEmpty);
+        engine.ready();
+        expect(engine.seeks, [const Duration(seconds: 4197)]);
+
+        // Again in the same place.
+        engine
+          ..line = at(4205)
+          ..end();
+        async.flushMicrotasks();
+        expect(p.state, PlaybackState.failed);
+        expect(p.message, contains('La connessione è caduta'));
+        expect(engine.opened, hasLength(3));
+        p.retryNow();
+        async.flushMicrotasks();
+        engine.ready();
+        expect(engine.opened, hasLength(4));
+        expect(engine.seeks.last, const Duration(seconds: 4202));
+
+        // Much further on, it reopens by itself again.
+        engine
+          ..line = at(5000)
+          ..end();
+        async.flushMicrotasks();
+        expect(engine.opened, hasLength(5));
+        // Another film starts from the beginning.
+        p.play(_channel('#EXTM3U\n#EXTINF:60,B\nhttp://s/b.mp4\n'));
+        async.flushMicrotasks();
+        final seeks = engine.seeks.length;
+        engine.ready();
+        expect(engine.seeks, hasLength(seeks));
+        p.dispose();
+      });
+    });
+
+    test('a catch-up programme that drops resumes from there', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine);
+        final start = DateTime.now().subtract(const Duration(hours: 3));
+        p.playReplay(
+          _channel('#EXTM3U\n#EXTINF:-1 catchup="shift",X\nhttp://s/x\n'),
+          title: 'Programme',
+          start: start,
+          end: start.add(const Duration(minutes: 90)),
+        );
+        async.flushMicrotasks();
+        engine
+          ..ready()
+          ..line = at(1200)
+          ..end();
+        async.flushMicrotasks();
+        expect(engine.opened, hasLength(2));
+        expect(engine.opened.last, contains('utc='));
+        expect(p.replayTitle, 'Programme');
+        engine.ready();
+        expect(engine.seeks, [const Duration(seconds: 1197)]);
+        engine.end();
+        async.flushMicrotasks();
+        expect(p.message, contains('La connessione è caduta'));
+        // The programme again, not the live channel.
+        p.retryNow();
+        async.flushMicrotasks();
+        expect(engine.opened.last, contains('utc='));
+        engine.ready();
+        expect(engine.seeks, hasLength(2));
+        p.dispose();
+      });
+    });
+
+    test('over: it says so, goes back, starts again', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine)..play(_channel(film));
+        async.flushMicrotasks();
+        engine
+          ..ready()
+          ..line = at(5399)
+          ..end();
+        async.flushMicrotasks();
+        expect((p.state, p.ended), (PlaybackState.playing, true));
+        expect(engine.opened, hasLength(1));
+
+        p.seekBy(const Duration(seconds: 10));
+        async.flushMicrotasks();
+        expect(engine.seeks, isEmpty);
+        // mpv stops at the end: going back starts it again.
+        engine.paused = true;
+        p.seekBy(const Duration(seconds: -10));
+        async.flushMicrotasks();
+        expect(engine.seeks, [const Duration(seconds: 5389)]);
+        expect((p.ended, p.paused, engine.paused), (false, false, false));
+
+        engine.end();
+        async.flushMicrotasks();
+        expect(p.ended, isTrue);
+        // The pause key: from the beginning.
+        p.setPaused(true);
+        async.flushMicrotasks();
+        expect(engine.opened, hasLength(2));
+        engine.ready();
+        expect((p.ended, p.paused), (false, false));
+        expect(engine.seeks, hasLength(1));
+        p.dispose();
+      });
+    });
+
+    test('a file of this computer cut short is simply over', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final p = PlaybackController(engine);
+        p.play(_channel('#EXTM3U\n#EXTINF:1,X\n/videos/rec.ts\n'));
+        async.flushMicrotasks();
+        engine
+          ..ready()
+          ..line = at(1200)
+          ..end();
+        async.flushMicrotasks();
+        expect(p.ended, isTrue);
+        expect(engine.opened, hasLength(1));
+        p.dispose();
+      });
     });
   });
 
@@ -308,6 +611,45 @@ void wltvTests() {
       resolver.gate!.complete();
       await pending;
       expect(engine.opened, ['http://s/hd']);
+    });
+
+    test('the channel just left no longer has a say', () {
+      fakeAsync((async) {
+        final engine = FakeEngine();
+        final resolver = _FakeResolver({
+          _wltv: const ResolvedStream(url: 'https://cdn/rai1.m3u8'),
+        })..gate = Completer<void>();
+        final p = PlaybackController(engine, pluginResolver: resolver);
+        p.play(_channel(_two));
+        async.flushMicrotasks();
+        p.play(_channel('#EXTM3U\n#EXTINF:-1,Rai 1\n$_wltv\n'));
+        async.flushMicrotasks();
+        // The link is being looked for: the engine still has the other channel.
+        engine.ready();
+        expect(p.state, PlaybackState.opening);
+        engine
+          ..end()
+          ..fail();
+        async.flushMicrotasks();
+        expect((p.state, p.message), (PlaybackState.opening, null));
+        resolver.gate!.complete();
+        async.flushMicrotasks();
+        expect(engine.opened, ['http://s/hd', 'https://cdn/rai1.m3u8']);
+        engine.ready();
+        expect(p.state, PlaybackState.playing);
+        p.dispose();
+      });
+    });
+
+    test('link not found: the channel from before does not play on', () async {
+      final engine = FakeEngine();
+      final p = PlaybackController(engine, pluginResolver: _FakeResolver({}));
+      await p.play(_channel(_two));
+      engine.ready();
+      await p.play(_channel('#EXTM3U\n#EXTINF:-1,Rai 1\n$_wltv\n'));
+      expect(p.state, PlaybackState.failed);
+      expect(engine.stops, 1);
+      p.dispose();
     });
 
     test('without a resolver: it says so', () async {

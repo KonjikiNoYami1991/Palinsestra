@@ -402,6 +402,9 @@ class _PlayerPaneState extends State<PlayerPane> {
           (_shown ||
               _hovering ||
               _player.state != PlaybackState.playing ||
+              _player.ended ||
+              // There the picture covers the notice in the middle.
+              _player.stalled && _player.videoOnTop.value ||
               (MediaQuery.maybeAccessibleNavigationOf(context) ?? false));
 
   Widget _overlay(Widget child, {bool unlock = false}) {
@@ -559,6 +562,7 @@ class _PlayerPaneState extends State<PlayerPane> {
               if (p.channel == null) _Stopped(playback: p, pip: pip),
               if (p.state == PlaybackState.opening)
                 const Center(child: CircularProgressIndicator()),
+              if (p.stalled) const IgnorePointer(child: _StalledHint()),
               if (pip != null && tiles > 0)
                 AnimatedPositioned(
                   duration: MediaQuery.disableAnimationsOf(context)
@@ -856,6 +860,40 @@ class _VolumeHint extends StatelessWidget {
   );
 }
 
+String get _stalledText =>
+    tr('Waiting for the source', 'In attesa della sorgente');
+
+/// The picture is still because nothing arrives.
+class _StalledHint extends StatelessWidget {
+  const _StalledHint();
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(),
+        const SizedBox(height: 12),
+        Container(
+          key: const Key('stalled-hint'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: _veil,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              _stalledText,
+              style: const TextStyle(color: Colors.white),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 /// Background of the controls over the video: it lets the picture through. Even
 /// over white, white texts and [_soft] stay above 4.5:1 (WCAG AA): do not
 /// lighten it.
@@ -943,7 +981,9 @@ class _InfoBar extends StatelessWidget {
     final epg = guide.nowNext(channel);
     final theme = TouchScope.of(context) ? _touchTheme : _theme;
     final t = _theme.textTheme;
-    final message = playback.message;
+    final message =
+        playback.message ??
+        (playback.stalled && playback.videoOnTop.value ? _stalledText : null);
     final failoverAt = playback.failoverAt;
     final tv = TvScope.of(context);
     final name = tv ? t.headlineSmall : t.titleLarge;
@@ -1175,6 +1215,13 @@ class _InfoBar extends StatelessWidget {
                         Icons.refresh,
                         playback.retryNow,
                       )
+                    else if (playback.ended)
+                      _button(
+                        'player-again',
+                        tr('Watch again (K)', 'Riguarda (K)'),
+                        Icons.replay,
+                        playback.watchAgain,
+                      )
                     else
                       _button(
                         'player-pause',
@@ -1210,6 +1257,7 @@ class _InfoBar extends StatelessWidget {
                           ?guide.number(channel),
                           channel.name,
                           if (failed) ?playback.message,
+                          if (playback.ended) tr('Finished', 'Finito'),
                         ].join(' · '),
                         maxLines: failed ? 2 : 1,
                         overflow: TextOverflow.ellipsis,

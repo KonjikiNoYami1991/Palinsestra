@@ -342,7 +342,9 @@ class _DetachedPageState extends State<DetachedPage> {
       MenuGroup(tr('Playback', 'Riproduzione'), [
         act(
           AppAction.playPause,
-          watching && !player.paused
+          player.ended
+              ? tr('Watch again', 'Riguarda')
+              : watching && !player.paused
               ? tr('Pause', 'Pausa')
               : tr('Resume', 'Riprendi'),
           on: watching || player.previous != null,

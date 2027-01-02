@@ -103,7 +103,11 @@ Every text for the user exists in English and Italian, side by side where it is 
 - **Order:** by default that of the playlist (groups and channels by first appearance); any other
   sorting is an explicit choice of the user, stable and persistent.
 - **Safe failover:** it switches only between variants of the same channel (same `tvg-id` or
-  confirmed grouping). Never to a different channel, not even if it has a similar name.
+  confirmed grouping). Never to a different channel, not even if it has a similar name. Failures are forgotten only after
+  20 seconds of real playing, so that a source that sends a notice and closes is not hammered.
+- **Nothing arrives:** after 1.5 seconds the player says so; a live channel that receives nothing for 12 seconds (or the wait chosen
+  by the user, if shorter) is opened again by `PlaybackController`, without waiting for libmpv's own timeout. A film or a replay cut
+  before its end is opened again once from the same point, then there is a message that can be retried from there.
 - The tree is a view: the original playlists are not touched until you edit them
   in the editor. Partial import, hidden entries, unions, orders and favourites are **rules**
   saved apart, applied on top of the originals and reversible (verified by tests byte for byte).

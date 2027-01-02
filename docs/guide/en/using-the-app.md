@@ -74,6 +74,11 @@ The bar and the list from the edge are slightly transparent: you keep seeing the
 
 **Small windows.** In the mini player and in reduced windows the bar is a single line: pause, channel before and after, name and mute. Everything else is in the **right button** and on the keyboard.
 
+**When nothing arrives.** If the picture stands still because the source sends nothing, you read “Waiting for the source”; after about 12 seconds a live channel is opened again by itself. A film cut by the connection resumes from
+where it was. When it is over, the bar says “Finished” and offers **Watch again**.
+
+**Volume.** On computers the one you chose is there again at the next start.
+
 **The list from the edge.** In full screen, or with the columns hidden, move the mouse to the **left edge**: groups and channels appear over the video. Move back to the right and they go away. While you type in the search they
 stay: a click on the video closes them. In full screen **B** and **C** work too.
 

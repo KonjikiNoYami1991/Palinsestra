@@ -13,6 +13,7 @@ import 'package:storage_core/language.dart';
 
 import 'audio_output.dart';
 import 'drm_engine.dart' show DrmFailure;
+import 'media_library.dart' show MediaLibrary;
 import 'sleep_timer.dart';
 import 'stream_stats.dart';
 import 'tracks.dart';
@@ -185,14 +186,17 @@ class PlaybackController extends ChangeNotifier {
       max: Duration(minutes: 2),
     ),
     this.pluginResolver,
-  }) {
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now {
     _subs = [
-      engine.errors.listen(_onError),
-      engine.ended.listen((_) => _onEnded()),
+      engine.errors.where((_) => _mine).listen(_onError),
+      engine.ended.where((_) => _mine).listen((_) => _onEnded()),
       if (engine case final ProtectedPlayback p)
-        p.failures.listen(
-          (f) => _onError(f.message, reason: f.message, retry: f.retry),
-        ),
+        p.failures
+            .where((_) => _mine)
+            .listen(
+              (f) => _onError(f.message, reason: f.message, retry: f.retry),
+            ),
       NetworkOptions.routesChanges.listen((_) {
         // Back (or turned off): whoever was waiting starts again at once.
         final tunnel = NetworkOptions.tunnelFor(_variant?.route ?? const []);
@@ -203,21 +207,17 @@ class PlaybackController extends ChangeNotifier {
           unawaited(retryNow());
         }
       }),
-      engine.buffering.listen((b) {
+      engine.buffering.where((_) => _mine).listen((b) {
         if (_state == PlaybackState.opening && !b) {
           _state = PlaybackState.playing;
-          _playingSince = DateTime.now();
-          _failures = 0; // it works: attempts start again from zero
-          // If it drops later, the variants already discarded are tried again
-          // too.
+          _playingSince = _now();
           if (_variant case final v?) {
             if (_replay == null && _official == null) v.playsFreely();
-            _tried
-              ..clear()
-              ..add(v.key);
           }
+          _backToCut();
           notifyListeners();
         }
+        _onWaiting(b);
       }),
     ];
   }
@@ -264,7 +264,124 @@ class PlaybackController extends ChangeNotifier {
   /// The last route of this channel announced by the network.
   NetworkTunnel? _seen;
 
+  final DateTime Function() _now;
+
+  /// Start of the stretch played without stopping (`null` = none yet).
   DateTime? _playingSince;
+
+  /// It has been playing for a while: the attempts start again from zero, and if
+  /// it drops later the variants already discarded are tried again too. Not at
+  /// the first frame: some sources give a two-second notice and close.
+  bool _settle() {
+    final since = _playingSince;
+    if (since == null || _now().difference(since) < steady) return false;
+    _failures = 0;
+    _tried
+      ..clear()
+      ..addAll({?_variant?.key});
+    return true;
+  }
+
+  static const steady = Duration(seconds: 20);
+
+  /// The opening handed over to the engine. Until it is the current one, what
+  /// the engine says concerns the channel just left.
+  int _given = -1;
+  bool get _mine => _given == _openSeq;
+
+  /// It went to libmpv, not to the protected player.
+  bool _clear = true;
+
+  void _handOver({bool clear = true}) {
+    _given = _openSeq;
+    _clear = clear;
+  }
+
+  /// The picture has been still for a moment: nothing arrives from the source.
+  bool get stalled => _stalled;
+  bool _stalled = false;
+  bool _waiting = false;
+  Timer? _stall;
+
+  static const stallNotice = Duration(milliseconds: 1500);
+
+  /// A live channel that receives nothing for this long is opened again. The
+  /// protected player already insists by itself: it is given more time.
+  Duration get _stallLimit {
+    final chosen = NetworkOptions.current.timeout;
+    const most = Duration(seconds: 12);
+    return _clear
+        ? (chosen < most ? chosen : most)
+        : const Duration(seconds: 30);
+  }
+
+  /// The engine starts ([on]) or stops waiting for data.
+  void _onWaiting(bool on) {
+    _waiting = on;
+    final still =
+        on &&
+        !_paused &&
+        !_ended &&
+        _official == null &&
+        _state == PlaybackState.playing;
+    if (still == (_stall != null)) return;
+    _stall?.cancel();
+    _stall = null;
+    if (still) {
+      // Moving along the stream stops it for an instant too.
+      _stall = Timer(stallNotice, () {
+        _stalled = true;
+        if (!_settle()) _playingSince = null;
+        notifyListeners();
+        unawaited(_countStall(_stallLimit - stallNotice));
+      });
+    } else if (_stalled) {
+      _stalled = false;
+      _playingSince ??= _now();
+      notifyListeners();
+    }
+  }
+
+  Future<void> _countStall(Duration wait) async {
+    final v = _variant;
+    // A film or a replay has an end: there it is the engine that says so.
+    if (v == null || _replay != null || StreamHub.isFile(v)) return;
+    final stall = _stall;
+    final before = (await engine.timeline())?.end;
+    if (!identical(stall, _stall)) return;
+    late final Timer timer;
+    _stall = timer = Timer(wait, () async {
+      final now = (await engine.timeline())?.end;
+      if (!identical(timer, _stall)) return;
+      // A large reserve takes its time to fill up: something is arriving.
+      if (_clear && before != null && now != null && now > before) {
+        return _countStall(_stallLimit);
+      }
+      if (_settle()) return _open(v);
+      // It could start again by itself under the error.
+      if (_clear) unawaited(engine.stop());
+      _onError(
+        tr('no more data', 'niente più dati'),
+        reason: tr(
+          'The source has stopped sending the channel',
+          'La sorgente ha smesso di mandare il canale',
+        ),
+      );
+    });
+  }
+
+  /// A film or a replay has come to its end: the last frame stays there.
+  bool get ended => _ended;
+  bool _ended = false;
+
+  /// Nothing to keep an eye on any more: another opening, an error, a stop.
+  void _calm() {
+    _stall?.cancel();
+    _stall = null;
+    _stalled = _waiting = _ended = false;
+    _playingSince = null;
+  }
+
   bool _paused = false;
 
   /// Paused (live TV meanwhile accumulates in memory).
@@ -272,16 +389,31 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> setPaused(bool on) async {
     if (_channel == null || on == _paused) return;
+    if (_ended) return watchAgain();
     _paused = on;
+    _onWaiting(_waiting);
     notifyListeners();
     await engine.setPaused(on);
+  }
+
+  /// Goes to [position]; from the end of a film it also starts playing again.
+  Future<void> seekTo(Duration position) async {
+    final over = _ended;
+    await engine.seekTo(position.isNegative ? Duration.zero : position);
+    if (!over || !_ended) return;
+    _ended = false;
+    notifyListeners();
+    await engine.setPaused(false);
   }
 
   /// Moves by [delta], without leaving what is available.
   Future<void> seekBy(Duration delta) async {
     final t = await engine.timeline();
     if (t == null) return;
-    if (t.live && t.position + delta >= t.end - const Duration(seconds: 2)) {
+    if (_ended) {
+      if (delta.isNegative) await seekTo(t.position + delta);
+    } else if (t.live &&
+        t.position + delta >= t.end - const Duration(seconds: 2)) {
       await goLive();
     } else if (t.position + delta <= t.start) {
       await engine.seekTo(t.start);
@@ -395,6 +527,9 @@ class PlaybackController extends ChangeNotifier {
   String? get replayTitle => _replay;
   String? _replay;
 
+  /// When it started and ended.
+  (DateTime, DateTime)? _replaySpan;
+
   /// First variant of [channel] that declares catch-up, with its information
   /// (`null` = the channel cannot be replayed).
   static (ChannelVariant, CatchupInfo)? replayVariant(ChannelNode channel) {
@@ -440,7 +575,9 @@ class PlaybackController extends ChangeNotifier {
     _failoverAt = null;
     _message = null;
     _replay = title;
+    _replaySpan = (start, end);
     _official = null;
+    _calm();
     _state = PlaybackState.opening;
     _openSeq++;
     _paused = false;
@@ -466,7 +603,7 @@ class PlaybackController extends ChangeNotifier {
   DateTime? get retryAt => _retryAt;
 
   /// Failed rounds of attempts in a row on the current channel.
-  int get failures => _failures;
+  int get failures => _settle() ? 0 : _failures;
 
   /// Last switch to another variant of the same channel (`null` if the one
   /// chosen at the start is still being watched).
@@ -527,7 +664,8 @@ class PlaybackController extends ChangeNotifier {
   /// to that one.
   void savingChanged() {
     final c = _channel, v = _variant;
-    if (c == null || v == null || _byHand) return;
+    // In pause it would lose its place and start playing: from the next time.
+    if (c == null || v == null || _byHand || _paused) return;
     if (_replay != null || _official != null) return;
     if (_state != PlaybackState.playing && _state != PlaybackState.opening) {
       return;
@@ -554,11 +692,11 @@ class PlaybackController extends ChangeNotifier {
   /// A film that ends stops there. Live TV does not end: if the source closes
   /// it reopens at once, or as after an error if it had only just started.
   void _onEnded() {
-    final v = _variant, since = _playingSince;
-    if (v == null || _replay != null || _state != PlaybackState.playing) return;
-    if (StreamHub.isFile(v)) return;
-    if (since != null &&
-        DateTime.now().difference(since) > const Duration(seconds: 20)) {
+    final v = _variant;
+    if (v == null || _state != PlaybackState.playing) return;
+    if (_replay != null || StreamHub.isFile(v)) {
+      unawaited(_onFileEnded(v));
+    } else if (_settle()) {
       unawaited(_open(v));
     } else {
       _onError(
@@ -571,10 +709,87 @@ class PlaybackController extends ChangeNotifier {
     }
   }
 
+  /// Where the connection dropped, in which film or replay.
+  ({ChannelKey channel, String? replay, Duration at})? _cut;
+
+  /// Once it opens again it has to go back there.
+  bool _goBack = false;
+
+  /// A film or a replay: really over, or cut by the network before its end?
+  Future<void> _onFileEnded(ChannelVariant v) async {
+    final seq = _openSeq;
+    final t = await engine.timeline();
+    if (seq != _openSeq || _state != PlaybackState.playing) return;
+    const much = Duration(seconds: 30);
+    final url = v.entry.streamUrl;
+    final left = t == null || t.live ? Duration.zero : t.end - t.position;
+    if (t == null ||
+        left <= much ||
+        left <= t.end * 0.05 ||
+        // On this computer there is no network to drop: it is cut short.
+        _replay == null && (!url.contains('://') || url.startsWith('file:'))) {
+      _onWaiting(false);
+      _ended = true;
+      showInfo();
+      notifyListeners();
+      return;
+    }
+    if (MediaLibrary.isMedia(_channel)) {
+      // The library resumes its films by itself, or calls [dropped].
+      await Future<void>.delayed(const Duration(seconds: 1));
+      if (seq == _openSeq && _state == PlaybackState.playing) dropped();
+      return;
+    }
+    final last = _cut;
+    _cut = (channel: _channel!.key, replay: _replay, at: t.position);
+    _goBack = true;
+    if (last != null && (last.at - t.position).abs() < much) {
+      dropped();
+    } else {
+      await _again();
+    }
+  }
+
+  /// A film or a replay dropped again where it had already been reopened:
+  /// [retryNow] starts again from there.
+  void dropped() => _fail(
+    tr(
+      'The connection dropped. “Try again” resumes from here',
+      'La connessione è caduta. «Riprova» riparte da qui',
+    ),
+  );
+
+  void _backToCut() {
+    final cut = _cut;
+    if (cut == null) return;
+    if (cut.channel != _channel?.key || cut.replay != _replay) {
+      _cut = null;
+    } else if (_goBack) {
+      // Something already seen, to pick up the thread.
+      final at = cut.at - const Duration(seconds: 3);
+      unawaited(engine.seekTo(at.isNegative ? Duration.zero : at));
+    }
+    _goBack = false;
+  }
+
+  /// From the beginning, once it is over.
+  Future<void> watchAgain() {
+    _cut = null;
+    return _again();
+  }
+
+  /// The film or the replay that was there, opened anew.
+  Future<void> _again() async {
+    final channel = _channel, title = _replay, span = _replaySpan;
+    if (channel == null || title == null || span == null) return reopen();
+    await playReplay(channel, title: title, start: span.$1, end: span.$2);
+  }
+
   /// Reopens the current channel without changing variant (e.g. to go through
   /// [relay] when a recording starts).
   Future<void> reopen() async {
     if (_variant case final v? when _replay == null) {
+      _tried.clear();
       _cancelRetry();
       await _open(v);
     }
@@ -584,6 +799,7 @@ class PlaybackController extends ChangeNotifier {
   Future<void> retryNow() async {
     final channel = _channel;
     if (channel == null) return;
+    if (_replay != null) return _again();
     _cancelRetry();
     _tried.clear();
     _message = null;
@@ -595,6 +811,8 @@ class PlaybackController extends ChangeNotifier {
 
   Future<void> stop() async {
     _cancelRetry();
+    _calm();
+    _cut = null;
     // A resolution still in progress reopens nothing.
     final seq = ++_openSeq;
     // So ⏯ and "last channel" resume exactly the one that was stopped.
@@ -682,9 +900,36 @@ class PlaybackController extends ChangeNotifier {
     other._through = through;
     _seen = other._seen;
     other._seen = seen;
+    final (ended, waiting, cut, goBack, span, clear, mine) = (
+      _ended,
+      _waiting,
+      _cut,
+      _goBack,
+      _replaySpan,
+      _clear,
+      _mine,
+    );
+    _ended = other._ended;
+    other._ended = ended;
+    _waiting = other._waiting;
+    other._waiting = waiting;
+    _cut = other._cut;
+    other._cut = cut;
+    _goBack = other._goBack;
+    other._goBack = goBack;
+    _replaySpan = other._replaySpan;
+    other._replaySpan = span;
+    _clear = other._clear;
+    other._clear = clear;
+    final given = {this: other._mine, other: mine};
     for (final p in [this, other]) {
       // Whatever was halfway was talking to the previous engine.
       p._openSeq++;
+      p._given = given[p]! ? p._openSeq : -1;
+      p._stall?.cancel();
+      p._stall = null;
+      p._stalled = false;
+      p._onWaiting(p._waiting);
       p._cancelRetry();
       unawaited(p.engine.setVolume(p._volume));
       p.notifyListeners();
@@ -749,6 +994,7 @@ class PlaybackController extends ChangeNotifier {
         notifyListeners();
       }
     }
+    _handOver();
     return engine.open(url, headers: headers);
   }
 
@@ -760,6 +1006,7 @@ class PlaybackController extends ChangeNotifier {
     String? link,
   }) async {
     _through = _seen = NetworkOptions.tunnel;
+    _calm();
     _variant = v;
     _tried.add(v.key);
     final seq = ++_openSeq;
@@ -774,6 +1021,7 @@ class PlaybackController extends ChangeNotifier {
     if (local != null) {
       _state = PlaybackState.opening;
       notifyListeners();
+      _handOver();
       await engine.open(local);
       return;
     }
@@ -794,6 +1042,7 @@ class PlaybackController extends ChangeNotifier {
           if (session != null) {
             _resolvedUrl = session.url;
             ProtectionMemory.current.learn(url, protected: true);
+            _handOver(clear: false);
             return p.openProtected(
               session.withOtherwise(() {
                 if (seq != _openSeq) return;
@@ -905,6 +1154,7 @@ class PlaybackController extends ChangeNotifier {
       );
     }
     notifyListeners();
+    _handOver(clear: false);
     await (player as OfficialPlayback).openOfficial(
       video,
       title: _channel?.name ?? '',
@@ -942,6 +1192,7 @@ class PlaybackController extends ChangeNotifier {
       _onError(reason, reason: reason, retry: false);
       return;
     }
+    _handOver(clear: false);
     await (player as ProtectedPlayback).openProtected(
       DrmSession(
         url: url,
@@ -958,6 +1209,7 @@ class PlaybackController extends ChangeNotifier {
   void _onError(String error, {String? reason, bool retry = true}) {
     final channel = _channel, current = _variant;
     if (channel == null || current == null) return;
+    _settle();
     if (error == EngineNotice.vpnChanged) {
       if (_replay != null) {
         _fail(
@@ -1020,6 +1272,7 @@ class PlaybackController extends ChangeNotifier {
       _failures++;
       final wait = retryBackoff.after(_failures);
       _retryAt = DateTime.now().add(wait);
+      _retry?.cancel();
       _retry = Timer(wait, () {
         _retry = null;
         _retryAt = null;
@@ -1108,6 +1361,9 @@ class PlaybackController extends ChangeNotifier {
   }
 
   void _fail(String message) {
+    _calm();
+    // Before getting to the engine: the channel from before is still playing.
+    if (!_mine && _given >= 0) unawaited(engine.stop());
     _state = PlaybackState.failed;
     _message = message;
     notifyListeners();
@@ -1131,6 +1387,7 @@ class PlaybackController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _cancelRetry();
+    _stall?.cancel();
     sleepTimer.dispose();
     idleCheck.dispose();
     showStats.dispose();

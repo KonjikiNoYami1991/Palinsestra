@@ -84,6 +84,12 @@ Barra ed elenco dal bordo sono un po' trasparenti: sotto continui a vedere l'imm
 **Finestre piccole.** Nel mini lettore e nelle finestre ridotte la barra è una riga sola: pausa, canale prima e dopo, nome e
 muto. Tutto il resto è nel **tasto destro** e sulla tastiera.
 
+**Quando non arriva niente.** Se l'immagine resta ferma perché la sorgente non manda nulla, leggi «In attesa della sorgente»;
+dopo circa 12 secondi un canale in diretta viene riaperto da solo. Un film interrotto dalla rete riprende da dov'era. Quando è
+finito, la barra dice «Finito» e propone **Riguarda**.
+
+**Volume.** Sui computer quello che hai scelto lo ritrovi al prossimo avvio.
+
 **L'elenco dal bordo.** A schermo intero, o con le colonne nascoste, porta il mouse al **bordo sinistro**: compaiono gruppi e
 canali sopra il video. Torna verso destra e spariscono. Mentre scrivi nella ricerca restano: li chiude un clic sul video. A
 schermo intero vanno anche **B** e **C**.
