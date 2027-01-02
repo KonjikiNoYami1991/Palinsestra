@@ -238,7 +238,7 @@ class _DuplicateCard extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 trailing: Text(
-                  m.extra ? 'doppione' : 'resta',
+                  m.extra ? tr('duplicate', 'doppione') : tr('stays', 'resta'),
                   style: theme.textTheme.bodySmall,
                 ),
               ),

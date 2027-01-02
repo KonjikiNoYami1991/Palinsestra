@@ -16,6 +16,8 @@ import 'package:palinsestra/src/parental.dart';
 import 'package:palinsestra/src/playback.dart';
 import 'package:palinsestra/src/settings.dart';
 import 'package:palinsestra/src/ui/app.dart';
+import 'package:palinsestra/src/ui/media_page.dart';
+import 'package:storage_core/language.dart';
 
 import 'helpers.dart';
 
@@ -233,6 +235,11 @@ void main() {
     s.engine.ready();
     return (s, () => m.entry(id, MediaKind.movie, 1)!);
   }
+
+  test('rating with the decimal sign of the language', () {
+    expect(withLanguage('it', () => formatRating(7.5)), '7,5');
+    expect(withLanguage('en', () => formatRating(7.5)), '7.5');
+  });
 
   test('film resumed and closed at once by the source: point kept', () async {
     final (s, entry) = await resumed(line: null);

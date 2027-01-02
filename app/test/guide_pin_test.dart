@@ -118,6 +118,8 @@ void main() {
       'Documentario',
     );
     await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(find.text('Cerco…'), findsOneWidget);
     final hit = find.widgetWithText(ListTile, 'Documentario');
     await waitFor(tester, hit);
     await tester.tap(hit);

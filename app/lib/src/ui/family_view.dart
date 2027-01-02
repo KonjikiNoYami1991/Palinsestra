@@ -411,7 +411,7 @@ class _RemoveDialogState extends State<_RemoveDialog> {
                   subtitle: Text(
                     _remove[child]!.contains(e.index)
                         ? tr('to be removed', 'da togliere')
-                        : 'resta',
+                        : tr('stays', 'resta'),
                   ),
                   onChanged: (v) => setState(
                     () => v == true
