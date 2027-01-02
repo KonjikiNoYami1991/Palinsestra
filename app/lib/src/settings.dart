@@ -666,6 +666,9 @@ class AppSettings extends ChangeNotifier {
   TvUi get tvUi => _tvUi;
   set tvUi(TvUi v) => _set(() => _tvUi = v, _tvUi != v);
 
+  /// The TV interface is on here.
+  bool get onTv => _tvUi == TvUi.always || _tvUi == TvUi.auto && isTvDevice;
+
   /// How long the channel bar stays: the initial value and the longest.
   static const defaultInfoBarSeconds = 5;
   static const maxInfoBarSeconds = 60;
@@ -1044,6 +1047,11 @@ class AppSettings extends ChangeNotifier {
           .firstOrNull;
       if (channel == null) return; // the playlist may arrive later
       resumed = true;
+      // There it opens in the YouTube or Twitch app: at every start it would
+      // send the user away from here.
+      if (onTv && OfficialVideo.of(channel.primary.entry.streamUrl) != null) {
+        return;
+      }
       playback.play(channel);
     }
 

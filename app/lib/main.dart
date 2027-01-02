@@ -13,7 +13,6 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:library_core/library_core.dart'
     show
-        ChannelNode,
         CredentialVault,
         PluginResolver,
         ProtectionMemory,
@@ -29,7 +28,6 @@ import 'src/android_wltv.dart';
 import 'src/app_tools.dart';
 import 'src/backup.dart';
 import 'src/detached.dart';
-import 'src/device_class.dart';
 import 'src/device_sync.dart';
 import 'src/drm_engine.dart';
 import 'src/engine_slot.dart';
@@ -43,6 +41,7 @@ import 'src/logo_cache.dart';
 import 'src/media_kit_engine.dart';
 import 'src/device_manager.dart';
 import 'src/multiview.dart';
+import 'src/out_of_view.dart';
 import 'src/parental.dart';
 import 'src/pip.dart';
 import 'src/playback.dart';
@@ -180,8 +179,7 @@ Future<void> _start(List<String> args) async {
   // Interface preferences in the data folder (the same as the backend's).
   final root = '$dataRoot${Platform.pathSeparator}';
   final settings = await AppSettings.load(File('${root}settings.json'));
-  drm.preferOutside = () =>
-      settings.tvUi == TvUi.always || settings.tvUi == TvUi.auto && isTvDevice;
+  drm.preferOutside = () => settings.onTv;
   library.worldLiveFile = File('${root}worldlive.json');
   // Before the first download, and on every change.
   // On Android the system says which networks are metered: data saving may
@@ -218,6 +216,8 @@ Future<void> _start(List<String> args) async {
   }
   Widget plainVideo(BuildContext _, PlaybackEngine engine) => Video(
     controller: (engine as MediaKitEngine).controller,
+    // [OutOfView] takes care of it: a pause of its own would stay on return.
+    pauseUponEnteringBackgroundMode: false,
     controls: null,
     wakelock: _videoWakelock,
   );
@@ -374,21 +374,11 @@ Future<void> _start(List<String> args) async {
   );
   unawaited(library.start());
   if (AppFolders.mobile) {
-    // App no longer in view: the connection to the source is dropped, and
-    // playback resumes from there on return. A recording in progress goes on
-    // instead.
-    ChannelNode? left;
-    AppLifecycleListener(
-      onHide: () {
-        if (recorder?.active ?? false) return;
-        unawaited(media.flush());
-        left = playback.channel;
-        unawaited(playback.stopAll());
-      },
-      onShow: () {
-        if (left case final c?) unawaited(playback.play(c));
-        left = null;
-      },
+    OutOfView(
+      () => [playback],
+      pip: pip,
+      before: media.flush,
+      elsewhere: () => drm.place.value == DrmPlace.outside,
     );
   }
   // On closing: databases closed in order (clean journal and WAL).
@@ -446,6 +436,7 @@ Widget _surface(PlaybackController playback, EngineSlot slot, DrmEngine drm) =>
                   // A tile that becomes the main one brings its video along.
                   key: ObjectKey(engine),
                   controller: engine.controller,
+                  pauseUponEnteringBackgroundMode: false, // see `plainVideo`
                   controls: null,
                   wakelock: _videoWakelock,
                   fit: switch (aspect) {

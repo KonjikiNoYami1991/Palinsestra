@@ -173,6 +173,16 @@ enum PlaybackState { idle, opening, playing, failed }
 /// Programme taken from the archive.
 typedef _Replay = ({String title, DateTime start, DateTime end});
 
+/// What was being watched, and how, when the app left the screen.
+typedef _Left = ({
+  ChannelNode channel,
+  ChannelVariant? variant,
+  ChannelNode? previous,
+  _Replay? replay,
+  Duration? at,
+  bool paused,
+});
+
 /// Manages what is being watched and **safe failover**: if a variant does not
 /// work, it only moves to variants of the same channel
 /// (`ChannelNode.failoverCandidates`), never to a different channel.
@@ -600,7 +610,75 @@ class PlaybackController extends ChangeNotifier {
     await _open(_first(channel));
   }
 
+  /// What [suspend] stopped, until it plays again.
+  _Left? _left;
+
+  /// Stops because nobody can see it: [resume] goes on from here.
+  /// [position] `false`: someone else remembers the point reached. [paused]: in
+  /// place of the current state.
+  Future<void> suspend({bool position = true, bool? paused}) async {
+    final channel = _channel, before = _left;
+    _Left? left;
+    if (channel != null &&
+        before?.channel.key == channel.key &&
+        _state != PlaybackState.playing) {
+      left = before; // it was still coming back from last time
+    } else if (channel != null) {
+      final variant = _byHand ? _variant : null, previous = _previous;
+      final stopped = paused ?? _paused;
+      var replay = _replay;
+      final line = position ? await engine.timeline() : null;
+      var at = line == null || line.live ? null : line.position;
+      if (replay != null && at == null && line != null) {
+        // This archive cannot be moved along: it is asked from there.
+        final from = replay.start.add(line.position);
+        if (from.isBefore(replay.end)) {
+          replay = (title: replay.title, start: from, end: replay.end);
+        }
+      }
+      left = (
+        channel: channel,
+        variant: variant,
+        previous: previous,
+        replay: replay,
+        at: at,
+        paused: stopped,
+      );
+    }
+    await stop();
+    _left = left;
+  }
+
+  /// Picks up what [suspend] stopped.
+  Future<void> resume() async {
+    final left = _left;
+    if (left == null || _channel != null) return;
+    if (left.replay case (:final title, :final start, :final end)) {
+      await playReplay(left.channel, title: title, start: start, end: end);
+    } else {
+      await play(left.channel, variant: left.variant);
+    }
+    if (_channel?.key != left.channel.key) return; // the PIN, for instance
+    _previous = left.previous;
+    // Only a stream that has started can be moved or paused.
+    void ready() {
+      final mine = identical(_left, left);
+      final same =
+          mine && _channel?.key == left.channel.key && _replay == left.replay;
+      if (same && _state != PlaybackState.playing) return;
+      removeListener(ready);
+      if (mine) _left = null;
+      if (!same) return;
+      if (left.at case final at?) unawaited(engine.seekTo(at));
+      if (left.paused) unawaited(setPaused(true));
+    }
+
+    addListener(ready);
+    ready();
+  }
+
   Future<void> stop() async {
+    _left = null;
     _cancelRetry();
     // A resolution still in progress reopens nothing.
     final seq = ++_openSeq;
