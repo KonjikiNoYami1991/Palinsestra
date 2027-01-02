@@ -218,6 +218,10 @@ function find() {
 }
 /// Redraws only if [p] is still the open page.
 const redraw = (p) => { if (panel() === p) drawPanel(); };
+/// Somebody is answering a question or typing: another window would take the keys away from them.
+const occupied = () => !!choice || parental.modal() || !!$('type') || document.activeElement === $('panel-input');
+/// What a page says when its request failed, instead of "One moment…" for ever.
+const unread = (what) => T('Cannot read ', 'Non riesco a leggere ') + what + T(': go back and try again.', ': torna indietro e riprova.');
 
 // ------------------------------------------------ favourites and reminders
 
@@ -272,7 +276,7 @@ function toggleReminder(c, p) {
 
 const reminded = new Set();
 function checkReminders() {
-  if (choice || document.hidden) return;
+  if (occupied() || document.hidden) return;
   for (const [key, r] of Object.entries(shared.state.reminders)) {
     const start = Date.parse(r.start), now = Date.now();
     if (reminded.has(key) || now < start - 120000 || now > start + 600000) continue;
@@ -479,6 +483,8 @@ function playItem(item) {
   item.at = item.at || 0;
   item.groupName = item.about;
   item.back = view === 'panel' || view === 'guide' ? view : 'browse';
+  // The pages it was started from: others may open over the video, such as the one for the audio.
+  item.under = { pages: panels.slice(), from: panelFrom };
   play(item);
 }
 
@@ -490,7 +496,8 @@ function seekItem(item, video, step) {
   if (total && to >= total - 5) return;
   const inside = to - (item.skip || 0);
   if (isFinite(video.duration) && video.seekable.length && inside >= 0) video.currentTime = inside;
-  else if (item.where.length) { item.at = to; open(item); item.at = to; }
+  // Closing the video writes where it was: the new place comes after.
+  else if (item.where.length) { close(); item.at = to; open(item); }
 }
 
 let savedAt = 0;
@@ -573,7 +580,10 @@ function openTitles(kind, title, query, ready) {
       p.note = total === 1 ? T('1 title', '1 titolo') : total.toLocaleString(T('en-GB', 'it-IT')) + T(' titles', ' titoli');
       p.empty = T('No titles.', 'Nessun titolo.');
       redraw(p);
-    }).then(() => { if (!pages.get(n).length) pages.delete(n); });
+    }).then(() => {
+      if (!pages.get(n).length) pages.delete(n);
+      if (total === null) { p.empty = unread(T('the titles', 'i titoli')); redraw(p); }
+    });
   }
   const p = {
     title: kinds[kind].name + ' · ' + title, count: () => total || 0,
@@ -829,7 +839,7 @@ function openRule(rule, done) {
 }
 
 function openRecordings() {
-  let rules = [], alerts = [], known = false;
+  let rules = [], alerts = [], known = false, arrived = false;
   const states = { recording: T('● In progress', '● In corso'), scheduled: T('Scheduled', 'In programma'), done: '', failed: T('Failed', 'Non riuscita') };
   const order = ['recording', 'scheduled', 'done', 'failed'];
   const sorted = () => [...recordings].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state) || (a.state === 'scheduled' ? 1 : -1) * (Date.parse(a.start) - Date.parse(b.start)));
@@ -877,12 +887,13 @@ function openRecordings() {
   openPanel(p);
   attempted(async () => {
     await loadRecordings();
+    arrived = true;
     if (!store.get(CONTROL)) return;
     rules = await recorder('GET', 'rules');
     known = true;
     // An older server has no alerts.
     alerts = await recorder('GET', 'alerts').catch(() => []);
-  }).then(() => { p.empty = T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
+  }).then(() => { p.empty = !arrived ? unread(T('the recordings', 'le registrazioni')) : T('Nothing yet. You record from the guide of a channel: right arrow on the channel.', 'Ancora niente. Si registra dalla guida di un canale: freccia destra sul canale.'); if (several() && !alerts.length) p.selected = Math.max(p.selected, 1); redraw(p); });
 }
 
 // ------------------------------------------------------------------ search
@@ -898,8 +909,9 @@ function openSearch() {
       drawPanel();
       const words = text.toLowerCase().split(/\s+/), q = encodeURIComponent(text), films = features && features.films;
       const none = () => ({ titles: [] });
+      let why = null;   // the guide did not answer: the channels found are shown all the same
       const [shows, movies, series] = await Promise.all([
-        read('v1/search?q=' + q),
+        read('v1/search?q=' + q).catch((e) => { why = e; return []; }),
         films ? read('tv/films/movie?limit=30&q=' + q).catch(none) : none(),
         films ? read('tv/films/series?limit=30&q=' + q).catch(none) : none(),
         loadRecordings().catch(() => {}),
@@ -910,9 +922,10 @@ function openSearch() {
         ...movies.titles.map(title('movie')), ...series.titles.map(title('series')),
         ...shows.map((x) => ({ key: x.channelId + x.start, name: x.title, text: x.channel + ' · ' + moment(x.start) + '–' + hour(x.stop), right: T('On TV', 'In TV'), act: () => { const c = channels.find((y) => y.id === x.channelId); if (c) openProgramme(c, x, () => redraw(p)); } })),
       ];
-      p.empty = T('No results for “', 'Nessun risultato per «') + text + T('”.', '».');
+      p.empty = why ? unread(T('the results', 'i risultati')) : T('No results for “', 'Nessun risultato per «') + text + T('”.', '».');
       p.selected = 0;
       redraw(p);
+      if (why) throw why;
     },
   };
   openPanel(p);
@@ -972,7 +985,10 @@ extra = {
   panelKey,
   redraw: drawPanel,
   /// End of a film or a catch-up: back to where you started from.
-  closed(item) { if (item.back === 'panel' && panels.length) showPanel(); else show(item.back === 'guide' ? 'guide' : 'browse'); },
+  closed(item) {
+    if (item.back === 'panel' && item.under.pages.length) { panels.splice(0, panels.length, ...item.under.pages); panelFrom = item.under.from; showPanel(); } else show(item.back === 'guide' ? 'guide' : 'browse');
+  },
+  occupied,
   refresh: () => (features ? loadShared().catch(() => {}) : undefined),
   progress,
   finished(item) { if (item.entry && !item.entry.watched) finished(item, 0); },

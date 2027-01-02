@@ -166,7 +166,7 @@
     if (left > MINUTE || warned || document.hidden || !playing) return;
     warned = true;
     // Not on top of another question, nor of who is typing.
-    if (extra.modal() || $('type') || document.activeElement === $('panel-input')) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
+    if (extra.occupied()) { say(T('In a minute the video stops.', 'Tra un minuto il video si ferma.'), false); return; }
     choose(T('In a minute the video stops', 'Tra un minuto il video si ferma'), T('It is the sleep timer.', 'È il timer di spegnimento.'), [[T('Snooze 15 min', 'Rimanda di 15 min'), () => set(15)], [T('Cancel the timer', 'Annulla il timer'), () => set(0)], [T('All right', 'Va bene'), null]], 2);
     asking = choice;
   }, 1000);
