@@ -80,8 +80,12 @@ test('A list whose site says nothing does not hold up the others, and joins them
   try {
     await ask1('POST', 'lists', { rev: 0, lists: [mute, good], load: true });
     assert.deepStrictEqual(await names(() => true), [['one'], ['Mute'], []]);
+    // Whoever already has these channels is not sent them again, until others arrive.
+    const { made } = (await ask1('GET', 'tv/channels')).json;
+    assert.deepStrictEqual((await ask1('GET', 'tv/channels?have=' + made)).json, { same: true });
     held.pop().end(row('two'));
     assert.deepStrictEqual(await names((j) => j.channels.length > 1), [['one', 'two'], [], []]);
+    assert.strictEqual((await ask1('GET', 'tv/channels?have=' + made)).json.channels.length, 2);
     // The link is corrected while the old one is still silent: what happens to the old one no longer matters.
     await ask1('POST', 'lists', { rev: server.rev, lists: [Object.assign({}, mute, { url: site + '/silent?2' }), good], load: true });
     await wait(100);

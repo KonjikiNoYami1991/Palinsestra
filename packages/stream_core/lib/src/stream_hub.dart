@@ -17,6 +17,7 @@ import 'dash.dart';
 import 'hlg.dart';
 import 'hls.dart';
 import 'outputs.dart';
+import 'source_cookies.dart';
 
 /// No variant of the channel started. The message never contains addresses
 /// (they may have credentials).
@@ -86,6 +87,7 @@ final class StreamHub {
     this.userAgent,
     this.openTimeout = const Duration(seconds: 15),
     this.stallTimeout = const Duration(seconds: 12),
+    this.fileStallTimeout = const Duration(seconds: 30),
     this.giveUpAfter = const Duration(minutes: 2),
     this.retry = const RetryBackoff(
       base: Duration(seconds: 1),
@@ -112,6 +114,10 @@ final class StreamHub {
 
   /// Without data for this long a stream is considered down.
   final Duration stallTimeout;
+
+  /// The same for films, which are neither reopened nor moved to another
+  /// version: the player is told, and starts again from the same point.
+  final Duration fileStallTimeout;
 
   /// How long without data before the clients are closed.
   final Duration giveUpAfter;
@@ -235,10 +241,17 @@ final class StreamHub {
     // already there instead of opening another connection.
     _Client? joined;
     _Upstream? up;
+    final asked = DateTime.now();
     await _locked(channel.id, () async {
       if (_relays[channel.id] case final relay?) {
         joined = relay.join();
         return;
+      }
+      // Whoever was in the queue while it was found out that it does not open
+      // gets the same answer, instead of a wait of their own.
+      if (_refused[channel.id] case (final at, final why)
+          when !at.isBefore(asked)) {
+        throw why;
       }
       if (_freshPlaylist(channel) case final playlist?) {
         _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
@@ -248,7 +261,17 @@ final class StreamHub {
         _sendPlaylist(req, _sessions[channel.id]!, playlist, query, maxHeight);
         return;
       }
-      final opened = await _openAny(channel, range: _rangeOf(req, channel));
+      final range = _rangeOf(req);
+      final file = isFile(channel.node.primary);
+      var opened =
+          await _sameAgain(channel) ??
+          await _openAny(channel, range: file ? range : null);
+      if (range != null && !file && opened.kind == _Kind.file) {
+        // Only now it is known that it is a file, and that a part of it is
+        // enough.
+        await opened.cancel();
+        opened = await _openVariant(opened.variant, range: range);
+      }
       if (opened.kind == _Kind.live) {
         final relay = _Relay(this, channel, opened);
         _relays[channel.id] = relay;
@@ -260,9 +283,14 @@ final class StreamHub {
         final session = old != null && old.variant.key == opened.variant.key
             ? old
             : _HlsSession(channel, opened.variant, now);
+        if (old != null && !identical(old, session)) {
+          // Whoever was watching the other version goes on with its addresses.
+          session.targets.addAll(old.targets);
+        }
         session
           ..channel = channel
           ..headers = opened.headers
+          ..jar = opened.jar
           ..dash = opened.kind == _Kind.dash
           ..master = opened.manifest ?? await _readPlaylist(opened, now);
         _sessions[channel.id] = session;
@@ -302,7 +330,19 @@ final class StreamHub {
     var range = req.headers.value(HttpHeaders.rangeHeader);
     // HLG pieces are corrected whole (see SteadyHlg).
     if (range?.trim() == 'bytes=0-' && session.isHlg) range = null;
-    if (range != null && !target.isPlaylist) {
+    if (range != null && !target.isPlaylist && !target.isPiece) {
+      // A part from the middle does not show whether it is a playlist, whose
+      // addresses must be rewritten: its beginning does.
+      if (range.trim().startsWith('bytes=0-')) {
+        target.isPiece = true;
+      } else {
+        final start = await _openTarget(target, range: 'bytes=0-63');
+        await start.cancel();
+        target.isPiece =
+            start.kind != _Kind.playlist && start.kind != _Kind.dash;
+      }
+    }
+    if (range != null && target.isPiece && !target.isPlaylist) {
       final up = await _openTarget(target, range: range);
       if (up.kind != _Kind.playlist && up.kind != _Kind.dash) {
         await _sendPart(req, up, session);
@@ -329,12 +369,12 @@ final class StreamHub {
           part = _Part(
             Uint8List.fromList(utf8.encode(playlist.text)),
             up.contentType,
-            DateTime.now().add(playlistTtl),
+            playlistTtl,
             playlist: playlist,
           );
         } else if (up.status == HttpStatus.ok &&
-            up.length >= 0 &&
-            up.length <= _maxPart) {
+            up.length <= _maxPart &&
+            (up.length >= 0 || await up.gather(_maxPart, stallTimeout))) {
           final bytes = await up.readAll(stallTimeout);
           final learnt = session.dash
               ? null
@@ -343,11 +383,11 @@ final class StreamHub {
           part = _Part(
             bytes,
             up.contentType,
-            DateTime.now().add(_partTtl),
+            _keptFor(up.cacheControl),
             hlg: learnt,
           );
         } else {
-          own = up; // too large or without a length: it just passes through
+          own = up; // too large: it just passes through
         }
         if (part != null) _store(name, part);
       } on StreamUnavailable {
@@ -364,6 +404,7 @@ final class StreamHub {
     }
     if (part!.playlist case final playlist?) {
       target.isPlaylist = true;
+      session.innerEnd = playlist.text.contains('#EXT-X-ENDLIST');
       _writePlaylist(req, session, playlist, query, '');
     } else {
       // From the copy in memory too: this session may be newer than it.
@@ -371,7 +412,10 @@ final class StreamHub {
       session.bytes += part.bytes.length;
       req.response
         ..headers.set(HttpHeaders.contentTypeHeader, part.type)
-        ..headers.set(HttpHeaders.cacheControlHeader, 'private, max-age=30')
+        ..headers.set(
+          HttpHeaders.cacheControlHeader,
+          'private, max-age=${min(30, part.keep.inSeconds)}',
+        )
         ..contentLength = part.bytes.length
         ..add(part.bytes);
     }
@@ -401,6 +445,9 @@ final class StreamHub {
     }
   }
 
+  /// Channels that did not open, and when it was found out.
+  final _refused = <String, (DateTime, StreamUnavailable)>{};
+
   void _cool(ChannelVariant v) =>
       _cooling[v.key] = DateTime.now().add(cooldown);
 
@@ -426,6 +473,7 @@ final class StreamHub {
           up.manifest = await _readPlaylist(up, DateTime.now());
         }
         _outages.remove(v.source.id);
+        _refused.remove(channel.id);
         return up;
       } on StreamUnavailable catch (e) {
         _cool(v);
@@ -437,7 +485,8 @@ final class StreamHub {
         }
       }
     }
-    throw last ??
+    final why =
+        last ??
         StreamUnavailable(
           resolver == null && isWltvUrl(channel.node.primary.entry.streamUrl)
               ? tr(
@@ -451,13 +500,48 @@ final class StreamHub {
                   'Il server non può aprire questo canale',
                 ),
         );
+    _refused[channel.id] = (DateTime.now(), why);
+    throw why;
+  }
+
+  /// A simple HLS playlist is asked for every few seconds: as long as it
+  /// answers, whoever is watching stays on the same version.
+  Future<_Upstream?> _sameAgain(ServedChannel channel) async {
+    final s = _sessions[channel.id];
+    final m = s?.master;
+    if (s == null ||
+        m == null ||
+        m.dash != null ||
+        m.text.contains('#EXT-X-STREAM-INF') ||
+        !channel.relayable(resolver).any((v) => v.key == s.variant.key) ||
+        DateTime.now().difference(s.lastUsed) > _sessionIdle) {
+      return null;
+    }
+    try {
+      final up = await _openVariant(s.variant, jar: s.jar);
+      if (up.kind == _Kind.playlist) return up;
+      await up.cancel();
+    } on StreamUnavailable {
+      _cool(s.variant);
+    }
+    return null;
   }
 
   /// Through the channel's VPN, if it has one (to ask for the address too).
-  Future<_Upstream> _openVariant(ChannelVariant v, {String? range}) =>
-      NetworkOptions.via(v.route, () => _openRouted(v, range: range));
+  Future<_Upstream> _openVariant(
+    ChannelVariant v, {
+    String? range,
+    SourceCookies? jar,
+  }) => NetworkOptions.via(
+    v.route,
+    () => _openRouted(v, range: range, jar: jar ?? SourceCookies()),
+  );
 
-  Future<_Upstream> _openRouted(ChannelVariant v, {String? range}) async {
+  Future<_Upstream> _openRouted(
+    ChannelVariant v, {
+    required SourceCookies jar,
+    String? range,
+  }) async {
     var url = v.entry.streamUrl.trim();
     var headers = v.streamHeaders;
     if (!ServedChannel.isHttp(url)) {
@@ -491,41 +575,82 @@ final class StreamHub {
         tr('Invalid channel address', 'Indirizzo del canale non valido'),
       );
     }
-    return _open(uri, headers, v, range: range);
+    return _open(uri, headers, v, jar, range: range);
   }
 
   Future<_Upstream> _openTarget(_Target t, {String? range}) =>
       NetworkOptions.via(
         t.variant.route,
-        () => _open(t.uri, t.headers, t.variant, range: range, isPart: true),
+        () => _open(
+          t.uri,
+          t.headers,
+          t.variant,
+          t.jar,
+          range: range,
+          isPart: true,
+        ),
       );
 
   Future<_Upstream> _open(
     Uri uri,
     Map<String, String> headers,
-    ChannelVariant variant, {
+    ChannelVariant variant,
+    SourceCookies jar, {
     String? range,
     bool isPart = false,
   }) async {
     HttpClientRequest? req;
     _Upstream? up;
     var expired = false;
-    Future<_Upstream> attempt() async {
-      final r = req = await _client.getUrl(uri);
+    Future<(HttpClientResponse, Uri)> ask(Uri uri) async {
+      final login = uri.userInfo;
+      final r = req = await _client.getUrl(
+        login.isEmpty ? uri : uri.replace(userInfo: ''),
+      );
       if (expired) {
         r.abort();
         throw StreamUnavailable(tr('Time expired', 'Tempo scaduto'));
       }
-      r.headers.set(
-        HttpHeaders.userAgentHeader,
-        userAgent ?? NetworkOptions.current.userAgent,
-      );
+      r
+        ..followRedirects = false
+        ..headers.set(
+          HttpHeaders.userAgentHeader,
+          userAgent ?? NetworkOptions.current.userAgent,
+        );
+      if (login.isNotEmpty) {
+        r.headers.set(
+          HttpHeaders.authorizationHeader,
+          'Basic ${base64.encode(utf8.encode(_plain(login)))}',
+        );
+      }
       headers.forEach(r.headers.set);
       // After the channel's headers: some lists copy a browser's, which asks for compression.
       r.headers.set(HttpHeaders.acceptEncodingHeader, 'identity');
-      if (range != null) r.headers.set(HttpHeaders.rangeHeader, range);
+      if (range != null) r.headers.set(HttpHeaders.rangeHeader, range!);
+      jar.send(uri, r.headers);
       final res = await r.close();
-      final u = up = _Upstream(res, uri, headers, variant);
+      jar.receive(uri, res);
+      return (res, uri);
+    }
+
+    // By hand: `dart:io` loses the channel's headers along the way, and many
+    // services send to another server the players they recognise from them.
+    Future<(HttpClientResponse, Uri)> follow() async {
+      var (res, at) = await ask(uri);
+      for (var hop = 0; hop < 10; hop++) {
+        final to = res.headers.first(HttpHeaders.locationHeader);
+        if (!res.isRedirect || to == null) break;
+        await _close(res);
+        final next = at.resolve(to);
+        if (next.origin != at.origin) headers = withoutLogin(headers);
+        (res, at) = await ask(next);
+      }
+      return (res, at);
+    }
+
+    Future<_Upstream> attempt() async {
+      final (res, at) = await follow();
+      final u = up = _Upstream(res, at, headers, variant, jar);
       if (res.statusCode < 200 || res.statusCode >= 300) {
         throw StreamUnavailable(
           tr(
@@ -534,7 +659,14 @@ final class StreamHub {
           ),
         );
       }
-      await u.peek();
+      await u.peek(isPart: isPart);
+      if (range != null && u.isManifest) {
+        // A playlist is always taken whole, and given with its addresses
+        // rewritten.
+        await u.cancel();
+        range = null;
+        return attempt();
+      }
       if (u.kind == _Kind.page || (u.isEmpty && !isPart)) {
         throw StreamUnavailable(
           tr(
@@ -564,14 +696,29 @@ final class StreamHub {
     }
   }
 
-  /// `Range` to relay: always for files, never for a live stream (many players
-  /// send `bytes=0-` regardless).
-  static String? _rangeOf(HttpRequest req, ServedChannel channel) {
-    final range = req.headers.value(HttpHeaders.rangeHeader);
-    if (range == null) return null;
-    return range.trim() == 'bytes=0-' && !isFile(channel.node.primary)
-        ? null
-        : range;
+  /// A login taken from an address, where `@` and the like are written `%40`.
+  static String _plain(String login) {
+    try {
+      return Uri.decodeComponent(login);
+    } on Object {
+      return login;
+    }
+  }
+
+  /// Gives up a response that nobody reads: until someone listens to it, its
+  /// connection stays open for ever.
+  static Future<void> _close(HttpClientResponse res) async {
+    try {
+      await res.listen((_) {}, onError: (_) {}).cancel();
+    } on Object {
+      // Already closed.
+    }
+  }
+
+  /// `Range` to relay, only to files. Many players send `bytes=0-` regardless.
+  static String? _rangeOf(HttpRequest req) {
+    final range = req.headers.first(HttpHeaders.rangeHeader)?.trim();
+    return range == 'bytes=0-' ? null : range;
   }
 
   static final _fileName = RegExp(
@@ -584,8 +731,13 @@ final class StreamHub {
   static bool isFile(ChannelVariant v) {
     final duration = double.tryParse(v.entry.duration ?? '') ?? -1;
     final path = Uri.tryParse(v.entry.streamUrl)?.path ?? '';
-    return duration > 0 || _fileName.hasMatch(path);
+    return duration > 0 || _fileName.hasMatch(path) && !isRadio(v);
   }
+
+  /// A radio: its address may end like that of a song.
+  static bool isRadio(ChannelVariant v) =>
+      v.entry.attributes['radio']?.toLowerCase() == 'true' &&
+      (double.tryParse(v.entry.duration ?? '') ?? -1) <= 0;
 
   // -------------------------------------------------------------- responses
 
@@ -629,8 +781,10 @@ final class StreamHub {
     }
     unawaited(res.done.then((_) {}, onError: (_) {}).whenComplete(up.cancel));
     try {
+      // A film on pause does not count: nothing is asked of the source then.
+      final body = up.chunks(fileStallTimeout);
       await res.addStream(
-        (session?.hlg?.through(up.chunks()) ?? up.chunks()).map((c) {
+        (session?.hlg?.through(body) ?? body).map((c) {
           session?.bytes += c.length;
           return c;
         }),
@@ -672,7 +826,7 @@ final class StreamHub {
       return null;
     }
     try {
-      final target = _Target(dash.again(m.uri), s.headers, s.variant);
+      final target = _Target(dash.again(m.uri), s.headers, s.variant, s.jar);
       final up = await _openTarget(target);
       if (up.kind == _Kind.dash) {
         return s.master = await _readPlaylist(up, DateTime.now());
@@ -750,7 +904,13 @@ final class StreamHub {
       ).convert(utf8.encode('${session.channel.id}\n$uri')).toString();
       session.add(
         name,
-        _Target(uri, session.headers, session.variant, template: template),
+        _Target(
+          uri,
+          session.headers,
+          session.variant,
+          session.jar,
+          template: template,
+        ),
       );
       final own = template?.query ?? '';
       return '$start$name?${own.isEmpty ? '' : '$own&'}$query';
@@ -809,9 +969,45 @@ final class StreamHub {
     if (p != null) _cached -= p.bytes.length;
   }
 
-  void _pruneSessions(DateTime now) => _sessions.removeWhere(
-    (_, s) => now.difference(s.lastUsed) > const Duration(minutes: 10),
-  );
+  /// A film stays paused for as long as one likes: its pieces have the same
+  /// addresses when it is resumed.
+  void _pruneSessions(DateTime now) {
+    _sessions.removeWhere(
+      (_, s) =>
+          now.difference(s.lastUsed) >
+          (s.hasEnd ? const Duration(hours: 12) : const Duration(minutes: 10)),
+    );
+    while (_sessions.length > _maxSessions) {
+      _sessions.remove(
+        _sessions.entries
+            .reduce(
+              (a, b) => a.value.lastUsed.isBefore(b.value.lastUsed) ? a : b,
+            )
+            .key,
+      );
+    }
+  }
+
+  static const _maxSessions = 200;
+
+  /// How long a segment stays in memory. Its name normally never changes
+  /// content; but there are encoders that use a few names in turn, and say so.
+  static Duration _keptFor(String? cacheControl) {
+    final c = cacheControl?.toLowerCase() ?? '';
+    final age = RegExp(r'max-age=(\d+)').firstMatch(c)?[1];
+    final said = c.contains('no-cache') || c.contains('no-store')
+        ? Duration.zero
+        : age == null
+        ? _partTtl
+        : Duration(seconds: int.tryParse(age) ?? 0);
+    // Whoever watches the same channel is a few seconds away.
+    const least = Duration(seconds: 8);
+    return said < least
+        ? least
+        : said > _partTtl
+        ? _partTtl
+        : said;
+  }
 }
 
 enum _Kind { live, file, playlist, dash, page }
@@ -819,9 +1015,8 @@ enum _Kind { live, file, playlist, dash, page }
 /// Open response of a source, with the beginning already read to understand
 /// what it is.
 final class _Upstream {
-  _Upstream(this._res, Uri asked, this.headers, this.variant)
-    : uri = _res.redirects.fold(asked, (u, r) => u.resolveUri(r.location)),
-      _zipped = (_res.headers.value('content-encoding') ?? '')
+  _Upstream(this._res, this.uri, this.headers, this.variant, this.jar)
+    : _zipped = (_res.headers.joined('content-encoding') ?? '')
           .toLowerCase()
           .contains('gzip') {
     _it = StreamIterator(_zipped ? _res.transform(gzip.decoder) : _res);
@@ -835,21 +1030,34 @@ final class _Upstream {
   final Uri uri;
   final Map<String, String> headers;
   final ChannelVariant variant;
+  final SourceCookies jar;
   final _head = BytesBuilder();
   late final _Kind kind;
 
   /// Already read, if it is a DASH channel.
   _Playlist? manifest;
   bool _cancelled = false;
+  bool _listened = false;
+  bool _ended = false;
 
   int get status => _res.statusCode;
   int get length => _zipped ? -1 : _res.contentLength;
   bool get isEmpty => _head.isEmpty;
-  String? header(String name) => _res.headers.value(name);
+  String? header(String name) => _res.headers.first(name);
+  String? get cacheControl =>
+      _res.headers.joined(HttpHeaders.cacheControlHeader);
+
+  /// A playlist, also when only a part of it came.
+  bool get isManifest =>
+      kind == _Kind.playlist ||
+      kind == _Kind.dash ||
+      contentType.toLowerCase().contains('mpegurl') ||
+      RegExp(r'\.(m3u8?|mpd)$', caseSensitive: false).hasMatch(uri.path);
   String get contentType =>
       header(HttpHeaders.contentTypeHeader) ?? 'application/octet-stream';
 
-  Future<void> peek() async {
+  Future<void> peek({required bool isPart}) async {
+    _listened = true;
     while (_head.length < 16 && await _it.moveNext()) {
       _head.add(_it.current);
     }
@@ -863,9 +1071,17 @@ final class _Upstream {
       kind = _Kind.playlist;
     } else if (type.contains('dash+xml') || start.contains('<mpd')) {
       kind = _Kind.dash;
-    } else if (type.startsWith('text/html') ||
-        start.startsWith('<!doctype html') ||
-        start.startsWith('<html')) {
+    } else if (start.startsWith('<!doctype html') ||
+        start.startsWith('<html') ||
+        // Scripts often say it of anything they send: the bytes decide.
+        type.startsWith('text/html') &&
+            (start.isEmpty || start.startsWith('<'))) {
+      kind = _Kind.page;
+    } else if (!isPart &&
+        (type.startsWith('application/json') ||
+            type.startsWith('text/plain') &&
+                bytes.every((b) => b >= 32 && b < 127 || b == 10 || b == 13))) {
+      // "Too many connections", answered as if all were well.
       kind = _Kind.page;
     } else if (length >= 0 ||
         status == HttpStatus.partialContent ||
@@ -876,18 +1092,38 @@ final class _Upstream {
     }
   }
 
-  /// The whole content, beginning included.
-  Stream<List<int>> chunks() async* {
+  /// The whole content, beginning included. Without data for [stall] it ends
+  /// with a [TimeoutException].
+  ///
+  /// The limit is here and not on the outside: a `timeout` around an `async*`
+  /// stream cannot stop it while it waits for the source.
+  Stream<List<int>> chunks(Duration stall) async* {
     if (_head.isNotEmpty) yield _head.takeBytes();
-    while (await _it.moveNext()) {
+    while (!_ended && await _it.moveNext().timeout(stall)) {
       yield _it.current;
+    }
+  }
+
+  /// Keeps what arrives, up to [max] bytes: `true` if that is all.
+  Future<bool> gather(int max, Duration stall) async {
+    try {
+      while (_head.length <= max) {
+        if (!await _it.moveNext().timeout(stall)) return _ended = true;
+        _head.add(_it.current);
+      }
+      return false;
+    } on Object {
+      await cancel();
+      throw StreamUnavailable(
+        tr('The source was interrupted', 'La sorgente si è interrotta'),
+      );
     }
   }
 
   Future<Uint8List> readAll(Duration stall, {int? max}) async {
     final out = BytesBuilder(copy: false);
     try {
-      await for (final c in chunks().timeout(stall)) {
+      await for (final c in chunks(stall)) {
         out.add(c);
         if (max != null && out.length > max) {
           throw StreamUnavailable(
@@ -921,7 +1157,7 @@ final class _Upstream {
     if (_cancelled) return;
     _cancelled = true;
     try {
-      await _it.cancel();
+      _listened ? await _it.cancel() : await StreamHub._close(_res);
     } on Object {
       // Already closed.
     }
@@ -977,7 +1213,7 @@ final class _Relay {
     while (!_stopped) {
       final opened = DateTime.now();
       try {
-        await for (final chunk in _up.chunks().timeout(hub.stallTimeout)) {
+        await for (final chunk in _up.chunks(hub.stallTimeout)) {
           if (_stopped) break;
           lastData = DateTime.now();
           bytes += chunk.length;
@@ -1090,9 +1326,10 @@ final class _Client {
 
 /// Where a rewritten name leads.
 final class _Target {
-  _Target(this.uri, this.headers, this.variant, {this.template});
+  _Target(this.uri, this.headers, this.variant, this.jar, {this.template});
 
   final Uri uri;
+  final SourceCookies jar;
   final Map<String, String> headers;
   final ChannelVariant variant;
 
@@ -1101,12 +1338,15 @@ final class _Target {
   final DashTemplate? template;
   bool isPlaylist = false;
 
+  /// Its beginning was seen and it is not a playlist.
+  bool isPiece = false;
+
   /// Where it leads with the numbers in [values]; `null` if some are missing.
   _Target? fill(Map<String, String> values) {
     final t = template;
     if (t == null || t.query.isEmpty) return this;
     final to = t.fill(values);
-    return to == null ? null : _Target(to, headers, variant);
+    return to == null ? null : _Target(to, headers, variant, jar);
   }
 }
 
@@ -1133,10 +1373,12 @@ final class _Playlist {
 
 /// Content kept in memory briefly. [playlist] is there only for playlists.
 final class _Part {
-  const _Part(this.bytes, this.type, this.expires, {this.playlist, this.hlg});
+  _Part(this.bytes, this.type, this.keep, {this.playlist, this.hlg})
+    : expires = DateTime.now().add(keep);
 
   final Uint8List bytes;
   final String type;
+  final Duration keep;
   final DateTime expires;
   final _Playlist? playlist;
 
@@ -1150,6 +1392,9 @@ final class _HlsSession {
   ServedChannel channel;
   final ChannelVariant variant;
   Map<String, String> headers = const {};
+
+  /// Cookies the source gave with the playlist and wants with the pieces.
+  SourceCookies jar = SourceCookies();
   final DateTime since;
   DateTime lastUsed;
   int bytes = 0;
@@ -1160,6 +1405,14 @@ final class _HlsSession {
 
   /// What to correct in the pieces; `null` = they pass just as they are.
   SteadyHlg? hlg;
+
+  /// A recorded programme or a film: see [StreamHub._pruneSessions].
+  bool innerEnd = false;
+  bool get hasEnd =>
+      StreamHub.isFile(variant) ||
+      innerEnd ||
+      (master?.text.contains('#EXT-X-ENDLIST') ?? false);
+
   bool get isHlg =>
       hlg != null || (!dash && SteadyHlg.inPlaylist(master?.text ?? ''));
 
@@ -1171,7 +1424,11 @@ final class _HlsSession {
 
   void add(String name, _Target t) {
     final old = targets.remove(name);
-    if (old != null) t.isPlaylist = old.isPlaylist;
+    if (old != null) {
+      t
+        ..isPlaylist = old.isPlaylist
+        ..isPiece = old.isPiece;
+    }
     targets[name] = t;
     while (targets.length > _maxTargets) {
       targets.remove(targets.keys.first);

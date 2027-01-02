@@ -304,11 +304,13 @@ async function pair() {
 // ---------------------------------------------------------------- channels
 
 let retryTimer, unloaded = 0;   // rounds in a row with a list that did not load
-async function start() {
+/// `have`: the channels shown, in the rounds that only wait for a list: if there are no others nothing is drawn again.
+async function start(have) {
   clearTimeout(retryTimer);
   try {
     if (host) { await host.start(); token = host.token; }
-    const data = await get(canUnlock && !host ? 'channels?drm=1' : 'channels');
+    const data = await get('channels?' + (canUnlock && !host ? 'drm=1' : '') + (Number.isInteger(have) ? '&have=' + have : ''));
+    if (data.same) { retryTimer = setTimeout(start, 3000, have); return; }
     numbered = data.numbered;
     parental.update(data.parental, host || (data.features && data.features.parental && store.get(CONTROL)));
     if (extra) extra.ready(data.features);
@@ -328,7 +330,8 @@ async function start() {
     else sayOfLists('');
     // With a list that did not load, sooner: perhaps the network was not ready yet.
     unloaded = waiting.length ? unloaded : problem ? unloaded + 1 : 0;
-    retryTimer = setTimeout(start, waiting.length ? 3000 : channels.length ? Math.min(600000, problem ? 30000 * Math.pow(2, unloaded) : Infinity) : 10000);
+    if (waiting.length) retryTimer = setTimeout(start, 3000, data.made);
+    else retryTimer = setTimeout(start, channels.length ? Math.min(600000, problem ? 30000 * Math.pow(2, unloaded) : Infinity) : 10000);
   } catch (e) {
     if (!token && !host) return;
     // 503: the server is starting. Whoever is watching must not be disturbed. "Manage" is needed

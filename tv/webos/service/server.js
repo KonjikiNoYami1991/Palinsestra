@@ -211,6 +211,7 @@ class LocalServer {
     this.patience = 4000;    // how long a list whose site says nothing holds up the others
     this.partial = false;    // some lists are still awaited, and the others are shown meanwhile
     this.shown = null;       // what `answer` is the list of
+    this.made = 0;           // tells one `answer` from another, after a restart too
     this.guidesRead = null;      // guides already read, and for which channels
     this.guidesMissed = 0;       // times in a row some guide did not answer, and when to ask again
     this.guidesRetry = Infinity;
@@ -472,7 +473,8 @@ class LocalServer {
     this.shown = shown;
     // Ready before the first channel is opened; whoever has no WorldLiveTV channels never starts it.
     if ([...byId.values()].some((e) => isWltv(e.url))) this.wltv.start().then(() => this.wltv.learn(), () => {});
-    this.answer = JSON.stringify({ channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, waiting, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv'), features: { recordings: false, films: active.some((l) => loginOf(l)), vpn: this.vpn.data.profiles.length > 0 } });
+    this.made = Math.max(this.made + 1, Date.now());
+    this.answer = JSON.stringify({ made: this.made, channels, playlists, numbered: channels.some((c) => c.number !== null), skipped, errors, waiting, vpn: this.vpn.data.profiles.length > 0, parental: this.parental.state('tv'), features: { recordings: false, films: active.some((l) => loginOf(l)), vpn: this.vpn.data.profiles.length > 0 } });
   }
 
   // ----------------------------------------------------- parental control
@@ -1291,6 +1293,8 @@ class LocalServer {
       case 'PATCH /v1/parental': reply(res, 200, await this.parentalRules('tv', await body(req, 4000000))); return;
       case 'GET /tv/channels':
         if (!this.answer) { reply(res, 503, { message: T('The lists are loading', 'Le liste si stanno caricando') }); return; }
+        // Asked every few seconds while a list is awaited: what the page already has is not sent, nor drawn, again.
+        if (u.searchParams.get('have') === String(this.made)) { reply(res, 200, { same: true }); return; }
         res.setHeader('Content-Type', 'application/json');
         res.end(this.answer);
         return;
