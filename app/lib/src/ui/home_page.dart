@@ -795,7 +795,12 @@ class _HomePageState extends State<HomePage> {
   /// The list is open over the video. Without a channel it always is.
   bool _tvPanel = false;
   final _browser = GlobalKey<TvBrowserState>();
-  final _page = FocusNode(debugLabel: tr('Main page', 'Pagina principale'));
+  final _page = FocusNode(
+    debugLabel: tr('Main page', 'Pagina principale'),
+    // Only to receive the keys: with no playlists the remote control goes from
+    // here to the buttons.
+    skipTraversal: true,
+  );
   final _videoFocus = FocusNode(debugLabel: 'Video', skipTraversal: true);
   final _controls = FocusNode(
     debugLabel: tr('Player controls', 'Comandi del lettore'),

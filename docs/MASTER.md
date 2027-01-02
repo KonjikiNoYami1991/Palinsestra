@@ -79,7 +79,8 @@ for the homelab, compatibility with the `plugin://` links of WorldLiveTV/Kodi.
   bar stays the system's one, coloured. Native part tested only on Linux.
 - ⚠️ TV interface (`ui/tv_scope.dart`, `tv_browser.dart`, `tv_guide.dart`, `tv_menu.dart`): active by itself on TVs and boxes
   (`isTvDevice`), or from Settings. In new widgets: whatever is not a button uses `RemoteTarget`; `onLongPress` of an
-  `InkWell` or `ListTile` already counts for OK held down and ☰. Tested only with simulated keys, never on a TV
+  `InkWell` or `ListTile` already counts for OK held down and ☰; a `Focus` as large as the page has `skipTraversal`, and a new page
+  of the menu goes in `test/tv_pages_test.dart`. Tested only with simulated keys, never on a TV
 - ✅ Touch mode for desktops (`ui/touch_scope.dart`): Automatic follows the last input. In new widgets, whatever depends
   on the mouse or the keyboard asks `TouchScope.of(context)`; the sizes already come from the theme. Simulated touches only.
 - ✅ `packages/backend_core`: databases and schedulers in an isolate, without Flutter, used by app and server.

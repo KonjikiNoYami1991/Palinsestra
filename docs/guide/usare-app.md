@@ -635,6 +635,7 @@ con **frecce, OK e Indietro**. Se il tuo box non viene riconosciuto, o usi un co
 - **Pochi tasti, come sulla Fire TV?** Bastano frecce, OK e Indietro. Dal **menù rapido** si arriva a tutto: guida,
   registrazioni, film, audio e, in **Tutte le funzioni**, il resto. Se manca ☰, tieni premuto **OK**, oppure usa la voce
   **Menù** in cima ai gruppi.
+- **Righe con dei pulsanti** (registrazioni, playlist): **→** passa dalla riga ai suoi pulsanti, **←** torna indietro.
 - **Zapping veloce**: tenendo premuto ↑ o ↓ scorrono i nomi e si apre solo l'ultimo canale.
 - **Film ed episodi**: ← → saltano 30 secondi, OK mette in pausa, ↑ ↓ mostrano i comandi.
 - **Tasto che non fa niente, o fa altro?** In **Impostazioni › Tastiera e telecomando** premi **+** accanto all'azione e

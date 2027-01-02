@@ -12,11 +12,13 @@ import 'app_menu.dart';
 /// arrows, OK to choose or enter a submenu, Back (or ←) to leave it.
 ///
 /// Disabled entries are not shown. An entry with a check mark can be changed
-/// several times without leaving; the others close the panel.
+/// several times without leaving; the others close the panel. [start] is the
+/// entry highlighted at first.
 Future<void> showTvMenu(
   BuildContext context, {
   required String title,
   required List<MenuEntry> Function() entries,
+  int start = 0,
 }) async {
   final chosen = await showGeneralDialog<VoidCallback>(
     context: context,
@@ -30,7 +32,7 @@ Future<void> showTvMenu(
         FadeTransition(opacity: animation, child: child),
     pageBuilder: (context, _, _) => Align(
       alignment: Alignment.centerRight,
-      child: _TvMenu(title: title, entries: entries),
+      child: _TvMenu(title: title, entries: entries, start: start),
     ),
   );
   chosen?.call();
@@ -59,9 +61,14 @@ List<MenuEntry> usableEntries(
 ].nonNulls.toList();
 
 class _TvMenu extends StatefulWidget {
-  const _TvMenu({required this.title, required this.entries});
+  const _TvMenu({
+    required this.title,
+    required this.entries,
+    required this.start,
+  });
 
   final String title;
+  final int start;
   final List<MenuEntry> Function() entries;
 
   @override
@@ -71,7 +78,7 @@ class _TvMenu extends StatefulWidget {
 class _TvMenuState extends State<_TvMenu> {
   /// Open submenus, and in each the entry to start again from.
   final _path = <String>[];
-  final _from = <int>[0];
+  late final _from = <int>[widget.start];
   final _start = FocusNode(
     debugLabel: tr('First entry of the menu', 'Prima voce del menù'),
   );
@@ -89,14 +96,15 @@ class _TvMenuState extends State<_TvMenu> {
     super.dispose();
   }
 
-  var _scroll = ScrollController();
+  late var _scroll = _scrollTo(_from.last);
+
+  ScrollController _scrollTo(int from) =>
+      ScrollController(initialScrollOffset: from < 6 ? 0 : (from - 4) * 48.0);
 
   /// Another menu level: it starts again from its entry.
   void _reopen() {
-    final old = _scroll, from = _from.last;
-    _scroll = ScrollController(
-      initialScrollOffset: from < 6 ? 0 : (from - 4) * 48.0,
-    );
+    final old = _scroll;
+    _scroll = _scrollTo(_from.last);
     WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
     _focus();
   }

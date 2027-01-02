@@ -10,6 +10,8 @@ import 'package:material_ui/material_ui.dart';
 import '../device_class.dart';
 import '../key_bindings.dart';
 import '../settings.dart';
+import 'app_menu.dart';
+import 'tv_menu.dart';
 
 /// Couch interface, for those with only a remote control in hand.
 ///
@@ -79,6 +81,9 @@ class _TvScopeState extends State<TvScope> {
       }
       return KeyEventResult.handled; // repeats too
     }
+    if (_active && e is! KeyUpEvent && _dropDown(e)) {
+      return KeyEventResult.handled;
+    }
     if (e is! KeyDownEvent) return KeyEventResult.ignored;
     _timer?.cancel();
     _held = null;
@@ -95,6 +100,12 @@ class _TvScopeState extends State<TvScope> {
       focus.nextFocus();
       return KeyEventResult.handled;
     }
+    if (focus != null) {
+      if (_firstIn(focus, bar: false) case final first?) {
+        first.requestFocus();
+        return KeyEventResult.handled;
+      }
+    }
     final target = _target(focus?.context);
     final long = target?.onLongPress;
     if (long == null) return KeyEventResult.ignored;
@@ -102,6 +113,81 @@ class _TvScopeState extends State<TvScope> {
     _short = target!.onTap;
     _timer = Timer(TvScope.hold, long);
     return KeyEventResult.handled;
+  }
+
+  /// A drop-down list keeps arrows and OK for itself even when closed: from the
+  /// remote control it could neither be opened nor left. OK shows its entries in
+  /// the TV menu. True = key used.
+  bool _dropDown(KeyEvent e) {
+    final context = FocusManager.instance.primaryFocus?.context;
+    if (context == null || (MenuController.maybeOf(context)?.isOpen ?? false)) {
+      return false;
+    }
+    DropdownMenu<Object?>? list;
+    context.visitAncestorElements((element) {
+      if (element.widget case final DropdownMenu<Object?> w) list = w;
+      return list == null && element.widget is! FocusScope;
+    });
+    final found = list;
+    if (found == null) return false;
+    final direction = switch (e.logicalKey) {
+      LogicalKeyboardKey.arrowUp => TraversalDirection.up,
+      LogicalKeyboardKey.arrowDown => TraversalDirection.down,
+      LogicalKeyboardKey.arrowLeft => TraversalDirection.left,
+      LogicalKeyboardKey.arrowRight => TraversalDirection.right,
+      _ => null,
+    };
+    if (direction != null) {
+      _MoveOrScroll().invoke(DirectionalFocusIntent(direction));
+      return true;
+    }
+    if (!okKeys.contains(e.logicalKey)) return false;
+    if (e is KeyDownEvent && found.enabled) {
+      final entries = found.dropdownMenuEntries;
+      unawaited(
+        showTvMenu(
+          context,
+          title: switch (found.label) {
+            Text(:final data?) => data,
+            _ => '',
+          },
+          start: math.max(
+            0,
+            entries.indexWhere((e) => e.value == found.initialSelection),
+          ),
+          entries: () => [
+            for (final entry in entries)
+              MenuCommand(
+                entry.label,
+                // Its type is that of the list, unknown here.
+                () => (found as dynamic).onSelected?.call(entry.value),
+              ),
+          ],
+        ),
+      );
+    }
+    return true;
+  }
+
+  /// Where to start when the focus is on [page] as a whole, which has it only to
+  /// receive the keys: nothing is beyond its edges, and the arrows would find
+  /// nothing. Better the content than the [bar] at the top.
+  static FocusNode? _firstIn(FocusNode page, {bool bar = true}) {
+    if (!page.skipTraversal || _target(page.context) != null) return null;
+    FocusNode? first;
+    var barred = true;
+    for (final n in page.traversalDescendants) {
+      if (!page.rect.contains(n.rect.center)) continue;
+      final inBar = n.context!.findAncestorWidgetOfExactType<AppBar>() != null;
+      if (inBar && !bar) continue;
+      final (a, b) = (n.rect.topLeft, first?.rect.topLeft);
+      final before = b == null || a.dy < b.dy || a.dy == b.dy && a.dx < b.dx;
+      if (inBar == barred ? before : barred) {
+        first = n;
+        barred = inBar;
+      }
+    }
+    return first;
   }
 
   /// What the highlighted entry does. With [options] it goes up to the first
@@ -251,7 +337,16 @@ class _MoveOrScroll extends DirectionalFocusAction {
   @override
   void invoke(DirectionalFocusIntent intent) {
     final focus = FocusManager.instance.primaryFocus;
-    if (focus == null || focus.focusInDirection(intent.direction)) return;
+    if (focus == null) return;
+    if (_TvScopeState._firstIn(focus) ??
+            (intent.direction == TraversalDirection.right
+                ? _buttonsOf(focus)
+                : null)
+        case final next?) {
+      next.requestFocus();
+      return;
+    }
+    if (focus.focusInDirection(intent.direction)) return;
     final step = switch (intent.direction) {
       TraversalDirection.up => -120.0,
       TraversalDirection.down => 120.0,
@@ -263,6 +358,17 @@ class _MoveOrScroll extends DirectionalFocusAction {
       final p = s.position;
       p.jumpTo((p.pixels + step).clamp(p.minScrollExtent, p.maxScrollExtent));
     }
+  }
+
+  /// The first button inside a row that is itself an entry: it is not beyond
+  /// the row's edge, and the arrows would skip it.
+  static FocusNode? _buttonsOf(FocusNode row) {
+    if (row.skipTraversal || row is FocusScopeNode) return null;
+    FocusNode? first;
+    for (final n in row.traversalDescendants) {
+      if (first == null || n.rect.left < first.rect.left) first = n;
+    }
+    return first;
   }
 
   static ScrollableState? _scrollable(Element? root) {
