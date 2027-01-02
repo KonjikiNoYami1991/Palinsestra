@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Palinsestra contributors
 
 import 'dart:async';
+import 'dart:isolate';
 
 import 'package:flutter/services.dart';
 import 'package:library_core/library_core.dart';
@@ -105,6 +106,11 @@ class _ExportDialogState extends State<ExportDialog> {
   ExportedList? _list;
   String? _error;
 
+  /// What was already prepared: with a huge list it takes a while, and a switch
+  /// put back does not do it again.
+  final _done = <(bool seen, bool credentials), ExportedList>{};
+  ({ExportedList list, M3uExportFormat format, String text})? _converted;
+
   /// Label and explanation of each format, for the menu.
   static Map<M3uExportFormat, (String, String)> get _formats => {
     M3uExportFormat.original: (
@@ -153,7 +159,10 @@ class _ExportDialogState extends State<ExportDialog> {
     ExportedList? list;
     String? error;
     try {
-      list = await widget.read(seen: seen, credentials: credentials);
+      list = _done[(seen, credentials)] ??= await widget.read(
+        seen: seen,
+        credentials: credentials,
+      );
       if (list.count == 0) {
         error = tr(
           'There are no channels to export',
@@ -162,6 +171,11 @@ class _ExportDialogState extends State<ExportDialog> {
       }
     } on DeviceException catch (e) {
       error = e.message;
+    } on Object catch (e) {
+      error = tr(
+        'The playlist cannot be prepared: $e',
+        'Non si riesce a preparare la playlist: $e',
+      );
     }
     if (!mounted || seen != _seen || credentials != _credentials) return;
     setState(() {
@@ -179,18 +193,32 @@ class _ExportDialogState extends State<ExportDialog> {
     unawaited(_load());
   }
 
-  String _text() {
-    final text = _list!.text;
-    return _format == M3uExportFormat.original
-        ? text
-        : exportDocument(M3uDocument.parseString(text), _format);
+  Future<String> _text() async {
+    final list = _list!, format = _format;
+    if (format == M3uExportFormat.original) return list.text;
+    if (_converted case final c? when c.list == list && c.format == format) {
+      return c.text;
+    }
+    final text = await _convert(list.text, format);
+    _converted = (list: list, format: format, text: text);
+    return text;
   }
 
+  static Future<String> _convert(String text, M3uExportFormat format) =>
+      Isolate.run(() => exportDocument(M3uDocument.parseString(text), format));
+
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: _text()));
-    if (mounted) {
-      _say(tr('Text copied to the clipboard', 'Testo copiato negli appunti'));
+    setState(() => _busy = true);
+    String said;
+    try {
+      await Clipboard.setData(ClipboardData(text: await _text()));
+      said = tr('Text copied to the clipboard', 'Testo copiato negli appunti');
+    } on Object catch (e) {
+      said = tr('Text not copied: $e', 'Testo non copiato: $e');
     }
+    if (!mounted) return;
+    setState(() => _busy = false);
+    _say(said);
   }
 
   Future<void> _save() async {
@@ -198,7 +226,7 @@ class _ExportDialogState extends State<ExportDialog> {
     String? said;
     var done = false;
     try {
-      if (await saveTextFile(widget.name, _format.extension, _text())
+      if (await saveTextFile(widget.name, _format.extension, await _text())
           case final where?) {
         said = tr('Saved: $where', 'Salvata: $where');
         done = true;
