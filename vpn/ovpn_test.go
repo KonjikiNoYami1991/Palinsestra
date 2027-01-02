@@ -7,11 +7,14 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
+
+	openvpn "github.com/sagernet/sing-openvpn"
 
 	"palinsestra/vpn/fake"
 )
@@ -97,6 +100,65 @@ func TestOpenVPNSessionEnded(t *testing.T) {
 			link.tick(time.Now())
 			now, _ := link.current()
 			state = now.State
+		}
+	}
+}
+
+// withSilentServer puts before the server of config one that never answers.
+func withSilentServer(t *testing.T, config string) string {
+	t.Helper()
+	hole, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { hole.Close() })
+	config = strings.Replace(config, "remote-random\r\n", "", 1)
+	return strings.Replace(config, "remote 127.0.0.1",
+		fmt.Sprintf("remote 127.0.0.1 %d\r\nremote 127.0.0.1", hole.LocalAddr().(*net.UDPAddr).Port), 1)
+}
+
+// The first server of the file is off: the others are tried.
+func TestOpenVPNNextServer(t *testing.T) {
+	old := handWindow
+	handWindow = 2 * time.Second
+	defer func() { handWindow = old }()
+	req := login(openvpnServer(t))
+	req.Config = withSilentServer(t, req.Config)
+	link := newLink(mustPlan(t, req), true)
+	defer link.close()
+	link.wake()
+	connect(t, link)
+	// The next time it begins with the one that answers.
+	link.sleep()
+	begun := time.Now()
+	link.wake()
+	connect(t, link)
+	if d := time.Since(begun); d > handWindow {
+		t.Fatal("again from the one that is off:", d)
+	}
+}
+
+// With a long wait of its own in the file it starts afresh from the next one.
+func TestOpenVPNNextServerAfterRestart(t *testing.T) {
+	req := login(openvpnServer(t))
+	req.Config = "hand-window 60\r\n" + withSilentServer(t, req.Config)
+	link := newLink(mustPlan(t, req), true)
+	defer link.close()
+	link.wake()
+	time.Sleep(200 * time.Millisecond) // it has begun with the first
+	link.engine.(*ovpnTunnel).opened = time.Now().Add(-time.Minute)
+	link.tick(time.Now().Add(retryEvery + time.Second))
+	connect(t, link)
+}
+
+func TestMessagesFollowTheLanguage(t *testing.T) {
+	old := italian
+	defer func() { italian = old }()
+	for _, italian = range []bool{true, false} {
+		_, err := parseOpenVPN("client\nremote a 99999\n"+ca, "", "")
+		refused := ovpnProblem(openvpn.ErrAuthenticationFailed)
+		if err == nil || strings.Contains(err.Error(), "riga 2") != italian || strings.Contains(refused, "rifiutati") != italian {
+			t.Errorf("italian %v: %v; %s", italian, err, refused)
 		}
 	}
 }

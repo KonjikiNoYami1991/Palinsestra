@@ -315,6 +315,7 @@ port of 127.0.0.1.
 - **Home network:** direct, except for `AllowedIPs` or `route` that name private networks. Outside the VPN's networks the proxy
   answers 403.
 - **OpenVPN** (`vpn/ovpn.go`): `tun` only, certificates inside the file; scripts, external files, `tap` and 2FA refused or ignored.
+  With several `remote` lines each server has 10 s (unless the file has its own `hand-window`), and a new tunnel begins with the last one tried.
 - **Android:** from Android 10 only programs in the libraries folder can be run: the component is inside the APK as
   `libpalinsestra_vpn.so` (`tools/android.sh`), extracted on installation (`useLegacyPackaging`). With cgo, because names are
   looked up the way Android does. No Android `VpnService`: it would only serve to divert the whole device.
