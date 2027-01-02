@@ -813,34 +813,40 @@ final class ServerSync {
   /// Reads the state, passes it to [change] and saves the result. If another
   /// device has written in the meantime, it starts again from what is there
   /// now.
-  Future<SyncState> update(SyncState Function(SyncState remote) change) =>
-      _talk(timeout, (client) async {
-        await _checkServer(client, base);
-        var (code, data) = await _send(
-          client,
-          base.resolve('sync'),
-          token: token,
-        );
-        for (var i = 0; i < 5; i++) {
-          final (rev, remote) = _read(code, data);
-          final next = change(remote);
-          if (next.sameAs(remote)) return next;
-          (code, data) = await _send(
-            client,
-            base.resolve('sync'),
-            token: token,
-            method: 'PUT',
-            body: {'rev': rev, 'state': next.toJson()},
-          );
-          if (code == HttpStatus.ok) return next;
-        }
-        throw ServerLinkException(
-          tr(
-            'The server is busy: trying again later',
-            'Il server è occupato: riprovo dopo',
-          ),
-        );
-      });
+  ///
+  /// [revision] gets that of the state about to be passed to [change], then
+  /// that of the saved one. It only grows: a lower one than before means that
+  /// the server has started again from nothing, or from an old copy.
+  Future<SyncState> update(
+    SyncState Function(SyncState remote) change, {
+    void Function(int rev)? revision,
+  }) => _talk(timeout, (client) async {
+    await _checkServer(client, base);
+    var (code, data) = await _send(client, base.resolve('sync'), token: token);
+    for (var i = 0; i < 5; i++) {
+      final (rev, remote) = _read(code, data);
+      revision?.call(rev);
+      final next = change(remote);
+      if (next.sameAs(remote)) return next;
+      (code, data) = await _send(
+        client,
+        base.resolve('sync'),
+        token: token,
+        method: 'PUT',
+        body: {'rev': rev, 'state': next.toJson()},
+      );
+      if (code == HttpStatus.ok) {
+        revision?.call(rev + 1);
+        return next;
+      }
+    }
+    throw ServerLinkException(
+      tr(
+        'The server is busy: trying again later',
+        'Il server è occupato: riprovo dopo',
+      ),
+    );
+  });
 
   static (int, SyncState) _read(int code, Object? data) {
     if ((code == HttpStatus.ok || code == HttpStatus.conflict) &&

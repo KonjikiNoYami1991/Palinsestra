@@ -10,7 +10,9 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
@@ -49,6 +51,9 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
     private fun isOwn(uri: Uri?) =
         uri != null && uri.scheme == own.scheme && uri.host == own.host && uri.port == own.port
 
+    /** The page's process ended: the view has already been destroyed. */
+    private var gone = false
+
     private val web = WebView(context).apply {
         setBackgroundColor(Color.BLACK)
         if (!interactive) {
@@ -73,6 +78,18 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
                 if (request.hasGesture()) openOutside(view.context, request.url)
                 return true
             }
+
+            // Without this, the system closes the whole app when it kills the page's process (low
+            // memory). The page's connection drops by itself, and the app tries again.
+            override fun onRenderProcessGone(
+                view: WebView,
+                detail: RenderProcessGoneDetail,
+            ): Boolean {
+                gone = true
+                (view.parent as? ViewGroup)?.removeView(view)
+                view.destroy()
+                return true
+            }
         }
         webChromeClient = object : WebChromeClient() {
             // The DRM module asks for permission to use the device's protected identifier.
@@ -90,5 +107,7 @@ private class DrmView(context: Context, address: String, interactive: Boolean) :
 
     override fun getView(): View = web
 
-    override fun dispose() = web.destroy()
+    override fun dispose() {
+        if (!gone) web.destroy()
+    }
 }

@@ -32,9 +32,9 @@ class AndroidWltv implements PluginResolver, WltvCatalog, WltvAddon {
     final token = [
       for (var i = 0; i < 32; i++) random.nextInt(16).toRadixString(16),
     ].join();
-    final int? port;
+    final Map<String, Object?>? started;
     try {
-      port = await _channel.invokeMethod<int>('start', {
+      started = await _channel.invokeMapMethod<String, Object?>('start', {
         'data': dataDir,
         'cache': cacheDir,
         'token': token,
@@ -57,7 +57,8 @@ class AndroidWltv implements PluginResolver, WltvCatalog, WltvAddon {
         ),
       );
     }
-    if (port == null || port <= 0) {
+    final port = started?['port'] as int? ?? 0;
+    if (port <= 0) {
       throw WltvException(
         'unavailable',
         tr(
@@ -66,7 +67,12 @@ class AndroidWltv implements PluginResolver, WltvCatalog, WltvAddon {
         ),
       );
     }
-    return WltvClient(Uri.parse('http://127.0.0.1:$port'), token);
+    // If the app was closed and opened again in the same process, the component
+    // is still the one from before, with its token.
+    return WltvClient(
+      Uri.parse('http://127.0.0.1:$port'),
+      started!['token'] as String,
+    );
   }
 
   @override

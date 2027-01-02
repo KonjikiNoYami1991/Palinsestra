@@ -158,7 +158,7 @@ Check the computer's date, time and time zone. If they are right, the mistake is
 
 ### “The VPN component is missing”
 
-During the installation you said no to Go, or something was not downloaded. Run the [installation script](install-app.md) again and answer yes.
+During the installation Go, or something else it needs, was not downloaded. Run the [installation command](install-app.md) again: it downloads only what is missing.
 
 ### The VPN does not connect or “does not answer”
 
@@ -260,9 +260,9 @@ Some types (`udp://`, `rtp://`, `rtsp://`, `rtmp://`) are passed to the player w
 
 It is not your mistake. If the new version closes by itself or does not answer within ten minutes, the script puts the previous one back, with playlists and settings as they were, and writes the reason. The same happens if the update stops half-way, for example because the disk is full or you close it with Ctrl+C. Try again later, or [ask for help](#asking-for-help) attaching what the script wrote.
 
-### “An archive was repaired”
+### “Problems with the saved data”
 
-It happens after a sudden stop or a full disk. Palinsestra put back the last good copy: check playlists and favourites, because the last change may be missing. The TV guide is downloaded again by itself. If it happens often, check the disk.
+It happens after a sudden stop or a full disk. The message says what was damaged. Palinsestra put back the last good copy, or set the damaged file aside and started that part afresh: check playlists, favourites and settings, because the last changes may be missing. The TV guide is downloaded again by itself. If it happens often, check the disk.
 
 ## Recordings
 

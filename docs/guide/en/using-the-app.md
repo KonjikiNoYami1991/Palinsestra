@@ -55,7 +55,7 @@ every user has their own.
 ## ⭐ Favourites
 
 Click the **star** or press **Ctrl+D** on the channel you are watching. With the **+** next to “Favourites” you create other lists (“Football”, “Children”…); from **Ctrl+1** to **Ctrl+9** you jump to them,
-**Ctrl+0** goes back to all the channels.
+**Ctrl+0** goes back to all the channels. Pressed again, **Ctrl+D** takes the channel away: from the open list or, with no list open, from all of them.
 
 To change the order open a list and press **Edit order**: you drag the channels or use the arrows. If the button is not there, clear search and filters and put back “Playlist order”.
 
@@ -307,9 +307,9 @@ Press **V**.
 
 ![Four channels together: the border marks the one you hear](images/multiview.webp)
 
-You hear only one pane at a time: click it, or press its number from **1** to **4**. **Enter** chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
+You hear only one pane at a time: click it, move to it with the **arrows**, or press its number from **1** to **4**. **Enter** (**OK** on the remote) chooses its channel, **PgUp/PgDn** changes it, **F** enlarges it, **Esc** closes. You can choose between four layouts.
 
-Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault.
+Many providers allow **only one connection at a time**: in that case the extra panes do not start. It is a limit of the subscription, not a fault. On a slow connection, **Data saving** applies to the panes too.
 
 ## 🛡️ VPN
 
@@ -402,7 +402,7 @@ The VPN is for protecting the connection. It gives no right to channels you coul
 
 In **Settings › Users and parental control** press **New…** and type a name. Everyone has their own theme, languages, sorting, keys and recent searches. With more than one user the icon of a **person** appears in the bar: from there you switch with two clicks.
 
-On this computer playlists, **favourites, reminders and parental control are shared for now**, and users have no password: they are for convenience, not to protect something. Deleting a user removes only their preferences.
+On this computer playlists, **favourites, reminders and parental control are shared for now**, and users have no password: they are for convenience, not to protect something. Deleting a user removes their preferences, **My list** and the films they have begun; the rest stays.
 
 ## 🔒 Parental control
 
@@ -479,7 +479,7 @@ Press **?** in the app for the complete list. They are changed in **Settings ›
 |---|---|---|---|
 | **F** / **F11** | full screen | **G** | TV guide |
 | **Esc** | leaves | **V** | multiview |
-| **PgUp / PgDn** | changes channel | **T** | audio and subtitles |
+| **PgUp / PgDn** | changes channel (held down, opens only the last one) | **T** | audio and subtitles |
 | **Backspace** | previous channel | **R** | proportions |
 | **0…9** | channel number | **P** | mini player |
 | **+ / −** | volume | **S** | saves the frame |
@@ -534,6 +534,7 @@ On Android TV, Google TV, Fire TV and boxes the app switches by itself to the **
 | **0…9** | goes to the channel; **0** alone goes back to the previous one | goes to the channel | goes to the channel |
 
 - **Few keys, as on the Fire TV?** Arrows, OK and Back are enough. From the **Quick menu** you get to everything: guide, recordings, films, audio and, in **All the functions**, the rest. If ☰ is missing, hold **OK**, or use the **Menu** entry at the top of the groups.
+- **Leaving**: on Android TV and Fire TV, **Back** pressed twice does what **Home** does. What you were watching stops, and when you return it goes on from there. To really close the app: **Quick menu › Exit Palinsestra**.
 - **Fast zapping**: holding ↑ or ↓ the names scroll and only the last channel opens.
 - **Films and episodes**: ← → jump 30 seconds, OK pauses, ↑ ↓ show the controls.
 - **A key that does nothing, or something else?** In **Settings › Keyboard and remote control** press **+** next to the action and then the key. It also works with many keys Android cannot name: they appear as “Key 300”. You cannot change Home, the microphone and the keys of the apps (Netflix,
@@ -549,10 +550,10 @@ On Android TV, Google TV, Fire TV and boxes the app switches by itself to the **
 | macOS | `~/Library/Application Support/Palinsestra` |
 | Linux | `~/.local/share/palinsestra` |
 
-**To make a safety copy**: **Settings › Backup and checks › Save a backup…** and choose a folder. To go back, or move to another computer: **Restore…**, then close and reopen the app. The data from before ends up in the `before-restore` subfolder, so you can change your mind. User names and passwords of
-the playlists stay in the system's keychain and on another computer have to be typed again; the recorded videos are not part of the backup.
+**To make a safety copy**: **Settings › Backup and checks › Save a backup…** and choose a folder. To go back, or move to another computer: **Restore…**, then close and reopen the app. The data from before ends up in the `before-restore` subfolder, so you can change your mind: restore that folder. If something goes wrong nothing changes, and the app tells you when it opens. User names and passwords of
+the playlists stay in the system's keychain and on another computer have to be typed again; the recorded videos are not part of the backup. The TV guide is downloaded again.
 
-The keys of the [VPN](#️-vpn) have to be imported again too.
+The [VPNs](#️-vpn) are not in the backup, nor is what goes through them: on another computer import their files again and choose again. If only the keys are lost (a new keychain on the same computer), import the same files: what you had chosen for them stays. If you keep the playlists the same on several devices, the restored ones go to the others too.
 
 The app sends no statistics or usage data. It connects only to the addresses of your playlists, guides and logos.
 

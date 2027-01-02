@@ -15,7 +15,13 @@
 
 namespace {
 
-const char kReason[] = "Riproduzione video in corso";
+// Shown by the desktop beside the name of the app.
+const char* reason() {
+  const char* language = g_getenv("PALINSESTRA_LANG");
+  if (language == nullptr) language = g_get_language_names()[0];
+  return g_str_has_prefix(language, "it") ? "Riproduzione video in corso"
+                                          : "Playing video";
+}
 
 // ---------------------------------------------------------------- D-Bus
 
@@ -56,7 +62,7 @@ void service_update(GDBusConnection* bus, Service* service) {
     service->busy = TRUE;
     g_dbus_connection_call(
         bus, service->name, service->path, service->interface, "Inhibit",
-        g_variant_new("(ss)", "Palinsestra", kReason), G_VARIANT_TYPE("(u)"),
+        g_variant_new("(ss)", "Palinsestra", reason()), G_VARIANT_TYPE("(u)"),
         G_DBUS_CALL_FLAGS_NO_AUTO_START, -1, nullptr, service_inhibited,
         service);
   } else if (!service->wanted && service->cookie != 0) {
@@ -172,7 +178,7 @@ void keep_awake_set(GtkApplication* application, GtkWindow* window,
         application, window,
         static_cast<GtkApplicationInhibitFlags>(GTK_APPLICATION_INHIBIT_IDLE |
                                                 GTK_APPLICATION_INHIBIT_SUSPEND),
-        kReason);
+        reason());
   } else if (!on && session != 0) {
     gtk_application_uninhibit(application, session);
     session = 0;

@@ -139,4 +139,134 @@ void main() {
     expect(names(libA), ['Preferiti: soloa']);
     expect(names(libB), isEmpty);
   });
+
+  /// An app with three channels of [server]: the first is a favourite and has a
+  /// reminder, unless [empty].
+  Future<(LibraryController, Reminders)> app(
+    _Server server, {
+    bool empty = false,
+    Reminders? reminders,
+  }) async {
+    HttpOverrides.global = null;
+    final t = await testBackend();
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n${[
+        for (final n in [1, 2, 3]) '#EXTINF:-1 tvg-id="c$n",Canale $n\n'
+              'http://127.0.0.1:${server.http.port}/stream/${_id(n)}?token=t\n',
+      ].join()}',
+    );
+    final lib = LibraryController(t.backend);
+    final own = reminders ?? Reminders();
+    addTearDown(() async {
+      own.dispose();
+      lib.dispose();
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    await lib.addSource(name: 'Casa', location: t.playlistFile.path);
+    if (!empty) {
+      final first = lib.library!.allChannels.first;
+      await lib.toggleFavorite(first);
+      own.add(
+        Reminder(
+          channelKey: first.key.value,
+          channelName: 'Canale 1',
+          title: 'Film',
+          start: DateTime.now().toUtc().add(const Duration(hours: 3)),
+        ),
+      );
+    }
+    return (lib, own);
+  }
+
+  test('a server that lost its state does not empty the app', () async {
+    final server = _Server();
+    await server.start();
+    addTearDown(() => server.http.close(force: true));
+    final dir = Directory.systemTemp.createTempSync('sync');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/sync.json');
+    final (lib, reminders) = await app(server);
+    Future<void> sync() async {
+      final s = DeviceSync(library: lib, reminders: reminders, file: file);
+      await s.syncNow();
+      s.dispose();
+    }
+
+    await sync();
+    await lib.toggleFavorite(lib.library!.allChannels.elementAt(1));
+    await sync();
+    await sync();
+    expect(server.rev, 2);
+
+    // Same address and token, data folder made again; then the same with a file
+    // from before the revision was kept.
+    for (final old in [false, true]) {
+      server
+        ..rev = 0
+        ..state = null;
+      if (old) {
+        final data = jsonDecode(file.readAsStringSync()) as Map;
+        file.writeAsStringSync(jsonEncode(data..remove('rev')));
+      }
+      await sync();
+      expect(lib.favoriteKeys(lib.favoriteLists.single.id), hasLength(2));
+      expect(reminders.upcoming, hasLength(1));
+      expect(jsonEncode(server.state), contains(_id(1)));
+    }
+
+    // With a server that is always the same, deleted elsewhere is deleted here.
+    server
+      ..rev += 1
+      ..state = {'favorites': <String, Object?>{}};
+    await sync();
+    expect(lib.favoriteLists, isEmpty);
+    expect(reminders.upcoming, isEmpty);
+  });
+
+  test('what was lost here stays on the other devices', () async {
+    final server = _Server();
+    await server.start();
+    addTearDown(() => server.http.close(force: true));
+    final dir = Directory.systemTemp.createTempSync('sync');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/sync.json');
+    final (lib, reminders) = await app(server);
+    final sync = DeviceSync(library: lib, reminders: reminders, file: file);
+    await sync.syncNow();
+    sync.dispose();
+    final base = file.readAsStringSync();
+
+    // The library repaired from a copy (or empty), then the reminders' file
+    // damaged, then the same file held by another program.
+    final gone = File('${dir.path}/reminders.json');
+    for (final (repaired, lost, saved) in [
+      (true, false, true),
+      (false, true, true),
+      (false, true, false),
+    ]) {
+      file.writeAsStringSync(base);
+      final (again, own) = await app(
+        server,
+        empty: true,
+        reminders: Reminders(lost: lost, file: saved ? gone : null),
+      );
+      final after = DeviceSync(
+        library: again,
+        reminders: own,
+        file: file,
+        repaired: repaired,
+      );
+      await after.syncNow();
+      after.dispose();
+      expect(jsonEncode(server.state), contains('"title":"Film"'));
+      expect(again.favoriteLists, hasLength(1));
+      expect(own.upcoming, hasLength(1));
+      // Next time the old reminders are back, without those of this session.
+      expect(
+        (jsonDecode(file.readAsStringSync()) as Map).containsKey('base'),
+        saved,
+      );
+    }
+  });
 }

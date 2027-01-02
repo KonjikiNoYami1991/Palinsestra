@@ -48,6 +48,32 @@ void main() {
     expect(odd.channelSort, ChannelSort.name);
   });
 
+  test('damaged file: set aside and told, not overwritten', () async {
+    final file = File('${dir.path}/settings.json');
+    final s = await AppSettings.load(file);
+    s.addUser('Anna');
+    await s.flush();
+    final text = file.readAsStringSync();
+    file.writeAsStringSync(text.substring(0, text.length - 3));
+
+    final told = <String>[];
+    final again = await AppSettings.load(file, log: told.add);
+    expect(again.users, hasLength(1));
+    again.lastChannel = 'rai1'; // watching a channel is enough to save
+    await again.flush();
+    expect(
+      File('${file.path}.rotto').readAsStringSync(),
+      allOf(startsWith('{'), contains('Anna')),
+    );
+    expect(told.single, contains('settings.json.rotto'));
+  });
+
+  test('a strange value does not stop the start nor the others', () async {
+    final file = File('${dir.path}/settings.json')
+      ..writeAsStringSync('{"officialPlayers": true, "themeMode": "light"}');
+    expect((await AppSettings.load(file)).themeMode, ThemeMode.light);
+  });
+
   test('users: separate preferences, general ones in common', () async {
     final file = File('${dir.path}/settings.json')
       // File from before users existed.
@@ -215,6 +241,30 @@ void main() {
     expect(p2.channel?.name, 'Due');
     expect(engine.opened.last, 'http://flussi.example/due');
     p2.dispose();
+  });
+
+  test('on a TV, YouTube is not opened again at every start', () async {
+    final t = await testBackend();
+    addTearDown(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+    t.playlistFile.writeAsStringSync(
+      '#EXTM3U\n#EXTINF:-1,Uno\nhttps://youtu.be/M7lc1UVf-VE\n',
+    );
+    final lib = LibraryController(t.backend);
+    await lib.addSource(name: 'L', location: t.playlistFile.path);
+    final last = lib.visibleChannels.single.key.value;
+    for (final (tv, name) in [(TvUi.always, null), (TvUi.never, 'Uno')]) {
+      final s = AppSettings(lastChannel: last)
+        ..resumeLastChannel = true
+        ..tvUi = tv;
+      final p = PlaybackController(FakeEngine());
+      final unbind = s.bind(lib, p);
+      expect(p.channel?.name, name);
+      unbind();
+      p.dispose();
+    }
   });
 
   testWidgets('Settings: the theme changes right away', (tester) async {

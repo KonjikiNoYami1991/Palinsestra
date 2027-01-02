@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:sqlite3/sqlite3.dart';
 import 'package:storage_core/storage_core.dart';
@@ -17,7 +18,75 @@ grpcfuse /host fuse.grpcfuse rw 0 0
 /dev/sdb1 /data/db/locale xfs rw 0 0
 ''';
 
+/// A file that another program holds: for [times] it cannot be read.
+class _Held implements File {
+  _Held(this._file, this.times);
+  final File _file;
+  int times;
+
+  @override
+  String get path => _file.path;
+  @override
+  Future<bool> exists() => _file.exists();
+  @override
+  Future<Uint8List> readAsBytes() async => times-- > 0
+      ? throw FileSystemException('sharing violation', path)
+      : _file.readAsBytes();
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  group('small JSON files', () {
+    late Directory dir;
+    late File file;
+    final said = <String>[];
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('data-file');
+      file = File('${dir.path}/x.json');
+      said.clear();
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    Future<({Map<Object?, Object?>? data, File? file, bool lost})> read(
+      File f,
+    ) => readDataFile(
+      f,
+      (json) => json! as Map<Object?, Object?>,
+      name: 'Prova',
+      redo: 'Rifallo',
+      log: said.add,
+    );
+
+    test('missing or good: nothing to say', () async {
+      expect(await read(file), (data: null, file: file, lost: false));
+      file.writeAsStringSync('{"a": 1}');
+      expect((await read(file)).data, {'a': 1});
+      expect(said, isEmpty);
+    });
+
+    test('damaged, or with something else inside: set aside', () async {
+      for (final text in ['{"a": ', '[1]', '', '\u0000\u0000']) {
+        file.writeAsStringSync(text);
+        expect(await read(file), (data: null, file: file, lost: true));
+        expect(File('${file.path}.rotto').readAsStringSync(), text);
+        expect(file.existsSync(), isFalse);
+      }
+      expect(said, hasLength(4));
+      expect(said.first, contains('${file.path}.rotto'));
+    });
+
+    test('held by another program: waited for, then never written', () async {
+      file.writeAsStringSync('{"a": 1}');
+      expect((await read(_Held(file, 2))).data, {'a': 1});
+      expect(said, isEmpty);
+      final held = await read(_Held(file, 99));
+      expect(held, (data: null, file: null, lost: true));
+      expect(said.single, startsWith('Prova'));
+      expect(file.readAsStringSync(), '{"a": 1}');
+    });
+  });
+
   group('file names', () {
     test('forbidden characters replaced, never an error', () {
       expect(safeFileName('C\'è: "Posta" per te?'), "C'è 'Posta' per te");

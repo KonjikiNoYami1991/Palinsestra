@@ -29,6 +29,9 @@ Legend: `[ ]` to do · `[~]` in progress · `[x]` done.
       runners (Linux and Docker) and with a simulated Proxmox. [ ] On a real Proxmox and on an ARM NAS
 - [ ] Next release (not before): apply the patch with README, guides and command page (server commands from the release, no more Python to install),
       kept by the release thread in the project files (`next-release/docs.patch`); add the two server archives to the files and to `SHA256SUMS.txt`
+- [ ] Android, written in January 2027 and never tried on a device: Home and return (YouTube on a TV, catch-up, corner channels,
+      multiview), **Exit Palinsestra** and reopening, a call, music from another app, headphones unplugged, `udp://` on Wi-Fi. Multiview
+      does not ask for the sound yet: its tiles cannot be paused
 - [ ] Test the "TVs and phones" page on a real Fire TV and Android TV, then mention it in the TV guides
 - [ ] `/installa` of the server and the app: with recent Chrome every phone declares "Android 10; K", so Android 8 and 9 are offered the
       wrong file ("Choose the version yourself" remains)

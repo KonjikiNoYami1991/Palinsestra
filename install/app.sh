@@ -537,19 +537,22 @@ fi
 if [ -n "$STATE" ]; then
   step ready
   info "Pronta: la sostituisco quando chiudi Palinsestra." "Ready: it is swapped in when you close Palinsestra."
-  while kill -0 "$PALINSESTRA_UPDATE_PID" 2>/dev/null; do sleep 1; done
+  # Also for a copy opened again meanwhile. On a Mac pgrep does not see the app that started this script.
+  while kill -0 "$PALINSESTRA_UPDATE_PID" 2>/dev/null || pgrep -u "$(id -u)" -x "${MARKER##*/}" >/dev/null 2>&1; do sleep 1; done
   closed=1
   trap reopen EXIT
 fi
-# The previous version is thrown away only when the new one is in place.
+# The previous version is thrown away only when the new one is in place. Ctrl+C waits these two moves.
 old_app="$DEST.old"
 run rm -rf "$old_app"
+trap '' INT TERM HUP
 [ ! -e "$DEST" ] || run mv "$DEST" "$old_app"
 if ! run mv "$new" "$DEST"; then
   [ ! -e "$old_app" ] || run mv "$old_app" "$DEST"
   die "Non riesco a mettere al suo posto la versione nuova: resta quella di prima." \
     "Could not put the new version in place: the previous one stays."
 fi
+trap - INT TERM HUP
 run rm -rf "$old_app"
 
 if [ "$PLATFORM" = linux ]; then

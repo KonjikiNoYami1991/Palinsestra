@@ -15,7 +15,7 @@ const appVersion = '0.10.1';
 const sourceCodeUrl = 'https://github.com/KonjikiNoYami1991/Palinsestra';
 
 /// Where the sources of the native libraries distributed precompiled are.
-final nativeSourcesNote =
+String get nativeSourcesNote =>
     '${tr('Sources of the prebuilt native libraries (libmpv, FFmpeg and dependencies)', 'Sorgenti delle librerie native già compilate (libmpv, FFmpeg e dipendenze)')}: '
     'https://github.com/shinchiro/mpv-winbuild-cmake (bda10a28, 2026-11-08), '
     'https://github.com/media-kit/libmpv-darwin-build (v0.6.0), '
@@ -33,9 +33,19 @@ class NativeComponent {
   /// SPDX identifier (or short description) of the chosen license.
   final String license;
 
-  /// Systems whose packages include it.
+  /// Systems whose packages include it (`tutti` = all).
   final String platforms;
   final List<String> files;
+
+  String get about {
+    final where = platforms == 'tutti'
+        ? tr('all systems', 'tutti i sistemi')
+        : platforms;
+    return tr(
+      'Licence: $license. Included in: $where.',
+      'Licenza: $license. Incluso in: $where.',
+    );
+  }
 }
 
 const _all = 'Windows, macOS, iOS, Android';
@@ -55,13 +65,13 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('SQLite', 'Public domain', 'tutti', ['sqlite.NOTICE']),
   const NativeComponent(
     'mpv (libmpv)',
-    'GPL-2.0-or-later su Windows, LGPL-2.1-or-later altrove',
+    'GPL-2.0-or-later (Windows), LGPL-2.1-or-later (macOS, iOS, Android)',
     _all,
     ['mpv.Copyright', 'LGPL-2.1', 'GPL-3.0'],
   ),
   const NativeComponent(
     'FFmpeg',
-    'GPL-3.0-or-later su Windows e macOS, LGPL-3.0-or-later altrove',
+    'GPL-3.0-or-later (Windows, macOS), LGPL-3.0-or-later (iOS, Android)',
     _all,
     ['ffmpeg.LICENSE', 'LGPL-3.0', 'GPL-3.0'],
   ),
@@ -136,9 +146,12 @@ final nativeComponents = <NativeComponent>[
   ]),
   const NativeComponent('libiconv', 'LGPL-2.1-or-later', _win, ['LGPL-2.1']),
   const NativeComponent('shaderc', 'Apache-2.0', _win, ['Apache-2.0']),
-  const NativeComponent('glslang', 'BSD-3-Clause e altre', _win, [
-    'glslang.LICENSE',
-  ]),
+  const NativeComponent(
+    'glslang',
+    'BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, GPL-3.0',
+    _win,
+    ['glslang.LICENSE'],
+  ),
   const NativeComponent('SPIRV-Tools', 'Apache-2.0', _win, ['Apache-2.0']),
   const NativeComponent('SPIRV-Headers', 'MIT', _win, [
     'spirv-headers.LICENSE',
@@ -160,7 +173,7 @@ final nativeComponents = <NativeComponent>[
   const NativeComponent('nv-codec-headers', 'MIT', _win, [
     'nv-codec-headers.LICENSE',
   ]),
-  const NativeComponent('Fontconfig', 'HPND e altre', _win, [
+  const NativeComponent('Fontconfig', 'HPND, MIT, Unicode', _win, [
     'fontconfig.COPYING',
   ]),
   const NativeComponent('libunibreak', 'Zlib', _win, ['libunibreak.LICENCE']),
@@ -175,12 +188,12 @@ final nativeComponents = <NativeComponent>[
     'davs2',
     'Rubber Band',
     'LZO',
-    'libdvdnav, libdvdread e libdvdcss',
+    'libdvdnav, libdvdread, libdvdcss',
     'ZVBI',
   ])
     NativeComponent(name, 'GPL-2.0-or-later', _win, ['GPL-3.0']),
   for (final name in const [
-    'libbluray e libudfread',
+    'libbluray, libudfread',
     'LAME',
     'libssh',
     'libplacebo',
@@ -278,21 +291,19 @@ final nativeComponents = <NativeComponent>[
   ]),
   const NativeComponent('gVisor', 'Apache-2.0', _noIos, ['Apache-2.0']),
   const NativeComponent('BTree (Google)', 'Apache-2.0', _noIos, ['Apache-2.0']),
-  const NativeComponent('sing e sing-openvpn', 'GPL-3.0-or-later', _noIos, [
+  const NativeComponent('sing, sing-openvpn', 'GPL-3.0-or-later', _noIos, [
     'sing.LICENSE',
     'GPL-3.0',
   ]),
   const NativeComponent('go-krypto', 'MIT', _noIos, ['go-krypto.LICENSE']),
   const NativeComponent('go-lzo', 'MIT', _noIos, ['go-lzo.LICENSE']),
   const NativeComponent('go-camellia', 'MIT', _noIos, ['go-camellia.LICENSE']),
-  const NativeComponent('lz4 per Go', 'BSD-3-Clause', _noIos, [
-    'lz4-go.LICENSE',
-  ]),
+  const NativeComponent('lz4 (Go)', 'BSD-3-Clause', _noIos, ['lz4-go.LICENSE']),
   const NativeComponent('GMSM', 'Apache-2.0', _noIos, ['Apache-2.0']),
   const NativeComponent('certificate-transparency-go', 'Apache-2.0', _noIos, [
     'Apache-2.0',
   ]),
-  const NativeComponent('edwards25519 per Go', 'BSD-3-Clause', _noIos, [
+  const NativeComponent('edwards25519 (Go)', 'BSD-3-Clause', _noIos, [
     'edwards25519.LICENSE',
   ]),
   const NativeComponent('Go', 'BSD-3-Clause', _noIos, ['go.LICENSE']),
@@ -372,7 +383,7 @@ String buildNotices({
       ..writeln()
       ..writeln(_rule)
       ..writeln(c.name)
-      ..writeln('Licenza: ${c.license}. Incluso in: ${c.platforms}.')
+      ..writeln(c.about)
       ..writeln(_rule);
     for (final f in c.files) {
       out

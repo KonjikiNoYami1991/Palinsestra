@@ -462,6 +462,11 @@ class TvBrowserState extends State<TvBrowser> {
                                 child: Text(
                                   lib.loading
                                       ? tr('Loading…', 'Caricamento…')
+                                      : lib.failures.isNotEmpty
+                                      ? [
+                                          for (final (s, why) in lib.failures)
+                                            '${s.name}: $why',
+                                        ].join('\n')
                                       : lib.query.isEmpty
                                       ? tr(
                                           'No channels here',

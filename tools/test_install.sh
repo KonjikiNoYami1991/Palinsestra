@@ -229,6 +229,40 @@ trial_built_app_goes_away_with_its_tools() {
   [ "$(ls -A "$tools")" = "notes of mine" ] || bad "left behind: $(names "$tools")"
   [ -z "$(ls -A "$HOME/.local/opt")" ] || bad "left behind: $(names "$HOME/.local/opt")"
 }
+trial_built_app_waits_for_the_copy_opened_again() {
+  app="$HOME/.local/opt/palinsestra" src="$HOME/source" state="$HOME/state"
+  mkdir -p "$app" "$state" "$src/app/linux" "$src/sidecar/wltv_resolver/wltv_resolver"
+  cp -r "$ROOT/install" "$src/"; touch "$src/app/pubspec.yaml" "$src/app/linux/palinsestra.png"
+  cp /bin/true "$app/palinsestra"; echo old >"$app/version"
+  go="$HOME/.cache/palinsestra-build/go-$(sed -n 's/^GO_VERSION=\([^ ]*\).*/\1/p' "$src/install/app.sh")/bin/go"
+  mkdir -p "${go%/*}"; cp /bin/false "$go"
+  fake dart <<<'#!/usr/bin/env bash'
+  fake flutter <<SH
+#!/usr/bin/env bash
+case "\$1" in
+  --version) echo "Flutter $(sed -n 's/^FLUTTER_VERSION=//p' "$src/install/app.sh") • channel stable" ;;
+  build) for a in x64 arm64; do d=build/linux/\$a/release/bundle; mkdir -p \$d; cp /bin/true \$d/palinsestra; echo new >\$d/version; done ;;
+esac
+SH
+  fake id <<<'#!/usr/bin/env bash
+echo 1000' # the script refuses root
+  fake pgrep <<<'#!/usr/bin/env bash
+[ "${*: -2}" = "-x palinsestra" ] && [ -f "$FAKE/app-open" ]'
+  # Somebody stops everything right between the two moves.
+  fake mv <<'SH'
+#!/usr/bin/env bash
+self="$(dirname "$0")"; PATH="${PATH//$self:/}" mv "$@" || exit
+[ ! -f "$FAKE/app-closed" ] || kill -s TERM "$PPID"
+SH
+  sleep 100 & first=$!
+  touch "$FAKE/app-open"
+  PALINSESTRA_UPDATE_DIR="$state" PALINSESTRA_UPDATE_PID="$first" bash "$src/install/app.sh" >"$state/log.txt" 2>&1 </dev/null &
+  for _ in $(seq 100); do [ "$(cat "$state/state" 2>/dev/null)" != ready ] || break; sleep 0.1; done
+  cat "$state/log.txt"; version_is "$state/state" ready
+  kill "$first"; sleep 2.5; app_is "$app" old
+  touch "$FAKE/app-closed"; rm "$FAKE/app-open"; wait
+  version_is "$state/state" "done"; app_is "$app" new; [ ! -e "$app.old" ] || bad "the previous version is still there"
+}
 
 # On Windows, with PowerShell 7 if there is (`pwsh`, or its path in PWSH). "in-use" in the folder of the app stands for a
 # program Windows does not let go of.

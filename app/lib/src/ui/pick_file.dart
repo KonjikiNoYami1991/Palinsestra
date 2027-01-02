@@ -49,16 +49,34 @@ Future<String?> pickFile(String label, List<String> extensions) async {
   );
   if (file == null || !AppFolders.mobile) return file?.path;
   final folders = await AppFolders.find();
-  final dir = Directory('${folders.data.root}/file')
-    ..createSync(recursive: true);
-  final name = file.name.isEmpty ? 'playlist' : file.name;
+  return keepPicked(File(file.path), file.name, folders.data);
+}
+
+/// Copies [picked] to the app's data. The system's copy would stay in the cache
+/// for good, and it may hold the keys of a VPN: it goes away.
+@visibleForTesting
+Future<String> keepPicked(File picked, String pickedName, DataDir data) async {
+  final dir = Directory('${data.root}/file')..createSync(recursive: true);
+  final name = pickedName.isEmpty ? 'playlist' : pickedName;
   final dot = name.lastIndexOf('.');
   final target = createFreeFile(
     dir.path,
     safeFileName(dot > 0 ? name.substring(0, dot) : name, fallback: 'file'),
     dot > 0 ? name.substring(dot + 1) : 'm3u',
   );
-  await target.writeAsBytes(await file.readAsBytes());
+  try {
+    await picked.copy(target.path);
+  } finally {
+    final own = picked.parent;
+    try {
+      // On Android it has a folder of its own: <cache>/<id>/<name>.
+      own.parent.path == data.cache
+          ? own.deleteSync(recursive: true)
+          : picked.deleteSync();
+    } on FileSystemException {
+      // The system empties the cache when it needs room.
+    }
+  }
   return target.path;
 }
 

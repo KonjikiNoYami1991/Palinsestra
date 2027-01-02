@@ -81,7 +81,7 @@ accendere il debug, ma sulla TV devi scrivere un indirizzo fatto di numeri.
    Protect chiede se installare comunque, conferma.
 8. Alla fine **Palinsestra si apre da sola** sulla TV.
 
-✅ **Ha funzionato se** la TV mostra Palinsestra con **Nessuna playlist** e due pulsanti.
+✅ **Ha funzionato se** la TV mostra Palinsestra con **Nessuna playlist** e tre pulsanti.
 
 ### Il debug si spegne da solo
 
@@ -109,7 +109,7 @@ rete potrebbe provare a entrare nella TV.
 
 ## 📄 Il primo avvio: la lista senza scriverla
 
-Alla prima apertura Palinsestra mostra **Nessuna playlist** e due pulsanti. Qui serve un telefono collegato **allo stesso
+Alla prima apertura Palinsestra mostra **Nessuna playlist** e tre pulsanti. Qui serve un telefono collegato **allo stesso
 Wi-Fi della TV**: sul telefono controlla che il Wi-Fi sia acceso e che il nome della rete sia quello di casa.
 
 1. Con **↓** vai su **Usa un altro dispositivo** e premi **OK**.

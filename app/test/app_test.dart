@@ -125,4 +125,34 @@ void main() {
       t.dir.deleteSync(recursive: true);
     });
   });
+
+  testWidgets('files found damaged at the start: the app says so', (
+    tester,
+  ) async {
+    final t = (await tester.runAsync(testBackend))!;
+    final lib = LibraryController(t.backend);
+    final playback = PlaybackController(FakeEngine());
+    await tester.pumpWidget(
+      PalinsestraApp(
+        library: lib,
+        playback: playback,
+        video: (_) => const SizedBox(),
+        notices: const ['Promemoria: rovinati'],
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 100)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Promemoria: rovinati'), findsOneWidget);
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox());
+    playback.dispose();
+    lib.dispose();
+    await tester.runAsync(() async {
+      await t.backend.close();
+      t.dir.deleteSync(recursive: true);
+    });
+  });
 }
