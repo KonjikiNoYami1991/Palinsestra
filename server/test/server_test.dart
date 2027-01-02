@@ -281,6 +281,9 @@ class FakeDevice {
   HttpServer? _http;
   bool app = false, left = false;
 
+  /// Playlists it does not want, by the end of their address.
+  String? refuses;
+
   int get port => _http!.port;
   String get address => '127.0.0.1:$port';
 
@@ -320,6 +323,12 @@ class FakeDevice {
               : {'stamp': stamp, 'lists': lists};
         case '/api/put':
           final given = data['list']! as Map<String, Object?>;
+          if (refuses case final end?
+              when '${(given['link'] as Map?)?['url']}'.endsWith(end)) {
+            res.statusCode = 400;
+            answer = {'message': 'Memoria piena'};
+            break;
+          }
           final old = lists.where((l) => l['id'] == given['id']).firstOrNull;
           old == null ? lists.add({...given}) : old.addAll(given);
         case '/api/leave':
