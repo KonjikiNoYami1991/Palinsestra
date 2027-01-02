@@ -206,8 +206,12 @@ jobs:
           if [ "${{ matrix.target }}" = macos ]; then
             # GitHub's Macs are virtual and have no graphics card: media_kit asks for accelerated
             # OpenGL and stops there. Only that point, read in the crash report, is accepted.
-            sleep 15
-            report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/Palinsestra*.ips 2>/dev/null | head -1)
+            report=""
+            for wait in 1 2 3 4 5 6 7 8 9; do
+              sleep 10
+              report=$(ls -t "$HOME"/Library/Logs/DiagnosticReports/Palinsestra*.ips 2>/dev/null | head -1) || true
+              [ -z "$report" ] || break
+            done
             if [ -n "$report" ]; then
               grep -oE '"(type|signal|symbol)" ?: ?"[^"]*"' "$report" | head -40
               if grep -q 'createPixelFormat' "$report"; then
